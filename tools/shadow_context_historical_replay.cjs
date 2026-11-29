@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
+const { analyze: analyzeShadow, ENGINE_VERSION: SHADOW_ENGINE_VERSION, POLICY_VERSION: SHADOW_POLICY_VERSION } = require('../src/analysis/shadow-decision-engine.js');
 const {
   loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
   FILES, STEP, LAG
@@ -219,6 +219,7 @@ async function main(){
   const output={
     report_version:DENSE_MODE?'shadow-context-dense-recent-replay-v1':'shadow-context-historical-replay-v1',
     generated_at:new Date().toISOString(),
+    engine_versions:{ shadow_decision:SHADOW_ENGINE_VERSION, shadow_policy:SHADOW_POLICY_VERSION },
     dataset:DENSE_MODE?{source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',checksum:'SHA-256 per ZIP archive',venue:'Binance USDⓈ-M perpetual futures',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
     scope:DENSE_MODE?'Research-only dense causal replay of recent Binance USD-M perpetual futures candles, sampled on every closed candle to evaluate short-window impulse alignment. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
