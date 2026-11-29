@@ -21,7 +21,7 @@ function fixture(overrides = {}) {
   return {
     dataset: {
       symbol: 'BTCUSDT', interval: '240',
-      canonicalSnapshot: { snapshot_id: 'snapshot-1', canonical_symbol: 'BTCUSDT' },
+      canonicalSnapshot: { snapshot_id: 'snapshot-1', canonical_symbol: 'BTCUSDT', analysis_as_of_ms: 123456 },
       closedCandles: candles
     },
     analysis: { ...analysis, ...overrides.analysis, metrics: { ...analysis.metrics, ...(overrides.analysis && overrides.analysis.metrics) } },
@@ -41,6 +41,11 @@ run('versioned diagnostic only', () => {
   assert.equal(result.parity_status, 'MATCH');
   assert.equal(result.reconstructed_baseline_decision, 'LONG');
   assert.equal(result.calculated_but_not_used.ema200, true);
+  assert.equal(result.inputs.last_closed_price, 330);
+  assert.equal(result.inputs.ema20, 319);
+  assert.equal(result.inputs.previous_ema20, 318);
+  assert.equal(result.inputs.volume_ratio, 1.2);
+  assert.equal(result.analysis_as_of_ms, 123456);
 });
 
 run('short mirrors the baseline rule', () => {
