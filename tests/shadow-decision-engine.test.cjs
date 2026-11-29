@@ -19,7 +19,12 @@ function input(overrides={}) {
     ]}),
     regime: admitted({engine_version:'regime-test',regime:'UPTREND',directional_bias:'BULLISH'}),
     impulse: admitted({engine_version:'impulse-test',event:{classification:'BULLISH_IMPULSE',direction:'BULLISH'}}),
-    breakout_quality: admitted({engine_version:'breakout-quality-test',breakouts:[]}),
+    breakout_quality: admitted({engine_version:'breakout-quality-test',breakouts:[
+      {breakout_event_id:'bo-long',direction:'BULLISH',breakout_candle_close_time_ms:98000,
+        quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
+      {breakout_event_id:'bo-short',direction:'BULLISH',breakout_candle_close_time_ms:98500,
+        quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_FAILED'}
+    ]}),
     zone_context: admitted({engine_version:'zone-context-test',active_zone_selection:{
       nearest_support:null,nearest_resistance:{zone_id:'res-1',lower_bound:110,upper_bound:112,distance_atr:1.2,freshness_status:'FRESH'}
     }}),
@@ -195,7 +200,7 @@ run('candidate without breakout event ID does not bind to an unrelated latest br
     {breakout_event_id:'unrelated',direction:'BULLISH',breakout_candle_close_time_ms:99000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}
   ];
   const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
-  assert.equal(d.breakout_context.binding_status,'NO_CANDIDATE_EVENT_ID');
+  assert.equal(d.breakout_context.binding_status,'MISSING_REQUIRED_EVENT_ID');
   assert.equal(d.breakout_context.event_id,null);
   assert.equal(d.breakout_context.retest_assessment,'UNKNOWN');
 });
