@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
+const { analyze: analyzeTechnicalVision } = require('../src/analysis/technical-vision-engine.js');
 const {
   loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext,
   FILES, LAG
@@ -118,8 +119,64 @@ function createFreshnessSensitivity() {
     first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}]))
   }]));
 }
+function createTechnicalVisionAccumulator() {
+  return {
+    status_counts: {},
+    decisions: {},
+    decision_reasons: {},
+    selected_setup_appearances: 0,
+    missing_invalidation_count: 0,
+    returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
+    positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0]))
+  };
+}
+const GLOBAL_TECHNICAL_VISION = createTechnicalVisionAccumulator();
+
+function recordTechnicalVision(acc, result, rows, endIndex, atr) {
+  increment(acc.status_counts, result && result.status);
+  if (!result || result.status !== 'VALID') {
+    const reasons = result && result.admission && Array.isArray(result.admission.reasons)
+      ? result.admission.reasons.map(x => x.code).join('|') : 'TECHNICAL_VISION_BLOCKED';
+    increment(acc.decision_reasons, reasons);
+    return;
+  }
+  increment(acc.decisions, result.vision_decision);
+  increment(acc.decision_reasons, result.decision_reason);
+  if (!['LONG', 'SHORT'].includes(result.vision_decision)) return;
+  acc.selected_setup_appearances++;
+  if (!result.selected_setup_id || !result.invalidation ||
+      !Number.isFinite(result.invalidation.level)) acc.missing_invalidation_count++;
+  for (const horizon of HORIZONS) {
+    const future = rows[endIndex + horizon];
+    if (!future) continue;
+    const value = directionalReturn(result.vision_decision, rows[endIndex].close, future.close, atr);
+    if (!Number.isFinite(value)) continue;
+    acc.returns_by_horizon[horizon].push(value);
+    if (value > 0) acc.positive_by_horizon[horizon]++;
+  }
+}
+
+function summarizeTechnicalVision(acc) {
+  return {
+    status_counts: acc.status_counts,
+    decisions: acc.decisions,
+    decision_reasons: acc.decision_reasons,
+    selected_setup_appearances: acc.selected_setup_appearances,
+    missing_invalidation_count: acc.missing_invalidation_count,
+    outcomes_by_horizon: Object.fromEntries(HORIZONS.map(h => {
+      const values = acc.returns_by_horizon[h];
+      return [h, {
+        n: values.length,
+        median_directional_return_atr: median(values),
+        positive_rate: values.length ? Number((acc.positive_by_horizon[h] / values.length).toFixed(4)) : null
+      }];
+    }))
+  };
+}
+
 function createSummary() {
   return {
+    technical_vision: createTechnicalVisionAccumulator(),
     snapshots: 0,
     candidate_appearances: 0,
     statuses: {},
@@ -469,6 +526,14 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       breakout_quality: context.breakoutQuality, zone_context: context.zoneContext
     });
     assert(shadow.status === 'VALID', 'SHADOW_INVALID:' + snapshotId);
+    const technicalVision = analyzeTechnicalVision({
+      snapshot_id: snapshotId, symbol, timeframe, analysis_as_of_ms: asOf,
+      structure: structure.c, regime: context.regime, impulse: context.impulse,
+      setups, shadow_decision: shadow, zone_context: context.zoneContext,
+      breakout_quality: context.breakoutQuality
+    });
+    recordTechnicalVision(summary.technical_vision, technicalVision, rows, endIndex, context.zoneContext.atr);
+    recordTechnicalVision(GLOBAL_TECHNICAL_VISION, technicalVision, rows, endIndex, context.zoneContext.atr);
     const entry = analyzeEntry({
       snapshot: structure.snapshot, setups, shadow_decision: shadow,
       zone_context: context.zoneContext, analysis_as_of_ms: asOf, timeframe
@@ -532,6 +597,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       outcome_rule: 'future OHLC is used only after each snapshot to label close returns and first-touch ordering'
     },
     summary: {
+      technical_vision: summarizeTechnicalVision(summary.technical_vision),
       snapshots: summary.snapshots,
       candidate_appearances: summary.candidate_appearances,
       statuses: summary.statuses,
@@ -712,6 +778,7 @@ async function main() {
       }
     }
   }
+  report.summary.technical_vision = summarizeTechnicalVision(GLOBAL_TECHNICAL_VISION);
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
   process.stdout.write(JSON.stringify(report.summary, null, 2) + '\n');
 }
