@@ -31,9 +31,11 @@ function pivot(id, type, price, bar, availableBar = bar + 3) {
 function makeInput() {
   const pivots = [
     pivot('low-1', 'SWING_LOW', 90, 2, 5),
-    pivot('low-2', 'SWING_LOW', 96, 5, 8),
-    pivot('low-3', 'SWING_LOW', 102, 8, 11),
-    pivot('future-low', 'SWING_LOW', 108, 11, 30)
+    pivot('high-1', 'SWING_HIGH', 110, 4, 7),
+    pivot('low-2', 'SWING_LOW', 98, 6, 9),
+    pivot('high-2', 'SWING_HIGH', 115, 8, 11),
+    pivot('low-3', 'SWING_LOW', 106, 10, 13),
+    pivot('future-low', 'SWING_LOW', 114, 12, 30)
   ];
   const candles = [];
   for (let i = 0; i < 22; i++) {
@@ -93,12 +95,12 @@ run('builds a rising support ray from two causally available swing lows', () => 
   assert.equal(result.trendlines[0].anchor_points[0].pivot_id, 'low-1');
   assert.equal(result.trendlines[0].anchor_points[1].pivot_id, 'low-2');
   assert.equal(result.trendlines[0].third_touch.pivot_id, 'low-3');
-  assert.equal(result.trendlines[0].visible_from_ms, (7 * STEP) + LAG);
+  assert.equal(result.trendlines[0].visible_from_ms, (8 * STEP) + LAG);
 });
 run('does not admit pivots or candles whose availability is after the cutoff', () => {
   const input = makeInput();
   const result = analyze(input);
-  assert.equal(result.diagnostics.confirmed_pivot_count, 3);
+  assert.equal(result.diagnostics.confirmed_pivot_count, 5);
   assert.equal(result.diagnostics.closed_candle_count, 20);
   assert.equal(result.trendlines[0].third_touch.pivot_id, 'low-3');
 });
