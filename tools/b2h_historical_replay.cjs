@@ -86,7 +86,8 @@ async function replaySeries(symbol,tf,file){
   for(const strength of STRENGTHS){
     const s=runHCorrect(rows,symbol,tf,strength,POLICIES[1],'b2h:'+symbol+':'+tf+':s'+strength);
     assert(s.result.status==='VALID', 'B2H blocked '+symbol+' '+tf+' strength '+strength+': '+JSON.stringify(s.result.admission));
-    fullByStrength[strength]={summary:summarize(s.result,rows),result:s.result};\n    if(strength===2) fullStrengthTwo=s.structure;
+    fullByStrength[strength]={summary:summarize(s.result,rows),result:s.result};
+    if(strength===2) fullStrengthTwo=s.structure;
   }
   const prefixChecks=[];
   for(const fraction of PREFIX_FRACTIONS){
