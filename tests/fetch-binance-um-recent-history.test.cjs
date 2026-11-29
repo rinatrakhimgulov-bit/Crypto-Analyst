@@ -22,4 +22,11 @@ assert.equal(SERIES.length,6);
 assert.equal(SERIES.find(x=>x.timeframe==='1h').target_bars,27712);
 assert.equal(SERIES.find(x=>x.timeframe==='4h').target_bars,6913);
 assert.equal(SERIES.find(x=>x.timeframe==='1d').target_bars,1135);
+for (const timeframe of ['1h','4h','1d']) {
+  assert.equal(
+    SERIES.find(x=>x.symbol==='BTCUSDT'&&x.timeframe===timeframe).target_bars,
+    SERIES.find(x=>x.symbol==='ETHUSDT'&&x.timeframe===timeframe).target_bars,
+    'BTC and ETH target windows must align by timeframe'
+  );
+}
 process.stdout.write('PASS Binance archive parsing, finality, gap and plan helpers 9/9\n');
