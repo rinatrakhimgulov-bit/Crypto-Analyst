@@ -96,7 +96,7 @@
           c.market_type !== snapshot.market_type || c.timeframe !== tf ||
           !['open','high','low','close'].every(k => Number.isFinite(c[k]) && c[k] > 0) ||
           c.high < Math.max(c.open,c.close,c.low) || c.low > Math.min(c.open,c.close,c.high) ||
-          c.open_time_ms <= previousCloseTime) return blocked('INVALID','CANDLE_FINALITY_OR_PROVENANCE_INVALID',meta);
+          c.open_time_ms < previousCloseTime) return blocked('INVALID','CANDLE_FINALITY_OR_PROVENANCE_INVALID',meta);
       if (previousCloseTime >= 0 && c.open_time_ms !== previousCloseTime) return blocked('INVALID','CANDLE_GAP_OR_OVERLAP',meta);
       previousCloseTime = c.close_time_ms;
     }
