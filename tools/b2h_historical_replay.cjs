@@ -193,7 +193,7 @@ function runRollingReplay(rows,symbol,tf){
       min_inter_anchor_touch_episodes_2_unique_lines:sensitivity.touch2.size,
       sensitivity_sample_count:Math.ceil(samples/16)
     },
-    caveat:'Sampled rolling snapshots, not every candle. Lines are deduplicated by pivot-derived ID; terminal-state and contact counts are descriptive, not a false-positive or profitability measure.'
+    caveat:'Every closed candle is replayed with a rolling window. Lines are deduplicated by pivot-derived ID; selection visibility is not the same as true line lifetime. Terminal-state and contact counts are descriptive, not a false-positive or profitability measure.'
   };
 }
 async function replaySeries(symbol,tf,file){
