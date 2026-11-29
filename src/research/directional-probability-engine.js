@@ -219,6 +219,7 @@ function fitModel(rows, options = {}) {
     'CLASS_WEIGHT_POWER_INVALID');
   const classCounts = countLabels(rows);
   const classWeights = Object.fromEntries(CLASS_NAMES.map(name => {
+    if (classWeightPower === 0) return [name, 1];
     assert(classCounts[name] > 0, 'TRAINING_CLASS_MISSING_' + name);
     return [name, Math.pow(rows.length / (3 * classCounts[name]), classWeightPower)];
   }));
