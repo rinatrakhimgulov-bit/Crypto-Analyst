@@ -21,8 +21,9 @@ This replay diagnoses the existing baseline over a multi-year development window
 
 ## Causal replay protocol
 
-- One decision snapshot per closed candle after a 260-candle warm-up.
-- Each snapshot receives only the rolling 260-candle prefix ending at that closed candle.
+- One decision snapshot per closed candle after a 260-candle scored warm-up.
+- The production engine receives exactly 160 closed candles per snapshot, matching the Bybit adapter's current default request limit.
+- A separate EMA200 comparator is calculated causally from the full historical prefix; it is not passed into the production engine and is not represented as an indicator available to the current 160-candle app input.
 - The analysis cutoff is the candle close time plus a fixed 500 ms finality lag.
 - The script asserts that every input candle is closed by the snapshot cutoff.
 - The historical B1 quality report is a synthetic VALID wrapper used only after archive integrity and schema checks. It is not a live Bybit/B1 validation.
@@ -48,7 +49,7 @@ For each LONG/SHORT signal, evaluate 5/10/20 bars ahead in that signal's timefra
 - first signal per consecutive same-direction episode;
 - greedy non-overlapping first-episode signals per horizon.
 
-Compare the same timestamps against simple close-vs-EMA50 and close-vs-EMA200 directional baselines. Report coverage and sample counts alongside outcome statistics. Do not treat repeated appearances as independent trades.
+Compare the same timestamps against the production-window EMA50 baseline and a separate causal full-history EMA200 baseline. The latter is explicitly external to the current production input window. Report coverage and sample counts alongside outcome statistics. Do not treat repeated appearances as independent trades.
 
 ## Required output
 
