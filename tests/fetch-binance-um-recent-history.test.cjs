@@ -14,7 +14,7 @@ assert.throws(()=>validateRows([rows[0],rows[2]],2,step,'GAP'),/GAP/);
 const plan=archivePlan(SERIES[0],new Date('2026-11-29T12:00:00Z'));
 assert.ok(plan.months.length>=1);
 assert.equal(plan.days.length,27,'do not request the latest unpublished daily archive day');
-assert.equal(WARMUP_BARS,260);
+assert.equal(WARMUP_BARS,400);
 assert.equal(BUFFER_BARS['1h'],168);
 assert.equal(SERIES.length,6);
 assert.equal(SERIES.find(x=>x.timeframe==='1h').target_bars,27564);
