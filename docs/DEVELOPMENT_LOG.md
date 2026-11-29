@@ -1130,3 +1130,13 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 
 
 **Результат exact-head CI:** commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`, run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) — SUCCESS. Shadow Decision Engine: 7/7 PASS; HTML inline scripts parse и integration assertions PASS; все включённые регрессионные наборы Market Regime, B2-D, B2-E, breakout quality и Market Impulse прошли. Проверка владельцем на реальном браузере/iPhone не выполнялась.
+
+
+## 2026-11-29 — Shadow Context Enrichment implementation start
+
+- Created isolated branch `feature/shadow-context-enrichment-2026-11-29` from PR #53 exact head `70c5d354dc603b484fe58e6378b696df61ffd354`.
+- Implemented Shadow Decision Engine v1.1: opposing-zone proximity, same-direction breakout quality, retest interpretation and reason codes.
+- Integrated the engine into the candidate HTML and exposed context availability plus concise scenario explanations in the existing read-only analytical panel.
+- Added deterministic coverage for LONG/resistance and SHORT/support conflicts, successful/failed/expired retests, quality classes, analysis-cutoff filtering and missing optional context.
+- Initial 0.35/0.75 ATR zone-distance bands are engineering hypotheses only. No historical calibration or predictive-performance claim is made.
+- Production decision path remains unchanged. Exact-head CI, static source parity, and browser acceptance remain pending.
