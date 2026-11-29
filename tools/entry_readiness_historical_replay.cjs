@@ -688,7 +688,7 @@ async function main() {
   assert(Array.isArray(metadata.series) && metadata.series.length === 6,
     'BINANCE_ARCHIVE_SERIES_COVERAGE_INVALID');
   const report = {
-    report_version: 'entry-readiness-dense-replay-v1',
+    report_version: 'entry-readiness-dense-replay-v2-technical-vision',
     generated_at: new Date().toISOString(),
     dataset: {
       source: metadata.source,
@@ -702,7 +702,8 @@ async function main() {
     engine_versions: {
       entry_readiness: '1.0.0-entry-readiness',
       shadow_decision: '1.1.0-shadow-context',
-      b7: '1.0.0-b7'
+      b7: '1.0.0-b7',
+      technical_vision: '1.0.1-technical-vision'
     },
     method: {
       lookback_bars: WINDOW_BARS,
@@ -729,7 +730,8 @@ async function main() {
       manual_review_count: 0,
       aligned_pivot_reference_count: 0,
       aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
-      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
+      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
+      technical_vision: null },
     limitations: [
       'Binance USD-M archive is not the application live Bybit feed; source checksums are recorded in metadata.',
       'B1 is represented by the replay helper synthetic VALID wrapper after archive OHLCV integrity checks.',
@@ -741,7 +743,10 @@ async function main() {
       'First-touch labels do not model intrabar path, spread, slippage, fees, funding, latency, leverage, position sizing or liquidation.',
       'This is not a strategy PnL simulation; expectancy, win rate, drawdown and profitability are not evaluated.',
       'Freshness sensitivity is an age/distance filter over current zone snapshots; it does not rerun the B2-D zone state machine under alternate freshness policies and is not a production-equivalent counterfactual.',
-      'No age, extension or structural reward/risk threshold is calibrated or promoted.'
+      'No age, extension or structural reward/risk threshold is calibrated or promoted.',
+      'Technical Vision decisions are research-only and are replayed on the same closed-candle causal cutoff.',
+      'Technical Vision candidate appearances overlap across adjacent snapshots and are not independent trades.',
+      'Technical Vision forward returns are close-to-close labels normalized by pre-cutoff ATR; fees, slippage, funding, latency and executable fills are not modeled.'
     ]
   };
   for (const symbol of Object.keys(FILES)) {
