@@ -12797,6 +12797,20 @@
         { k: 'Выбранный B7 setup_id', v: selected },
         { k: 'Shadow', v: shadow ? shadow.shadow_state + ' · ' + shadow.setup_id : 'Нет привязанного подтверждения' },
         { k: 'Оценка факторов', v: score },
+        { k: 'Режим рынка', v: vision.market_regime
+          ? (vision.market_regime.regime || 'UNKNOWN') + ' · ' + (vision.market_regime.directional_bias || 'NEUTRAL')
+          : 'Недоступен' },
+        { k: 'Структура B2-C', v: vision.structure && vision.structure.available
+          ? vision.structure.state + ' · ' + (vision.structure.bias || 'без смещения')
+          : 'Недоступна' },
+        { k: 'Импульс', v: vision.impulse
+          ? (vision.impulse.classification || 'UNKNOWN') + ' · ' + (vision.impulse.direction || 'NEUTRAL')
+          : 'Нет подтверждённого импульса' },
+        { k: 'Линии B2-H', v: vision.trendlines && vision.trendlines.available
+          ? 'Всего: ' + vision.trendlines.ray_count + ' · подтверждено касаний: ' +
+            vision.trendlines.confirmed_touch_count + ' · сломано: ' + vision.trendlines.broken_count
+          : 'Недоступны' },
+        { k: 'Активные пробои', v: String(vision.active_breakouts_retests ? vision.active_breakouts_retests.count : 0) },
         { k: 'Инвалидация сценария', v: inv },
         { k: 'Неопределённость', v: (vision.uncertainty_factors || []).join(', ') || 'Не отмечена' },
         { k: 'Полномочия', v: 'RESEARCH_ONLY · LONG/SHORT/WAIT основного ядра не изменяется' }
