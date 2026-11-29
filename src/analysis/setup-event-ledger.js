@@ -60,6 +60,9 @@
         typeof packet.timeframe !== 'string' || !packet.timeframe ||
         !Number.isSafeInteger(packet.analysis_as_of_ms) || packet.analysis_as_of_ms <= 0 ||
         packet.admission.snapshot_id !== packet.snapshot_id) return 'EVIDENCE_PACKET_SCOPE_INVALID';
+    if (!isObject(packet.provenance) || typeof packet.provenance.provider_id !== 'string' ||
+        !packet.provenance.provider_id || typeof packet.provenance.venue !== 'string' ||
+        !packet.provenance.venue) return 'EVIDENCE_PACKET_PROVENANCE_INVALID';
     if (!isObject(packet.module_statuses) ||
         !isObject(packet.directional_evidence) ||
         !Array.isArray(packet.directional_evidence.setup_candidates) ||
@@ -69,11 +72,11 @@
   }
 
   function streamKey(packet) {
-    return packet.symbol + '|' + packet.timeframe;
+    return JSON.stringify([packet.provenance.provider_id, packet.provenance.venue, packet.symbol, packet.timeframe]);
   }
 
   function eventKey(packet, candidate) {
-    return packet.symbol + '|' + packet.timeframe + '|' + candidate.setup_id;
+    return JSON.stringify([packet.provenance.provider_id, packet.provenance.venue, packet.symbol, packet.timeframe, candidate.setup_id]);
   }
 
   function appendTransition(event, field, value, at, snapshotId) {
@@ -200,6 +203,8 @@
           event = {
             event_key: key,
             setup_id: candidate.setup_id,
+            provider_id: packet.provenance.provider_id,
+            venue: packet.provenance.venue,
             symbol: packet.symbol,
             timeframe: packet.timeframe,
             identity,
@@ -258,9 +263,18 @@
               ? entryAssessment.reason_codes.slice() : []
           },
           module_versions: {
-            setups: packet.module_statuses.setups && packet.module_statuses.setups.engine_version || null,
-            shadow_decision: packet.module_statuses.shadow_decision && packet.module_statuses.shadow_decision.engine_version || null,
-            entry_readiness: packet.module_statuses.entry_readiness && packet.module_statuses.entry_readiness.engine_version || null
+            setups: packet.module_statuses.setups ? {
+              engine_version: packet.module_statuses.setups.engine_version || null,
+              policy_version: packet.module_statuses.setups.policy_version || null
+            } : null,
+            shadow_decision: packet.module_statuses.shadow_decision ? {
+              engine_version: packet.module_statuses.shadow_decision.engine_version || null,
+              policy_version: packet.module_statuses.shadow_decision.policy_version || null
+            } : null,
+            entry_readiness: packet.module_statuses.entry_readiness ? {
+              engine_version: packet.module_statuses.entry_readiness.engine_version || null,
+              policy_version: packet.module_statuses.entry_readiness.policy_version || null
+            } : null
           }
         });
       }
