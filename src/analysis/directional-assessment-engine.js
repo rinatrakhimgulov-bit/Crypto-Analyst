@@ -138,12 +138,16 @@
     };
   }
 
-  function breakoutDomain(quality, lastCloseTime, step, maxAgeBars) {
+  function breakoutDomain(quality, firstCloseTime, lastCloseTime, step, maxAgeBars) {
     const rows = Array.isArray(quality.breakouts) ? quality.breakouts : [];
-    const eligible = rows.filter(item => isObject(item) &&
-      ['BULLISH', 'BEARISH'].includes(item.direction) &&
-      Number.isSafeInteger(item.breakout_candle_close_time_ms) &&
-      item.breakout_candle_close_time_ms <= lastCloseTime);
+    if (rows.some(item => !isObject(item) ||
+        !['BULLISH', 'BEARISH'].includes(item.direction) ||
+        !Number.isSafeInteger(item.breakout_candle_close_time_ms) ||
+        item.breakout_candle_close_time_ms > lastCloseTime ||
+        item.breakout_candle_close_time_ms < firstCloseTime)) {
+      return { state: 'INVALID', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'BREAKOUT_OUTSIDE_SNAPSHOT_OR_AFTER_CUTOFF' };
+    }
+    const eligible = rows;
     if (!eligible.length) return { state: 'NEUTRAL', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'NO_CAUSAL_BREAKOUT' };
     eligible.sort((a, b) => b.breakout_candle_close_time_ms - a.breakout_candle_close_time_ms);
     const item = eligible[0];
@@ -279,7 +283,7 @@
         ? impulseDomain(input.impulse)
         : { state: 'UNAVAILABLE', direction: 'NEUTRAL', source: 'MARKET_IMPULSE_EVENT' },
       breakout_retest: states.breakout_quality === 'VALID'
-        ? breakoutDomain(input.breakout_quality, lastCloseTime, step, policy.breakout_max_age_bars)
+        ? breakoutDomain(input.breakout_quality, candles[0].close_time_ms, lastCloseTime, step, policy.breakout_max_age_bars)
         : { state: 'UNAVAILABLE', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST' }
     };
     if (Object.values(domains).some(domain => domain.state === 'INVALID')) {
