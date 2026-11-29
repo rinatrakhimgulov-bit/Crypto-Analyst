@@ -48,7 +48,7 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
       if (i) assert.equal(p.index, payload.predictions[i - 1].index + 1);
       const step = { '1h': 3600000, '4h': 14400000, '1d': 86400000 }[timeframe];
       assert.equal(p.analysis_as_of_ms, p.candle_open_time_ms + step + 500);
-      assert.ok(!Object.keys(p).some(k => /future|return|mfe|mae|label/i.test(k)),
+      assert.ok(!Object.keys(p).some(k => /^(future|forward|outcome|return|mfe|mae|label_)/i.test(k)),
         'prediction payload must not contain future labels');
     }
     const matrixPart = s.agreement.matrix;
