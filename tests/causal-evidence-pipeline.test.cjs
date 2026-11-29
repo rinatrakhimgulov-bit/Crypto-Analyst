@@ -53,7 +53,7 @@ function fixture() {
     snapshot_id: snapshot.snapshot_id,
     status: 'VALID',
     reasons: [],
-    symbol: 'BTCUSDT',
+    symbol: 'BTC/USDT',
     timeframe: TF,
     analysis_as_of_ms: CUTOFF,
     received_at_ms: CUTOFF,
