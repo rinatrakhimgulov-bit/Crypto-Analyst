@@ -1296,3 +1296,10 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - R2 causal evidence `46245433562`: SUCCESS.
 - R2 Browser and Mobile Integration `46245433501`: SUCCESS.
 - The initial browser test failure was corrected; current head passes. Manual iPhone Safari visual acceptance is the remaining UI check. No live feed or profitability claim is made.
+
+
+## 2026-11-29 — TA-1 documentation-head verification
+
+- After the code/test checkpoint, only documentation updates were added. Current branch head before this state-log update: `1a04d29fa3e08066718b44b6b123b65db159c547`.
+- Workflows on that head all completed SUCCESS: B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, R2 browser/mobile `46245542159`.
+- This confirms the current code and documentation candidate; iPhone Safari visual acceptance is still a manual owner check.
