@@ -341,6 +341,8 @@ async function replaySeries(symbol, timeframe, file) {
   fs.mkdirSync(PREDICTION_DIR, { recursive: true });
   const predictionPayload = { protocol: 'BASIC_BASELINE_CAUSAL_PREDICTIONS_V2',
     symbol, timeframe, dataset_commit: DATASET_COMMIT,
+    analysis_window_raw_bars: ANALYSIS_WINDOW_RAW_BARS,
+    analysis_window_closed_bars: ANALYSIS_WINDOW_CLOSED_BARS,
     predictions };
   const predictionBytes = JSON.stringify(predictionPayload, null, 2) + '\n';
   fs.writeFileSync(predictionFile, predictionBytes);
