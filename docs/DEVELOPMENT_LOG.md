@@ -1452,3 +1452,31 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added every-closed-candle rolling replay (260-bar window) for BTC/ETH at 1h/4h/1d, plus prefix future-pivot injection and policy, pivot-strength, touch-threshold and line-cap sensitivity. The first full run completed successfully; all 18 prefix comparisons were true, while an aggregate field-name bug incorrectly reported 0 passed. Fixed the counter and added stricter output comparison; awaiting current-head replay.
 - Historical source is a third-party Bybit perpetual archive, with synthetic B1 quality admission. Results are descriptive geometry evidence only, not a trading-edge or profitability test.
 - PR #85 remains draft and unmerged; Safari visual verification and historical acceptance are still open.
+
+
+## 2026-11-29 — B2-H causal trendline/ray engine and chart integration
+
+**Исполнитель:** ChatGPT (GitHub branch workflow).  
+**PR:** #85, Draft, stacked on TA-2 branch `feature/ta2-tabbed-workspace-2026-11-29`.  
+**Источник:** `src/analysis/b2h-trendline-engine.js`; embedded copy in `CryptoAnalyst_StageA_S6_updated.html`.
+
+### Выполнено
+- Causal rising-support and falling-resistance rays from admitted B2-A/B2-B evidence.
+- Strict B1/B2-A/B2-B identity, pivot provenance, source candle, confirmation and availability checks.
+- No forming candles, candle gaps or future pivots.
+- Inter-anchor close-violation rejection; independent touch episodes; ATR-normalized slope; deterministic candidate ranking and per-side display cap.
+- Lifecycle is evaluated for all accepted candidates before display selection.
+- B2-H output is diagnostic only and does not gate B2-C…G, B7 or LONG/SHORT/WAIT.
+- Single-file app integration: trendline layer, causal source-segment/ray rendering, break/expiry clipping, Structure summary and source/inline parity test.
+
+### Проверки
+- Standalone B2-H fixture suite: 33/33 PASS in isolated V8 harness.
+- Exact source/inline parity: PASS.
+- Exact-head GitHub Actions browser/mobile and full historical replay: pending at this log update.
+- Historical research uses pinned third-party Bybit perpetual OHLCV for BTCUSDT/ETHUSDT, 1H/4H/1D, every closed candle, 260-bar rolling window, future-pivot prefix injection and policy/pivot/touch/cap sensitivity.
+- Archive B1 admission is synthetic. Historical metrics are descriptive and cannot establish trading edge or profitability.
+
+### Ограничения
+- Manual chart annotation agreement and live Safari visual confirmation remain outstanding.
+- Parallel channels, manual drawing tools, geometric formations, expanded candle/volume analysis and hidden-future historical UI are not included in this PR.
+- PR #85 remains Draft and unmerged.
