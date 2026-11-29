@@ -41,7 +41,7 @@ function runHCorrect(rows,symbol,tf,strength,policy,id){
   const end=rows[rows.length-1],asOf=end.close_time_ms+LAG;
   const s=runStructure(rows,symbol,tf,asOf,id,strength);
   const h=analyzeH({policy:makePolicy(policy),snapshot:s.snapshot,quality_report:s.quality,
-    b2b_result:s.b,timeframe:tf,analysis_as_of_ms:asOf});
+    b2a_result:s.a,b2b_result:s.b,timeframe:tf,analysis_as_of_ms:asOf});
   return {structure:s,result:h,asOf};
 }
 function summarize(result,rows){
