@@ -110,7 +110,7 @@ async function main() {
       'The model is a research baseline and is not connected to production decisions.'
     ]
   };
-  const artifactHashes = {};
+  const artifactHashes = { dataset_manifest: hashFile(path.join(DATA_DIR, 'manifest.json')) };
 
   for (const horizon of HORIZONS) {
     const trainRows = makeSamples(data, packs, horizon, {
@@ -192,11 +192,6 @@ async function main() {
     }));
     const labelledRows = labelHoldoutRows(holdoutRows, data.oneHour, horizon);
 
-    const modelArtifact = readJson(path.join(OUT_DIR, 'model_h' + horizon + '.json'));
-    const model = {
-      scaler: modelArtifact.scaler,
-      weights: modelArtifact.weights
-    };
     const trainRows = makeSamples(data, packs, horizon, {
       startMs: TRAIN_START, endMs: TRAIN_END, stepBars: 5,
       neutralBandAtr: NEUTRAL_BAND_ATR
