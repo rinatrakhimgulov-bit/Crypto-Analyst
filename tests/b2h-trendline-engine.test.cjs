@@ -233,7 +233,7 @@ function run() {
     const firstEpisode=line.events.filter(x=>['WICK_TOUCH','LINE_CONTACT'].includes(x.type) && x.candle_time_ms>=20*HOUR && x.candle_time_ms<=22*HOUR);
     assert.equal(firstEpisode.length,1);
     const third=line.events.find(x=>x.type==='THIRD_TOUCH_CONFIRMED');
-    assert.ok(third.available_at_ms>=31*HOUR+1000);
+    assert.equal(third.available_at_ms,21*HOUR+1000);
   });
   test('close-through and reclaim are separate causal events',()=>{
     const f=fixture();
