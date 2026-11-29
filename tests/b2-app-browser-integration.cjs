@@ -321,7 +321,7 @@ async function main() {
       const dataCard = document.getElementById('connStatus')?.closest('.card');
       return {
         cardVisible: Boolean(card && card.getBoundingClientRect().height > 0),
-        dataCardVisible: Boolean(dataCard && dataCard.getBoundingClientRect().height > 0),
+        dataCardSeparated: Boolean(dataCard && dataCard.closest('#dataTabContent')),
         cardWidth: card?.getBoundingClientRect().width ?? 0,
         viewportWidth: window.innerWidth,
         noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
@@ -333,7 +333,7 @@ async function main() {
       const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
       return {
         setupCardVisible: Boolean(setupCard && setupCard.getBoundingClientRect().height > 0),
-        decisionCardVisible: Boolean(decisionCard && decisionCard.getBoundingClientRect().height > 0)
+        decisionCardSeparated: Boolean(decisionCard && decisionCard.closest('#decisionTabContent'))
       };
     });
     await page.locator('#analysisTabBtn').click();
@@ -346,9 +346,9 @@ async function main() {
         noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
       };
     });
-    if (!structureLayout.cardVisible || !structureLayout.dataCardVisible ||
+    if (!structureLayout.cardVisible || !structureLayout.dataCardSeparated ||
         structureLayout.cardWidth < 250 || !structureLayout.noHorizontalOverflow ||
-        !scenariosLayout.setupCardVisible || !scenariosLayout.decisionCardVisible ||
+        !scenariosLayout.setupCardVisible || !scenariosLayout.decisionCardSeparated ||
         layout.chartWidth < 300 || !layout.noHorizontalOverflow || layout.chartHeight < 440) {
       throw new Error('Tabbed mobile layout assertions failed: ' + JSON.stringify({ structureLayout, scenariosLayout, layout }));
     }
