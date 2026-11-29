@@ -10516,10 +10516,9 @@
               const visibleMarkers = (projection.swing_markers || []).filter(marker => {
                 const gIdx = tsToGlobalIdx.get(marker.anchor_time_ms);
                 const availablePoint = xForAvailableTime(marker.visible_at_ms);
-                const anchorVisible = gIdx !== undefined && gIdx >= startIdx && gIdx < endIdx;
                 const confirmationVisible = availablePoint && availablePoint.globalIdx >= startIdx && availablePoint.globalIdx < endIdx;
                 return Number.isFinite(marker.price) && Number.isSafeInteger(marker.visible_at_ms) &&
-                  marker.visible_at_ms <= projection.analysis_as_of_ms && (anchorVisible || confirmationVisible);
+                  marker.visible_at_ms <= projection.analysis_as_of_ms && confirmationVisible;
               });
               const markerLimit = this.displayMode === 'clean' ? 6 : this.displayMode === 'structure' ? 14 : visibleMarkers.length;
               ctx.font = 'bold 9px sans-serif';
@@ -10544,10 +10543,9 @@
               const visibleEvents = (projection.structure_events || []).filter(event => {
                 const gIdx = tsToGlobalIdx.get(event.anchor_time_ms);
                 const availablePoint = xForAvailableTime(event.visible_at_ms);
-                const anchorVisible = gIdx !== undefined && gIdx >= startIdx && gIdx < endIdx;
                 const confirmationVisible = availablePoint && availablePoint.globalIdx >= startIdx && availablePoint.globalIdx < endIdx;
                 return Number.isFinite(event.level_price) && Number.isSafeInteger(event.visible_at_ms) &&
-                  event.visible_at_ms <= projection.analysis_as_of_ms && (anchorVisible || confirmationVisible);
+                  event.visible_at_ms <= projection.analysis_as_of_ms && confirmationVisible;
               });
               const eventLimit = this.displayMode === 'full' ? 30 : 8;
               ctx.font = 'bold 9px sans-serif';
@@ -11586,6 +11584,7 @@
         { k: 'Последнее событие', v: lastEvent ? lastEvent.event_type + ' · ' + (lastEvent.direction || '') : 'Нет подтверждённого BOS/CHoCH' },
         { k: 'Зоны S/R', v: String(p.zones.length) + ' подтверждённых · ' + String(p.candidate_levels.length) + ' кандидатов' },
         { k: 'Ретесты', v: retestSummary },
+        { k: 'Время меток', v: 'P — подтверждение pivot · E — доступность события' },
         { k: 'MTF', v: 'Отключён: нужна live-калибровка provider-time spread', cls: 'status-warn' }
       ]);
     }
