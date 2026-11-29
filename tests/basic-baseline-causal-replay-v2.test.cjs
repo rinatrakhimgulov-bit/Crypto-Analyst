@@ -7,7 +7,7 @@ const {
 } = require('../tools/basic-baseline-causal-replay-v2.cjs');
 
 function candle(i, close, volume = 100) {
-  return { open_time_ms: i * 3600000, close_time_ms: (i + 1) * 3600000,
+  return { open_time_ms: (i + 1) * 3600000, close_time_ms: (i + 2) * 3600000,
     open: close, high: close + 2, low: close - 2, close,
     volume_base: volume, volume_quote: volume * close };
 }
