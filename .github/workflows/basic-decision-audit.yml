@@ -1,0 +1,23 @@
+name: Basic Decision Audit
+on:
+  pull_request:
+    paths:
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - 'src/analysis/basic-decision-audit.js'
+      - 'tests/basic-decision-audit*.cjs'
+      - '.github/workflows/basic-decision-audit.yml'
+  push:
+    branches:
+      - 'research/r1-baseline-decision-audit-2026-11-29'
+jobs:
+  basic-decision-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Baseline diagnostic contract tests
+        run: node tests/basic-decision-audit.test.cjs
+      - name: HTML integration, source parity, baseline invariants and syntax
+        run: node tests/basic-decision-audit-integration.test.cjs
