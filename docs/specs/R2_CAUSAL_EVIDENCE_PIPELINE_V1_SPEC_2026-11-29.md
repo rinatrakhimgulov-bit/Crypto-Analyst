@@ -80,3 +80,16 @@ This version does not:
 6. No signal, score or probability is emitted.
 7. The embedded module is byte-for-byte identical to the standalone source.
 8. The legacy BasicAnalyticsEngine decision conditions remain untouched.
+
+
+## Follow-up contract update: exact breakout event binding
+
+The current implementation has been advanced to Causal Evidence Pipeline engine version 1.1.0-causal-evidence-pipeline-event-binding and output contract version 1.2.0.
+
+For each B7 candidate with evidence.breakout_event_id, the pipeline now requires Shadow Decision to report the same candidate_event_id. When Shadow reports binding_status=EXACT_MATCH, its selected event_id must also equal the B7 event ID. A missing Shadow context or mismatched candidate ID blocks the evidence packet.
+
+The output includes per-decision breakout_binding_status, selected event ID and candidate event ID, plus diagnostics.breakout_binding_status_counts. Non-exact states such as MISSING, AFTER_CUTOFF, DUPLICATE_EVENT_ID, DIRECTION_MISMATCH and QUALITY_UNAVAILABLE remain visible as diagnostics; they are not silently replaced by the latest same-direction breakout.
+
+The Shadow Decision Engine has been advanced to 1.2.0-shadow-context-event-bound / policy shadow-decision-context-policy-v2-event-bound. Its event-binding semantics are specified separately in SHADOW_BREAKOUT_EVENT_BINDING_FIX_V1_SPEC_2026-11-29.md.
+
+This remains a read-only research layer. It does not change BasicAnalyticsEngine LONG/SHORT/WAIT, does not calculate probability or PnL, and does not authorize entries.
