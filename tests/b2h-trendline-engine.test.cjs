@@ -76,6 +76,18 @@ function run() {
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='RISING_SUPPORT' && x.anchor_pivot_ids.join(',')==='L5,L15'));
   });
+  test('ray equation and ATR-normalized slope match anchor prices',()=>{
+    const f=fixture();
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.ok(line);
+    assert.equal(line.geometry_kind,'RAY');
+    assert.equal(line.equation_version,'PRICE_PER_CANDLE_INDEX_V1');
+    assert.equal(line.slope_per_bar,(line.anchor_price_2-line.anchor_price_1)/(line.anchor_index_2-line.anchor_index_1));
+    assert.equal(line.anchor_price_1+line.slope_per_bar*(line.anchor_index_2-line.anchor_index_1),line.anchor_price_2);
+    assert.equal(line.slope_atr_per_bar,line.slope_per_bar/line.atr_at_second_anchor);
+    assert.equal(line.ray_origin_index,line.anchor_index_2);
+  });
   test('line availability is the later anchor availability',()=>{
     const f=fixture(); const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
@@ -307,6 +319,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/26 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/27 PASS\n');
 }
 run();
