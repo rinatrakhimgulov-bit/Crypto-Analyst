@@ -73,8 +73,13 @@ for(const dimension of Object.keys(baselineOutcomes)){
 }
 assert.ok(report.summary.baseline_diagnostics.reason_codes,'reason-code diagnostics missing');
 if(report.report_version==='shadow-context-dense-event-replay-v3'){
-  assert.equal(report.method.shadow_engine_version,'1.2.0-shadow-context-event-bound');
-  assert.equal(report.method.shadow_policy_version,'shadow-decision-context-policy-v2-event-bound');
+  for(const symbol of Object.keys(report.series)){
+    for(const timeframe of ['1h','4h','1d']){
+      const method=report.series[symbol][timeframe].method;
+      assert.equal(method.shadow_engine_version,'1.2.0-shadow-context-event-bound');
+      assert.equal(method.shadow_policy_version,'shadow-decision-context-policy-v2-event-bound');
+    }
+  }
   assert.ok(report.summary.event_level_by_policy,'event-level aggregate missing');
   const eventBaseline=report.summary.event_level_by_policy.baseline_035_075;
   assert.ok(eventBaseline,'baseline event-level aggregate missing');
