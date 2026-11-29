@@ -9020,6 +9020,7 @@
         'impulse', 'setups', 'shadow_decision', 'entry_readiness'
       ]);
       const DIRECTIONS = new Set(['LONG', 'SHORT']);
+      const SHADOW_STATES = new Set(['ALIGNED', 'WATCH', 'CONFLICT', 'UNCONFIRMED', 'PENDING']);
     
       function isObject(value) {
         return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -9248,14 +9249,17 @@
         const candidateSummary = summarizeSetupCandidates(setups, meta.analysis_as_of_ms);
         if (candidateSummary.error) return blocked(candidateSummary.error, meta);
         const setupIds = new Set(candidateSummary.candidates.map(item => item.setup_id));
+        const setupById = new Map(candidateSummary.candidates.map(item => [item.setup_id, item]));
     
         const shadow = moduleStatuses.shadow_decision.state === 'VALID' ? results.shadow_decision : null;
         if (shadow && !Array.isArray(shadow.decisions)) return blocked('SHADOW_DECISION_COLLECTION_INVALID', meta);
         const shadowDecisions = shadow ? shadow.decisions : [];
         const shadowIds = new Set();
         for (const item of shadowDecisions) {
+          const candidate = item && setupById.get(item.setup_id);
           if (!isObject(item) || typeof item.setup_id !== 'string' || shadowIds.has(item.setup_id) ||
-              !setupIds.has(item.setup_id) || !DIRECTIONS.has(item.direction)) {
+              !candidate || item.direction !== candidate.direction || item.setup_status !== candidate.status ||
+              !SHADOW_STATES.has(item.shadow_state)) {
             return blocked('SHADOW_SETUP_BINDING_INVALID', meta);
           }
           shadowIds.add(item.setup_id);
@@ -9264,11 +9268,15 @@
         const entry = moduleStatuses.entry_readiness.state === 'VALID' ? results.entry_readiness : null;
         if (entry && !Array.isArray(entry.assessments)) return blocked('ENTRY_ASSESSMENT_COLLECTION_INVALID', meta);
         const entryAssessments = entry ? entry.assessments : [];
+        const entryIds = new Set();
         for (const item of entryAssessments) {
-          if (!isObject(item) || typeof item.setup_id !== 'string' || !setupIds.has(item.setup_id) ||
+          const candidate = item && setupById.get(item.setup_id);
+          if (!isObject(item) || typeof item.setup_id !== 'string' || !candidate ||
+              entryIds.has(item.setup_id) || item.direction !== candidate.direction ||
               !['MANUAL_REVIEW', 'WAIT', 'INVALIDATED'].includes(item.status)) {
             return blocked('ENTRY_SETUP_BINDING_INVALID', meta);
           }
+          entryIds.add(item.setup_id);
         }
     
         const regime = moduleStatuses.regime.state === 'VALID' ? results.regime : null;
