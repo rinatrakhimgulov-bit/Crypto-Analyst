@@ -649,3 +649,5 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 | 2026-11-29 | Shadow Context Enrichment correction and boundary coverage | `src/analysis/shadow-decision-engine.js`, `tests/shadow-decision-engine.test.cjs`, `CryptoAnalyst_StageA_S6_updated.html` | Guard corrected; source parity checked; fresh CI pending |
 
 | 2026-11-29 | Exact-head regression verification | GitHub Actions run `46224928000` on candidate head `1fa557d3d403dac0758eda81571a96d4098efdeb` | SUCCESS; validation-only PR #55 |
+
+| 2026-11-29 | Shadow historical replay + threshold sensitivity | `tools/shadow_context_replay_base.cjs`, `tools/shadow_context_historical_replay.cjs`, `tests/shadow-context-historical-replay*.test.cjs`, `.github/workflows/shadow-context-historical-replay.yml`, `docs/specs/SHADOW_CONTEXT_HISTORICAL_REPLAY_SPEC_2026-11-29.md` | Candidate implementation; replay pending |
