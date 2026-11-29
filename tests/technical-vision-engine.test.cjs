@@ -246,6 +246,21 @@ function run() {
     assert.strictEqual(r.admission.reasons[0].code, 'TV_SHADOW_SETUP_BINDING_INVALID');
   });
 
+  test('WAIT when aligned B7 and Shadow pair has no usable invalidation', () => {
+    const meta = baseMeta();
+    const setups = validSetups(meta, 'LONG');
+    setups.setup_candidates[0].invalidation_level = null;
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta, 'UPTREND'),
+      regime: validRegime(meta, 'BULLISH'), impulse: validImpulse(meta, 'BULLISH'),
+      setups, shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
+    });
+    assert.strictEqual(r.status, 'VALID');
+    assert.strictEqual(r.vision_decision, 'WAIT');
+    assert.strictEqual(r.selected_setup_id, null);
+    assert.strictEqual(r.invalidation, null);
+  });
+
   console.log('technical-vision-engine tests:', passed, '/', passed);
 }
 
