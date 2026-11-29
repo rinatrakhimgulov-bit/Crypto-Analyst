@@ -9,11 +9,11 @@ const PREFIX_FRACTIONS = [0.25, 0.50, 0.75];
 const STRENGTHS = [2, 3, 5];
 const POLICIES = [
   { id:'conservative', max_slope_atr_per_bar:0.05, touch_tolerance_atr:0.25, break_buffer_atr:0.20,
-    min_anchor_separation_bars:5, max_anchor_age_bars:120, max_line_lifetime_bars:160 },
+    min_anchor_separation_bars:5, max_anchor_age_bars:120, max_line_lifetime_bars:80 },
   { id:'balanced', max_slope_atr_per_bar:0.10, touch_tolerance_atr:0.35, break_buffer_atr:0.25,
-    min_anchor_separation_bars:5, max_anchor_age_bars:160, max_line_lifetime_bars:200 },
+    min_anchor_separation_bars:5, max_anchor_age_bars:160, max_line_lifetime_bars:120 },
   { id:'permissive', max_slope_atr_per_bar:0.20, touch_tolerance_atr:0.50, break_buffer_atr:0.30,
-    min_anchor_separation_bars:3, max_anchor_age_bars:240, max_line_lifetime_bars:280 }
+    min_anchor_separation_bars:3, max_anchor_age_bars:240, max_line_lifetime_bars:160 }
 ];
 const BASE = {
   version:'b2h-historical-replay-v1',
