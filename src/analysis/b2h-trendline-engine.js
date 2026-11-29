@@ -33,6 +33,7 @@
     }
     const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars','max_line_lifetime_bars'];
     for (const key of ints) if (!Number.isSafeInteger(p[key]) || p[key] < 1) return 'POLICY_INVALID_' + key.toUpperCase();
+    if (!Number.isSafeInteger(p.min_inter_anchor_touch_episodes) || p.min_inter_anchor_touch_episodes < 0) return 'POLICY_INVALID_MIN_INTER_ANCHOR_TOUCH_EPISODES';
     if (!Number.isSafeInteger(p.finality_safety_lag_ms) || p.finality_safety_lag_ms < 0) return 'POLICY_INVALID_FINALITY_SAFETY_LAG_MS';
     for (const key of ['max_slope_atr_per_bar','touch_tolerance_atr','break_buffer_atr','near_line_atr']) {
       if (!Number.isFinite(p[key]) || p[key] <= 0) return 'POLICY_INVALID_' + key.toUpperCase();
@@ -170,7 +171,7 @@
         const slope=(b.price-a.price)/separation;
         const atr=atrAt(candles,bi,policy.atr_period);
         if (!atr || Math.abs(slope)/atr > policy.max_slope_atr_per_bar) { rejected.push('SLOPE_OR_ATR'); continue; }
-        let fitBars=0, closeViolations=0, interAnchorTouches=0, clearanceSumAtr=0;
+        let fitBars=0, closeViolations=0, interAnchorTouches=0, interAnchorTouchEpisodes=0, inInterAnchorTouchEpisode=false, clearanceSumAtr=0;
         for(let k=ai+1;k<bi;k++){
           const ak=atrAt(candles,k,policy.atr_period); if(!ak) continue;
           fitBars++;
@@ -178,11 +179,13 @@
           const violates=type==='SWING_LOW' ? c.close<y-buffer : c.close>y+buffer;
           if(violates) closeViolations++;
           const band=ak*policy.touch_tolerance_atr;
-          if(c.low<=y+band && c.high>=y-band) interAnchorTouches++;
+          const intersects=c.low<=y+band && c.high>=y-band;
+          if(intersects){interAnchorTouches++;if(!inInterAnchorTouchEpisode)interAnchorTouchEpisodes++;inInterAnchorTouchEpisode=true;}else inInterAnchorTouchEpisode=false;
           const clearance=type==='SWING_LOW' ? (c.close-y)/ak : (y-c.close)/ak;
           clearanceSumAtr+=clearance;
         }
         if(!fitBars || closeViolations>0){rejected.push('INTER_ANCHOR_CLOSE_VIOLATION');continue;}
+        if(interAnchorTouchEpisodes<policy.min_inter_anchor_touch_episodes){rejected.push('INTER_ANCHOR_TOUCHES_INSUFFICIENT');continue;}
         const available=Math.max(a.available_at_ms,b.available_at_ms);
         candidates.push({
           line_id: lineId(type,a,b,policy.version), equation_version:'PRICE_PER_CANDLE_INDEX_V1', geometry_kind:'RAY',
@@ -192,14 +195,14 @@
           anchor_index_1:ai, anchor_index_2:bi, anchor_price_1:a.price, anchor_price_2:b.price,
           slope_per_bar:slope, slope_atr_per_bar:slope/atr, atr_at_second_anchor:atr,
           anchor_separation_bars:separation, inter_anchor_fit_ratio:Number((1-closeViolations/fitBars).toFixed(6)),
-          inter_anchor_touch_count:interAnchorTouches,
+          inter_anchor_touch_count:interAnchorTouches, inter_anchor_touch_episodes:interAnchorTouchEpisodes,
           mean_inter_anchor_clearance_atr:Number((clearanceSumAtr/fitBars).toFixed(6)),
           ray_origin_index:bi, visible_from_available_at_ms:available, available_at_ms:available, input_snapshot_id:snapshot.snapshot_id,
           symbol:snapshot.canonical_symbol,timeframe:tf,policy_version:policy.version
         });
       }
     }
-    candidates.sort((a,b)=>b.inter_anchor_touch_count-a.inter_anchor_touch_count || a.mean_inter_anchor_clearance_atr-b.mean_inter_anchor_clearance_atr || b.available_at_ms-a.available_at_ms || a.line_id.localeCompare(b.line_id));
+    candidates.sort((a,b)=>b.inter_anchor_touch_episodes-a.inter_anchor_touch_episodes || b.inter_anchor_touch_count-a.inter_anchor_touch_count || a.mean_inter_anchor_clearance_atr-b.mean_inter_anchor_clearance_atr || b.available_at_ms-a.available_at_ms || a.line_id.localeCompare(b.line_id));
     const rankedCandidates=candidates.map(line=>({...line,selection_status:'NOT_SELECTED'}));
     const chosen=[];
     for (const type of ['RISING_SUPPORT','FALLING_RESISTANCE']) {
