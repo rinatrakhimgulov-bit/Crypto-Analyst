@@ -1219,3 +1219,16 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## R2 Causal Evidence Pipeline — 2026-11-29
+
+- Draft PR #67: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/67
+- Branch: `integration/r2-causal-evidence-pipeline-2026-11-29`; base branch: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401f70ea353fc48ea`.
+- Added `src/analysis/causal-evidence-pipeline.js`, embedded byte-for-byte in `CryptoAnalyst_StageA_S6_updated.html`, and connected it to `runB2Analysis()`.
+- The read-only panel now reports B1 provenance, pipeline completeness, unavailable/blocked modules and explicit regime/impulse/setup conflicts.
+- The pipeline requires the real B1 snapshot/report contract (Data Contract 1.1.0, validator 1.1.0, policy `b1-quality-policy-2026-11-27-v1`), exact snapshot/symbol/timeframe/cutoff binding, provider host/time provenance, canonical symbol normalization, finality, closed-candle continuity and nested availability cutoff checks.
+- Module outputs are classified VALID / BLOCKED / UNAVAILABLE. Duplicate setup IDs and orphan Shadow/Entry records block the packet. Input objects are not mutated.
+- No probability, directional score, trade signal, entry/SL/TP or production LONG/SHORT/WAIT change is made. Entry Readiness is explicitly UNAVAILABLE in the current HTML integration because it is not yet invoked by `runB2Analysis()`.
+- Real Chromium browser integration run `46235443240` SUCCESS on code head `6c524a9430d17ef49c73343f06adb63d2e2cf97c`: real embedded B1 validator produced VALID report; R2 returned `VALID / PARTIAL`; `entry_readiness=UNAVAILABLE`; panel rendered; chart projection/zone draw passed; 390px mobile viewport had no horizontal overflow; zero page errors.
+- Dedicated R2 contract tests and source-parity checks are rerunning on latest head `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`; do not call the latest head fully verified until those runs finish.
+- All changes remain in a draft PR stacked on an unmerged feature branch. `main`, GitHub Pages and deployment were not changed.
