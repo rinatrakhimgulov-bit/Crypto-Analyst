@@ -110,6 +110,14 @@ run('majority policy allows two domains to outweigh one opposing domain', () => 
   input.policy.consensus_mode = 'MAJORITY_2_OF_3';
   input.impulse.event.direction = 'BEARISH';
   input.impulse.event.classification = 'BEARISH_IMPULSE';
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
+  input.breakout_quality.breakouts = [{
+    direction: 'BULLISH',
+    breakout_candle_close_time_ms: last.close_time_ms - STEP,
+    retest_status: 'RETEST_SUCCESSFUL',
+    quality_status: 'STRONG_EVIDENCE'
+  }];
   const result = analyze(input);
   assert.equal(result.bias, 'UP');
   assert.ok(result.reasons.includes('TWO_DOMAINS_OUTVOTE_ONE_OPPOSING_DOMAIN_UP'));
