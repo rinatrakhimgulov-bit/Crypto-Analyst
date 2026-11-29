@@ -1,0 +1,37 @@
+# Shadow Context Historical Replay and Threshold Sensitivity
+
+## Objective
+Measure how the read-only Shadow Decision Engine's opposing-zone proximity buckets affect historical scenario classifications. This is a research replay, not strategy optimization.
+
+## Frozen dataset and sampling
+- Source: `mestoness/btc-eth-candles-history`, commit `9ca04178df06ce649f00779a49e11094fe5b1c70`.
+- Venue: Bybit USDT-M perpetual archive; coverage ends 2025-12-05.
+- Series: BTCUSDT and ETHUSDT, each on 1h, 4h and 1d.
+- Snapshot window: 260 closed candles.
+- Sampling stride: 336 1h bars, 84 4h bars, 14 1d bars (approximately 14 calendar days).
+- Each snapshot builds B2 structure/zones, B7 setup candidates, Market Regime v1, B2-D Zone Context, B2-E Breakout Quality and Market Impulse before invoking Shadow Decision Engine.
+- B1 is a synthetic VALID research wrapper after CSV integrity checks. Historical provider timestamps and live B1 quality validation are not replayed.
+
+## Threshold sensitivity grid
+Eight frozen variants are compared:
+- VERY_NEAR boundary: 0.20, 0.35 or 0.50 ATR.
+- NEAR boundary: 0.50, 0.75 or 1.00 ATR, subject to NEAR > VERY_NEAR.
+- Baseline: 0.35 / 0.75 ATR.
+
+The Shadow Decision Engine accepts an optional second-argument threshold override for research. The application calls the engine without overrides and therefore retains the baseline defaults. Each output records the exact thresholds used.
+
+## Causality and outcomes
+- Only same-snapshot upstream outputs are admitted.
+- Zone and breakout evidence must be available no later than the analysis cutoff.
+- B7 candidates must be available no later than the cutoff.
+- The future close is used only after classification to calculate direction-adjusted close return in pre-cutoff ATR units at 5/10/20 bars.
+- Outcomes are grouped by zone state and reported as sample count, median directional return and positive-return rate.
+- Candidate state transitions relative to baseline are reported for every threshold variant.
+
+## Interpretation limits
+- Snapshots are sampled, not every candle; short-lived events can be missed.
+- Windows and setup appearances overlap and are not independent observations.
+- Direction-adjusted close returns are not trades, PnL or expectancy. There are no entry/exit rules, fees, funding, slippage, leverage or position sizing.
+- This archive ends in 2025 and cannot establish performance in 2026 conditions.
+- The threshold grid is a sensitivity analysis, not optimization. Do not select a policy for production solely because it creates a preferred classification distribution or higher historical returns.
+- No threshold is promoted into the production LONG/SHORT/WAIT path by this work.
