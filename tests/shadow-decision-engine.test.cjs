@@ -107,6 +107,25 @@ run('oldest breakout evidence is not selected when a newer same-direction event 
   assert.equal(d.breakout_context.event_id,'newer');
   assert.equal(d.breakout_context.state,'WEAK');
 });
+run('threshold override is explicit and changes only zone proximity classification',()=>{
+  const x=input(); x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.6;
+  const base=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  const relaxed=analyze(x,{zone_very_near_atr:0.2,zone_near_atr:0.5}).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(base.zone_context.state,'NEAR');
+  assert.equal(relaxed.zone_context.state,'CLEAR');
+  assert.equal(base.shadow_state,'WATCH');
+  assert.equal(relaxed.shadow_state,'ALIGNED');
+});
+run('threshold override is recorded in immutable output',()=>{
+  const r=analyze(input(),{zone_very_near_atr:0.4,zone_near_atr:0.9});
+  assert.deepEqual(r.zone_distance_thresholds_atr,{very_near_atr:0.4,near_atr:0.9});
+  assert.ok(Object.isFrozen(r.zone_distance_thresholds_atr));
+});
+run('invalid threshold ordering fails closed',()=>{
+  const r=analyze(input(),{zone_very_near_atr:0.8,zone_near_atr:0.5});
+  assert.equal(r.status,'BLOCKED');
+  assert.equal(r.admission.reasons[0].code,'SHADOW_ZONE_POLICY_INVALID');
+});
 run('blocks mixed snapshot identities rather than fusing different cutoffs',()=>{
   const x=input(); x.impulse.snapshot_id='other';
   const r=analyze(x); assert.equal(r.status,'BLOCKED');
