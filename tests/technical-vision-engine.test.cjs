@@ -181,10 +181,15 @@ function run() {
       status: 'CONFIRMED', available_at_ms: meta.analysis_as_of_ms - 100,
       invalidation_level: 90
     });
+    const shadow = validShadow(meta, 'LONG', 'ALIGNED');
+    shadow.decisions.push({
+      setup_id: 's2', direction: 'LONG', setup_status: 'CONFIRMED',
+      shadow_state: 'ALIGNED', invalidation_level: 90, reason_codes: []
+    });
     const r = TechnicalVisionEngine.analyze({
       ...meta, structure: validStructure(meta, 'UPTREND'),
       regime: validRegime(meta, 'BULLISH'), impulse: validImpulse(meta, 'BULLISH'),
-      setups, shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
+      setups, shadow_decision: shadow
     });
     assert.strictEqual(r.vision_decision, 'LONG');
     assert.strictEqual(r.selected_setup_id, 's2');
