@@ -25,6 +25,9 @@ run('same candle double touch is marked ambiguous', () => {
 run('SHORT opposing zone touch is direction-aware', () => {
   assert.equal(firstTouch(candles, 0, 1, 'SHORT', 115, 104), 'OPPOSING_ZONE_FIRST');
 });
+run('swing-pivot references use their own outcome label', () => {
+  assert.equal(firstTouch(candles, 0, 1, 'LONG', 100, 112, 'SWING_PIVOT_FIRST'), 'SWING_PIVOT_FIRST');
+});
 run('no boundary touch within horizon is reported', () => {
   assert.equal(firstTouch(candles, 0, 1, 'LONG', 95, 120), 'NEITHER_WITHIN_HORIZON');
 });
