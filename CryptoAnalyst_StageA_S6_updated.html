@@ -599,7 +599,100 @@
       .journal-toolbar .btn { flex: 1 1 calc(50% - 8px); }
       .journal-list { grid-template-columns: 1fr; }
     }
-  </style>
+  
+/* === Full dashboard rebuild: structural layout, not a palette-only refresh === */
+:root {
+  --bg:#080d18; --panel:#101827; --panel-2:#151f32; --border:#26334d;
+  --text:#e8eef9; --muted:#91a0b8; --accent:#9b8cff;
+}
+body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transparent 42%),#080d18; }
+.app { max-width:none; width:100%; margin:0; padding:0; display:block; }
+.ca-shell { min-height:100vh; display:grid; grid-template-columns:224px minmax(0,1fr); gap:0; }
+.ca-sidebar { position:sticky; top:0; height:100vh; align-self:start; display:flex; flex-direction:column; gap:28px; padding:26px 16px; background:#0b1220; border-right:1px solid #202c43; z-index:30; }
+.ca-sidebar .brand { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:0 10px 22px; border-bottom:1px solid #202c43; }
+.ca-sidebar .brand-title { font-size:19px; letter-spacing:-.4px; }
+.ca-sidebar .badge { font-size:9px; letter-spacing:1.1px; background:rgba(155,140,255,.12); border-color:rgba(155,140,255,.28); color:#b9adff; }
+.ca-nav-caption { padding:0 11px; color:#62718b; font-size:10px; font-weight:800; letter-spacing:1.5px; }
+.ca-sidebar .app-tabs { display:flex; flex-direction:column; gap:6px; width:100%; padding:0; overflow:visible; border:0; background:transparent; }
+.ca-sidebar .app-tab { display:flex; align-items:center; gap:12px; width:100%; min-height:46px; padding:10px 12px; text-align:left; border:1px solid transparent; border-radius:10px; color:#91a0b8; font-size:13px; font-weight:650; }
+.ca-sidebar .app-tab::before { width:7px; height:7px; flex:0 0 7px; border-radius:50%; content:""; background:#52617a; }
+.ca-sidebar .app-tab.active { color:#eeeaff; background:linear-gradient(100deg,rgba(139,121,255,.2),rgba(139,121,255,.06)); border-color:rgba(155,140,255,.2); }
+.ca-sidebar .app-tab.active::before { background:#a99aff; box-shadow:0 0 12px rgba(169,154,255,.7); }
+.ca-sidebar-foot { margin-top:auto; padding:14px 10px 0; border-top:1px solid #202c43; color:#6f7d95; font-size:11px; line-height:1.5; }
+.ca-main { min-width:0; padding:20px 24px 28px; display:flex; flex-direction:column; gap:16px; }
+.topbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(180px,.7fr); align-items:center; gap:18px; padding:14px 18px; border:1px solid #26334d; border-radius:15px; background:linear-gradient(115deg,#121c2d,#101827 62%,#171c31); box-shadow:0 12px 32px rgba(0,0,0,.18); }
+.topbar > .brand { display:none; }
+.controls { justify-content:center; gap:10px; }
+.controls .seg { background:#0a1220; border-color:#2b3852; border-radius:10px; padding:3px; }
+.controls .seg button { min-width:44px; padding:8px 11px; }
+.controls .seg button.active { background:#8d7cff; color:#0d1020; box-shadow:0 3px 12px rgba(141,124,255,.25); }
+.price-box { align-items:flex-end; gap:3px; text-align:right; }
+.price { font-size:23px; letter-spacing:-.4px; color:#f2f4ff; }
+.price-box .meta { font-size:10px; }
+.stale-banner { margin:0; }
+.grid-main.tab-panel { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+.chart-card { padding:17px; border-radius:15px; background:linear-gradient(155deg,#121c2d,#0f1726 72%); border-color:#293650; box-shadow:0 14px 36px rgba(0,0,0,.17); }
+.chart-card .card-header { align-items:flex-start; margin-bottom:14px; }
+.chart-card .card-title { font-size:16px; letter-spacing:-.2px; }
+.chart-card #chartHint { flex-basis:100%; order:3; font-size:11px; }
+.chart-card #resetViewBtn { margin-left:auto; }
+.chart-toolbar { flex-direction:row; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.chart-mode-controls { background:#0a1220; border-color:#293650; }
+.chart-mode-btn.active { background:#8d7cff; color:#0b1020; }
+.chart-layer-details { margin-left:auto; }
+.chart-wrap { height: min(58vw,610px); min-height:440px; border-radius:11px; background:#080f1c; border-color:#27344e; }
+.chart-legend { padding-top:11px; }
+.tiles { margin-top:14px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.tile { background:linear-gradient(145deg,#172238,#111a2a); border:1px solid #293650; border-radius:11px; padding:12px; }
+.tile-label { font-size:10px; letter-spacing:.2px; }
+.tile-val { font-size:17px; }
+.side-stack { gap:12px; }
+.side-stack > .card { border-radius:13px; background:linear-gradient(150deg,#121d2e,#101827); border-color:#293650; padding:14px; }
+.side-stack > .card:first-child { border-color:rgba(155,140,255,.35); box-shadow:0 8px 26px rgba(80,65,150,.12); }
+.side-stack .card-title { font-size:13px; }
+.tab-card-grid { gap:14px; }
+.journal-card, #analysisRoadmap { border-radius:14px; }
+.ca-main > .disclaimer { padding:12px 4px; }
+@media (min-width:1500px) { .ca-main { padding-left:32px; padding-right:32px; } .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 350px; } }
+@media (max-width:1050px) {
+  .ca-shell { grid-template-columns:184px minmax(0,1fr); }
+  .ca-main { padding:15px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 285px; }
+  .topbar { grid-template-columns:1fr; gap:10px; }
+  .price-box { align-items:flex-start; text-align:left; flex-direction:row; flex-wrap:wrap; }
+}
+@media (max-width:760px) {
+  .ca-shell { display:flex; flex-direction:column; }
+  .ca-main { order:1; padding:10px 10px 86px; gap:10px; }
+  .ca-sidebar { order:2; position:fixed; top:auto; bottom:0; left:0; right:0; z-index:50; width:100%; height:auto; padding:7px 8px calc(7px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid #2a3550; background:rgba(9,15,27,.97); backdrop-filter:blur(16px); }
+  .ca-sidebar .brand, .ca-nav-caption, .ca-sidebar-foot { display:none; }
+  .ca-sidebar .app-tabs { position:static; top:auto; z-index:auto; flex-direction:row; justify-content:space-around; gap:4px; }
+  .ca-sidebar .app-tab { flex:1 1 0; min-width:0; min-height:54px; padding:7px 3px; justify-content:center; flex-direction:column; gap:4px; font-size:10px; }
+  .ca-sidebar .app-tab::before { width:5px; height:5px; flex-basis:5px; }
+  .topbar { display:flex; flex-direction:column; align-items:stretch; padding:12px; gap:10px; }
+  .controls { width:100%; justify-content:space-between; flex-wrap:wrap; }
+  .controls .seg { max-width:100%; }
+  .controls .seg button { min-width:39px; padding:8px 9px; font-size:12px; }
+  .price-box { display:grid; grid-template-columns:1fr 1fr; align-items:center; text-align:left; }
+  .price { grid-column:1/-1; font-size:25px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .chart-card { padding:11px; }
+  .chart-card .card-header { display:grid; grid-template-columns:1fr auto; }
+  .chart-card #chartHint { grid-column:1/-1; }
+  .chart-toolbar { flex-direction:column; align-items:stretch; }
+  .chart-layer-details { margin-left:0; }
+  .chart-wrap { height:clamp(390px,56svh,570px); min-height:390px; }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .side-stack { display:grid; grid-template-columns:1fr; }
+  .ca-main > .disclaimer { font-size:10px; }
+}
+@media (max-width:380px) {
+  .ca-main { padding-left:7px; padding-right:7px; }
+  .controls .seg button { min-width:34px; padding:7px 6px; }
+  .chart-wrap { height:390px; }
+}
+
+</style>
 </head>
 <body>
   <div class="app">
@@ -899,16 +992,18 @@
           return node;
         };
         if (chartCard) chartCard.classList.add('tab-chart-card');
+
+        // Keep the overview as a real chart + insight-rail workspace.
+        // The same live DOM cards move between tabs; nothing is cloned.
         const dataCard = document.getElementById('connStatus')?.closest('.card');
-        if (dataCard) structurePanel.appendChild(dataCard);
-        moveTo('#b2StructureCard', structurePanel);
-        moveTo('#advancedAnalyticsCard', structurePanel);
+        const b2Card = document.getElementById('b2StructureCard');
+        const advancedCard = document.getElementById('advancedAnalyticsCard');
+        const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
+        const b7Card = document.getElementById('b7SetupCard');
+        const overviewCards = [decisionCard, dataCard, b2Card, b7Card, advancedCard].filter(Boolean);
+
         moveTo('#analysisRoadmap', structurePanel);
         moveTo('#analysisDisclaimer', structurePanel);
-        const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
-        if (decisionCard) scenariosPanel.appendChild(decisionCard);
-        moveTo('#b7SetupCard', scenariosPanel);
-        if (sideStack) sideStack.remove();
 
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
@@ -924,6 +1019,16 @@
         };
         function activateTab(name) {
           const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
+
+          // Normalize the live cards into the overview rail first, then place
+          // only the active tab's subset in its dedicated panel.
+          if (sideStack) overviewCards.forEach(card => sideStack.appendChild(card));
+          if (active === 'structure') {
+            [dataCard, b2Card, advancedCard].filter(Boolean).forEach(card => structurePanel.appendChild(card));
+          } else if (active === 'scenarios') {
+            [decisionCard, b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
+          }
+
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
             if (buttons[key]) {
@@ -14536,5 +14641,70 @@
     startPeriodicPoll();
     BybitWsClient.start(state.symbol, state.interval);
   </script>
+
+<script>
+(function rebuildDashboardShell() {
+  const app = document.querySelector('.app');
+  if (!app || app.querySelector('.ca-shell')) return;
+  const topbar = app.querySelector('.topbar');
+  const tabs = app.querySelector('.app-tabs');
+  if (!topbar || !tabs) return;
+  const brand = topbar.querySelector('.brand');
+  const shell = document.createElement('div');
+  shell.className = 'ca-shell';
+  const sidebar = document.createElement('aside');
+  sidebar.className = 'ca-sidebar';
+  sidebar.setAttribute('aria-label','Главная навигация');
+  const caption = document.createElement('div');
+  caption.className = 'ca-nav-caption';
+  caption.textContent = 'РАБОЧЕЕ ПРОСТРАНСТВО';
+  const foot = document.createElement('div');
+  foot.className = 'ca-sidebar-foot';
+  foot.textContent = 'Рыночная аналитика · Данные и сигналы требуют проверки';
+  const main = document.createElement('main');
+  main.className = 'ca-main';
+  if (brand) sidebar.appendChild(brand);
+  sidebar.append(caption, tabs, foot);
+  const existing = Array.from(app.childNodes);
+  app.appendChild(shell);
+  shell.append(sidebar, main);
+  existing.forEach(node => {
+    if (node !== shell && node.parentNode === app) main.appendChild(node);
+  });
+  const tabLabels = [
+    ['analysisTabBtn','Обзор'],
+    ['structureTabBtn','Структура'],
+    ['scenariosTabBtn','Сценарии'],
+    ['journalTabBtn','Журнал']
+  ];
+  tabLabels.forEach(([id,label]) => {
+    const button = document.getElementById(id);
+    if (button) button.textContent = label;
+  });
+  const chartTitle = document.getElementById('chartTitle');
+  if (chartTitle) chartTitle.textContent = 'Технический график';
+  const chartHint = document.getElementById('chartHint');
+  if (chartHint) chartHint.textContent = 'Свечи, структура и уровни рынка · Перетаскивание для прокрутки · Масштабирование жестом';
+
+  // Retain the existing right-hand card rail as the second grid column.
+  // All analytics cards already live inside it; reusing it avoids an empty
+  // grid column and preserves the original nodes and their event handlers.
+  const chartPanel = document.getElementById('analysisTabContent');
+  const insightRail = chartPanel?.querySelector(':scope > .side-stack');
+  if (insightRail) {
+    insightRail.classList.add('ca-insight-rail');
+    insightRail.setAttribute('aria-label','Панель рыночной аналитики');
+  }
+
+  const title = document.createElement('div');
+  title.className = 'ca-section-kicker';
+  title.textContent = 'MARKET WORKSPACE';
+  title.style.cssText = 'display:none';
+  main.insertBefore(title, topbar);
+  window.dispatchEvent(new Event('resize'));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+})();
+</script>
+
 </body>
 </html>
