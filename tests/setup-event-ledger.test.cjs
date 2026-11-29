@@ -20,6 +20,7 @@ function packet({
     admission: { status: 'ADMITTED', snapshot_id: snapshotId },
     decision_authority: 'READ_ONLY_NO_SIGNAL',
     completeness: 'COMPLETE',
+    provenance: { provider_id: 'bybit-v5-rest', venue: 'bybit' },
     snapshot_id: snapshotId,
     symbol,
     timeframe,
