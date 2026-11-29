@@ -82,6 +82,7 @@ async function main() {
       const analysis = hooks.runB2Analysis(dataset);
       hooks.renderB2Panel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
+      hooks.renderTechnicalVisionPanel(analysis);
       hooks.renderAdvancedAnalyticsPanel(analysis);
       const blockedDiagnostic = {
         ...analysis,
@@ -263,6 +264,10 @@ async function main() {
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
         setupPanelStatus: document.getElementById('b7Status')?.textContent,
         setupEngineAvailable: typeof hooks.B7ExplainableSetupEngine?.analyze === 'function',
+        technicalVisionStatus: document.getElementById('technicalVisionStatus')?.textContent || '',
+        technicalVisionText: document.getElementById('technicalVisionList')?.textContent || '',
+        technicalVisionResultStatus: analysis.technicalVision?.status || null,
+        technicalVisionDecision: analysis.technicalVision?.vision_decision || null,
         blockedQualityStatus: blocked.status,
         blockedStage: blocked.stage
       };
@@ -291,6 +296,9 @@ async function main() {
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
         result.setupEngineAvailable !== true ||
+        !result.technicalVisionStatus ||
+        !result.technicalVisionText.includes('RESEARCH_ONLY') ||
+        !['VALID', 'BLOCKED'].includes(result.technicalVisionResultStatus) ||
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
         (result.zones > 0 && (result.zoneDraw.count < result.zones ||
