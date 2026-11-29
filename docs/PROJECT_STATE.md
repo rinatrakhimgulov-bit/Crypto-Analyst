@@ -1314,3 +1314,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - No analytical calculations, decision rules, journal schema or execution behavior changed.
 - V8 syntax checks passed for all 6 inline scripts and the browser integration test. First browser CI on earlier candidate head failed because old mobile assertions expected B2 and B7 cards to be visible simultaneously; test has been updated to switch tabs and assert each panel in its own tab. Exact corrected-head CI is pending. iPhone Safari review pending.
 - Historical replay is not shown as an active tab until implemented.
+
+
+## 2026-11-29 — TA-2 tabbed workspace candidate
+
+- Draft PR #84 adds four tabs: Chart, Structure, Scenarios, Journal. Chart is the default full-width panel; B1/B2/advanced context moves to Structure; baseline decision and B7 setup move to Scenarios; existing journal remains its own panel.
+- Added a workspace specification at `docs/specs/TA2_TABBED_WORKSPACE_UI_SPEC_2026-11-29.md`.
+- Browser tests now assert tab order, panel placement, exclusive visibility, mobile layout and chart recovery after tab switching.
+- First browser run exposed a test assumption: S/R zones were measured while chart was in Clean mode. Test instrumentation now temporarily selects Structure display mode when measuring zones, then restores the previous mode. Awaiting current-head CI.
+- UI-only change. No analytical calculations, signal logic or journal schema changed. Historical replay remains a future implementation step and is not shown as an active tab.
