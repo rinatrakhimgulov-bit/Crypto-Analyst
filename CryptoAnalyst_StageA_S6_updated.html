@@ -7309,6 +7309,8 @@
 
     function buildLine(type, expectedSlope) {
       const pivots = availablePivots.filter(p => p.type === type);
+      let provisional = null;
+      let broken = null;
       for (let i = pivots.length - 1; i >= 1; i--) {
         const first = pivots[i - 1];
         const second = pivots[i];
@@ -7334,7 +7336,7 @@
         const laterPivots = pivots.slice(i + 1).filter(p => p.available_at_ms >= second.available_at_ms);
         const thirdTouch = laterPivots.find(p => Math.abs(p.price - priceAt(p.source_time_ms)) <=
           Math.max(p.price, priceAt(p.source_time_ms)) * policy.line_tolerance_pct);
-        return {
+        const candidate = {
           id: 'b2h-' + (expectedSlope === 'UP' ? 'support-' : 'resistance-') + first.pivot_id + '-' + second.pivot_id,
           line_type: expectedSlope === 'UP' ? 'RISING_SUPPORT_RAY' : 'FALLING_RESISTANCE_RAY',
           direction: expectedSlope === 'UP' ? 'BULLISH' : 'BEARISH',
@@ -7351,8 +7353,11 @@
           tolerance_price: tolerance,
           method: 'TWO_CONFIRMED_SWING_ANCHORS_WITH_CAUSAL_THIRD_TOUCH'
         };
+        if (brokenAt === null && thirdTouch) return candidate;
+        if (brokenAt === null && provisional === null) provisional = candidate;
+        if (brokenAt !== null && broken === null) broken = candidate;
       }
-      return null;
+      return provisional || broken;
     }
 
     const candidates = [
