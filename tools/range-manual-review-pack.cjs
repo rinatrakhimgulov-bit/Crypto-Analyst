@@ -29,7 +29,7 @@ async function main(){
    for(const p of selected){const index=byTime.get(p.candle_open_time_ms);assert(Number.isInteger(index),'CANDLE_NOT_FOUND:'+p.snapshot_id);assert(p.analysis_as_of_ms===p.candle_open_time_ms+STEP[tf]+500,'CUTOFF_MISMATCH:'+p.snapshot_id);
     const bars=rows.slice(Math.max(0,index-CHART_BARS+1),index+1);assert(bars.length===CHART_BARS,'CHART_HISTORY_SHORT:'+p.snapshot_id);
     const id='S'+hash(p.snapshot_id+'|blind-v1').slice(0,10).toUpperCase();
-    samples.push({sample_id:id,symbol,timeframe,candle_open_utc:new Date(p.candle_open_time_ms).toISOString(),close:p.close,bars});
+    samples.push({sample_id:id,symbol,timeframe:tf,candle_open_utc:new Date(p.candle_open_time_ms).toISOString(),close:p.close,bars});
     key.push({sample_id:id,sampling_stratum:stratum,model_v2_label:p.regime_v2_label,model_v2_bias:p.regime_v2_bias,structure_state:p.structure_state,legacy_regime:p.regime_label,v2_alignment:p.regime_v2_alignment,v2_reasons:(p.regime_v2_reasons||[]).join('|')});
    }
   }
