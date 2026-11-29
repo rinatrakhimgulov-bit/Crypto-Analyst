@@ -63,8 +63,8 @@ function fixture(asOfIndex = 59) {
     admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id}};
   const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
-    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id},sequence_history:pivots};
-  return {snapshot,quality,quality_report:quality,b2b,b2b_result:b2b,asOf};
+    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:'b2a-causal-swing-v1'},sequence_history:pivots};
+  return {snapshot,quality,quality_report:quality,b2a,b2a_result:b2a,b2b,b2b_result:b2b,asOf};
 }
 
 function run() {
