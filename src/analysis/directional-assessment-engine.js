@@ -147,7 +147,7 @@
         item.breakout_candle_close_time_ms < firstCloseTime)) {
       return { state: 'INVALID', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'BREAKOUT_OUTSIDE_SNAPSHOT_OR_AFTER_CUTOFF' };
     }
-    const eligible = rows;
+    const eligible = rows.slice();
     if (!eligible.length) return { state: 'NEUTRAL', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'NO_CAUSAL_BREAKOUT' };
     eligible.sort((a, b) => b.breakout_candle_close_time_ms - a.breakout_candle_close_time_ms);
     const item = eligible[0];
