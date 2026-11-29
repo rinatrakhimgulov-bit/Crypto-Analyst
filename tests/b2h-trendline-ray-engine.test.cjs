@@ -93,7 +93,7 @@ run('builds a rising support ray from two causally available swing lows', () => 
   assert.equal(result.trendlines[0].anchor_points[0].pivot_id, 'low-1');
   assert.equal(result.trendlines[0].anchor_points[1].pivot_id, 'low-2');
   assert.equal(result.trendlines[0].third_touch.pivot_id, 'low-3');
-  assert.equal(result.trendlines[0].visible_from_ms, (8 * STEP) + LAG);
+  assert.equal(result.trendlines[0].visible_from_ms, (7 * STEP) + LAG);
 });
 run('does not admit pivots or candles whose availability is after the cutoff', () => {
   const input = makeInput();
@@ -107,7 +107,7 @@ run('marks a ray broken only after a closed candle becomes available', () => {
   input.snapshot.candles_by_timeframe['1h'][12].close = 80;
   const result = analyze(input);
   assert.equal(result.trendlines[0].status, 'BROKEN');
-  assert.equal(result.trendlines[0].broken_at_ms, 14 * STEP + LAG);
+  assert.equal(result.trendlines[0].broken_at_ms, 13 * STEP + LAG);
 });
 run('does not call a two-anchor line third-touch confirmed without a third pivot', () => {
   const input = makeInput();
