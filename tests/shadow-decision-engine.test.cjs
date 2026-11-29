@@ -83,6 +83,30 @@ run('neutral regime cannot promote a setup',()=>{
   const x=input(); x.regime.regime='RANGE'; x.regime.directional_bias='NEUTRAL';
   const r=analyze(x); assert.equal(r.decisions.find(x=>x.setup_id==='setup-long').shadow_state,'UNCONFIRMED');
 });
+run('zone distance threshold boundaries are deterministic',()=>{
+  const x=input(); x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.35;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'VERY_NEAR');
+  x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.350001;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'NEAR');
+  x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.75;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'NEAR');
+  x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.750001;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'CLEAR');
+});
+run('neutral regime plus bullish impulse does not promote a LONG setup',()=>{
+  const x=input(); x.regime.regime='RANGE'; x.regime.directional_bias='NEUTRAL';
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.shadow_state,'UNCONFIRMED');
+});
+run('oldest breakout evidence is not selected when a newer same-direction event exists',()=>{
+  const x=input(); x.breakout_quality.breakouts=[
+    {breakout_event_id:'older',direction:'BULLISH',breakout_candle_close_time_ms:97000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
+    {breakout_event_id:'newer',direction:'BULLISH',breakout_candle_close_time_ms:99000,quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_EXPIRED'}
+  ];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.breakout_context.event_id,'newer');
+  assert.equal(d.breakout_context.state,'WEAK');
+});
 run('blocks mixed snapshot identities rather than fusing different cutoffs',()=>{
   const x=input(); x.impulse.snapshot_id='other';
   const r=analyze(x); assert.equal(r.status,'BLOCKED');
