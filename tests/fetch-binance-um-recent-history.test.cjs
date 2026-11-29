@@ -9,7 +9,7 @@ assert.deepEqual(rows.map(x=>x.open_time_ms),[base,base+step,base+2*step,base+3*
 assert.equal(rows[0].volume_base,10);
 assert.equal(rows[0].volume_quote,1000);
 assert.equal(validateRows(rows,5,step,'TEST').length,5);
-assert.throws(()=>parseArchiveCsv([line(0).replace(String(base+step-1),String(base+step))],step,now),/INTERVAL_MISMATCH/);
+assert.throws(()=>parseArchiveCsv(line(0).replace(String(base+step-1),String(base+step)),step,now),/INTERVAL_MISMATCH/);
 assert.throws(()=>validateRows([rows[0],rows[2]],2,step,'GAP'),/GAP/);
 const plan=archivePlan(SERIES[0],new Date('2026-11-29T12:00:00Z'));
 assert.ok(plan.months.length>=1);
