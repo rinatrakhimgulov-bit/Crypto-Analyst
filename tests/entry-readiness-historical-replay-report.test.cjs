@@ -13,6 +13,7 @@ assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_w
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
 assert.ok(report.summary.aligned_zone_diagnostics && typeof report.summary.aligned_zone_diagnostics === 'object');
 assert.ok(report.summary.aligned_pivot_availability && typeof report.summary.aligned_pivot_availability === 'object');
+assert.ok(report.summary.aligned_pivot_forward_eligibility && typeof report.summary.aligned_pivot_forward_eligibility === 'object');
 assert.ok(report.summary.aligned_pivot_reference_count >= 0);
 for (const horizon of ['5', '10', '20']) {
   assert.equal(Object.values(report.summary.aligned_pivot_first_touch_outcomes[horizon]).reduce((a, b) => a + b, 0),
