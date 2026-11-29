@@ -5,7 +5,7 @@ const fs = require('node:fs');
 
 const report = JSON.parse(fs.readFileSync('directional_assessment_historical_replay_report.json', 'utf8'));
 assert.equal(report.report_version, 'r3-directional-assessment-historical-replay-v1');
-assert.ok(report.engine_version.startsWith('1.0.1-directional-assessment'));
+assert.ok(report.engine_version.startsWith('1.1.0-directional-assessment-majority'));
 assert.equal(report.methodology.sample_stride_bars, 1);
 assert.equal(report.methodology.evaluation_window_days, 120);
 assert.deepEqual(report.methodology.horizons_bars, [5, 10, 20]);
