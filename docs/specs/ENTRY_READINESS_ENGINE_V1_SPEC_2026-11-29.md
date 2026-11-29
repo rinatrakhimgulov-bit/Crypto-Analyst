@@ -47,6 +47,11 @@ For MANUAL_REVIEW cases only, the replay uses the latest closed candle close as 
 
 These are retrospective labels, not simulated fills, trades, stop-losses, take-profits or PnL. Candidate appearances overlap between adjacent snapshots and are not independent.
 
+
+## Swing-pivot fallback research (not production behavior)
+
+When no non-stale opposing B2-D zone exists, the replay separately measures whether a confirmed B2-A opposing swing pivot exists. It records pivot distance in ATR, pivot age in bars, and retrospective first-touch outcomes against the B7 invalidation reference. This is diagnostic only: the v1 engine continues to require a B2-D zone and does not substitute a swing pivot as a target.
+
 ## Validation gates
 1. Deterministic unit tests for both directions, pending/non-aligned cases, invalidation, opposing-zone obstruction, missing context and scope mismatch.
 2. Dense causal historical replay across BTC/ETH and 1H/4H/1D.
