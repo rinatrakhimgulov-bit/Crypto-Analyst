@@ -52,6 +52,88 @@ function directionalForwardReturn(direction, startClose, futureClose, atr) {
   const sign = direction === 'LONG' ? 1 : -1;
   return Number((((futureClose-startClose)/atr)*sign).toFixed(6));
 }
+function buildEventRecord(decision, candidate, endIndex, end, asOf, atr, futureByHorizon) {
+  if (!decision || decision.setup_status !== 'CONFIRMED' || !candidate ||
+      typeof decision.setup_id !== 'string' || !decision.setup_id) return null;
+  const evidence = candidate.evidence && typeof candidate.evidence === 'object' ? candidate.evidence : {};
+  const lifecycleId = typeof evidence.lifecycle_id === 'string' && evidence.lifecycle_id
+    ? evidence.lifecycle_id : decision.setup_id;
+  const outcomes = {};
+  for (const horizon of HORIZONS) {
+    outcomes[horizon] = directionalForwardReturn(
+      decision.direction, end.close, futureByHorizon[horizon], atr
+    );
+  }
+  return {
+    setup_id: decision.setup_id,
+    lifecycle_id: lifecycleId,
+    identity_source: lifecycleId === decision.setup_id ? 'SETUP_ID_FALLBACK' : 'B7_LIFECYCLE_ID',
+    breakout_event_id: evidence.breakout_event_id || null,
+    setup_type: decision.setup_type || candidate.setup_type || 'UNKNOWN',
+    direction: decision.direction,
+    shadow_state: decision.shadow_state,
+    regime_alignment: decision.regime_alignment,
+    impulse_alignment: decision.impulse_alignment,
+    zone_state: decision.zone_context && decision.zone_context.state || 'UNKNOWN',
+    retest_assessment: decision.breakout_context && decision.breakout_context.retest_assessment || 'UNKNOWN',
+    reason_signature: Array.isArray(decision.reason_codes) && decision.reason_codes.length
+      ? decision.reason_codes.slice().sort().join('|') : 'NO_REASON',
+    reason_codes: Array.isArray(decision.reason_codes) ? decision.reason_codes.slice() : [],
+    available_at_ms: decision.available_at_ms,
+    signal_bar_index: endIndex,
+    signal_open_time_ms: end.open_time_ms,
+    signal_analysis_as_of_ms: asOf,
+    signal_close: end.close,
+    atr,
+    outcomes
+  };
+}
+function selectNonOverlappingEvents(events, horizon) {
+  const sorted = events.filter(event => Number.isSafeInteger(event.signal_bar_index) &&
+    Number.isFinite(event.outcomes && event.outcomes[horizon]))
+    .slice().sort((a,b) => a.signal_bar_index-b.signal_bar_index ||
+      String(a.lifecycle_id).localeCompare(String(b.lifecycle_id)));
+  const selected = [];
+  let lastSelectedIndex = -Infinity;
+  for (const event of sorted) {
+    if (event.signal_bar_index <= lastSelectedIndex + horizon) continue;
+    selected.push(event);
+    lastSelectedIndex = event.signal_bar_index;
+  }
+  return selected;
+}
+function summarizeEventRecords(events) {
+  const groups = {
+    shadow_state: {}, regime_alignment: {}, impulse_alignment: {},
+    setup_type: {}, direction: {}, reason_signature: {}
+  };
+  for (const event of events) {
+    for (const horizon of HORIZONS) {
+      addOutcome(groups.shadow_state, event.shadow_state, horizon, event.outcomes[horizon]);
+      addOutcome(groups.regime_alignment, event.regime_alignment, horizon, event.outcomes[horizon]);
+      addOutcome(groups.impulse_alignment, event.impulse_alignment, horizon, event.outcomes[horizon]);
+      addOutcome(groups.setup_type, event.setup_type, horizon, event.outcomes[horizon]);
+      addOutcome(groups.direction, event.direction, horizon, event.outcomes[horizon]);
+      addOutcome(groups.reason_signature, event.reason_signature, horizon, event.outcomes[horizon]);
+    }
+  }
+  const nonOverlapping = {};
+  for (const horizon of HORIZONS) nonOverlapping[horizon] = selectNonOverlappingEvents(events, horizon).length;
+  return {
+    event_count: events.length,
+    shadow_states: countBy(events, 'shadow_state'),
+    setup_types: countBy(events, 'setup_type'),
+    directions: countBy(events, 'direction'),
+    forward_outcomes_by_shadow_state: summarizeOutcomeGroups(groups.shadow_state),
+    forward_outcomes_by_regime_alignment: summarizeOutcomeGroups(groups.regime_alignment),
+    forward_outcomes_by_impulse_alignment: summarizeOutcomeGroups(groups.impulse_alignment),
+    forward_outcomes_by_setup_type: summarizeOutcomeGroups(groups.setup_type),
+    forward_outcomes_by_direction: summarizeOutcomeGroups(groups.direction),
+    forward_outcomes_by_reason_signature: summarizeOutcomeGroups(groups.reason_signature),
+    non_overlapping_event_count_by_horizon: nonOverlapping,
+    forward_return_samples: groups
+  };
+}
 function createAccumulator(policy) {
   return {
     policy: { ...policy }, candidate_count: 0, confirmed_count: 0, pending_count: 0,
@@ -59,7 +141,10 @@ function createAccumulator(policy) {
     regime_alignments: {}, impulse_alignments: {}, alignment_pairs: {}, setup_types: {}, directions: {}, reason_codes: {},
     by_zone_state: {}, by_shadow_state: {}, by_regime_alignment: {},
     by_impulse_alignment: {}, by_alignment_pair: {}, by_retest_assessment: {},
-    candidate_states: {}
+    candidate_states: {},
+    first_confirmed_by_setup_id: new Map(),
+    first_confirmed_by_lifecycle_id: new Map(),
+    ambiguous_lifecycle_ids: new Set()
   };
 }
 function addOutcome(acc, group, key, horizon, value) {
@@ -101,7 +186,14 @@ function finishAccumulator(acc) {
       regime_alignment: acc.by_regime_alignment, impulse_alignment: acc.by_impulse_alignment,
       alignment_pair: acc.by_alignment_pair, retest_assessment: acc.by_retest_assessment
     },
-    candidate_states: acc.candidate_states
+    candidate_states: acc.candidate_states,
+    event_level: {
+      unique_setup_event_count: acc.first_confirmed_by_setup_id.size,
+      unique_lifecycle_episode_count: acc.first_confirmed_by_lifecycle_id.size,
+      ambiguous_lifecycle_episode_count: acc.ambiguous_lifecycle_ids.size,
+      by_setup_id: summarizeEventRecords(Array.from(acc.first_confirmed_by_setup_id.values())),
+      by_lifecycle_episode: summarizeEventRecords(Array.from(acc.first_confirmed_by_lifecycle_id.values()))
+    }
   };
 }
 function updateCount(target,key) { target[key]=(target[key]||0)+1; }
@@ -151,6 +243,35 @@ async function replaySeries(symbol,timeframe,file) {
       const result=policy.id==='baseline_035_075'?baseline:analyzeShadow(input,policy);
       assert(result.status==='VALID','SHADOW_POLICY_BLOCKED:'+policy.id+':'+snapshotId);
       const acc=accumulators[policy.id];
+      const candidatesById = new Map(setups.setup_candidates.map(candidate => [candidate.setup_id, candidate]));
+      const confirmedByLifecycleAtSnapshot = new Map();
+      for (const decision of result.decisions) {
+        if (decision.setup_status !== 'CONFIRMED') continue;
+        const candidate = candidatesById.get(decision.setup_id);
+        assert(candidate, 'SHADOW_SETUP_CANDIDATE_MISSING:' + snapshotId + ':' + decision.setup_id);
+        const event = buildEventRecord(decision, candidate, endIndex, end, asOf,
+          context.zoneContext.atr, futureByHorizon);
+        if (!acc.first_confirmed_by_setup_id.has(event.setup_id)) {
+          acc.first_confirmed_by_setup_id.set(event.setup_id, event);
+        }
+        const lifecycleId = event.lifecycle_id;
+        if (!confirmedByLifecycleAtSnapshot.has(lifecycleId)) confirmedByLifecycleAtSnapshot.set(lifecycleId, []);
+        confirmedByLifecycleAtSnapshot.get(lifecycleId).push(event);
+      }
+      for (const [lifecycleId, events] of confirmedByLifecycleAtSnapshot.entries()) {
+        if (acc.first_confirmed_by_lifecycle_id.has(lifecycleId) || acc.ambiguous_lifecycle_ids.has(lifecycleId)) continue;
+        const directions = new Set(events.map(event => event.direction));
+        if (directions.size > 1) {
+          acc.ambiguous_lifecycle_ids.add(lifecycleId);
+          continue;
+        }
+        const first = events.slice().sort((a,b) =>
+          a.available_at_ms-b.available_at_ms || a.setup_id.localeCompare(b.setup_id))[0];
+        first.setup_ids = events.map(event => event.setup_id).sort();
+        first.setup_types = Array.from(new Set(events.map(event => event.setup_type))).sort();
+        first.hypothesis_count = events.length;
+        acc.first_confirmed_by_lifecycle_id.set(lifecycleId, first);
+      }
       for(const decision of result.decisions){
         acc.candidate_count++;
         updateCount(acc.shadow_states,decision.shadow_state);
@@ -209,7 +330,10 @@ async function replaySeries(symbol,timeframe,file) {
       venue:DENSE_MODE?'binance':'bybit',
       lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
       sampled_snapshots:validSnapshots,cutoff_rule:'only closed candles at or before analysis_as_of; fixed 500ms research lag',
-      outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation'},
+      outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation',
+      event_identity_rule:'first confirmed observation per stable B7 setup_id and per B7 lifecycle_id; later appearances are not recounted',
+      episode_rule:'lifecycle episodes with conflicting simultaneous directions are excluded from lifecycle-first outcome metrics',
+      non_overlap_rule:'greedy chronological selection with no shared horizon window; descriptive only, no bootstrap confidence interval'},
     confirmed_setup_appearances:confirmedSetups,pending_setup_appearances:pendingSetups,
     policies:summaries
   };
@@ -294,4 +418,4 @@ async function main(){
   process.stdout.write(JSON.stringify(output.summary,null,2)+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={sampleEndIndices,median,directionalForwardReturn,POLICIES,HORIZONS};
+module.exports={sampleEndIndices,median,directionalForwardReturn,buildEventRecord,selectNonOverlappingEvents,summarizeEventRecords,POLICIES,HORIZONS};
