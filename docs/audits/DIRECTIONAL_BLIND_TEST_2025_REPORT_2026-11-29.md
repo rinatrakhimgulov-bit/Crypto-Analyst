@@ -74,7 +74,29 @@ All baseline accuracy values lie inside the model's corresponding interval. This
 
 The model shows weak incremental classification value at some horizons, but the result is not robust enough to claim a predictive edge. Balanced accuracy remains close to the 1/3 no-skill level. High directional coverage at 10h/20h is misleading because neutral states are nearly or entirely suppressed.
 
-The next development candidate should test class-balanced loss and improve neutral-state recognition. The 2025 holdout is now opened and may only be used as a development dataset. Any selected candidate must be frozen before a separate 2026 blind holdout. No thresholds should be tuned against the already-opened 2025 result and then reported as independently validated.
+Two development-only sensitivity experiments were run on this already-opened 2025 period:
+
+### Class-balanced loss sensitivity
+
+Inverse-square-root and inverse-frequency class weights were compared with the original unweighted model (powers 0 / 0.5 / 1.0). Results:
+- 5h: effectively unchanged; accuracy 40.0%, balanced accuracy 38.56%, neutral recall 57.76%, DOWN recall 12.24%.
+- 10h: unchanged at power 0.5; power 1.0 slightly reduced accuracy from 43.33% to 43.03%. Neutral recall stayed 0%.
+- 20h: power 0.5/1.0 moved accuracy from 46.20% to 46.50% and balanced accuracy from 35.93% to 36.19%, but neutral recall remained 0%.
+
+Conclusion: class weighting does not fix neutral-class collapse. Do not promote this change.
+
+### Neutral-band sensitivity
+
+A horizon-scaled band of `0.5 × sqrt(horizon / 5)` ATR was compared with fixed ±0.5, ±0.75 and ±1.0 ATR:
+- 5h: the sqrt policy is identical to fixed ±0.5. Wider bands cause near-total NEUTRAL collapse (coverage 6.7% at ±0.75 and 0.3% at ±1.0).
+- 10h: sqrt band 0.707 ATR improves balanced accuracy from 34.48% to 39.04% and neutral recall from 0% to 52.48%, but raw accuracy falls from 43.33% to 38.48%.
+- 20h: sqrt band 1.0 ATR reduces accuracy from 46.20% to 36.17%; neutral recall reaches only 12.12% and directional coverage remains 87.23%.
+
+Conclusion: no tested band policy improves all horizons. The horizon-scaled rule is a research candidate only, not a promoted label definition.
+
+The current evidence points beyond a simple class-weight or threshold adjustment. The v0.1 19-feature indicator-only model has limited ability to distinguish neutral movement from directional movement, especially at 10/20h. A richer causal model using structural context, breakout/retest lifecycle and impulse/regime evidence should be evaluated as a separate candidate.
+
+The 2025 period is now development data, not an untouched holdout. Any candidate selected using it must be frozen before a separate 2026 blind holdout. No threshold tuned against the already-opened 2025 result may be described as independently validated.
 
 ## Boundaries
 
