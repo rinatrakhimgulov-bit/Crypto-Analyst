@@ -1,7 +1,7 @@
 # R2 — Causal Evidence Pipeline v1
 
 Date: 2026-11-29
-Status: implementation candidate; research/integration only
+Status: implementation candidate; embedded in the research/integration app branch
 Base: feature/entry-readiness-engine-2026-11-29 at 720656741fa9fd5f62e1b4e401f70ea353fc48ea
 Production impact: none. No LONG/SHORT/WAIT conditions are changed.
 
@@ -51,10 +51,15 @@ A missing module is UNAVAILABLE. A module that explicitly fails is BLOCKED. A va
 - decision_authority = READ_ONLY_NO_SIGNAL in all cases.
 - No directional score, probability or production decision is computed.
 
+## Application wiring
+
+The standalone adapter is embedded byte-for-byte in the single-file application and called after the existing B2/B7/Regime/Impulse/Shadow calculations. The read-only panel displays pipeline completeness, B1 provenance, modules without admission and explicit conflicts. The current HTML branch does not yet invoke Entry Readiness, so that module is intentionally reported as UNAVAILABLE rather than fabricated or silently treated as valid.
+
+The adapter does not invoke the individual B2/B7/Regime/Impulse engines itself; it validates and assembles their already-computed outputs.
+
 ## Explicit non-goals
 
 This version does not:
-- invoke the individual B2/B7/Regime/Impulse engines itself;
 - alter the production BasicAnalyticsEngine;
 - make B2-F a hard MTF gate;
 - claim predictive edge or profitability;
@@ -68,3 +73,5 @@ This version does not:
 4. Missing and blocked optional modules remain distinguishable.
 5. The supplied snapshot and engine outputs are never mutated.
 6. No signal, score or probability is emitted.
+7. The embedded module is byte-for-byte identical to the standalone source.
+8. The legacy BasicAnalyticsEngine decision conditions remain untouched.
