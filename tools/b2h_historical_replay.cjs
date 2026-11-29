@@ -172,6 +172,10 @@ function runRollingReplay(rows,symbol,tf){
     .map(x=>(x.first_selected_as_of_ms-x.first_candidate_as_of_ms)/step);
   const selectedVisibilitySpan=lines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
   const sampleCount=Math.ceil(samples/16);
+  assert(anchorConfirmationLag.every(x=>x>=0),'Negative second-anchor confirmation lag');
+  assert(candidateDetectionLag.every(x=>x>=0),'Candidate appeared before its availability timestamp');
+  assert(selectedDetectionLag.every(x=>x>=0),'Selected line appeared before its availability timestamp');
+  assert(selectionDelay.every(x=>x>=0),'Line selected before candidate detection');
   return {
     window_bars:windowBars,stride_bars:strideBars,snapshot_count:samples,
     average_selected_lines_per_snapshot:samples?Number((totalSelected/samples).toFixed(4)):0,
