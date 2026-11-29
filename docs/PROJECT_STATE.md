@@ -1253,3 +1253,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Dense replay + Entry Readiness replay: `46236757168` SUCCESS, artifact `15299757879`.
 - Replay results remain negative for the 68 ALIGNED subset; no predictive edge or PnL demonstrated. Entry Readiness yielded 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW across 38,039 candidate appearances.
 - R2 is read-only and cannot block valid core B2 output. No production LONG/SHORT/WAIT changes. PR #67 is draft/unmerged and stacked on the Entry Readiness feature branch. Main and Pages untouched.
+
+
+## R3 Directional Assessment — 2026-11-29
+
+- Research branch: `research/r3-directional-assessment-2026-11-29`; PR #70 draft/open, stacked on R2 PR #67 branch. Not merged.
+- Added a read-only UP/DOWN/NO_CLEAR_EDGE evidence consensus to `runB2Analysis()` and the advanced analytics panel. It emits no probability, entry, SL or TP and does not alter BasicAnalyticsEngine or production LONG/SHORT/WAIT.
+- Validation: R3 workflow `46238674266` SUCCESS (unit tests, embedded parity, historical replay, report checks); R2 contract `46238674148` SUCCESS; Chromium/mobile `46238674147` SUCCESS; analytical regression `46238674137` SUCCESS.
+- Historical replay audit: 7,440 Bybit archive snapshots, zero blocked, 6.08% directional coverage. 428/452 R3 calls exactly matched Market Regime; zero conflicts; same-timestamp outcomes were identical. The 24 additional calls while regime was neutral were inconsistent and too few. R3 v1 did not demonstrate incremental directional value.
+- Decision: NOT PROMOTABLE. Keep PR #70 draft; do not merge or wire into production decisions. Full report: `docs/audits/R3_DIRECTIONAL_ASSESSMENT_REPLAY_2026-11-29.md`.
+- Main, GitHub Pages and deployment remain untouched. The 120-day replay overlaps prior research and is descriptive, not an independent holdout or PnL test.
