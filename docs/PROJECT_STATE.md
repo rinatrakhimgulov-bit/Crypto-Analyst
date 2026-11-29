@@ -1206,3 +1206,7 @@ Dense replay snapshots now carry the actual archive source identity `binance-um-
 - Forward close returns are not executable fills, trade results or profitability evidence. No fees, funding, slippage, leverage, sizing or drawdown are modeled.
 - Freshness sensitivity does not re-run the full B2-D state machine at each age threshold.
 - No production signal or threshold was changed.
+
+### Correction to earlier rolling-extreme note — 2026-11-29
+
+The exact-head 7,530-snapshot replay supersedes the earlier preliminary statement that none of the three BTC 1D 100-bar rolling-extreme references were touched within 20 bars. In the corrected report, two of three were touched first at the rolling extreme and one touched neither. The sample remains n=3 and is not sufficient to promote this reference as a production target fallback.
