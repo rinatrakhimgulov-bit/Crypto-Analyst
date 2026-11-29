@@ -48,3 +48,9 @@ The Shadow Decision Engine accepts an optional second-argument threshold overrid
 
 ## Diagnostic extension
 The replay report also pools outcome summaries by Shadow state and by upstream alignment dimensions. These are descriptive diagnostics on overlapping candidate appearances. They must not be read as independent observations or trade-level expectancy. A very small group (especially ALIGNED) is underpowered and must be reported with its sample count.
+
+
+## Regime/impulse confluence diagnostic
+Across 2,288 candidate appearances, regime alignment was ALIGNED 467 / NEUTRAL 1,446 / CONFLICT 375. Impulse alignment was SUPPORTS 19 / CONFLICTS 17 / NO_CONFIRMATION 2,252. Only four appearances had both regime and impulse aligned; three reached final ALIGNED after zone/retest checks.
+
+This is not a reliable estimate of impulse confirmation frequency: the replay samples every ~14 days while the impulse engine evaluates a short recent event window. Dense sampling is required before using this distribution to judge impulse sensitivity or confluence quality.
