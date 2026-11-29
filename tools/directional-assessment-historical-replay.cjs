@@ -153,6 +153,7 @@ function createMetrics() {
     biases: { UP: 0, DOWN: 0, NO_CLEAR_EDGE: 0 },
     coverage_calls: 0,
     r3: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
+    r3_matched: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     regime_only: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     regime_only_matched: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     regime_only_matched_calls: 0,
@@ -175,6 +176,7 @@ function finalizeMetrics(metrics) {
     biases: metrics.biases,
     directional_coverage: total ? Number((calls / total).toFixed(4)) : null,
     r3_directional_outcomes: summarizeBuckets(metrics.r3),
+    r3_matched_directional_outcomes: summarizeBuckets(metrics.r3_matched),
     regime_only_baseline_outcomes: summarizeBuckets(metrics.regime_only),
     regime_only_matched_baseline_outcomes: summarizeBuckets(metrics.regime_only_matched),
     regime_only_matched_calls: metrics.regime_only_matched_calls,
@@ -293,6 +295,10 @@ async function replaySeries(providerSymbol, timeframe, file) {
       if (r3Return !== null) {
         addOutcome(metrics.r3[horizon], r3Return);
         addOutcome(metrics.by_bias[result.bias][horizon], r3Return);
+        if ((result.bias === 'UP' || result.bias === 'DOWN') &&
+            (regimeBias === 'UP' || regimeBias === 'DOWN')) {
+          addOutcome(metrics.r3_matched[horizon], r3Return);
+        }
       }
       if (baselineReturn !== null) {
         addOutcome(metrics.regime_only[horizon], baselineReturn);
@@ -321,6 +327,7 @@ async function replaySeries(providerSymbol, timeframe, file) {
     metrics: finalizeMetrics(metrics),
     raw_outcomes: {
       r3: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3[h].returns_atr])),
+      r3_matched: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3_matched[h].returns_atr])),
       regime_only: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only[h].returns_atr])),
       regime_only_matched: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only_matched[h].returns_atr]))
     }
@@ -340,7 +347,7 @@ async function main() {
       horizons_bars: HORIZONS,
       features_cutoff: 'Each decision uses only the rolling 260 closed-candle prefix ending at that decision candle.',
       outcome_labels: 'Future close returns after the cutoff, normalized by the pre-cutoff ATR. These are directional observations, not executable trade PnL.',
-      baseline: 'Market Regime directional bias alone, evaluated on the same timestamps and horizons.',
+      baseline: 'Market Regime directional bias alone: full regime-only call coverage plus a matched subset where both R3 and regime issue a direction on the same timestamps.',
       r2: 'The actual R2 causal evidence pipeline is invoked for every snapshot. Historical B1 is reconstructed as a contract-shaped archive adapter; it is not a live B1 provider validation.',
       source: 'Pinned Bybit USDT-M historical archive from the repository/commit recorded in each series.',
       overlap: 'The archive overlaps prior PR #60/#62 research windows. This is descriptive replay, not an independent holdout.',
@@ -378,6 +385,7 @@ async function main() {
     }
     for (const horizon of HORIZONS) {
       for (const value of series.raw_outcomes.r3[horizon]) addOutcome(aggregate.r3[horizon], value);
+      for (const value of series.raw_outcomes.r3_matched[horizon]) addOutcome(aggregate.r3_matched[horizon], value);
       for (const value of series.raw_outcomes.regime_only[horizon]) addOutcome(aggregate.regime_only[horizon], value);
       for (const value of series.raw_outcomes.regime_only_matched[horizon]) addOutcome(aggregate.regime_only_matched[horizon], value);
     }
@@ -389,6 +397,7 @@ async function main() {
     directional_coverage: aggregate.snapshots
       ? Number((aggregate.coverage_calls / aggregate.snapshots).toFixed(4)) : null,
     r3_directional_outcomes: summarizeBuckets(aggregate.r3),
+    r3_matched_directional_outcomes: summarizeBuckets(aggregate.r3_matched),
     regime_only_baseline_outcomes: summarizeBuckets(aggregate.regime_only),
     regime_only_matched_baseline_outcomes: summarizeBuckets(aggregate.regime_only_matched),
     regime_only_matched_calls: aggregate.regime_only_matched_calls,
