@@ -10229,11 +10229,37 @@
         }
         const b2ZonesForScale = this.displayLayers.zones && this.marketStructure && Array.isArray(this.marketStructure.zones)
           ? this.marketStructure.zones : [];
+        const visibleEndCloseMs = this.candles[endIdx - 1] && this.candles[endIdx - 1].closeTs;
         for (const zone of b2ZonesForScale) {
+          if (Number.isSafeInteger(visibleEndCloseMs) && zone.visible_from_ms > visibleEndCloseMs) continue;
           if (Number.isFinite(zone.lower_bound) && Number.isFinite(zone.upper_bound) &&
               zone.upper_bound >= minP * 0.985 && zone.lower_bound <= maxP * 1.015) {
             minP = Math.min(minP, zone.lower_bound);
             maxP = Math.max(maxP, zone.upper_bound);
+          }
+        }
+        // Include only technical evidence that had become available by the end
+        // of the visible chart window. This prevents off-screen future pivots or
+        // events from changing the historical price scale while scrolling back.
+        const includeAvailablePrice = (availableAtMs, price) => {
+          if (!Number.isSafeInteger(availableAtMs) || !Number.isFinite(price) ||
+              !this.marketStructure || availableAtMs > this.marketStructure.analysis_as_of_ms) return;
+          const idx = this.candles.findIndex(c => c.ts <= availableAtMs && availableAtMs < c.closeTs);
+          if (idx >= startIdx && idx < endIdx) {
+            minP = Math.min(minP, price);
+            maxP = Math.max(maxP, price);
+          }
+        };
+        if (this.marketStructure) {
+          if (this.displayLayers.pivots) {
+            for (const marker of this.marketStructure.swing_markers || []) {
+              includeAvailablePrice(marker.visible_at_ms, marker.price);
+            }
+          }
+          if (this.displayLayers.events) {
+            for (const event of this.marketStructure.structure_events || []) {
+              includeAvailablePrice(event.visible_at_ms, event.level_price);
+            }
           }
         }
 
