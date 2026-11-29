@@ -1801,3 +1801,7 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - It never infers terminal outcome from absence, never claims independence, never computes probability/PnL, and does not persist or modify production signals.
 - Unit tests passed on original R3 code head `d2f7cfd...`; docs-only commits after that head may have triggered no R3 code workflow. Check latest branch head and workflow before claiming exact-head status.
 - Next: construct a causal replay adapter that emits genuine R2 evidence packets, then run the ledger across sequential snapshots and compare unique setup events vs repeated appearances. Keep synthetic B1 replay wrappers explicitly separate from live B1 packets. Storage/journal persistence is a later separately reviewed step.
+
+
+- R3 now includes an end-to-end integration test that runs the actual R2 Causal Evidence Pipeline on production-shaped B1 snapshot/report fixtures, then passes two sequential R2 packets into the event ledger. It verifies one stable setup event and the PENDING -> CONFIRMED, Shadow and Entry transitions.
+- Latest tested R3 code head: `d3c7fbaeb3d64ca0496365189154af198ffe9ebe`; R3 workflow `46236744105` SUCCESS. A docs-only follow-up commit may move branch head; check current Actions before claiming latest exact-head status.
