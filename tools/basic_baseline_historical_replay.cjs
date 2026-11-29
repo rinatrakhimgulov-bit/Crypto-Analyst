@@ -10,8 +10,8 @@ const { audit } = require('../src/analysis/basic-decision-audit.js');
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = process.env.BASIC_BASELINE_REPORT_PATH || 'basic_baseline_historical_replay_report.json';
 const HTML_PATH = process.env.BASIC_BASELINE_HTML_PATH || 'CryptoAnalyst_StageA_S6_updated.html';
-const WINDOW_BARS = 160;
-const SCORE_WARMUP_BARS = 260;
+const WINDOW_BARS = 400;
+const SCORE_WARMUP_BARS = 400;
 const HORIZONS = [5, 10, 20];
 const QUALITY_POLICY_VERSION = 'b1-quality-policy-2026-11-27-v1';
 const TIMEFRAME_CONFIG = {
@@ -197,10 +197,12 @@ function replaySeries(rows, seriesMeta, engine) {
   const firstPerEpisode = Object.fromEntries(HORIZONS.map(h => [h, []]));
   const nonOverlapping = Object.fromEntries(HORIZONS.map(h => [h, []]));
   const ema50Baseline = Object.fromEntries(HORIZONS.map(h => [h, []]));
-  const ema200Baseline = Object.fromEntries(HORIZONS.map(h => [h, []]));
+  const ema200ProductionWindowBaseline = Object.fromEntries(HORIZONS.map(h => [h, []]));
+  const ema200FullHistoryBaseline = Object.fromEntries(HORIZONS.map(h => [h, []]));
   const lastAcceptedIndex = Object.fromEntries(HORIZONS.map(h => [h, -Infinity]));
   const externalEma200 = calculateEmaSeries(rows, 200);
   let productionEma200AvailableCount = 0;
+  let auditEma200AvailableCount = 0;
   let activeDirection = null;
   let signalAppearances = 0;
   let episodeCount = 0;
@@ -224,6 +226,7 @@ function replaySeries(rows, seriesMeta, engine) {
     const diagnostic = audit({
       dataset, analysis, volume_threshold: engine.volConfirmationThreshold
     });
+    if (diagnostic.calculated_but_not_used.ema200) auditEma200AvailableCount++;
     if (diagnostic.parity_status !== 'MATCH') {
       parityMismatches++;
       if (mismatchExamples.length < 10) mismatchExamples.push({
@@ -285,19 +288,20 @@ function replaySeries(rows, seriesMeta, engine) {
       }
       const close = analysis.metrics.lastClosedPrice;
       const ema50 = analysis.metrics.lastEma50;
-      const ema200 = analysis.metrics.lastEma200;
-      if (Number.isFinite(ema50)) {
-        const direction50 = close > ema50 ? 'LONG' : close < ema50 ? 'SHORT' : 'WAIT';
-        if (direction50 !== 'WAIT') {
-          const outcome = measureOutcome(rows, index, horizon, direction50, atr);
-          if (outcome) ema50Baseline[horizon].push(outcome);
-        }
-      }
-      if (Number.isFinite(ema200)) {
-        const direction200 = close > ema200 ? 'LONG' : close < ema200 ? 'SHORT' : 'WAIT';
+      const productionEma200 = analysis.metrics.lastEma200;
+      if (Number.isFinite(productionEma200)) {
+        const direction200 = close > productionEma200 ? 'LONG' : close < productionEma200 ? 'SHORT' : 'WAIT';
         if (direction200 !== 'WAIT') {
           const outcome = measureOutcome(rows, index, horizon, direction200, atr);
-          if (outcome) ema200Baseline[horizon].push(outcome);
+          if (outcome) ema200ProductionWindowBaseline[horizon].push(outcome);
+        }
+      }
+      const fullHistoryEma200 = externalEma200[index];
+      if (Number.isFinite(fullHistoryEma200)) {
+        const direction200 = close > fullHistoryEma200 ? 'LONG' : close < fullHistoryEma200 ? 'SHORT' : 'WAIT';
+        if (direction200 !== 'WAIT') {
+          const outcome = measureOutcome(rows, index, horizon, direction200, atr);
+          if (outcome) ema200FullHistoryBaseline[horizon].push(outcome);
         }
       }
     }
@@ -322,7 +326,8 @@ function replaySeries(rows, seriesMeta, engine) {
     prefix_violations: prefixViolations,
     max_input_bars: maxInputBars,
     production_ema200_available_count: productionEma200AvailableCount,
-    external_ema200_baseline: 'CAUSAL_FULL_HISTORY_EMA200_OUTSIDE_160_CANDLE_PRODUCTION_INPUT',
+    audit_ema200_available_count: auditEma200AvailableCount,
+    ema200_comparator_sources: ['PRODUCTION_400_CANDLE_WINDOW', 'CAUSAL_FULL_HISTORY_EMA200'],
     mismatch_examples: mismatchExamples,
     signal_examples: signalExamples,
     outcomes: {
@@ -332,7 +337,8 @@ function replaySeries(rows, seriesMeta, engine) {
     },
     baselines: {
       ema50: summarizeOutcomeGroups(ema50Baseline),
-      ema200: summarizeOutcomeGroups(ema200Baseline)
+      ema200_production_window: summarizeOutcomeGroups(ema200ProductionWindowBaseline),
+      ema200_full_history: summarizeOutcomeGroups(ema200FullHistoryBaseline)
     }
   };
 }
@@ -400,8 +406,8 @@ function main() {
       timeframes: ['1h', '4h', '1d'],
       rolling_input_window_bars: WINDOW_BARS,
       scored_warmup_bars: SCORE_WARMUP_BARS,
-      production_request_default_limit: 160,
-      external_ema200_baseline: 'causal full-history EMA200; not available inside the 160-candle production input',
+      production_main_chart_request_limit: 400,
+      ema200_comparators: ['production 400-candle EMA200', 'causal full-history EMA200'],
       target_window_start_approx_utc: '2023-10-01',
       target_window_end: 'latest published closed archive at capture time',
       finality_safety_lag_ms: 500,
