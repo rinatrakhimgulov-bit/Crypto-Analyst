@@ -1,0 +1,31 @@
+name: R3 Directional Assessment Research
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/directional-assessment-engine.js'
+      - 'tests/directional-assessment-engine.test.cjs'
+      - 'tests/directional-assessment-parity.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - '.github/workflows/r3-directional-assessment.yml'
+  push:
+    branches:
+      - 'research/r3-directional-assessment-2026-11-29'
+
+permissions:
+  contents: read
+
+jobs:
+  directional-assessment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check src/analysis/directional-assessment-engine.js
+      - name: Deterministic directional assessment tests
+        run: node --test tests/directional-assessment-engine.test.cjs
+      - name: Embedded source parity and application integration
+        run: node --test tests/directional-assessment-parity.test.cjs
