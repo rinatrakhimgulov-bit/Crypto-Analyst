@@ -776,6 +776,7 @@ async function main() {
       entry_reference: 'latest closed candle close; hypothetical observation only, not an executable fill',
       structural_target: 'near boundary of nearest opposing active zone',
       structural_stop_reference: 'B7 structural invalidation level',
+      b2h_evaluation_scope: 'B2-H is evaluated only on snapshots with at least one Shadow ALIGNED candidate; rays are contextual and do not gate direction',
       first_touch_rule: 'OHLC touch ordering; if invalidation and opposing zone are both touched in one candle, label AMBIGUOUS_SAME_CANDLE'
     },
     series: {},
@@ -810,6 +811,7 @@ async function main() {
       'Freshness sensitivity is an age/distance filter over current zone snapshots; it does not rerun the B2-D zone state machine under alternate freshness policies and is not a production-equivalent counterfactual.',
       'No age, extension or structural reward/risk threshold is calibrated or promoted.',
       'Technical Vision decisions are research-only and are replayed on the same closed-candle causal cutoff.',
+      'B2-H was conditionally evaluated only when at least one B7 candidate had a matching Shadow ALIGNED decision; rays are context-only and do not alter direction.',
       'Technical Vision candidate appearances overlap across adjacent snapshots and are not independent trades.',
       'Technical Vision forward returns are close-to-close labels normalized by pre-cutoff ATR; fees, slippage, funding, latency and executable fills are not modeled.'
     ]
