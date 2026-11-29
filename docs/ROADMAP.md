@@ -561,3 +561,19 @@ The first pinned B8 historical outcome pipeline passed CI run `46117156657`. It 
 This is explicitly exploratory, not statistical validation: five-window sample is not exhaustive; TEST N=6 is too small; confidence intervals are naive independence; no fees/funding/slippage are observed. See `docs/audits/B8_HISTORICAL_OUTCOME_EXPLORATION_2026-11-28.md`.
 
 Next B8 work: denser/exhaustive causal candidate scan, dependence-aware inference, adequate OOS samples by setup/direction, explicit cost sensitivity, prospective B5 cohort, independent audit. Do not connect results to LONG/SHORT/WAIT.
+
+
+## Technical chart-reading workstream — 2026-11-29
+
+Priority is to make the chart technically readable before adding more strategy or decision filters. See `docs/audits/TA0_TECHNICAL_ANALYSIS_AUDIT_2026-11-29.md`.
+
+Sequence:
+1. Stabilize causal swing/structure/zones and chart overlays.
+2. Add causal trendline rays (B2-H first increment), then parallel channels.
+3. Add user-drawn horizontal levels, rays and range boxes.
+4. Add a small causal geometric-pattern set with explicit confirmation/invalidation/expiry.
+5. Expand candle and volume evidence; evaluate Volume Profile/VWAP only with a defined data contract and use case.
+6. Build historical replay that hides future candles and freezes engine/policy versions.
+7. Only then use the journal and independent OOS evidence to develop and validate custom strategies.
+
+Do not let these technical annotations alter LONG/SHORT/WAIT without a separate, validated strategy contract. B2-F remains contextual until live provider-time spread is calibrated. No profitability claims.

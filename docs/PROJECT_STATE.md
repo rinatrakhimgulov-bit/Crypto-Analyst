@@ -1253,3 +1253,17 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Dense replay + Entry Readiness replay: `46236757168` SUCCESS, artifact `15299757879`.
 - Replay results remain negative for the 68 ALIGNED subset; no predictive edge or PnL demonstrated. Entry Readiness yielded 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW across 38,039 candidate appearances.
 - R2 is read-only and cannot block valid core B2 output. No production LONG/SHORT/WAIT changes. PR #67 is draft/unmerged and stacked on the Entry Readiness feature branch. Main and Pages untouched.
+
+
+## Technical-analysis direction and TA-0 audit — 2026-11-29
+
+The owner approved a product focus on technical chart reading before strategy optimization: swing structure, support/resistance, rays/channels, breakouts/retests/false breaks, candle/volume evidence, geometric formations and multi-timeframe context. Historical research and strategy creation follow only after the chart evidence is reproducible.
+
+Audit: `docs/audits/TA0_TECHNICAL_ANALYSIS_AUDIT_2026-11-29.md`.
+
+Current distinction:
+- `main` does not yet contain the B5/B7/R2 candidate work. PR #67 remains draft/unmerged and must not be represented as released.
+- B2-A…B2-G provide causal swing, structure, zones, breakout/retest and chart projection evidence. Their historical replay is structural, not a profitability backtest.
+- B2-H first increment is implemented on PR #81, stacked on PR #67. Exact-head CI passed: source/inline parity, existing B2 regressions, B2-H 8/8 tests and browser/mobile integration. Owner visual acceptance on iPhone Safari and independent review remain pending.
+- Channels, manual drawing, geometric formations, Volume Profile/VWAP/Footprint remain future work.
+- B5 journal and B7 setup candidates remain candidate-branch features, not merged-main capabilities.

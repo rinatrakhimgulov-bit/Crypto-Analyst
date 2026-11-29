@@ -179,6 +179,7 @@ async function main() {
         mode: chart.displayMode,
         zones: chart.displayLayers.zones,
         pivots: chart.displayLayers.pivots,
+        trendlines: chart.displayLayers.trendlines,
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
         emas: chart.displayLayers.emas,
@@ -191,6 +192,10 @@ async function main() {
         retests: chart.displayLayers.retests,
         activeMode: document.querySelector('[data-chart-mode="structure"]')?.getAttribute('aria-pressed')
       };
+      document.querySelector('[data-chart-layer="trendlines"]').click();
+      const raysOff = chart.displayLayers.trendlines;
+      document.querySelector('[data-chart-layer="trendlines"]').click();
+      const raysOn = chart.displayLayers.trendlines;
       document.querySelector('[data-chart-layer="events"]').click();
       const custom = {
         mode: chart.displayMode,
@@ -206,10 +211,11 @@ async function main() {
       };
       document.querySelector('[data-chart-mode="clean"]').click();
       const cleanHeight = document.getElementById('chartCanvas').getBoundingClientRect().height;
-      return { initial, structure, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
+      return { initial, structure, raysOff, raysOn, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
     });
     if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== true ||
-        displayChecks.initial.pivots !== true || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
+        displayChecks.initial.pivots !== true || displayChecks.initial.trendlines !== true || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
+        displayChecks.raysOff !== false || displayChecks.raysOn !== true ||
         displayChecks.initial.activeMode !== 'true' ||
         displayChecks.structure.mode !== 'structure' || displayChecks.structure.events !== true ||
         displayChecks.structure.retests !== true || displayChecks.structure.activeMode !== 'true' ||
@@ -217,7 +223,7 @@ async function main() {
         displayChecks.custom.eventsPressed !== 'false' ||
         displayChecks.full.mode !== 'full' || displayChecks.full.legacyLevels !== true ||
         displayChecks.full.events !== true || displayChecks.full.retests !== true ||
-        displayChecks.layerButtons !== 6 || displayChecks.modeButtons !== 3 ||
+        displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }
