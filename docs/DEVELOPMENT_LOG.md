@@ -1157,3 +1157,70 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Shadow Decision suite: 19/19 PASS, including neutral-regime guard and ATR boundary tests. No failures in the workflow log.
 - PR #54 remains the implementation PR and Draft. PR #55 is validation-only and must not be merged.
 - This confirms deterministic regression and source integration only. It does not establish threshold calibration, predictive value, browser acceptance or trading performance.
+
+
+## 2026-11-29 — Shadow historical replay and threshold sensitivity implementation
+
+- Added optional threshold override to ShadowDecisionEngine; omitted options preserve app baseline 0.35 / 0.75 ATR. Output records exact thresholds and validates ordering.
+- Added deterministic tests for override behavior, output immutability and invalid policy rejection.
+- Added replay adapter and report tests using pinned `mestoness/btc-eth-candles-history` commit `9ca04178df06ce649f00779a49e11094fe5b1c70`.
+- Replay design: BTC/ETH × 1h/4h/1d, 260 closed candles, ~14-day stride, causal same-cutoff B7/regime/zone/breakout/impulse inputs, eight threshold variants, forward close outcomes at 5/10/20 bars in ATR units.
+- These are overlapping sampled observations, not independent trades; no PnL, fees or strategy edge is evaluated.
+- Historical workflow run and report validation are pending.
+
+
+## Exact-head historical replay results — 2026-11-29
+
+- Candidate head: `d815a822317e68888c37d88262138fdcfeedc12e`.
+- Full analytical regression: GitHub Actions run `46225399090` — SUCCESS; 139 PASS log assertions, 0 FAIL.
+- Shadow historical replay and report validation: run `46225399140` — SUCCESS; all replay, report-check and artifact-upload steps completed.
+- Dataset: pinned Bybit archive commit `9ca04178df06ce649f00779a49e11094fe5b1c70`, BTC/ETH × 1h/4h/1d, 780 sampled snapshots.
+- Baseline 0.35/0.75 ATR: 2,288 candidate appearances; 2,230 confirmed; 58 pending. States: CONFLICT 928, UNCONFIRMED 966, WATCH 333, ALIGNED 3, PENDING 58.
+- Baseline zone labels: CLEAR 1,940, NEAR 188, VERY_NEAR 160.
+- Threshold sensitivity: very-near 0.20 changes 32/2,288 candidate states (29 CONFLICT→UNCONFIRMED, 3 CONFLICT→WATCH); very-near 0.50 changes 41/2,288 (39 UNCONFIRMED→CONFLICT, 2 WATCH→CONFLICT). Changing the NEAR boundary from 0.50 to 0.75 to 1.00 changes zone labels but did not change aggregate shadow-state counts in this sample.
+- Baseline forward direction-adjusted close returns (ATR units): VERY_NEAR n=157, median -0.24282 / +0.01360 / +0.29315 at 5/10/20 bars; NEAR n=185, -0.09169 / +0.11196 / -0.19182; CLEAR n=1,871, +0.01134 / +0.01563 / +0.17461. Positive rates are near 40–55% and differ by horizon/series; this is not a demonstrated trading edge.
+- Interpretation: retain 0.35/0.75 as the unpromoted baseline. Historical evidence does not justify changing thresholds. The near-boundary has no observed impact on final state distribution because only three candidates were ALIGNED. The strict regime/impulse conjunction merits separate diagnostic review before any threshold or decision-path change.
+- Report artifact: workflow run `46225399140`, artifact `15295179430`.
+- Limitations remain: overlapping sampled windows, synthetic B1 VALID wrapper, fixed 500ms research finality lag, archive ends 2025-12-05, and forward close returns are not simulated trades.
+
+
+## Alignment diagnostic addendum — 2026-11-29
+
+- Latest diagnostic replay head: `af75314d08eaf516ae1295a581466b3d9f64e919`; historical workflow `46225551630` SUCCESS; analytical regression `46225551631` SUCCESS.
+- Regime alignment across 2,288 candidate appearances: ALIGNED 467, NEUTRAL 1,446, CONFLICT 375.
+- Impulse alignment: SUPPORTS 19, CONFLICTS 17, NO_CONFIRMATION 2,252.
+- Regime/impulse pair counts: ALIGNED + SUPPORTS 4; ALIGNED + NO_CONFIRMATION 463; NEUTRAL + NO_CONFIRMATION 1,418; CONFLICT + NO_CONFIRMATION 371; remaining pairs 32.
+- Dominant reason counts: regime direction not established 966; regime opposes setup 375; partial directional alignment 333; impulse opposes setup 17; regime and impulse both support 3. Other reasons record opposing-zone proximity and breakout/retest evidence.
+- Critical sampling caveat: the impulse engine evaluates a short recent event window, but this replay samples snapshots only every ~14 days. The low observed SUPPORTS count is therefore not a valid estimate of impulse frequency and may be heavily under-sampled. It must not be interpreted as evidence that the live impulse engine rarely confirms.
+- Next research requirement: run a dense recent-window replay at a stride aligned to the impulse event window, preferably using a fresh 2026 futures archive, before drawing conclusions about impulse/regime confluence.
+
+
+## Dense recent Shadow Context replay — 2026-11-29
+
+- Added a runtime ingestion path for Binance's official USD-M futures public archive after Bybit REST returned HTTP 403 and Binance REST did not return valid JSON from GitHub Actions.
+- Archive ZIPs are SHA-256 verified against their published checksum files before extraction. The replay consumes only complete closed candles; the newest daily archive may lag the wall clock.
+- Exact-head dense replay run `46226147237` on `bbc0570d935678f1926c77b67a6bf054d0337f4c`: SUCCESS. Full analytical regression `46226147220`: SUCCESS. Sparse historical replay `46226147253`: SUCCESS.
+- Artifact `15296241877` contains the JSON report and exact archive provenance/checksums.
+- Dense mode samples every closed candle rather than every ~14 days. It produced 2,840 snapshots and 12,701 candidate appearances across BTC/ETH × 1H/4H/1D.
+- The impulse engine returned SUPPORTS for only 110 candidate appearances, CONFLICTS for 112 and NO_CONFIRMATION for 12,479. Because sampling now matches the three-bar impulse window, this is no longer explained by the sparse snapshot cadence.
+- Only 25 candidates were finally ALIGNED. The 5/10/20-bar forward close outcomes are mixed and underpowered; they are not trades or PnL. Repeated snapshots overlap and are not independent.
+- Keep baseline thresholds unchanged. Next research-only step is a controlled impulse-policy sensitivity grid; do not alter production policy from frequency counts alone.
+- No merge, deployment or production decision-path change.
+
+
+## Dense replay report metadata correction — 2026-11-29
+
+- Review of the first dense artifact found stale report text: the JSON scope incorrectly named Bybit and the limitations retained the sparse 14-day sampling caveat, although the workflow actually ingested Binance USD-M archive candles at every closed-candle stride.
+- Corrected the report generator and strengthened report tests to enforce the Binance USD-M source, SHA-256 archive provenance, `every_closed_candle` mode and stride 1 for all six series.
+- Corrected exact code/test head: `16e50ec361bc944628ea615a5f0e423bc70ffd59`. Analytical regression `46226420691`, sparse replay `46226420664`, and dense replay `46226420648` all SUCCESS.
+- Corrected dense artifact: `15295618221`. The earlier artifact `15296241877` is superseded because its report caveats were stale; its computed summary counts were unchanged.
+- Dense sample remains 2,840 snapshots / 12,701 candidate appearances. Final ALIGNED n=25; forward directional close outcomes remain mixed and do not establish predictive edge.
+- No production behavior, main branch, merge or deployment changed.
+
+
+## Dense replay provider provenance correction — 2026-11-29
+
+- The dense replay had reused the historical helper's default synthetic Bybit provider identity even though the candles came from Binance USD-M archives. The replay now explicitly stamps dense snapshots as `binance-um-archive` / `binance`; sparse historical replay retains its Bybit archive identity.
+- Report output includes provider_id and venue per series, and acceptance tests enforce the source mapping.
+- Exact code/test head `0753a0a3c7b9b7aed207ebd07af8f7941a4263cd`: analytical regression `46226737916`, sparse replay `46226737913`, dense replay `46226737904`, all SUCCESS. Corrected dense artifact `15295683510`.
+- No production decision path, main branch, merge or deployment changed.

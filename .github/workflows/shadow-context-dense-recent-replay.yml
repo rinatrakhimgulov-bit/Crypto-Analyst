@@ -1,0 +1,56 @@
+name: Shadow Context Dense Recent Replay
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/**'
+      - 'tools/shadow_context_replay_base.cjs'
+      - 'tools/shadow_context_historical_replay.cjs'
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tests/fetch-binance-um-recent-history.test.cjs'
+      - 'tests/shadow-context-historical-replay-report.test.cjs'
+      - '.github/workflows/shadow-context-dense-recent-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dense-recent-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check replay and ingestion syntax
+        run: |
+          node --check tools/fetch_binance_um_recent_history.cjs
+          node --check tools/shadow_context_historical_replay.cjs
+      - name: Test Binance kline ingestion helpers
+        run: node tests/fetch-binance-um-recent-history.test.cjs
+      - name: Test historical replay helper functions
+        run: node tests/shadow-context-historical-replay.test.cjs
+      - name: Shadow engine regression
+        run: node tests/shadow-decision-engine.test.cjs
+      - name: Download and SHA-256 verify recent BTC and ETH USD-M archive candles
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Dense replay every closed candle on 1H, 4H and 1D
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+          SHADOW_DENSE_REPLAY: '1'
+        run: node tools/shadow_context_historical_replay.cjs
+      - name: Validate dense replay report
+        run: node tests/shadow-context-historical-replay-report.test.cjs
+      - name: Upload dense replay report and source metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-context-dense-recent-replay-report
+          path: |
+            shadow_context_historical_replay_report.json
+            shadow_recent_data/metadata.json
+          if-no-files-found: error
+          retention-days: 30
