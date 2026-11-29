@@ -1,0 +1,65 @@
+name: Basic Baseline Historical Replay
+
+on:
+  push:
+    branches:
+      - research/r2-basic-baseline-historical-replay-2026-11-29
+  pull_request:
+    paths:
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - 'src/analysis/basic-decision-audit.js'
+      - 'tools/basic_baseline_historical_replay.cjs'
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tests/basic-baseline-historical-replay*.cjs'
+      - 'tests/fetch-binance-um-recent-history.test.cjs'
+      - '.github/workflows/basic-baseline-historical-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: basic-baseline-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify replay syntax
+        run: |
+          node --check tools/fetch_binance_um_recent_history.cjs
+          node --check tools/basic_baseline_historical_replay.cjs
+      - name: Test archive ingestion and replay helpers
+        run: |
+          node tests/fetch-binance-um-recent-history.test.cjs
+          node tests/basic-baseline-historical-replay.test.cjs
+      - name: Download and SHA-256 verify official Binance USD-M BTC/ETH archives
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Run rolling-prefix production baseline replay
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+          BASIC_BASELINE_REPORT_PATH: basic_baseline_historical_replay_report.json
+        run: node tools/basic_baseline_historical_replay.cjs
+      - name: Validate causal replay report
+        env:
+          BASIC_BASELINE_REPORT_PATH: basic_baseline_historical_replay_report.json
+        run: node tests/basic-baseline-historical-replay-report.test.cjs
+      - name: Upload immutable replay artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: basic-baseline-historical-replay-${{ github.run_id }}
+          path: |
+            basic_baseline_historical_replay_report.json
+            shadow_recent_data/metadata.json
+          if-no-files-found: error
+          retention-days: 90
