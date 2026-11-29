@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Crypto Analyst" />
-  <title>Crypto Analyst — Прототип (Этап 1)</title>
+  <title>Crypto Analyst — Рыночная аналитика</title>
   <script>
     (function attachManifest() {
       const manifest = {
@@ -151,6 +151,55 @@
       font-size: 12px;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
+    }
+
+    .app-tabs {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      padding: 4px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .app-tabs::-webkit-scrollbar { display: none; }
+    .app-tab {
+      flex: 1 0 auto;
+      min-width: 76px;
+      min-height: 38px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .app-tab.active {
+      color: #061018;
+      background: var(--accent);
+      border-color: rgba(56,189,248,.65);
+    }
+    .tab-panel[hidden] { display: none !important; }
+    .grid-main.tab-panel { grid-template-columns: minmax(0, 1fr); }
+    .tab-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+      gap: 12px;
+      min-width: 0;
+      align-items: start;
+    }
+    .tab-chart-card { width: 100%; }
+    @media (max-width: 600px) {
+      .app-tabs { position: sticky; top: 0; z-index: 20; }
+      .app-tab { min-width: 0; padding: 8px 11px; font-size: 12px; }
     }
 
     /* Баннер устаревших данных */
@@ -541,7 +590,7 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-title">Crypto Analyst</span>
-        <span class="badge">ЭТАП 1 · ПРОТОТИП</span>
+        <span class="badge">РЫНОЧНАЯ АНАЛИТИКА</span>
       </div>
 
       <div class="controls">
@@ -569,8 +618,10 @@
 
     <!-- Предупреждение об устаревших данных при ошибке обновления -->
     <nav class="app-tabs" role="tablist" aria-label="Разделы приложения">
-      <button type="button" class="btn" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">Анализ</button>
-      <button type="button" class="btn" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
+      <button type="button" class="app-tab active" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">График</button>
+      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">Структура</button>
+      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">Сценарии</button>
+      <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
     </nav>
     <div class="stale-banner" id="staleBanner"></div>
 
@@ -806,28 +857,66 @@
     </div>
     <script>
       (function initAppTabs() {
+        const chartPanel = document.getElementById('analysisTabContent');
+        const journalPanel = document.getElementById('journalCard');
+        const staleBanner = document.getElementById('staleBanner');
+        const structurePanel = document.createElement('section');
+        structurePanel.id = 'structureTabContent';
+        structurePanel.className = 'tab-panel tab-card-grid';
+        structurePanel.setAttribute('role', 'tabpanel');
+        structurePanel.setAttribute('aria-labelledby', 'structureTabBtn');
+        const scenariosPanel = document.createElement('section');
+        scenariosPanel.id = 'scenarioTabContent';
+        scenariosPanel.className = 'tab-panel tab-card-grid';
+        scenariosPanel.setAttribute('role', 'tabpanel');
+        scenariosPanel.setAttribute('aria-labelledby', 'scenariosTabBtn');
+        staleBanner.after(structurePanel, scenariosPanel);
+
+        const sideStack = chartPanel.querySelector('.side-stack');
+        const chartCard = chartPanel.querySelector('.chart-card');
+        const moveTo = (selector, target) => {
+          const node = document.querySelector(selector);
+          if (node) target.appendChild(node);
+          return node;
+        };
+        if (chartCard) chartCard.classList.add('tab-chart-card');
+        moveTo('#connStatus', structurePanel)?.closest('.card');
+        const dataCard = structurePanel.querySelector('#connStatus')?.closest('.card');
+        if (dataCard && dataCard.parentElement !== structurePanel) structurePanel.appendChild(dataCard);
+        moveTo('#b2StructureCard', structurePanel);
+        moveTo('#advancedAnalyticsCard', structurePanel);
+        moveTo('#analysisRoadmap', structurePanel);
+        moveTo('#analysisDisclaimer', structurePanel);
+        moveTo('#decisionBadge', scenariosPanel)?.closest('.card');
+        const decisionCard = scenariosPanel.querySelector('#decisionBadge')?.closest('.card');
+        if (decisionCard && decisionCard.parentElement !== scenariosPanel) scenariosPanel.appendChild(decisionCard);
+        moveTo('#b7SetupCard', scenariosPanel);
+        if (sideStack) sideStack.remove();
+
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
+          structure: document.getElementById('structureTabBtn'),
+          scenarios: document.getElementById('scenariosTabBtn'),
           journal: document.getElementById('journalTabBtn')
         };
         const panels = {
-          analysis: [
-            document.getElementById('analysisTabContent'),
-            document.getElementById('analysisRoadmap'),
-            document.getElementById('analysisDisclaimer')
-          ],
-          journal: [document.getElementById('journalCard')]
+          analysis: [chartPanel],
+          structure: [structurePanel],
+          scenarios: [scenariosPanel],
+          journal: [journalPanel]
         };
         function activateTab(name) {
-          const active = name === 'journal' ? 'journal' : 'analysis';
+          const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
-            if (buttons[key]) buttons[key].setAttribute('aria-selected', String(key === active));
+            if (buttons[key]) {
+              buttons[key].setAttribute('aria-selected', String(key === active));
+              buttons[key].classList.toggle('active', key === active);
+            }
           });
           if (active === 'analysis') window.dispatchEvent(new Event('resize'));
         }
-        buttons.analysis.addEventListener('click', () => activateTab('analysis'));
-        buttons.journal.addEventListener('click', () => activateTab('journal'));
+        Object.keys(buttons).forEach(key => buttons[key]?.addEventListener('click', () => activateTab(key)));
         activateTab('analysis');
       })();
     </script>
