@@ -377,7 +377,8 @@
         blocked_module_count: blockedCount,
         unavailable_module_count: unavailable,
         candidate_appearance_count: candidateSummary.candidates.length,
-        unique_setup_event_count: setupIds.size,
+        unique_setup_id_count_within_snapshot: setupIds.size,
+        event_identity_scope: 'WITHIN_SNAPSHOT_ONLY',
         directional_score_computed: false,
         probability_computed: false,
         production_decision_changed: false
