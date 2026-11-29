@@ -1243,3 +1243,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - BasicAnalyticsEngine function body is byte-for-byte unchanged vs PR base.
 - Replay evidence remains negative for predictive selection; see `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
 - Internal audit file: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent reviewer has not yet reviewed PR #67. Do not merge/deploy.
+
+
+## R2 final verification status — 2026-11-29
+
+- Validated code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`; current PR head `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c` differs only by a documentation update.
+- R2 contract/parity: workflow `46236757240` SUCCESS (21 contract tests + 5 parity/integration tests).
+- Analytical regression: `46236757191` SUCCESS. Chromium/mobile: `46236757161` SUCCESS, no page errors or 390px horizontal overflow.
+- Dense replay + Entry Readiness replay: `46236757168` SUCCESS, artifact `15299757879`.
+- Replay results remain negative for the 68 ALIGNED subset; no predictive edge or PnL demonstrated. Entry Readiness yielded 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW across 38,039 candidate appearances.
+- R2 is read-only and cannot block valid core B2 output. No production LONG/SHORT/WAIT changes. PR #67 is draft/unmerged and stacked on the Entry Readiness feature branch. Main and Pages untouched.
