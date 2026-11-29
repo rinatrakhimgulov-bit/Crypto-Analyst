@@ -150,13 +150,16 @@ function createTechnicalVisionAccumulator() {
     decision_reasons: {},
     selected_setup_appearances: 0,
     missing_invalidation_count: 0,
+    unique_setup_ids: new Set(),
+    entry_readiness_status_counts: {},
+    signal_examples: [],
     returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
     positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0]))
   };
 }
 const GLOBAL_TECHNICAL_VISION = createTechnicalVisionAccumulator();
 
-function recordTechnicalVision(acc, result, rows, endIndex, atr) {
+function recordTechnicalVision(acc, result, rows, endIndex, atr, entryAssessments) {
   increment(acc.status_counts, result && result.status);
   if (!result || result.status !== 'VALID') {
     const reasons = result && result.admission && Array.isArray(result.admission.reasons)
@@ -170,6 +173,17 @@ function recordTechnicalVision(acc, result, rows, endIndex, atr) {
   acc.selected_setup_appearances++;
   if (!result.selected_setup_id || !result.invalidation ||
       !Number.isFinite(result.invalidation.level)) acc.missing_invalidation_count++;
+  if (result.selected_setup_id) acc.unique_setup_ids.add(result.selected_setup_id);
+  const assessment = (entryAssessments || []).find(x => x.setup_id === result.selected_setup_id);
+  increment(acc.entry_readiness_status_counts, assessment ? assessment.status : 'NO_MATCHING_ENTRY_ASSESSMENT');
+  const example = {
+    snapshot_id: result.snapshot_id, symbol: result.symbol, timeframe: result.timeframe,
+    analysis_as_of_ms: result.analysis_as_of_ms, direction: result.vision_decision,
+    setup_id: result.selected_setup_id,
+    invalidation: result.invalidation ? result.invalidation.level : null,
+    scores: result.scores, entry_readiness_status: assessment ? assessment.status : 'NO_MATCH',
+    forward_returns_atr: {}
+  };
   for (const horizon of HORIZONS) {
     const future = rows[endIndex + horizon];
     if (!future) continue;
@@ -177,7 +191,9 @@ function recordTechnicalVision(acc, result, rows, endIndex, atr) {
     if (!Number.isFinite(value)) continue;
     acc.returns_by_horizon[horizon].push(value);
     if (value > 0) acc.positive_by_horizon[horizon]++;
+    example.forward_returns_atr[horizon] = value;
   }
+  if (acc.signal_examples.length < 50) acc.signal_examples.push(example);
 }
 
 function summarizeTechnicalVision(acc) {
@@ -187,6 +203,10 @@ function summarizeTechnicalVision(acc) {
     decision_reasons: acc.decision_reasons,
     selected_setup_appearances: acc.selected_setup_appearances,
     missing_invalidation_count: acc.missing_invalidation_count,
+    unique_setup_ids_count: acc.unique_setup_ids.size,
+    unique_setup_ids: Array.from(acc.unique_setup_ids).slice(0, 50),
+    entry_readiness_status_counts: acc.entry_readiness_status_counts,
+    signal_examples: acc.signal_examples,
     outcomes_by_horizon: Object.fromEntries(HORIZONS.map(h => {
       const values = acc.returns_by_horizon[h];
       return [h, {
@@ -564,8 +584,6 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       setups, shadow_decision: shadow, zone_context: context.zoneContext,
       breakout_quality: context.breakoutQuality, trendlines
     });
-    recordTechnicalVision(summary.technical_vision, technicalVision, rows, endIndex, context.zoneContext.atr);
-    recordTechnicalVision(GLOBAL_TECHNICAL_VISION, technicalVision, rows, endIndex, context.zoneContext.atr);
     const entry = analyzeEntry({
       snapshot: structure.snapshot, setups, shadow_decision: shadow,
       zone_context: context.zoneContext, analysis_as_of_ms: asOf, timeframe
@@ -573,6 +591,10 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     assert(entry.status === 'VALID', 'ENTRY_READINESS_INVALID:' + snapshotId + ':' +
       JSON.stringify(entry.admission && entry.admission.reasons));
     assert(entry.assessments.every(x => x.available_at_ms <= asOf), 'ENTRY_LOOKAHEAD:' + snapshotId);
+    recordTechnicalVision(summary.technical_vision, technicalVision, rows, endIndex,
+      context.zoneContext.atr, entry.assessments);
+    recordTechnicalVision(GLOBAL_TECHNICAL_VISION, technicalVision, rows, endIndex,
+      context.zoneContext.atr, entry.assessments);
     summary.snapshots++;
     for (const assessment of entry.assessments) {
       recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext,
