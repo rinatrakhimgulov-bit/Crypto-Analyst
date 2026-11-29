@@ -259,9 +259,6 @@
     const shadow = moduleStatuses.shadow_decision.state === 'VALID' ? results.shadow_decision : null;
     if (shadow && !Array.isArray(shadow.decisions)) return blocked('SHADOW_DECISION_COLLECTION_INVALID', meta);
     const shadowDecisions = shadow ? shadow.decisions : [];
-    if (shadow && shadowDecisions.length !== candidateSummary.candidates.length) {
-      return blocked('SHADOW_DECISION_COVERAGE_INVALID', meta);
-    }
     const shadowIds = new Set();
     for (const item of shadowDecisions) {
       const candidate = item && setupById.get(item.setup_id);
@@ -272,13 +269,13 @@
       }
       shadowIds.add(item.setup_id);
     }
+    if (shadow && shadowIds.size !== candidateSummary.candidates.length) {
+      return blocked('SHADOW_DECISION_COVERAGE_INVALID', meta);
+    }
 
     const entry = moduleStatuses.entry_readiness.state === 'VALID' ? results.entry_readiness : null;
     if (entry && !Array.isArray(entry.assessments)) return blocked('ENTRY_ASSESSMENT_COLLECTION_INVALID', meta);
     const entryAssessments = entry ? entry.assessments : [];
-    if (entry && entryAssessments.length !== candidateSummary.candidates.length) {
-      return blocked('ENTRY_ASSESSMENT_COVERAGE_INVALID', meta);
-    }
     const entryIds = new Set();
     for (const item of entryAssessments) {
       const candidate = item && setupById.get(item.setup_id);
@@ -288,6 +285,9 @@
         return blocked('ENTRY_SETUP_BINDING_INVALID', meta);
       }
       entryIds.add(item.setup_id);
+    }
+    if (entry && entryIds.size !== candidateSummary.candidates.length) {
+      return blocked('ENTRY_ASSESSMENT_COVERAGE_INVALID', meta);
     }
 
     const regime = moduleStatuses.regime.state === 'VALID' ? results.regime : null;
