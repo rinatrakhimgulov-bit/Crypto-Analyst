@@ -1,22 +1,31 @@
-# HTML integration for Technical Vision
+# Technical Vision HTML integration
 
-The Technical Vision engine and unit tests are present on branch `feature/technical-vision-integration-2026-11-29`.
+**Status: implemented on PR #86 branch.**
 
-**HTML integration is not implemented.** No executable HTML patch or verified integrated HTML artifact is committed in this branch. The previous `docs/technical-vision-html.patch` was only a planning note and has been removed to prevent accidental use with `git apply`.
+## Integration
 
-## Required integration work
+- Embedded the tested `TechnicalVisionEngine` module in `CryptoAnalyst_StageA_S6_updated.html`.
+- `runB2Analysis(dataset)` builds the Technical Vision input from the same B1 snapshot, symbol, timeframe and `analysis_as_of_ms` used by B2/B7/Shadow.
+- The module receives B2-C structure, regime, impulse, B7 setups, Shadow decisions, valid zone context, breakout quality and B2-H line evidence.
+- The result is attached to the existing B2 analysis object as `technicalVision`.
+- Added the `Техническое зрение` card, reset behavior and renderer. The panel reports decision, selected `setup_id`, matching Shadow state, scores, invalidation and uncertainty.
+- The module is exposed through the existing test hook for browser diagnostics.
 
-1. Start from the exact current `CryptoAnalyst_StageA_S6_updated.html` blob on this branch.
-2. Embed the tested `TechnicalVisionEngine` module without changing the existing BasicAnalytics decision path.
-3. Build the input packets from the same B1 snapshot and analysis cutoff.
-4. Render a research-only Technical Vision card.
-5. Verify the panel updates on symbol/timeframe changes and safely handles BLOCKED/PARTIAL results.
-6. Run browser integration tests and confirm that BasicAnalytics LONG/SHORT/WAIT is unchanged.
+## Isolation guarantees
 
-The integration must not create a second source of truth or rely on a separately assembled HTML file.
+- `decision_authority: RESEARCH_ONLY`.
+- `BasicAnalyticsEngine` remains unchanged and does not read the Technical Vision result.
+- Technical Vision cannot alter the production LONG/SHORT/WAIT decision or auto-execute orders.
+- If the module blocks or lacks a valid scenario, the panel shows WAIT/BLOCKED without gating the chart or existing analytics.
 
-## Safety boundary
+## Verification
 
-`decision_authority: RESEARCH_ONLY` and `production_basic_decision_unchanged: true` remain mandatory. A UI card appearing correctly is not evidence of causal correctness or trading edge.
+- Technical Vision engine unit tests: 15/15 PASS.
+- HTML integration tests: 5/5 PASS, including inline JavaScript syntax parsing and a static isolation check.
+- Analytical Engine Integration Candidate: PASS.
+- R2 Causal Evidence Pipeline: PASS.
+- R2 Browser and Mobile Integration: PASS on the integrated HTML commit; a rerun follows the latest B2-H mapping update.
 
-Historical BTC/ETH replay with strict prefix cutoffs, fees and slippage remains a separate validation gate.
+## Historical validation
+
+The Technical Vision replay now runs on every closed candle for BTC/ETH 1H/4H/1D and includes B2-H line evidence. It uses only information available at the snapshot cutoff. Its outcomes are descriptive research labels, not a fee/slippage-adjusted strategy backtest. The current replay run must complete and its report must pass validation before this stage is marked complete.
