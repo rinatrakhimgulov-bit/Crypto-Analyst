@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {mapKlineRows,validateRows,SERIES,WARMUP_BARS}=require('../tools/fetch_bybit_recent_klines.cjs');
-const step=3600000,base=1700000000000,server=base+5*step+1000;
+const step=3600000,base=Math.floor(1700000000000/step)*step,server=base+5*step+1000;
 const raw=[
  [String(base+4*step),'104','106','103','105','14','1400'],
  [String(base+3*step),'103','105','102','104','13','1300'],
