@@ -1206,3 +1206,16 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Only 25 candidates were finally ALIGNED. The 5/10/20-bar forward close outcomes are mixed and underpowered; they are not trades or PnL. Repeated snapshots overlap and are not independent.
 - Keep baseline thresholds unchanged. Next research-only step is a controlled impulse-policy sensitivity grid; do not alter production policy from frequency counts alone.
 - No merge, deployment or production decision-path change.
+
+
+## Impulse policy sensitivity — final exact-head results (2026-11-29)
+
+- Exact head `de778848b1abb6d7b78416f0204621b58631e979`.
+- CI success: `46226520150` analytical regression; `46226520149` impulse sensitivity; `46226520128` historical replay; `46226520147` dense recent replay.
+- Artifact `15296455773` records all seven variants and archive provenance.
+- Baseline 3-bar output matches the prior dense replay exactly after fixing the B2-E breakout context window to 260 bars across every policy. This parity check caught and corrected an earlier replay methodology mismatch before interpretation.
+- Relaxed 3-bar variants materially increased SUPPORTS / ALIGNED counts, but the additional ALIGNED appearances had negative median direction-adjusted close returns across 5/10/20 bars. Relaxed 5-bar variants showed the same general problem.
+- Strict 3-bar variant reduced confirmations and had only 54 confirmed SUPPORTS outcomes; sample too small to promote.
+- Baseline 5-bar variant modestly changed counts but did not establish a stable advantage.
+- Decision: retain the existing baseline impulse policy. Do not promote any variant. A larger independent out-of-sample study would be required before reconsidering.
+- This PR is research tooling only; no production code path, HTML, decision signal or UI was changed.
