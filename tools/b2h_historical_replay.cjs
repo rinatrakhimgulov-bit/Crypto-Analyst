@@ -246,7 +246,11 @@ async function replaySeries(symbol,tf,file){
       timeframe:tf,analysis_as_of_ms:cutoff});
     assert(standalone.status==='VALID','B2H prefix blocked '+symbol+' '+tf+' '+fraction);
     // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.
+    // Assert the injection is non-vacuous: otherwise a passing comparison could test no future data at all.
     const prefixPivotIds=new Set(prefixStructure.a.pivots.map(x=>x.pivot_id));
+    const futureSequenceRecords=fullStrengthTwo.b.sequence_history.filter(x=>x.available_at_ms>cutoff);
+    assert(futureSequenceRecords.length>0 && futureSequenceRecords.some(x=>!prefixPivotIds.has(x.pivot_id)),
+      'B2H prefix future-pivot injection is empty '+symbol+' '+tf+' '+fraction);
     const futureBearingB2B={...fullStrengthTwo.b,snapshot_id:prefixStructure.snapshot.snapshot_id,
       raw_pivots:fullStrengthTwo.b.raw_pivots.filter(x=>prefixPivotIds.has(x.pivot_id)),
       analysis_as_of_ms:cutoff,admission:{...fullStrengthTwo.b.admission,snapshot_id:prefixStructure.snapshot.snapshot_id}};
@@ -256,7 +260,7 @@ async function replaySeries(symbol,tf,file){
     assert(withFutureRecords.status==='VALID','B2H future-bearing prefix invalid');
     const stable=compareGeometry(standalone,withFutureRecords);
     prefixChecks.push({fraction,candles:prefix.length,lines:standalone.lines.length,
-      future_pivots_injected:fullStrengthTwo.b.sequence_history.filter(x=>x.available_at_ms>cutoff).length,
+      future_pivots_injected:futureSequenceRecords.length,
       identical_prefix_output:stable});
     assert(stable,'B2H future-data leakage in full prefix output replay '+symbol+' '+tf+' '+fraction);
   }
