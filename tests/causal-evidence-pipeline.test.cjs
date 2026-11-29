@@ -225,7 +225,7 @@ test('keeps blocked optional modules distinct from absent modules', () => {
   input.engine_results.zones = {
     status: 'BLOCKED',
     snapshot_id: input.snapshot.snapshot_id,
-    symbol: 'BTCUSDT',
+    symbol: 'BTC/USDT',
     timeframe: TF,
     analysis_as_of_ms: CUTOFF,
     admission: { status: 'BLOCKED', reasons: [{ code: 'ZONE_ENGINE_INPUT_INVALID' }] }
