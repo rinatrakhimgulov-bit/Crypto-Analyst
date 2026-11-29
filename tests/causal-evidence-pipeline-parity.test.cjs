@@ -40,7 +40,8 @@ test('runB2Analysis attaches the read-only evidence packet without changing the 
   assert.ok(runB2.includes('entry_readiness: null'));
   assert.ok(runB2.includes('causalEvidence'));
   const decisionStart = html.indexOf('const BasicAnalyticsEngine =');
-  const decisionEnd = html.indexOf('function renderB2Panel', decisionStart);
+  const decisionEnd = html.indexOf('\n    };', decisionStart);
+  assert.ok(decisionStart >= 0 && decisionEnd > decisionStart, 'could not isolate BasicAnalyticsEngine');
   const legacyDecision = html.slice(decisionStart, decisionEnd);
   assert.ok(!legacyDecision.includes('CausalEvidencePipeline'));
   assert.ok(!legacyDecision.includes('causalEvidence'));
