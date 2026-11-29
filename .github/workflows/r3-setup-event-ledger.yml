@@ -1,0 +1,27 @@
+name: R3 Setup Event Ledger
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/setup-event-ledger.js'
+      - 'tests/setup-event-ledger.test.cjs'
+      - '.github/workflows/r3-setup-event-ledger.yml'
+  push:
+    branches:
+      - 'research/r3-setup-event-ledger-2026-11-29'
+
+permissions:
+  contents: read
+
+jobs:
+  event-ledger:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check src/analysis/setup-event-ledger.js
+      - name: Deterministic event identity and transition tests
+        run: node --test tests/setup-event-ledger.test.cjs
