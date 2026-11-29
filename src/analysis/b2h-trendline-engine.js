@@ -31,7 +31,7 @@
     for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2b_engine_version','b2b_policy_version']) {
       if (typeof p[key] !== 'string' || !p[key].trim()) return 'POLICY_BINDING_MISSING_' + key.toUpperCase();
     }
-    const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars'];
+    const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars','max_line_lifetime_bars','finality_safety_lag_ms'];
     for (const key of ints) if (!Number.isSafeInteger(p[key]) || p[key] < 1) return 'POLICY_INVALID_' + key.toUpperCase();
     for (const key of ['max_slope_atr_per_bar','touch_tolerance_atr','break_buffer_atr']) {
       if (!Number.isFinite(p[key]) || p[key] <= 0) return 'POLICY_INVALID_' + key.toUpperCase();
@@ -89,13 +89,13 @@
     for (const c of candles) {
       if (!isObject(c) || !Number.isSafeInteger(c.open_time_ms) || !Number.isSafeInteger(c.close_time_ms) ||
           c.close_time_ms - c.open_time_ms !== step || c.open_time_ms % step !== 0 ||
-          c.close_time_ms + (snapshot.finality_safety_lag_ms || 0) > asOf ||
+          c.close_time_ms + policy.finality_safety_lag_ms > asOf ||
           !CLOSED_STATES.has(c.closed_state) || c.canonical_symbol !== snapshot.canonical_symbol ||
           c.market_type !== snapshot.market_type || c.timeframe !== tf ||
           !['open','high','low','close'].every(k => Number.isFinite(c[k]) && c[k] > 0) ||
           c.high < Math.max(c.open,c.close,c.low) || c.low > Math.min(c.open,c.close,c.high) ||
           c.open_time_ms <= previousCloseTime) return blocked('INVALID','CANDLE_FINALITY_OR_PROVENANCE_INVALID',meta);
-      previousCloseTime = c.close_time_ms;
+      if (previousCloseTime >= 0 && c.open_time_ms !== previousCloseTime) return blocked('INVALID','CANDLE_GAP_OR_OVERLAP',meta);\n      previousCloseTime = c.close_time_ms;
     }
     const candleIndex = new Map(candles.map((c,i) => [c.open_time_ms,i]));
     const pivots = b2b.sequence_history.filter(p => p && p.sequence_status === 'ACCEPTED_AT_AVAILABILITY' &&
@@ -155,7 +155,7 @@
           close:c.close,line_price:y,buffer_atr:buffer/atr}); break; }
         if(intersects && closeHold) events.push({type:'CLOSE_HOLD',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close});
       }
-      if(state==='ACTIVE' && touches>=3) state='THIRD_TOUCH_CONFIRMED';
+      if(state==='ACTIVE' && touches>=3) state='THIRD_TOUCH_CONFIRMED';\n      const lastIndex=line.anchor_index_2 + policy.max_line_lifetime_bars;\n      if(state!=='BROKEN' && candles.length-1>lastIndex && asOf>=candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms){\n        state='EXPIRED'; events.push({type:'EXPIRED',available_at_ms:candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms,reason:'MAX_LINE_LIFETIME'});\n      }
       return {...line,state,independent_touch_count:touches,events};
     });
     return freezeDeep({
