@@ -81,6 +81,128 @@ function compareGeometry(a,b){
   });
   return JSON.stringify(projection(a))===JSON.stringify(projection(b));
 }
+function runRollingReplay(rows,symbol,tf){
+  const windowBars=260, strideBars=1, step=STEP[tf];
+  const seen=new Map(),eventSeen=new Set(),candidateIds=new Set(),candidateSeen=new Map();
+  const sensitivity={
+    conservative:{ids:new Set(),breaks:new Set()},
+    permissive:{ids:new Set(),breaks:new Set()},
+    strength3:new Set(),strength5:new Set(),touch0:new Set(),touch1:new Set(),touch2:new Set(),
+    cap2:{ids:new Set(),totalSelected:0},cap4:{ids:new Set(),totalSelected:0},cap8:{ids:new Set(),totalSelected:0}
+  };
+  let samples=0,totalSelected=0,totalCandidates=0;
+  for(let end=windowBars-1;end<rows.length;end+=strideBars){
+    const slice=rows.slice(end-windowBars+1,end+1);
+    const run=runHCorrect(slice,symbol,tf,2,POLICIES[1],
+      'b2h-roll:'+symbol+':'+tf+':'+rows[end].open_time_ms);
+    assert(run.result.status==='VALID','B2H rolling replay blocked '+symbol+' '+tf+' '+end);
+    samples++;
+    totalSelected+=run.result.lines.length;
+    totalCandidates+=run.result.diagnostics.candidate_count;
+    for(const c of run.result.candidate_lines){
+      candidateIds.add(c.line_id);
+      let rec=candidateSeen.get(c.line_id);
+      if(!rec){
+        rec={available_at_ms:c.available_at_ms,second_anchor_source_time_ms:c.anchor_source_times_ms[1],
+          first_candidate_as_of_ms:run.asOf,first_selected_as_of_ms:c.selection_status==='SELECTED'?run.asOf:null};
+        candidateSeen.set(c.line_id,rec);
+      }else if(c.selection_status==='SELECTED' && rec.first_selected_as_of_ms===null){
+        rec.first_selected_as_of_ms=run.asOf;
+      }
+    }
+    for(const line of run.result.lines){
+      let rec=seen.get(line.line_id);
+      if(!rec){
+        rec={line_id:line.line_id,type:line.type,available_at_ms:line.available_at_ms,
+          first_observed_as_of_ms:run.asOf,last_observed_as_of_ms:run.asOf,
+          last_state:line.state,events:new Set()};
+        seen.set(line.line_id,rec);
+      }
+      rec.last_observed_as_of_ms=run.asOf;
+      rec.last_state=line.state;
+      for(const event of line.events||[]){
+        const key=[line.line_id,event.type,event.candle_time_ms||event.available_at_ms].join('|');
+        if(!eventSeen.has(key)){eventSeen.add(key);rec.events.add(event.type);}
+      }
+    }
+    if(samples%16===1){
+      for(const p of [POLICIES[0],POLICIES[2]]){
+        const variant=analyzeH({policy:makePolicy(p),snapshot:run.structure.snapshot,
+          quality_report:run.structure.quality,b2a_result:run.structure.a,b2b_result:run.structure.b,
+          timeframe:tf,analysis_as_of_ms:run.asOf});
+        assert(variant.status==='VALID','B2H policy sensitivity blocked '+p.id);
+        const bucket=sensitivity[p.id];
+        for(const line of variant.lines)bucket.ids.add(line.line_id);
+        for(const line of variant.lines)if(line.events.some(e=>e.type==='CLOSE_THROUGH'))bucket.breaks.add(line.line_id);
+      }
+      for(const touch of [0,1,2]){
+        const variant=analyzeH({policy:makePolicy({...POLICIES[1],min_inter_anchor_touch_episodes:touch}),
+          snapshot:run.structure.snapshot,quality_report:run.structure.quality,
+          b2a_result:run.structure.a,b2b_result:run.structure.b,timeframe:tf,analysis_as_of_ms:run.asOf});
+        assert(variant.status==='VALID','B2H touch sensitivity blocked '+touch);
+        for(const line of variant.lines)sensitivity['touch'+touch].add(line.line_id);
+      }
+      for(const cap of [2,4,8]){
+        const variant=analyzeH({policy:makePolicy({...POLICIES[1],max_active_lines_per_side:cap}),
+          snapshot:run.structure.snapshot,quality_report:run.structure.quality,
+          b2a_result:run.structure.a,b2b_result:run.structure.b,timeframe:tf,analysis_as_of_ms:run.asOf});
+        assert(variant.status==='VALID','B2H line-cap sensitivity blocked '+cap);
+        const bucket=sensitivity['cap'+cap];bucket.totalSelected+=variant.lines.length;
+        for(const line of variant.lines)bucket.ids.add(line.line_id);
+      }
+      for(const strength of [3,5]){
+        const variant=runHCorrect(slice,symbol,tf,strength,POLICIES[1],
+          'b2h-roll-sensitivity:'+symbol+':'+tf+':s'+strength+':'+rows[end].open_time_ms);
+        assert(variant.result.status==='VALID','B2H pivot-strength sensitivity blocked '+strength);
+        for(const line of variant.result.lines)sensitivity['strength'+strength].add(line.line_id);
+      }
+    }
+  }
+  const lines=[...seen.values()],stateCounts={},typeCounts={};
+  for(const line of lines){stateCounts[line.last_state]=(stateCounts[line.last_state]||0)+1;typeCounts[line.type]=(typeCounts[line.type]||0)+1;}
+  const touchCount=lines.filter(x=>x.events.has('WICK_TOUCH')||x.events.has('LINE_CONTACT')).length;
+  const thirdCount=lines.filter(x=>x.events.has('THIRD_TOUCH_CONFIRMED')).length;
+  const breakCount=lines.filter(x=>x.events.has('CLOSE_THROUGH')).length;
+  const reclaimCount=lines.filter(x=>x.events.has('RECLAIM')).length;
+  const expiryCount=lines.filter(x=>x.events.has('EXPIRED')).length;
+  const anchorConfirmationLag=[...candidateSeen.values()].map(x=>(x.available_at_ms-x.second_anchor_source_time_ms)/step);
+  const candidateDetectionLag=[...candidateSeen.values()].map(x=>(x.first_candidate_as_of_ms-x.available_at_ms)/step);
+  const selectedDetectionLag=lines.map(x=>(x.first_observed_as_of_ms-x.available_at_ms)/step);
+  const selectionDelay=[...candidateSeen.values()].filter(x=>x.first_selected_as_of_ms!==null)
+    .map(x=>(x.first_selected_as_of_ms-x.first_candidate_as_of_ms)/step);
+  const selectedVisibilitySpan=lines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
+  const sampleCount=Math.ceil(samples/16);
+  return {
+    window_bars:windowBars,stride_bars:strideBars,snapshot_count:samples,
+    average_selected_lines_per_snapshot:samples?Number((totalSelected/samples).toFixed(4)):0,
+    average_candidate_pairs_per_snapshot:samples?Number((totalCandidates/samples).toFixed(4)):0,
+    unique_candidate_pairs:candidateIds.size,unique_selected_lines:lines.length,
+    candidate_selection_rate:Number((lines.length/Math.max(1,candidateIds.size)).toFixed(4)),
+    unique_line_types:typeCounts,last_observed_states:stateCounts,
+    lines_with_any_contact:touchCount,lines_with_third_contact:thirdCount,
+    lines_with_close_through:breakCount,lines_with_reclaim:reclaimCount,lines_expired:expiryCount,
+    close_through_share:Number((breakCount/Math.max(1,lines.length)).toFixed(4)),
+    median_second_anchor_confirmation_lag_bars:median(anchorConfirmationLag),
+    median_closed_candle_candidate_detection_sampling_lag_bars:median(candidateDetectionLag),
+    median_closed_candle_selected_detection_sampling_lag_bars:median(selectedDetectionLag),
+    median_candidate_to_selection_delay_bars:median(selectionDelay),
+    median_selected_visibility_span_bars:median(selectedVisibilitySpan),
+    sensitivity:{
+      conservative:{unique_lines:sensitivity.conservative.ids.size,lines_with_close_through:sensitivity.conservative.breaks.size},
+      permissive:{unique_lines:sensitivity.permissive.ids.size,lines_with_close_through:sensitivity.permissive.breaks.size},
+      pivot_strength_3_unique_lines:sensitivity.strength3.size,
+      pivot_strength_5_unique_lines:sensitivity.strength5.size,
+      min_inter_anchor_touch_episodes_0_unique_lines:sensitivity.touch0.size,
+      min_inter_anchor_touch_episodes_1_unique_lines:sensitivity.touch1.size,
+      min_inter_anchor_touch_episodes_2_unique_lines:sensitivity.touch2.size,
+      max_active_lines_per_side_2:{unique_lines:sensitivity.cap2.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap2.totalSelected/Math.max(1,sampleCount)).toFixed(4))},
+      max_active_lines_per_side_4:{unique_lines:sensitivity.cap4.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap4.totalSelected/Math.max(1,sampleCount)).toFixed(4))},
+      max_active_lines_per_side_8:{unique_lines:sensitivity.cap8.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap8.totalSelected/Math.max(1,sampleCount)).toFixed(4))},
+      sensitivity_sample_count:sampleCount
+    },
+    caveat:'Every closed candle is replayed with a rolling window. Second-anchor confirmation lag is measured from the anchor source candle to causal availability. Detection lag includes closed-candle snapshot sampling. Selection visibility is not true line lifetime. Counts are descriptive, not false-positive or profitability measures.'
+  };
+}
 async function replaySeries(symbol,tf,file){
   const loaded=await loadRows(file,tf),rows=loaded.rows;
   const fullByStrength={};
