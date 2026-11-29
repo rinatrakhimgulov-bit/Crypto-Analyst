@@ -70,7 +70,7 @@ The actual B2A -> B2B -> B2C -> MarketRegimeEngine pipeline was evaluated on the
 - Market Regime produced 3,622 directional appearances versus 2,393 baseline appearances.
 - The snapshot groups were: 1,455 CONFIRMED, 2,167 REGIME_ONLY, 938 BASELINE_ONLY, 0 CONFLICT and 4,690 BOTH_WAIT.
 - Episode positive rates at 5/10/20 bars were 53.6% / 49.4% / 52.3% for CONFIRMED, 47.4% / 47.0% / 48.7% for REGIME_ONLY, and 50.9% / 48.9% / 49.8% for BASELINE_ONLY.
-- Legacy policy emitted no RANGE labels. The local-consolidation v2 policy classified 1,482 snapshots (16.0%) as RANGE, while preserving the same LONG/SHORT/WAIT decisions. This improves regime labeling, not directional signal coverage or profitability.
+- Legacy policy emitted no RANGE labels. The local-consolidation v2 policy classified 1,482 snapshots (16.0%) as RANGE, while preserving the same LONG/SHORT/WAIT decisions. This adds local RANGE labels, not directional signal coverage or proven classification accuracy.
 - No stable predictive edge was demonstrated.
 
 Full dual-policy and conditional results: [R3 same-snapshot findings](R3_MARKET_REGIME_SAME_SNAPSHOT_FINDINGS_2026-11-29.md).
