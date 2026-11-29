@@ -82,8 +82,15 @@
 
   function appendTransition(event, field, value, at, snapshotId) {
     if (event[field] === value) return 0;
+    const previousValue = event[field];
     event[field] = value;
-    event.transitions.push({ field, value, observed_at_ms: at, snapshot_id: snapshotId });
+    event.transitions.push({
+      field,
+      previous_value: previousValue,
+      value,
+      observed_at_ms: at,
+      snapshot_id: snapshotId
+    });
     return 1;
   }
 
