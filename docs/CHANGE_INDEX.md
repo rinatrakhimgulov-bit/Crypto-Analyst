@@ -642,3 +642,6 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 
 
 **Validation update 2026-11-29:** exact-head CI run `46223106233` SUCCESS on commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`; Shadow Decision Engine tests 7/7 PASS. Browser/mobile acceptance remains pending.
+
+
+| 2026-11-29 | Shadow Context Enrichment | `src/analysis/shadow-decision-engine.js`, `tests/shadow-decision-engine.test.cjs`, `docs/specs/SHADOW_CONTEXT_ENRICHMENT_SPEC_2026-11-29.md`, `CryptoAnalyst_StageA_S6_updated.html` | Candidate implementation; CI pending; read-only only |
