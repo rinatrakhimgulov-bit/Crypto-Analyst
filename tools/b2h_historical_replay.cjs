@@ -121,7 +121,7 @@ function runRollingReplay(rows,symbol,tf){
     for(const c of run.result.candidate_lines){
       candidateIds.add(c.line_id);
       let rec=candidateSeen.get(c.line_id);
-      if(!rec){rec={available_at_ms:c.available_at_ms,first_candidate_as_of_ms:run.asOf,first_selected_as_of_ms:c.selection_status==='SELECTED'?run.asOf:null};candidateSeen.set(c.line_id,rec);}
+      if(!rec){rec={available_at_ms:c.available_at_ms,second_anchor_source_time_ms:c.anchor_source_times_ms[1],first_candidate_as_of_ms:run.asOf,first_selected_as_of_ms:c.selection_status==='SELECTED'?run.asOf:null};candidateSeen.set(c.line_id,rec);}
       else if(c.selection_status==='SELECTED' && rec.first_selected_as_of_ms===null) rec.first_selected_as_of_ms=run.asOf;
     }
     for(const line of run.result.lines){
@@ -173,6 +173,7 @@ function runRollingReplay(rows,symbol,tf){
   const breakCount=lines.filter(x=>x.events.has('CLOSE_THROUGH')).length;
   const reclaimCount=lines.filter(x=>x.events.has('RECLAIM')).length;
   const expiryCount=lines.filter(x=>x.events.has('EXPIRED')).length;
+  const anchorConfirmationLag=[...candidateSeen.values()].map(x=>(x.available_at_ms-x.second_anchor_source_time_ms)/step);
   const candidateDetectionLag=[...candidateSeen.values()].map(x=>(x.first_candidate_as_of_ms-x.available_at_ms)/step);
   const selectedDetectionLag=lines.map(x=>(x.first_observed_as_of_ms-x.available_at_ms)/step);
   const selectionDelay=[...candidateSeen.values()].filter(x=>x.first_selected_as_of_ms!==null).map(x=>(x.first_selected_as_of_ms-x.first_candidate_as_of_ms)/step);
@@ -188,8 +189,9 @@ function runRollingReplay(rows,symbol,tf){
     lines_with_any_contact:touchCount,lines_with_third_contact:thirdCount,
     lines_with_close_through:breakCount,lines_with_reclaim:reclaimCount,lines_expired:expiryCount,
     close_through_share:Number((breakCount/Math.max(1,lines.length)).toFixed(4)),
-    median_candidate_detection_lag_bars:median(candidateDetectionLag),
-    median_selected_detection_lag_bars:median(selectedDetectionLag),
+    median_second_anchor_confirmation_lag_bars:median(anchorConfirmationLag),
+    median_closed_candle_candidate_detection_sampling_lag_bars:median(candidateDetectionLag),
+    median_closed_candle_selected_detection_sampling_lag_bars:median(selectedDetectionLag),
     median_candidate_to_selection_delay_bars:median(selectionDelay),
     median_selected_visibility_span_bars:median(selectedVisibilitySpan),
     sensitivity:{
@@ -202,7 +204,7 @@ function runRollingReplay(rows,symbol,tf){
       min_inter_anchor_touch_episodes_2_unique_lines:sensitivity.touch2.size,
       sensitivity_sample_count:Math.ceil(samples/16)
     },
-    caveat:'Every closed candle is replayed with a rolling window. Lines are deduplicated by pivot-derived ID; selection visibility is not the same as true line lifetime. Terminal-state and contact counts are descriptive, not a false-positive or profitability measure.'
+    caveat:'Every closed candle is replayed with a rolling window. Second-anchor confirmation lag is measured from the anchor source candle to its causal availability. Detection lag is measured at closed-candle replay snapshots and therefore includes snapshot sampling resolution. Lines are deduplicated by pivot-derived ID; selection visibility is not true line lifetime. Counts are descriptive, not false-positive or profitability measures.'
   };
 }
 async function replaySeries(symbol,tf,file){
