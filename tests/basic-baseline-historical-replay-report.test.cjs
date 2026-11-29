@@ -6,9 +6,9 @@ const path = process.env.BASIC_BASELINE_REPORT_PATH || 'basic_baseline_historica
 const report = JSON.parse(fs.readFileSync(path, 'utf8'));
 assert.equal(report.schema_version, '1.0.0-basic-baseline-historical-replay');
 assert.equal(report.replay_classification, 'DEVELOPMENT_REPLAY_NOT_BLIND_HOLDOUT');
-assert.equal(report.protocol.rolling_input_window_bars, 160);
-assert.equal(report.protocol.scored_warmup_bars, 260);
-assert.equal(report.protocol.production_request_default_limit, 160);
+assert.equal(report.protocol.rolling_input_window_bars, 400);
+assert.equal(report.protocol.scored_warmup_bars, 400);
+assert.equal(report.protocol.production_main_chart_request_limit, 400);
 assert.equal(report.protocol.target_window_start_approx_utc, '2023-10-01');
 assert.equal(report.protocol.finality_safety_lag_ms, 500);
 assert.equal(report.protocol.historical_b1_quality_wrapper, 'SYNTHETIC_VALID_AFTER_ARCHIVE_INTEGRITY_CHECKS');
@@ -24,14 +24,16 @@ for (const result of report.results) {
   assert.ok(result.snapshot_count > 0);
   assert.equal(result.baseline_parity_mismatches, 0);
   assert.equal(result.prefix_violations, 0);
-  assert.equal(result.max_input_bars, 160);
-  assert.equal(result.production_ema200_available_count, 0);
-  assert.equal(result.external_ema200_baseline, 'CAUSAL_FULL_HISTORY_EMA200_OUTSIDE_160_CANDLE_PRODUCTION_INPUT');
+  assert.equal(result.max_input_bars, 400);
+  assert.equal(result.production_ema200_available_count, result.snapshot_count);
+  assert.equal(result.audit_ema200_available_count, result.snapshot_count);
+  assert.equal(result.ema200_comparator_sources.includes('PRODUCTION_400_CANDLE_WINDOW'), true);
   assert.equal(result.decisions.LONG + result.decisions.SHORT + result.decisions.WAIT, result.snapshot_count);
   assert.ok(result.outcomes.raw_signal_appearances['5']);
   assert.ok(result.outcomes.first_signal_per_episode['20']);
   assert.ok(result.baselines.ema50['10']);
-  assert.ok(result.baselines.ema200['10']);
+  assert.ok(result.baselines.ema200_production_window['10']);
+  assert.ok(result.baselines.ema200_full_history['10']);
 }
 assert.ok(report.source.manifest_sha256);
 assert.equal(report.source.series.length, 6);
