@@ -24,8 +24,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Check replay and ingestion syntax
+        run: |
+          node --check tools/fetch_bybit_recent_klines.cjs
+          node --check tools/shadow_context_historical_replay.cjs
       - name: Test Bybit kline ingestion helpers
         run: node tests/fetch-bybit-recent-klines.test.cjs
+      - name: Test historical replay helper functions
+        run: node tests/shadow-context-historical-replay.test.cjs
       - name: Shadow engine regression
         run: node tests/shadow-decision-engine.test.cjs
       - name: Fetch recent closed BTC and ETH linear perpetual candles
