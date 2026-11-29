@@ -8,7 +8,7 @@ The approved product direction and technical-analysis development plan are docum
 
 The initial audit of the active candidate branch is recorded in [TA-0 Technical Chart Audit](docs/audits/TA_0_TECHNICAL_CHART_AUDIT_2026-11-29.md).
 
-The next missing technical capability is specified in [B2-H Trendline, Ray and Channel Engine](docs/specs/B2H_TRENDLINE_CHANNEL_ENGINE_SPEC_2026-11-29.md).
+The first chart-causality correction is specified in [TA-1 Causal Chart Annotations](docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md). The next missing technical capability is specified in [B2-H Trendline, Ray and Channel Engine](docs/specs/B2H_TRENDLINE_CHANNEL_ENGINE_SPEC_2026-11-29.md).
 
 Intended sequence:
 1. Reliable, causal technical chart analysis.
