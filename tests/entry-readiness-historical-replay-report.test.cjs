@@ -15,6 +15,13 @@ assert.equal(Object.values(report.summary.technical_vision.status_counts).reduce
   report.summary.snapshots);
 assert.ok(report.summary.technical_vision.decisions && typeof report.summary.technical_vision.decisions === 'object');
 assert.ok(report.summary.technical_vision.outcomes_by_horizon);
+assert.ok(report.summary.technical_vision.unique_setup_outcomes_by_horizon);
+for (const horizon of ['5', '10', '20']) {
+  const uniqueOutcome = report.summary.technical_vision.unique_setup_outcomes_by_horizon[horizon];
+  assert.ok(uniqueOutcome.n <= report.summary.technical_vision.unique_setup_ids_count);
+  assert.ok(uniqueOutcome.positive_rate === null ||
+    (uniqueOutcome.positive_rate >= 0 && uniqueOutcome.positive_rate <= 1));
+}
 assert.ok(report.summary.technical_vision.unique_setup_ids_count <=
   report.summary.technical_vision.selected_setup_appearances);
 assert.equal(Object.values(report.summary.technical_vision.entry_readiness_status_counts)
@@ -146,6 +153,7 @@ for (const limitation of [
   /not independent observations/i,
   /Technical Vision decisions are research-only/i,
   /Technical Vision candidate appearances overlap/i,
+  /Unique Technical Vision setup outcomes use only the first chronological appearance/i,
   /Technical Vision forward returns are close-to-close/i,
   /B2-H was conditionally evaluated only when/i
 ]) assert.ok(report.limitations.some(x => limitation.test(x)), 'missing limitation: ' + limitation);
