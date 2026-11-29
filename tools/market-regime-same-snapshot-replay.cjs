@@ -265,7 +265,7 @@ async function replaySeries(symbol, timeframe, file) {
   const predictionFile = path.join(PREDICTION_DIR, symbol + '_' + timeframe + '.json');
   fs.mkdirSync(PREDICTION_DIR, { recursive: true });
   const payload = {
-    protocol: 'MARKET_REGIME_SAME_SNAPSHOT_PREDICTIONS_V1',
+    protocol: 'MARKET_REGIME_SAME_SNAPSHOT_PREDICTIONS_V2',
     symbol, timeframe, dataset_commit: '9ca04178df06ce649f00779a49e11094fe5b1c70',
     analysis_window_closed_bars: ANALYSIS_WINDOW_CLOSED_BARS,
     structure_engine_versions: {
@@ -351,7 +351,7 @@ async function replaySeries(symbol, timeframe, file) {
 }
 async function main() {
   const report = {
-    report_version: 'market-regime-same-snapshot-replay-v1',
+    report_version: 'market-regime-same-snapshot-replay-v2',
     generated_at: new Date().toISOString(),
     scope: 'Research-only same-snapshot comparison of frozen production baseline with the B2A/B2B/B2C-backed Market Regime engine.',
     dataset: {
