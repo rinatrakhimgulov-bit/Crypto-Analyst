@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: b2h-historical-${{ github.ref }}
+  group: b2h-historical-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
