@@ -138,13 +138,15 @@ async function replaySeries(symbol,timeframe,file) {
         const fullKey=snapshotId+'|'+key;
         acc.candidate_states[fullKey]=decision.shadow_state;
         if(decision.setup_status==='CONFIRMED'){
-          acc.confirmed_count++; confirmedSetups++;
+          acc.confirmed_count++;
+          if(policy.id==='baseline_035_075') confirmedSetups++;
           for(const horizon of HORIZONS){
             const ret=directionalForwardReturn(decision.direction,end.close,futureByHorizon[horizon],context.zoneContext.atr);
             addOutcome(acc,decision.zone_context.state,horizon,ret);
           }
         } else if(decision.setup_status==='PENDING'){
-          acc.pending_count++; pendingSetups++;
+          acc.pending_count++;
+          if(policy.id==='baseline_035_075') pendingSetups++;
         }
       }
       byPolicy[policy.id]=result;
@@ -206,7 +208,7 @@ async function main(){
   const all=Object.values(output.series).flatMap(x=>Object.values(x));
   output.summary={
     series_count:all.length,
-    sampled_snapshots:all.reduce((n,x)=>n+x.policies.baseline_035_075.candidate_state_keys*0+x.method.sampled_snapshots,0),
+    sampled_snapshots:all.reduce((n,x)=>n+x.method.sampled_snapshots,0),
     baseline:all.reduce((acc,x)=>{
       const p=x.policies.baseline_035_075;
       acc.candidate_count+=p.candidate_count;acc.confirmed_count+=p.confirmed_count;acc.pending_count+=p.pending_count;
