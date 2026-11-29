@@ -89,7 +89,8 @@ async function main() {
         const stepX = metrics.plotW / (endIdx - startIdx);
         if (visibleCandle) {
           const fraction = (zone.visible_from_ms - visibleCandle.ts) / (visibleCandle.closeTs - visibleCandle.ts);
-          zoneDraw.expectedX = metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX;
+          zoneDraw.expectedX = Math.max(metrics.padLeft,
+            metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX);
         }
         ctx.fillRect = function(x, y, w, height) {
           if (String(this.fillStyle).includes('0.055')) {
@@ -176,6 +177,7 @@ async function main() {
         zoneDraw,
         causalDraw,
         panelStatus: document.getElementById('b2Status')?.textContent,
+        b2PanelText: document.getElementById('b2StructureList')?.textContent || '',
         setupStatus: analysis.setups?.status || null,
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
         setupPanelStatus: document.getElementById('b7Status')?.textContent,
@@ -202,6 +204,8 @@ async function main() {
         result.blockedPanelText.includes('Все подключённые модули VALID') ||
         result.blockedPanelText.includes('Явных противоречий нет') ||
         result.panelStatus !== 'VALID · 1H' ||
+        !result.b2PanelText.includes('P — подтверждение pivot') ||
+        result.pivots === 0 || result.causalDraw.pivotExpectedX === null ||
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
         result.setupEngineAvailable !== true ||
