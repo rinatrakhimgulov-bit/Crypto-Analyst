@@ -1423,3 +1423,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Documentation-only follow-up after TA-1 code/test checkpoint passed on branch head `1a04d29fa3e08066718b44b6b123b65db159c547`.
 - B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, and R2 browser/mobile `46245542159` all SUCCESS.
 - Manual iPhone Safari visual acceptance remains the only outstanding TA-1 check.
+
+
+## 2026-11-29 — TA-2 workspace navigation implementation
+
+- Implemented four tabs in draft PR #84: Chart, Structure, Scenarios and Journal.
+- Moved B1/B2/advanced context into Structure and base decision/B7 candidates into Scenarios. Chart is full-width and default; journal controls remain intact.
+- Clean chart now starts with S/R, pivots, events, retests and EMA hidden; volume remains visible. Detailed layer toggles are collapsed by default.
+- First browser run on the initial TA-2 head failed because a legacy test asserted that B2 and B7 cards were simultaneously visible. The test was revised to navigate each tab and verify panel placement and chart canvas recovery. The corrected head has passed syntax checks; CI result is pending.
+- No analysis logic or journal data schema was changed.
