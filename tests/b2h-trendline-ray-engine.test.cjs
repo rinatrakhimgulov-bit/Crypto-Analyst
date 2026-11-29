@@ -74,7 +74,7 @@ function makeInput() {
     },
     b2b_result: {
       ...common, engine_version: POLICY.b2b_engine_version,
-      policy_version: POLICY.b2b_policy_version, pivots
+      policy_version: POLICY.b2b_policy_version, sequence: pivots
     }
   };
 }
@@ -112,7 +112,7 @@ run('marks a ray broken only after a closed candle becomes available', () => {
 run('does not call a two-anchor line third-touch confirmed without a third pivot', () => {
   const input = makeInput();
   input.b2a_result.pivots = input.b2a_result.pivots.filter(p => p.pivot_id !== 'low-3');
-  input.b2b_result.pivots = input.b2b_result.pivots.filter(p => p.pivot_id !== 'low-3');
+  input.b2b_result.sequence = input.b2b_result.pivots.filter(p => p.pivot_id !== 'low-3');
   const result = analyze(input);
   assert.equal(result.trendlines[0].status, 'PROVISIONAL');
   assert.equal(result.trendlines[0].third_touch, null);
