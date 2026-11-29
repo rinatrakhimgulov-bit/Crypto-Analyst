@@ -1041,3 +1041,13 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Shadow Decision suite: 19/19 PASS, including neutral-regime guard and ATR boundary tests. No failures in the workflow log.
 - PR #54 remains the implementation PR and Draft. PR #55 is validation-only and must not be merged.
 - This confirms deterministic regression and source integration only. It does not establish threshold calibration, predictive value, browser acceptance or trading performance.
+
+
+## 2026-11-29 — Shadow historical replay candidate
+
+- Follow-on branch: `feature/shadow-context-historical-replay-2026-11-29`, stacked on the validated Shadow Context Enrichment implementation PR #54.
+- ShadowDecisionEngine accepts optional research-only zone threshold overrides; default app behavior remains 0.35 / 0.75 ATR.
+- Added a causal replay harness using the pinned BTC/ETH Bybit archive through 2025-12-05, six instrument/timeframe series, 260-candle windows and approximately 14-day sampling.
+- Eight threshold variants compare candidate-state transitions and descriptive forward close returns at 5/10/20 bars, normalized by pre-cutoff ATR.
+- Research helper intentionally uses Market Regime v1 available in this candidate base; Market Regime v2 is not imported.
+- Historical replay, exact-head CI, and report generation are pending. No production decision-path change or parameter promotion.
