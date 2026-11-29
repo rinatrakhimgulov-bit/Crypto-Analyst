@@ -1264,3 +1264,15 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Next design increment: B2-H Trendline/Ray/Channel Geometry Engine, consuming existing causal B2 pivots rather than duplicating swing detection. Spec: `docs/specs/B2H_TRENDLINE_CHANNEL_ENGINE_SPEC_2026-11-29.md`.
 - Before new overlays, correct the visual distinction between source/anchor time and object availability time for pivots and structure events. The projection contains both; the current renderer still positions these annotations by anchor time and lacks a user-visible confirmation-time detail.
 - No changes to LONG/SHORT/WAIT, B1/B2/B7 algorithms or production deployment in this documentation checkpoint.
+
+
+## 2026-11-29 — TA-1 causal chart annotations (implementation candidate)
+
+- TA-1 now maps pivot/event availability timestamps to the exact candle interval containing the timestamp.
+- Swing pivot source labels remain at their anchor candles; separate `P` confirmation markers and dashed connectors show when pivots became knowable.
+- Structure event source labels remain at the break candle; separate `E` markers show event availability after close finality.
+- Confirmed zones start at their exact availability point; retest lifecycle marks use their availability point.
+- Browser integration test now checks the x-coordinate of zone start and pivot/event confirmation markers. B2 app integration workflow includes the TA branch filters.
+- V8 syntax checks passed for all 6 inline script blocks and the browser integration test. Browser CI and iPhone Safari verification are still pending.
+- Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`.
+- This candidate changes chart rendering only. B1/B2/B7 analytics, journal records and LONG/SHORT/WAIT logic are unchanged.
