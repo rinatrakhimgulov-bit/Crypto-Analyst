@@ -645,3 +645,5 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 
 
 | 2026-11-29 | Shadow Context Enrichment | `src/analysis/shadow-decision-engine.js`, `tests/shadow-decision-engine.test.cjs`, `docs/specs/SHADOW_CONTEXT_ENRICHMENT_SPEC_2026-11-29.md`, `CryptoAnalyst_StageA_S6_updated.html` | Candidate implementation; CI pending; read-only only |
+
+| 2026-11-29 | Shadow Context Enrichment correction and boundary coverage | `src/analysis/shadow-decision-engine.js`, `tests/shadow-decision-engine.test.cjs`, `CryptoAnalyst_StageA_S6_updated.html` | Guard corrected; source parity checked; fresh CI pending |
