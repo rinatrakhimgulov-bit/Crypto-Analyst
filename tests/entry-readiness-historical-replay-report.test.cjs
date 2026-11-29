@@ -48,6 +48,8 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
     for (const diag of Object.values(htf)) {
       assert.equal(diag.opposing_zone_available + diag.no_non_stale_opposing_zone,
         diag.aligned_candidate_appearances);
+      assert.ok(Array.isArray(diag.examples));
+      assert.equal(diag.examples.length, diag.structural_reward_risk.n);
     }
     for (const horizon of ['5', '10', '20']) {
       assert.ok(series.summary.first_touch_outcomes[horizon]);
