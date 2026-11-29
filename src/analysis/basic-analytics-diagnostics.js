@@ -24,7 +24,7 @@
 
   function build(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
-      return Object.freeze({
+      return freezeDeep({
         engine_version: ENGINE_VERSION,
         status: 'BLOCKED',
         decision: 'WAIT',
