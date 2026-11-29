@@ -126,6 +126,10 @@
     }
     const last = candles[candles.length - 1];
     if (last.close_time_ms > asOf) return blocked('ENTRY_LATEST_CANDLE_AFTER_CUTOFF', meta);
+    if (zoneContext && (zoneContext.current_close !== candles[candles.length - 1].close ||
+        !Number.isFinite(zoneContext.atr) || zoneContext.atr <= 0)) {
+      return blocked('ENTRY_ZONE_CONTEXT_PRICE_OR_ATR_MISMATCH', meta);
+    }
     const atr = zoneContext && Number.isFinite(zoneContext.atr) && zoneContext.atr > 0
       ? zoneContext.atr : null;
     const currentPrice = last.close;
@@ -203,7 +207,7 @@
         continue;
       }
       const reference = confirmationReference(candidate);
-      const ageBars = Math.max(0, Math.floor((last.close_time_ms - candidate.available_at_ms) / step));
+      const ageBars = Math.max(0, Math.floor((last.close_time_ms - (candidate.available_at_ms - FINALITY_SAFETY_LAG_MS)) / step));
       const extensionAtr = reference && atr
         ? Number((((candidate.direction === 'LONG' ? 1 : -1) *
           (currentPrice - reference.price)) / atr).toFixed(5)) : null;
