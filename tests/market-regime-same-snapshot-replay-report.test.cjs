@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 
 const report = JSON.parse(fs.readFileSync('market_regime_same_snapshot_replay_report.json', 'utf8'));
+const baselineReport = JSON.parse(fs.readFileSync('basic_baseline_causal_replay_v2_report.json', 'utf8'));
 assert.equal(report.report_version, 'market-regime-same-snapshot-replay-v1');
 assert.equal(report.dataset.commit, '9ca04178df06ce649f00779a49e11094fe5b1c70');
 assert.equal(report.methodology.snapshot_scope.includes('399-candle'), true);
@@ -58,9 +59,18 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
     assert.equal(s.agreement.both_directional,
       s.agreement.directional_agreements + s.agreement.directional_conflicts);
     assert.ok(s.regime_metrics.signal_appearances >= s.regime_metrics.directional_episodes);
+    const frozenBaseline = baselineReport.series[symbol][timeframe].strategies.production_decision;
+    assert.equal(s.baseline_metrics.signal_appearances, frozenBaseline.signal_appearances);
+    assert.equal(s.baseline_metrics.directional_episodes, frozenBaseline.directional_episodes);
+    assert.deepEqual(s.baseline_metrics.appearance_outcomes, frozenBaseline.appearance_outcomes);
+    assert.deepEqual(s.baseline_metrics.episode_outcomes, frozenBaseline.episode_outcomes);
+    assert.deepEqual(s.baseline_metrics.non_overlapping_episode_outcomes, frozenBaseline.non_overlapping_episode_outcomes);
     for (const h of [5,10,20]) {
       assert.ok(Number.isSafeInteger(s.regime_metrics.episode_outcomes[h].n));
+      assert.ok(s.regime_metrics.episode_outcomes[h].n > 0);
       assert.ok(Number.isSafeInteger(s.baseline_metrics.episode_outcomes[h].n));
+      assert.ok(s.baseline_metrics.episode_outcomes[h].n > 0);
+      assert.ok(Number.isFinite(s.regime_metrics.episode_outcomes[h].median_directional_return_atr));
       assert.ok(Number.isSafeInteger(s.regime_metrics.non_overlapping_episode_count_by_horizon[h]));
     }
   }
