@@ -1264,6 +1264,6 @@ Audit: `docs/audits/TA0_TECHNICAL_ANALYSIS_AUDIT_2026-11-29.md`.
 Current distinction:
 - `main` does not yet contain the B5/B7/R2 candidate work. PR #67 remains draft/unmerged and must not be represented as released.
 - B2-A…B2-G provide causal swing, structure, zones, breakout/retest and chart projection evidence. Their historical replay is structural, not a profitability backtest.
-- B2-H is being added on a branch stacked on PR #67. It creates causal rising-support and falling-resistance rays from confirmed swing anchors, records third-touch/break state and draws only from availability time. CI and owner browser acceptance are pending.
+- B2-H first increment is implemented on PR #81, stacked on PR #67. Exact-head CI passed: source/inline parity, existing B2 regressions, B2-H 8/8 tests and browser/mobile integration. Owner visual acceptance on iPhone Safari and independent review remain pending.
 - Channels, manual drawing, geometric formations, Volume Profile/VWAP/Footprint remain future work.
 - B5 journal and B7 setup candidates remain candidate-branch features, not merged-main capabilities.
