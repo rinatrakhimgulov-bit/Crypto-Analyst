@@ -11260,12 +11260,16 @@
       const status = document.getElementById('advancedAnalyticsStatus');
       const list = document.getElementById('advancedAnalyticsList');
       if (!status || !list) return;
+      const pipeline = result && result.causalEvidence;
       if (!result || result.status !== 'VALID') {
+        const pipelineReasons = pipeline && pipeline.admission && Array.isArray(pipeline.admission.reasons)
+          ? pipeline.admission.reasons.map(item => item.code).join(', ')
+          : '';
         status.textContent = 'BLOCKED · ' + (result && result.stage ? result.stage : 'B2');
         status.className = 'meta status-err';
         renderKvRows(list, [
           { k: 'Допуск', v: 'Аналитические признаки недоступны', cls: 'status-warn' },
-          { k: 'Причина', v: result && result.reasons ? result.reasons.join(', ') : 'B2_RESULT_MISSING' },
+          { k: 'Причина', v: result && result.reasons && result.reasons.length ? result.reasons.join(', ') : (pipelineReasons || 'B2_RESULT_MISSING') },
           { k: 'Влияние на решение', v: 'Нет · LONG/SHORT/WAIT не изменяется' }
         ]);
         return;
@@ -11311,9 +11315,27 @@
       const nearestSupport = selection ? zoneText(selection.nearest_support) : 'Недоступно';
       const nearestResistance = selection ? zoneText(selection.nearest_resistance) : 'Недоступно';
       const statusCount = quality && quality.status === 'VALID' ? breakoutItems.length : 0;
-      status.textContent = 'READ-ONLY · ' + result.timeframe.toUpperCase();
-      status.className = 'meta status-ok';
+      const moduleStatuses = pipeline && pipeline.module_statuses ? pipeline.module_statuses : {};
+      const unavailableModules = Object.entries(moduleStatuses)
+        .filter(([, value]) => value.state !== 'VALID')
+        .map(([key, value]) => key + ':' + value.state);
+      const conflicts = pipeline && pipeline.directional_evidence && Array.isArray(pipeline.directional_evidence.conflicts)
+        ? pipeline.directional_evidence.conflicts.map(item => item.code)
+        : [];
+      const pipelineText = pipeline
+        ? pipeline.status + ' · ' + pipeline.completeness
+        : 'Не собран';
+      const provenance = pipeline && pipeline.provenance
+        ? pipeline.provenance.provider_id + ' / ' + pipeline.provenance.venue + ' / ' + pipeline.snapshot_id
+        : 'Нет подтверждённого B1 provenance';
+      status.textContent = 'READ-ONLY · ' + result.timeframe.toUpperCase() + ' · ' + pipelineText;
+      status.className = 'meta ' + (pipeline && pipeline.status === 'VALID' && pipeline.completeness === 'COMPLETE' && !conflicts.length
+        ? 'status-ok' : 'status-warn');
       renderKvRows(list, [
+        { k: 'Целостность причинного конвейера', v: pipelineText, cls: pipeline && pipeline.completeness === 'COMPLETE' ? '' : 'status-warn' },
+        { k: 'B1 / происхождение данных', v: provenance },
+        { k: 'Модули без допуска', v: unavailableModules.length ? unavailableModules.join(', ') : 'Все подключённые модули VALID' },
+        { k: 'Противоречия аналитики', v: conflicts.length ? conflicts.join(', ') : 'Явных противоречий нет', cls: conflicts.length ? 'status-warn' : '' },
         { k: 'Режим рынка', v: regimeText, cls: regime && regime.regime === 'UNKNOWN' ? 'status-warn' : '' },
         { k: 'Ближайшая поддержка', v: nearestSupport },
         { k: 'Ближайшее сопротивление', v: nearestResistance },
