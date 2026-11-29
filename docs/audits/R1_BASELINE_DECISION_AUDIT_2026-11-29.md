@@ -36,7 +36,7 @@ The same source is stored in `src/analysis/basic-decision-audit.js` and embedded
 
 ## R1 exact validation
 
-PR #94 Basic Decision Audit workflow [46272758465](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758465): SUCCESS.
+PR #94 Basic Decision Audit workflow [46273237527](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46273237527): SUCCESS.
 
 - Ten diagnostic contract fixtures passed.
 - Standalone/embedded source parity, baseline rule invariants and inline-script syntax checks passed.
@@ -45,8 +45,8 @@ PR #94 Basic Decision Audit workflow [46272758465](https://github.com/rinatrakhi
 
 ## Adjacent application checks
 
-- B1 candidate browser/data workflow [46272758427](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758427): SUCCESS. Stage A 50/50, B1 contract 32/32, B1 quality 72/72, B1 MTF 20/20, zero browser page errors. Live Bybit was explicitly `SKIPPED_PROVIDER_BLOCKED`: both `api.bybit.com` and `api.bytick.com` returned HTTP 403 from the GitHub runner. This is not a live-data pass.
-- B2 application integration workflow [46272758422](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758422): SUCCESS. B2-A through B2-G deterministic suites and Chromium/mobile integration passed. The fixture produced 33 pivots, 65 structure events, 2 zones and 2 retest lifecycles; MTF remained null by design. At a 390px viewport there was no horizontal overflow and there were zero page errors.
+- B1 candidate browser/data workflow [46273239593](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46273239593): SUCCESS. Stage A 50/50, B1 contract 32/32, B1 quality 72/72, B1 MTF 20/20, zero browser page errors. Live Bybit was explicitly `SKIPPED_PROVIDER_BLOCKED`: both `api.bybit.com` and `api.bytick.com` returned HTTP 403 from the GitHub runner. This is not a live-data pass.
+- B2 application integration workflow [46273237567](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46273237567): SUCCESS. B2-A through B2-G deterministic suites and Chromium/mobile integration passed. The fixture produced 33 pivots, 65 structure events, 2 zones and 2 retest lifecycles; MTF remained null by design. At a 390px viewport there was no horizontal overflow and there were zero page errors.
 
 ## R2 historical replay result
 
