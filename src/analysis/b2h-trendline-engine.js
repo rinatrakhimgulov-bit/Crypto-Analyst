@@ -31,8 +31,9 @@
     for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2b_engine_version','b2b_policy_version']) {
       if (typeof p[key] !== 'string' || !p[key].trim()) return 'POLICY_BINDING_MISSING_' + key.toUpperCase();
     }
-    const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars','max_line_lifetime_bars','finality_safety_lag_ms'];
+    const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars','max_line_lifetime_bars'];
     for (const key of ints) if (!Number.isSafeInteger(p[key]) || p[key] < 1) return 'POLICY_INVALID_' + key.toUpperCase();
+    if (!Number.isSafeInteger(p.finality_safety_lag_ms) || p.finality_safety_lag_ms < 0) return 'POLICY_INVALID_FINALITY_SAFETY_LAG_MS';
     for (const key of ['max_slope_atr_per_bar','touch_tolerance_atr','break_buffer_atr']) {
       if (!Number.isFinite(p[key]) || p[key] <= 0) return 'POLICY_INVALID_' + key.toUpperCase();
     }
@@ -75,11 +76,12 @@
         snapshot.provider_metadata.time_source !== 'provider') return blocked('INVALID','SNAPSHOT_CUTOFF_OR_CONTRACT_INVALID',meta);
     if (quality.status !== 'VALID' || quality.snapshot_id !== snapshot.snapshot_id ||
         quality.validator_version !== policy.b1_validator_version ||
-        quality.policy_version !== policy.b1_quality_policy_version) return blocked('BLOCKED','B1_QUALITY_NOT_ADMITTED',meta);
+        quality.policy_version !== policy.b1_quality_policy_version || !Number.isSafeInteger(quality.checked_at_ms) || quality.checked_at_ms < 0 || quality.checked_at_ms > asOf) return blocked('BLOCKED','B1_QUALITY_NOT_ADMITTED',meta);
     if (b2b.status !== 'VALID' || b2b.snapshot_id !== snapshot.snapshot_id ||
         b2b.symbol !== snapshot.canonical_symbol || b2b.timeframe !== tf ||
         b2b.analysis_as_of_ms !== asOf || b2b.engine_version !== policy.b2b_engine_version ||
-        b2b.policy_version !== policy.b2b_policy_version || !Array.isArray(b2b.sequence_history)) {
+        b2b.policy_version !== policy.b2b_policy_version || !isObject(b2b.admission) || b2b.admission.status !== 'ADMITTED' ||
+        b2b.admission.snapshot_id !== snapshot.snapshot_id || !Array.isArray(b2b.sequence_history)) {
       return blocked('BLOCKED','B2B_IDENTITY_OR_STATUS_INVALID',meta);
     }
     const step = TIMEFRAME_MS[tf];
@@ -99,10 +101,21 @@
       previousCloseTime = c.close_time_ms;
     }
     const candleIndex = new Map(candles.map((c,i) => [c.open_time_ms,i]));
-    const pivots = b2b.sequence_history.filter(p => p && p.sequence_status === 'ACCEPTED_AT_AVAILABILITY' &&
-      Number.isSafeInteger(p.available_at_ms) && p.available_at_ms <= asOf &&
-      Number.isSafeInteger(p.source_time_ms) && candleIndex.has(p.source_time_ms) &&
-      Number.isFinite(p.price) && p.price > 0 && (p.type === 'SWING_HIGH' || p.type === 'SWING_LOW'));
+    let priorPivotAvailability = -1;
+    for (const p of b2b.sequence_history) {
+      if (!p || !Number.isSafeInteger(p.available_at_ms) || p.available_at_ms < priorPivotAvailability ||
+          !Number.isSafeInteger(p.source_time_ms) || p.source_time_ms > p.available_at_ms ||
+          !Number.isSafeInteger(p.confirmed_at_ms) || p.confirmed_at_ms < p.source_time_ms ||
+          p.confirmed_at_ms > p.available_at_ms) return blocked('INVALID','B2B_PIVOT_CAUSAL_ORDER_INVALID',meta);
+      priorPivotAvailability = p.available_at_ms;
+    }
+    const pivots = b2b.sequence_history.filter(p => {
+      if (!p || p.sequence_status !== 'ACCEPTED_AT_AVAILABILITY' || p.available_at_ms > asOf ||
+          !candleIndex.has(p.source_time_ms) || !Number.isFinite(p.price) || p.price <= 0 ||
+          (p.type !== 'SWING_HIGH' && p.type !== 'SWING_LOW')) return false;
+      const sourceCandle = candles[candleIndex.get(p.source_time_ms)];
+      return sourceCandle[p.type === 'SWING_HIGH' ? 'high' : 'low'] === p.price;
+    });
     const bySide = {
       SWING_LOW: pivots.filter(p => p.type === 'SWING_LOW').slice(-policy.max_pivots_per_side),
       SWING_HIGH: pivots.filter(p => p.type === 'SWING_HIGH').slice(-policy.max_pivots_per_side)
