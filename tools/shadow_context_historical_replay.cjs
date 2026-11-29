@@ -81,6 +81,7 @@ function finishAccumulator(acc) {
     confirmed_count: acc.confirmed_count, pending_count: acc.pending_count,
     shadow_states: acc.shadow_states, zone_states: acc.zone_states,
     retest_assessments: acc.retest_assessments, forward_outcomes_by_zone_state: outcomes,
+    forward_return_samples_by_zone_state: acc.by_zone_state,
     candidate_states: acc.candidate_states
   };
 }
@@ -206,6 +207,33 @@ async function main(){
     }
   }
   const all=Object.values(output.series).flatMap(x=>Object.values(x));
+  const aggregateOutcomes={};
+  for(const policy of POLICIES){
+    const merged={};
+    for(const series of all){
+      const source=series.policies[policy.id].forward_return_samples_by_zone_state;
+      for(const [zoneState,horizons] of Object.entries(source)){
+        merged[zoneState] ||= {};
+        for(const [horizon,values] of Object.entries(horizons)){
+          merged[zoneState][horizon] ||= [];
+          merged[zoneState][horizon].push(...values);
+        }
+      }
+    }
+    aggregateOutcomes[policy.id]={};
+    for(const [zoneState,horizons] of Object.entries(merged)){
+      aggregateOutcomes[policy.id][zoneState]={};
+      for(const [horizon,values] of Object.entries(horizons)){
+        aggregateOutcomes[policy.id][zoneState][horizon]={
+          n:values.length,median_directional_return_atr:median(values),
+          positive_rate:values.length?Number((values.filter(x=>x>0).length/values.length).toFixed(4)):null
+        };
+      }
+    }
+  }
+  for(const series of all){
+    for(const policy of POLICIES) delete series.policies[policy.id].forward_return_samples_by_zone_state;
+  }
   output.summary={
     series_count:all.length,
     sampled_snapshots:all.reduce((n,x)=>n+x.method.sampled_snapshots,0),
@@ -220,7 +248,8 @@ async function main(){
       id:p.id,very_near_atr:p.zone_very_near_atr,near_atr:p.zone_near_atr,
       candidate_count:all.reduce((n,x)=>n+x.policies[p.id].candidate_count,0),
       shadow_states:all.reduce((acc,x)=>{for(const [k,v] of Object.entries(x.policies[p.id].shadow_states))acc[k]=(acc[k]||0)+v;return acc;},{})
-    }))
+    })),
+    forward_outcomes_by_policy:aggregateOutcomes
   };
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
   process.stdout.write(JSON.stringify(output.summary,null,2)+'\n');
