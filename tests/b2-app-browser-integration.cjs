@@ -21,17 +21,13 @@ async function main() {
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
     await page.goto(`http://127.0.0.1:${PORT}?test=1`, { waitUntil: 'domcontentloaded' });
-    const expectedTabs = ['График', 'Структура', 'Сценарии', 'Журнал'];
+    const expectedTabs = ['График', 'Структура', 'Сценарии', 'Данные', 'Решение', 'Журнал'];
     const actualTabs = await page.locator('.app-tabs [role="tab"]').allTextContents();
     if (JSON.stringify(actualTabs.map(x => x.trim())) !== JSON.stringify(expectedTabs)) {
       throw new Error('Unexpected workspace tabs: ' + JSON.stringify(actualTabs));
     }
     const placement = await page.evaluate(() => ({
       chart: document.getElementById('chartCanvas')?.closest('#analysisTabContent') !== null,
-      structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
-        document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
-      scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
-        document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
       journal: document.getElementById('journalCard') !== null
     }));
     if (Object.values(placement).some(value => !value)) {
@@ -40,17 +36,29 @@ async function main() {
     for (const [button, panel] of [
       ['#structureTabBtn', '#structureTabContent'],
       ['#scenariosTabBtn', '#scenarioTabContent'],
+      ['#dataTabBtn', '#dataTabContent'],
+      ['#decisionTabBtn', '#decisionTabContent'],
       ['#journalTabBtn', '#journalCard'],
       ['#analysisTabBtn', '#analysisTabContent']
     ]) {
       await page.locator(button).click();
       await page.waitForFunction(selector => !document.querySelector(selector)?.hidden, panel);
-      const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #journalCard:not([hidden])').count();
+      if (button === '#structureTabBtn') {
+        const structurePlaced = await page.evaluate(() =>
+          document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null);
+        if (!structurePlaced) throw new Error('Structure cards were not moved into the active Structure tab');
+      }
+      if (button === '#scenariosTabBtn') {
+        const scenariosPlaced = await page.evaluate(() =>
+          document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null);
+        if (!scenariosPlaced) throw new Error('Scenario cards were not moved into the active Scenarios tab');
+      }
+      const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #dataTabContent:not([hidden]), #decisionTabContent:not([hidden]), #journalCard:not([hidden])').count();
       if (otherVisible !== 1) throw new Error('More than one workspace panel is visible after ' + button);
     }
     const chartBox = await page.locator('#chartCanvas').boundingBox();
     if (!chartBox || chartBox.width < 300 || chartBox.height < 200) {
-      throw new Error('Chart did not recover its visible layout after tab navigation');
+      throw new Error('Chart did not recover its visible layout after tab navigation: ' + JSON.stringify(chartBox));
     }
     await page.waitForFunction(() => window.__CryptoAnalystTestHooks?.runB2Analysis, { timeout: 15000 });
     const result = await page.evaluate(() => {
@@ -313,7 +321,7 @@ async function main() {
       const dataCard = document.getElementById('connStatus')?.closest('.card');
       return {
         cardVisible: Boolean(card && card.getBoundingClientRect().height > 0),
-        dataCardVisible: Boolean(dataCard && dataCard.getBoundingClientRect().height > 0),
+        dataCardSeparated: Boolean(dataCard && dataCard.closest('#dataTabContent')),
         cardWidth: card?.getBoundingClientRect().width ?? 0,
         viewportWidth: window.innerWidth,
         noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
@@ -325,7 +333,7 @@ async function main() {
       const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
       return {
         setupCardVisible: Boolean(setupCard && setupCard.getBoundingClientRect().height > 0),
-        decisionCardVisible: Boolean(decisionCard && decisionCard.getBoundingClientRect().height > 0)
+        decisionCardSeparated: Boolean(decisionCard && decisionCard.closest('#decisionTabContent'))
       };
     });
     await page.locator('#analysisTabBtn').click();
@@ -338,9 +346,9 @@ async function main() {
         noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
       };
     });
-    if (!structureLayout.cardVisible || !structureLayout.dataCardVisible ||
+    if (!structureLayout.cardVisible || !structureLayout.dataCardSeparated ||
         structureLayout.cardWidth < 250 || !structureLayout.noHorizontalOverflow ||
-        !scenariosLayout.setupCardVisible || !scenariosLayout.decisionCardVisible ||
+        !scenariosLayout.setupCardVisible || !scenariosLayout.decisionCardSeparated ||
         layout.chartWidth < 300 || !layout.noHorizontalOverflow || layout.chartHeight < 440) {
       throw new Error('Tabbed mobile layout assertions failed: ' + JSON.stringify({ structureLayout, scenariosLayout, layout }));
     }
@@ -396,6 +404,70 @@ async function main() {
         displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
+    }
+    const toolbarChecks = await page.evaluate(() => {
+      const chart = window.__CryptoAnalystTestHooks.chart;
+      const step = 3600000;
+      const now = Date.now();
+      const fixtureCandles = Array.from({ length: 220 }, (_, index) => {
+        const ts = now - (220 - index) * step;
+        const open = 50000 + index * 0.2;
+        const close = open + Math.sin(index * 0.3) * 2;
+        return {
+          ts, closeTs: ts + step, open,
+          high: Math.max(open, close) + 1,
+          low: Math.min(open, close) - 1,
+          close, volume: 10 + (index % 5), confirmed: true
+        };
+      });
+      chart.setData(fixtureCandles, fixtureCandles.length, {
+        closedCandlesRef: fixtureCandles, ema20: [], ema50: [], ema200: [],
+        swings: { highs: [], lows: [] }, levels: { support: null, resistance: null }
+      }, null);
+      const candleCount = chart.candles.length;
+      const before = chart.visibleCount;
+      document.querySelector('[data-ca-chart-action="zoom-in"]').click();
+      const zoomIn = chart.visibleCount;
+      document.querySelector('[data-ca-chart-action="zoom-out"]').click();
+      const zoomOut = chart.visibleCount;
+      chart.visibleCount = 45;
+      chart.offsetFromEnd = 5;
+      document.querySelector('[data-ca-chart-action="fit"]').click();
+      const fit = { visibleCount: chart.visibleCount, offsetFromEnd: chart.offsetFromEnd };
+      const details = document.querySelector('.chart-layer-details');
+      details.open = false;
+      document.querySelector('[data-ca-chart-action="layers"]').click();
+      const layersOpened = details.open;
+      document.querySelector('[data-ca-chart-action="cursor"]').click();
+      const cursorActive = document.querySelector('[data-ca-chart-action="cursor"]').classList.contains('active');
+      return { candleCount, before, zoomIn, zoomOut, fit, layersOpened, cursorActive };
+    });
+    if (toolbarChecks.candleCount !== 220 || !(toolbarChecks.zoomIn < toolbarChecks.before) ||
+        !(toolbarChecks.zoomOut > toolbarChecks.zoomIn) ||
+        toolbarChecks.fit.visibleCount !== 80 || toolbarChecks.fit.offsetFromEnd !== 0 ||
+        !toolbarChecks.layersOpened || !toolbarChecks.cursorActive) {
+      throw new Error('Chart toolbar action assertions failed: ' + JSON.stringify(toolbarChecks));
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(100);
+    const landscapeLayout = await page.evaluate(() => {
+      const chart = document.getElementById('chartCanvas');
+      return {
+        chartWidth: chart?.getBoundingClientRect().width ?? 0,
+        chartHeight: chart?.getBoundingClientRect().height ?? 0,
+        viewportWidth: window.innerWidth,
+        noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
+      };
+    });
+    if (landscapeLayout.chartWidth < 700 || landscapeLayout.chartHeight < 220 ||
+        !landscapeLayout.noHorizontalOverflow) {
+      throw new Error('Landscape chart layout assertions failed: ' + JSON.stringify(landscapeLayout));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(100);
+    const portraitAfterLandscape = await page.locator('#chartCanvas').boundingBox();
+    if (!portraitAfterLandscape || portraitAfterLandscape.width < 300 || portraitAfterLandscape.height < 440) {
+      throw new Error('Chart did not recover after landscape rotation: ' + JSON.stringify(portraitAfterLandscape));
     }
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
     console.log(JSON.stringify({ b2: result, mobileLayout: layout, pageErrors }, null, 2));
