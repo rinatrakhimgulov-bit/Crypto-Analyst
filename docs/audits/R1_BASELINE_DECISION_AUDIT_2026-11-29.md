@@ -62,6 +62,19 @@ The corrected rolling-window replay completed successfully in workflow [46273237
 
 Full per-series non-overlapping outcomes, comparators and limitations: [R2 baseline causal replay findings](R2_BASELINE_CAUSAL_REPLAY_FINDINGS_2026-11-29.md). The earlier full-archive EMA replay was withdrawn and superseded by this rolling-window result.
 
+## R3 same-snapshot Market Regime comparison
+
+The actual B2A -> B2B -> B2C -> MarketRegimeEngine pipeline was evaluated on the same 9,250 snapshots and 399-candle rolling window as R2. The exact-head analytical workflow [46274779844](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46274779844) passed, including conditional-group partition checks and exact baseline metric parity with R2.
+
+- 1,455 of 1,455 snapshots where both engines were directional had the same direction; zero opposite-direction conflicts.
+- Market Regime emitted 3,622 directional appearances versus 2,393 baseline appearances.
+- The snapshot groups were: 1,455 CONFIRMED, 2,167 REGIME_ONLY, 938 BASELINE_ONLY, 0 CONFLICT and 4,690 BOTH_WAIT.
+- Episode positive rates at 5/10/20 bars were 53.6% / 49.4% / 52.3% for CONFIRMED, 47.4% / 47.0% / 48.7% for REGIME_ONLY, and 50.9% / 48.9% / 49.8% for BASELINE_ONLY.
+- No stable advantage was demonstrated. The additional REGIME_ONLY calls were weaker than CONFIRMED calls at the episode level in this sample.
+- Market Regime emitted no RANGE labels, and B2C emitted no UNESTABLISHED states. This is now a specific architecture audit target.
+
+Full conditional and non-overlapping results: [R3 same-snapshot findings](R3_MARKET_REGIME_SAME_SNAPSHOT_FINDINGS_2026-11-29.md).
+
 ## Limitations and next gate
 
 - The archive ends 2025-12-05 and overlaps prior project research. It is not a current 2026 market-regime test or independent blind holdout.
