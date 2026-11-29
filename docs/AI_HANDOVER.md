@@ -1741,3 +1741,46 @@ Important deployment fact: GitHub Pages still serves `main`. The current `main` 
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+
+## 2026-11-29 — Active continuation: PR #64 directional blind test
+
+Repository: `rinatrakhimgulov-bit/Crypto-Analyst`
+Branch: `research/directional-blind-test-2024-11-29`
+PR: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/64
+Base branch: `feature/entry-readiness-engine-2026-11-29` (PR #62). Draft, unmerged.
+
+### Goal
+Build a research-only Directional Probability Engine and test whether it can forecast BTCUSDT direction on the unseen second half of 2024. Directional bias is explicitly separate from Entry Readiness. A directional UP estimate can coexist with entry WAIT.
+
+### Files added
+- `docs/specs/DIRECTIONAL_BLIND_TEST_2024_SPEC_2026-11-29.md`
+- `src/research/directional-probability-engine.js`
+- `tools/fetch_binance_2024_blind_test.cjs`
+- `tools/directional_blind_test_2024.cjs`
+- `tests/directional-probability-engine.test.cjs`
+- `.github/workflows/directional-blind-test-2024.yml`
+
+### Frozen experiment
+- BTCUSDT USD-M perpetual archive; 1H decisions, 4H and 1D context.
+- Warm-up October–December 2023; train January–April 2024; calibrate May–June; blind holdout July–December.
+- 5 / 10 / 20 closed 1H-bar horizons; labels DOWN / NEUTRAL / UP based on ±0.5 ATR(14) forward close return.
+- Train/calibration sampling every 5 bars; blind holdout every 20 bars so 20-bar outcomes do not overlap.
+- Model is a deterministic three-class softmax logistic classifier with 19 fixed causal features. It is not connected to production.
+- Holdout prediction and model artifacts are written and hashed before the runner joins holdout future closes for scoring.
+- Baselines: training majority class and EMA50/EMA200 trend alignment.
+- Metrics include confusion matrix, accuracy, balanced accuracy, per-class precision/recall/F1, directional coverage/accuracy, Brier, log loss, confidence buckets, monthly breakdown and block-bootstrap accuracy interval.
+
+### Current verification status
+- Syntax parsing passed for all four JS files via isolated V8 parse.
+- Preliminary synthetic-candle execution passed for module load, 19-feature schema, future-candle prefix invariance, deterministic fitting, normalized probabilities and basic metrics.
+- Repository Node tests and official Binance archive fetch/replay have not yet been confirmed.
+- No real 2024 holdout metrics exist yet. Do not invent or infer results.
+- PR #64 remains Draft/unmerged. Do not merge or deploy. Do not change main HTML or production decision thresholds.
+
+### Next actions
+1. Inspect and run the dedicated GitHub Actions workflow; correct any runtime/test/data-download failures.
+2. Verify all 90 Binance monthly ZIP archives and full continuity of the 1H/4H/1D series.
+3. Inspect the sealed prediction files and model hashes before interpreting holdout metrics.
+4. Review whether calibration is stable and whether the model beats both baselines. If not, report failure honestly; do not tune against July–December.
+5. Only after the report is reviewed, propose any follow-up experiment. Keep BTC-only first; cross-asset validation is a separate next gate.
