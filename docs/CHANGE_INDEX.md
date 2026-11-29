@@ -630,3 +630,12 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - OAuth return URL: `cloudAuthRedirectUrl()`.
 - Supabase JS CDN pinned to `2.119.2`; PKCE session persistence enabled.
 - No journal table operations or sync behavior in this checkpoint.
+
+
+## 2026-11-29 — Shadow Decision Layer
+
+- `ShadowDecisionEngine.analyze()` — `src/analysis/shadow-decision-engine.js`; сопоставляет B7 confirmed/pending candidates с Market Regime и Market Impulse на идентичном аналитическом cutoff.
+- Возвращает исследовательские состояния `ALIGNED`, `WATCH`, `CONFLICT`, `UNCONFIRMED`, `PENDING`; не выдаёт торговую рекомендацию.
+- Проверяет snapshot ID, symbol, timeframe, analysis cutoff и admission каждого обязательного upstream результата.
+- Интегрирован в `CryptoAnalyst_StageA_S6_updated.html` и read-only блок расширенной аналитики; существующий `BasicAnalyticsEngine` не изменён.
+- Тест: `tests/shadow-decision-engine.test.cjs`; CI дополнен соответствующим шагом. Статус TESTED присваивается только после успешного exact-head CI.
