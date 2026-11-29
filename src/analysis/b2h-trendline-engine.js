@@ -95,7 +95,8 @@
           !['open','high','low','close'].every(k => Number.isFinite(c[k]) && c[k] > 0) ||
           c.high < Math.max(c.open,c.close,c.low) || c.low > Math.min(c.open,c.close,c.high) ||
           c.open_time_ms <= previousCloseTime) return blocked('INVALID','CANDLE_FINALITY_OR_PROVENANCE_INVALID',meta);
-      if (previousCloseTime >= 0 && c.open_time_ms !== previousCloseTime) return blocked('INVALID','CANDLE_GAP_OR_OVERLAP',meta);\n      previousCloseTime = c.close_time_ms;
+      if (previousCloseTime >= 0 && c.open_time_ms !== previousCloseTime) return blocked('INVALID','CANDLE_GAP_OR_OVERLAP',meta);
+      previousCloseTime = c.close_time_ms;
     }
     const candleIndex = new Map(candles.map((c,i) => [c.open_time_ms,i]));
     const pivots = b2b.sequence_history.filter(p => p && p.sequence_status === 'ACCEPTED_AT_AVAILABILITY' &&
@@ -155,7 +156,11 @@
           close:c.close,line_price:y,buffer_atr:buffer/atr}); break; }
         if(intersects && closeHold) events.push({type:'CLOSE_HOLD',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close});
       }
-      if(state==='ACTIVE' && touches>=3) state='THIRD_TOUCH_CONFIRMED';\n      const lastIndex=line.anchor_index_2 + policy.max_line_lifetime_bars;\n      if(state!=='BROKEN' && candles.length-1>lastIndex && asOf>=candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms){\n        state='EXPIRED'; events.push({type:'EXPIRED',available_at_ms:candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms,reason:'MAX_LINE_LIFETIME'});\n      }
+      if(state==='ACTIVE' && touches>=3) state='THIRD_TOUCH_CONFIRMED';
+      const lastIndex=line.anchor_index_2 + policy.max_line_lifetime_bars;
+      if(state!=='BROKEN' && candles.length-1>lastIndex && asOf>=candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms){
+        state='EXPIRED'; events.push({type:'EXPIRED',available_at_ms:candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms,reason:'MAX_LINE_LIFETIME'});
+      }
       return {...line,state,independent_touch_count:touches,events};
     });
     return freezeDeep({
