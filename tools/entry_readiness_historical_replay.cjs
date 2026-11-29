@@ -82,6 +82,8 @@ function createSummary() {
     aligned_zone_availability: {},
     aligned_zone_diagnostics: {},
     aligned_zone_pipeline: {},
+    aligned_nearest_stale_opposing_zone_age_bars: [],
+    aligned_nearest_stale_opposing_zone_distance_atr: [],
     aligned_directions: {},
     aligned_selected_zone_availability: {},
     aligned_nearest_opposing_distance_atr: [],
@@ -132,6 +134,11 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
       ? zone.lower_bound >= price : zone.upper_bound <= price);
     const nonStaleZones = sideZones.filter(zone => zone.freshness_status !== 'STALE');
     const activeZones = nonStaleZones.filter(zone => zone.is_active === true);
+    if (sideZones.length && !nonStaleZones.length) {
+      const nearestStale = [...sideZones].sort((a, b) => a.distance_atr - b.distance_atr)[0];
+      if (Number.isSafeInteger(nearestStale.age_bars)) summary.aligned_nearest_stale_opposing_zone_age_bars.push(nearestStale.age_bars);
+      if (Number.isFinite(nearestStale.distance_atr)) summary.aligned_nearest_stale_opposing_zone_distance_atr.push(nearestStale.distance_atr);
+    }
     const pipelineState = !roleZones.length ? 'NO_ZONE_FOR_OPPOSING_ROLE'
       : !sideZones.length ? 'NO_ZONE_ON_OPPOSING_SIDE'
       : !nonStaleZones.length ? 'OPPOSING_ZONES_ALL_STALE'
@@ -302,6 +309,8 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_zone_availability: summary.aligned_zone_availability,
       aligned_zone_diagnostics: summary.aligned_zone_diagnostics,
       aligned_zone_pipeline: summary.aligned_zone_pipeline,
+      aligned_nearest_stale_opposing_zone_age_bars: summarizeValues(summary.aligned_nearest_stale_opposing_zone_age_bars),
+      aligned_nearest_stale_opposing_zone_distance_atr: summarizeValues(summary.aligned_nearest_stale_opposing_zone_distance_atr),
       aligned_directions: summary.aligned_directions,
       aligned_selected_zone_availability: summary.aligned_selected_zone_availability,
       aligned_nearest_opposing_distance_atr: summarizeValues(summary.aligned_nearest_opposing_distance_atr),
@@ -371,7 +380,10 @@ async function main() {
     series: {},
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
-      aligned_zone_diagnostics: {}, aligned_zone_pipeline: {}, aligned_directions: {}, aligned_selected_zone_availability: {},
+      aligned_zone_diagnostics: {}, aligned_zone_pipeline: {},
+      aligned_nearest_stale_opposing_zone_age_bars: { n: 0, median: null, min: null, max: null },
+      aligned_nearest_stale_opposing_zone_distance_atr: { n: 0, median: null, min: null, max: null },
+      aligned_directions: {}, aligned_selected_zone_availability: {},
       aligned_pivot_availability: {}, aligned_pivot_forward_eligibility: {},
       aligned_pivot_reference_structural_rr: [],
       aligned_pivot_reference_forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [h, { n: 0, median: null, positive_rate: null }])),
