@@ -1323,3 +1323,11 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Browser tests now assert tab order, panel placement, exclusive visibility, mobile layout and chart recovery after tab switching.
 - First browser run exposed a test assumption: S/R zones were measured while chart was in Clean mode. Test instrumentation now temporarily selects Structure display mode when measuring zones, then restores the previous mode. Awaiting current-head CI.
 - UI-only change. No analytical calculations, signal logic or journal schema changed. Historical replay remains a future implementation step and is not shown as an active tab.
+
+## 2026-11-29 — B2-H causal trendline/ray candidate
+
+- Draft PR #85 adds a read-only B2-H engine for rising support and falling resistance rays from causally available B2-A/B2-B swing pivots. It is stacked on TA-2 PR #84 and is not merged.
+- The engine validates upstream identities, pivot provenance, final candle state and contiguous candles; ray availability begins only when the later anchor is available. Inter-anchor close violations are rejected, and independent touch episodes are distinguished from consecutive candles.
+- Standalone fixture suite: 30/30 PASS in an isolated V8 harness. Exact-head GitHub Actions and historical replay are pending.
+- Historical replay is pinned to a third-party Bybit perpetual OHLCV archive, BTCUSDT/ETHUSDT at 1h/4h/1d, with 260-bar rolling replay, prefix invariance and policy/pivot/touch sensitivity. B1 quality is synthetic in this archive harness; results cannot establish predictive edge or profitability.
+- Specification: `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md`. Do not connect B2-H to B7 or LONG/SHORT/WAIT, and do not merge/deploy, before historical evidence and explicit review.
