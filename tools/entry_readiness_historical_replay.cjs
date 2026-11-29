@@ -150,7 +150,7 @@ function createTechnicalVisionAccumulator() {
     decision_reasons: {},
     selected_setup_appearances: 0,
     missing_invalidation_count: 0,
-    unique_setup_ids: new Set(),
+    unique_setup_keys: new Set(),
     entry_readiness_status_counts: {},
     signal_examples: [],
     returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
@@ -175,9 +175,10 @@ function recordTechnicalVision(acc, result, rows, endIndex, atr, entryAssessment
   acc.selected_setup_appearances++;
   if (!result.selected_setup_id || !result.invalidation ||
       !Number.isFinite(result.invalidation.level)) acc.missing_invalidation_count++;
-  const isFirstSetupAppearance = !!result.selected_setup_id &&
-    !acc.unique_setup_ids.has(result.selected_setup_id);
-  if (result.selected_setup_id) acc.unique_setup_ids.add(result.selected_setup_id);
+  const setupScopeKey = result.selected_setup_id
+    ? [result.symbol, result.timeframe, result.selected_setup_id].join('|') : null;
+  const isFirstSetupAppearance = !!setupScopeKey && !acc.unique_setup_keys.has(setupScopeKey);
+  if (setupScopeKey) acc.unique_setup_keys.add(setupScopeKey);
   const assessment = (entryAssessments || []).find(x => x.setup_id === result.selected_setup_id);
   increment(acc.entry_readiness_status_counts, assessment ? assessment.status : 'NO_MATCHING_ENTRY_ASSESSMENT');
   const example = {
@@ -212,8 +213,8 @@ function summarizeTechnicalVision(acc) {
     decision_reasons: acc.decision_reasons,
     selected_setup_appearances: acc.selected_setup_appearances,
     missing_invalidation_count: acc.missing_invalidation_count,
-    unique_setup_ids_count: acc.unique_setup_ids.size,
-    unique_setup_ids: Array.from(acc.unique_setup_ids).slice(0, 50),
+    unique_setup_keys_count: acc.unique_setup_keys.size,
+    unique_setup_keys: Array.from(acc.unique_setup_keys).slice(0, 50),
     entry_readiness_status_counts: acc.entry_readiness_status_counts,
     signal_examples: acc.signal_examples,
     outcomes_by_horizon: Object.fromEntries(HORIZONS.map(h => {
