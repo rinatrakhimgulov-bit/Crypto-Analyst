@@ -51,6 +51,9 @@ for (const symbol of symbols) {
         metrics.r3_matched_directional_outcomes[horizon].n);
       assert.equal(metrics.r3_matched_directional_outcomes[horizon].n,
         metrics.regime_only_matched_baseline_outcomes[horizon].n);
+      assert.ok(Array.isArray(series.raw_outcomes.r3_regime_neutral[horizon]));
+      assert.equal(series.raw_outcomes.r3_regime_neutral[horizon].length,
+        metrics.r3_regime_neutral_outcomes[horizon].n);
       assert.ok(metrics.regime_only_matched_baseline_outcomes[horizon].n <= metrics.r3_directional_outcomes[horizon].n);
     }
     totalSnapshots += metrics.snapshots;
@@ -68,12 +71,18 @@ assert.ok(report.aggregate.matched_baseline_call_coverage >= 0 && report.aggrega
 assert.ok(report.aggregate.regime_only_matched_calls <= report.aggregate.biases.UP + report.aggregate.biases.DOWN);
 assert.equal(report.aggregate.regime_only_matched_calls + report.aggregate.regime_neutral_on_r3_calls,
   report.aggregate.biases.UP + report.aggregate.biases.DOWN);
+assert.equal(report.aggregate.regime_direction_agreement_calls + report.aggregate.regime_direction_conflict_calls,
+  report.aggregate.regime_only_matched_calls);
+assert.equal(report.aggregate.r3_regime_neutral_calls, report.aggregate.regime_neutral_on_r3_calls);
+assert.ok(Number.isFinite(report.aggregate.regime_direction_agreement_rate));
+assert.ok(report.aggregate.regime_direction_agreement_rate >= 0 && report.aggregate.regime_direction_agreement_rate <= 1);
 assert.equal(report.aggregate.directional_coverage, Number(((report.aggregate.biases.UP + report.aggregate.biases.DOWN) / report.aggregate.snapshots).toFixed(4)));
 for (const horizon of [5, 10, 20]) {
   assert.ok(Number.isSafeInteger(report.aggregate.r3_directional_outcomes[horizon].n));
   assert.ok(Number.isSafeInteger(report.aggregate.regime_only_baseline_outcomes[horizon].n));
   assert.ok(Number.isSafeInteger(report.aggregate.regime_only_matched_baseline_outcomes[horizon].n));
   assert.ok(Number.isSafeInteger(report.aggregate.r3_matched_directional_outcomes[horizon].n));
+  assert.ok(Number.isSafeInteger(report.aggregate.r3_regime_neutral_outcomes[horizon].n));
   assert.equal(report.aggregate.regime_only_matched_baseline_outcomes[horizon].n,
     report.aggregate.r3_matched_directional_outcomes[horizon].n);
   assert.ok(report.aggregate.regime_only_matched_baseline_outcomes[horizon].n <= report.aggregate.r3_directional_outcomes[horizon].n);
