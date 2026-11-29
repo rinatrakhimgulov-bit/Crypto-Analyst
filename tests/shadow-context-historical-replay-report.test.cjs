@@ -33,6 +33,10 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
         symbol+':'+timeframe+' dense replay sampling mode mismatch');
       assert.equal(series.method.stride_bars,1,
         symbol+':'+timeframe+' dense replay stride mismatch');
+      assert.equal(series.method.provider_id,'binance-um-archive',
+        symbol+':'+timeframe+' dense replay provider provenance mismatch');
+      assert.equal(series.method.venue,'binance',
+        symbol+':'+timeframe+' dense replay venue provenance mismatch');
     }
     assert.ok(series.dataset_integrity.rows>200);
     const base=series.policies.baseline_035_075;
