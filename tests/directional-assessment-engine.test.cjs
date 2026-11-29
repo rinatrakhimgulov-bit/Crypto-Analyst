@@ -192,7 +192,7 @@ run('R2 module-status disagreement blocks the directional assessment', () => {
   input.causal_evidence.module_statuses.regime.state = 'UNAVAILABLE';
   assert.equal(analyze(input).status, 'BLOCKED');
 });
-\nrun('input remains unchanged and output is immutable', () => {
+run('input remains unchanged and output is immutable', () => {
   const input = fixture();
   const before = JSON.stringify(input);
   const result = analyze(input);
