@@ -1,7 +1,8 @@
 'use strict';
 
 const fs = require('node:fs');
-const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
+const ShadowDecisionEngine = require('../src/analysis/shadow-decision-engine.js');
+const { analyze: analyzeShadow } = ShadowDecisionEngine;
 const {
   loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
   FILES, STEP, LAG
@@ -334,6 +335,8 @@ async function replaySeries(symbol,timeframe,file) {
       lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
       sampled_snapshots:validSnapshots,cutoff_rule:'only closed candles at or before analysis_as_of; fixed 500ms research lag',
       outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation',
+      shadow_engine_version:ShadowDecisionEngine.ENGINE_VERSION,
+      shadow_policy_version:ShadowDecisionEngine.POLICY_VERSION,
       event_identity_rule:'first confirmed observation per stable B7 setup_id and per B7 lifecycle_id; later appearances are not recounted',
       event_identity_scope:'deduplicated within each symbol/timeframe series; not asserted globally across symbols or timeframes',
       episode_rule:'lifecycle episodes with conflicting simultaneous directions are excluded from lifecycle-first outcome metrics',
@@ -345,7 +348,7 @@ async function replaySeries(symbol,timeframe,file) {
 
 async function main(){
   const output={
-    report_version:DENSE_MODE?'shadow-context-dense-event-replay-v2':'shadow-context-historical-replay-v1',
+    report_version:DENSE_MODE?'shadow-context-dense-event-replay-v3':'shadow-context-historical-replay-v1',
     generated_at:new Date().toISOString(),
     dataset:DENSE_MODE?{source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',checksum:'SHA-256 per ZIP archive',venue:'Binance USDⓈ-M perpetual futures',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
