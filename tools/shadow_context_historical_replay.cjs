@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const baselineEnginePath = path.join(__dirname, '../src/analysis/shadow-decision-engine.baseline.cjs');
-const analyzeShadowBefore = fs.existsSync(baselineEnginePath)
-  ? require(baselineEnginePath).analyze : null;
+const shadowBaselineModule = fs.existsSync(baselineEnginePath) ? require(baselineEnginePath) : null;
+const analyzeShadowBefore = shadowBaselineModule && shadowBaselineModule.analyze;
 const {
   loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
   FILES, STEP, LAG
@@ -108,7 +108,7 @@ function finishAccumulator(acc) {
     candidate_states: acc.candidate_states
   };
 }
-function updateCount(target,key) { target[key]=(target[key]||0)+1; }
+function updateCount(target,key,amount=1) { target[key]=(target[key]||0)+amount; }
 function compareEventBindings(previous, current, candidates) {
   const previousById = new Map(previous.decisions.map(item => [item.setup_id, item]));
   const candidatesById = new Map(candidates.map(item => [item.setup_id, item]));
@@ -300,7 +300,7 @@ async function main(){
     policies:POLICIES, horizons_bars:HORIZONS, series:{},
     baseline_comparison:{
       enabled:Boolean(analyzeShadowBefore),
-      baseline_engine_version:analyzeShadowBefore ? require(baselineEnginePath).ENGINE_VERSION : null,
+      baseline_engine_version:shadowBaselineModule ? shadowBaselineModule.ENGINE_VERSION : null,
       current_engine_version:analyzeShadow.ENGINE_VERSION,
       baseline_source_ref:process.env.SHADOW_BASELINE_SHA || null
     },
