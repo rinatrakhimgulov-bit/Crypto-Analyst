@@ -84,6 +84,7 @@ function compareGeometry(a,b){
 async function replaySeries(symbol,tf,file){
   const loaded=await loadRows(file,tf),rows=loaded.rows;
   const fullByStrength={};
+  let fullStrengthTwo=null;
   for(const strength of STRENGTHS){
     const s=runHCorrect(rows,symbol,tf,strength,POLICIES[1],'b2h:'+symbol+':'+tf+':s'+strength);
     assert(s.result.status==='VALID', 'B2H blocked '+symbol+' '+tf+' strength '+strength+': '+JSON.stringify(s.result.admission));
@@ -94,22 +95,27 @@ async function replaySeries(symbol,tf,file){
   for(const fraction of PREFIX_FRACTIONS){
     const endIndex=Math.max(300,Math.floor(rows.length*fraction)-1);
     const prefix=rows.slice(0,endIndex+1);
-    const p=runHCorrect(prefix,symbol,tf,2,POLICIES[1],
-      'b2h-prefix:'+symbol+':'+tf+':'+fraction);
-    assert(p.result.status==='VALID','B2H prefix blocked '+symbol+' '+tf+' '+fraction);
-    // Compare the standalone prefix run with the full-series B2B history filtered at the same cutoff.
-    // Rebuild the B2-B sequence from the prefix to ensure later pivots cannot rewrite earlier lines.
     const cutoff=prefix[prefix.length-1].close_time_ms+LAG;
-    const fullPrefixStructure=runStructure(prefix,symbol,tf,cutoff,
-      'b2h-prefix-check:'+symbol+':'+tf+':'+fraction,2);
-    const second=analyzeH({policy:makePolicy(POLICIES[1]),snapshot:fullPrefixStructure.snapshot,
-      quality_report:fullPrefixStructure.quality,b2b_result:fullPrefixStructure.b,
+    const prefixStructure=runStructure(prefix,symbol,tf,cutoff,
+      'b2h-prefix:'+symbol+':'+tf+':'+fraction,2);
+    const standalone=analyzeH({policy:makePolicy(POLICIES[1]),snapshot:prefixStructure.snapshot,
+      quality_report:prefixStructure.quality,b2a_result:prefixStructure.a,b2b_result:prefixStructure.b,
       timeframe:tf,analysis_as_of_ms:cutoff});
-    assert(second.status==='VALID','B2H second prefix run invalid');
-    const stable=compareGeometry(p.result,second);
-    prefixChecks.push({fraction,candles:prefix.length,lines:p.result.lines.length,
+    assert(standalone.status==='VALID','B2H prefix blocked '+symbol+' '+tf+' '+fraction);
+    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.
+    const prefixPivotIds=new Set(prefixStructure.a.pivots.map(x=>x.pivot_id));
+    const futureBearingB2B={...fullStrengthTwo.b,snapshot_id:prefixStructure.snapshot.snapshot_id,
+      raw_pivots:fullStrengthTwo.b.raw_pivots.filter(x=>prefixPivotIds.has(x.pivot_id)),
+      analysis_as_of_ms:cutoff,admission:{...fullStrengthTwo.b.admission,snapshot_id:prefixStructure.snapshot.snapshot_id}};
+    const withFutureRecords=analyzeH({policy:makePolicy(POLICIES[1]),snapshot:prefixStructure.snapshot,
+      quality_report:prefixStructure.quality,b2a_result:prefixStructure.a,b2b_result:futureBearingB2B,
+      timeframe:tf,analysis_as_of_ms:cutoff});
+    assert(withFutureRecords.status==='VALID','B2H future-bearing prefix invalid');
+    const stable=compareGeometry(standalone,withFutureRecords);
+    prefixChecks.push({fraction,candles:prefix.length,lines:standalone.lines.length,
+      future_pivots_injected:fullStrengthTwo.b.sequence_history.filter(x=>x.available_at_ms>cutoff).length,
       identical_line_geometry:stable});
-    assert(stable,'B2H prefix replay mismatch '+symbol+' '+tf+' '+fraction);
+    assert(stable,'B2H future-data leakage in prefix replay '+symbol+' '+tf+' '+fraction);
   }
   const sensitivity={};
   for(const policy of POLICIES){
