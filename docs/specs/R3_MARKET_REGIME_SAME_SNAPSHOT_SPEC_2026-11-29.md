@@ -1,7 +1,7 @@
 # R3 — same-snapshot Market Regime comparison
 
 Date: 2026-11-29  
-Status: implementation in draft PR; conditional-group replay and report validation pending.
+Status: implemented and validated in draft PR #104; R1/R2/R3 CI passed. Manual RANGE label review and independent later-data holdout remain pending.
 
 ## Objective
 
