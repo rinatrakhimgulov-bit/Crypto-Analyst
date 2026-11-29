@@ -49,10 +49,16 @@ function summarize(result,rows){
   const events=lines.flatMap(x=>x.events);
   const states=countBy(lines,'state');
   const types=countBy(lines,'type');
-  const touches=events.filter(x=>x.type==='WICK_TOUCH').length;
+  const wickTouches=events.filter(x=>x.type==='WICK_TOUCH').length;
+  const contacts=events.filter(x=>x.type==='LINE_CONTACT').length;
+  const near=events.filter(x=>x.type==='NEAR_LINE').length;
   const holds=events.filter(x=>x.type==='CLOSE_HOLD').length;
   const breaks=events.filter(x=>x.type==='CLOSE_THROUGH').length;
+  const invalidations=events.filter(x=>x.type==='INVALIDATED').length;
+  const reclaims=events.filter(x=>x.type==='RECLAIM').length;
+  const third=events.filter(x=>x.type==='THIRD_TOUCH_CONFIRMED').length;
   const expires=events.filter(x=>x.type==='EXPIRED').length;
+  const linesWithBreak=lines.filter(x=>x.events.some(e=>e.type==='CLOSE_THROUGH')).length;
   const lineAges=lines.map(x=>{
     const endEvent=x.events.length?x.events[x.events.length-1]:null;
     return endEvent && Number.isFinite(endEvent.available_at_ms)
@@ -62,10 +68,13 @@ function summarize(result,rows){
     candle_count:rows.length,pivot_count:result.diagnostics.pivot_count,
     candidate_count:result.diagnostics.candidate_count,selected_line_count:lines.length,
     line_types:types,line_states:states,
+    wick_touch_events:wickTouches,line_contact_events:contacts,near_line_events:near,
+    close_hold_events:holds,close_through_events:breaks,lines_with_close_through:linesWithBreak,
+    invalidation_events:invalidations,reclaim_events:reclaims,third_touch_confirmed_events:third,
+    expiry_events:expires,
     lines_per_1000_candles:Number((lines.length/rows.length*1000).toFixed(4)),
-    wick_touch_events:touches,close_hold_events:holds,close_through_events:breaks,expiry_events:expires,
-    touch_events_per_line:lines.length?Number((touches/lines.length).toFixed(4)):null,
-    break_share_of_selected_lines:lines.length?Number((breaks/lines.length).toFixed(4)):null,
+    contact_events_per_line:lines.length?Number(((wickTouches+contacts)/lines.length).toFixed(4)):null,
+    break_share_of_selected_lines:Number((linesWithBreak/Math.max(1,lines.length)).toFixed(4)),
     median_observed_line_lifetime_bars:median(lineAges),
     rejection_reasons:result.diagnostics.rejections
   };
