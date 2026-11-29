@@ -126,6 +126,12 @@
           candle.venue !== provider.venue ||
           candle.provider_symbol !== provider.provider_symbol ||
           candle.timeframe !== timeframe ||
+          candle.provider_event_time_ms !== asOf ||
+          candle.received_at_ms !== snapshot.received_at_ms ||
+          candle.normalizer_version !== 'bybit-rest-v1' ||
+          !isObject(candle.source_reference) ||
+          candle.source_reference.endpoint !== '/v5/market/kline' ||
+          candle.source_reference.host !== provider.host ||
           !['open', 'high', 'low', 'close', 'volume_base'].every(k => Number.isFinite(candle[k])) ||
           !(candle.volume_quote == null || Number.isFinite(candle.volume_quote)) ||
           candle.open <= 0 || candle.high <= 0 || candle.low <= 0 || candle.close <= 0 ||
