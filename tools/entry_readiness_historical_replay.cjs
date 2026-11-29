@@ -47,6 +47,27 @@ function firstTouch(candles, startIndex, horizon, direction, invalidation, oppos
   }
   return 'NEITHER_WITHIN_HORIZON';
 }
+function latestClosedIndex(rows, analysisAsOfMs) {
+  let low = 0, high = rows.length - 1, best = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (rows[mid].close_time_ms + LAG <= analysisAsOfMs) { best = mid; low = mid + 1; }
+    else high = mid - 1;
+  }
+  return best;
+}
+function nearestOpposingZone(zoneContext, direction, currentPrice) {
+  if (!zoneContext || !Array.isArray(zoneContext.zones)) return null;
+  const role = direction === 'LONG' ? 'RESISTANCE' : 'SUPPORT';
+  const zones = zoneContext.zones.filter(zone => zone.role === role &&
+    ['FRESH', 'AGING'].includes(zone.freshness_status) &&
+    Number.isFinite(zone.lower_bound) && Number.isFinite(zone.upper_bound) &&
+    (direction === 'LONG' ? zone.lower_bound > currentPrice : zone.upper_bound < currentPrice));
+  zones.sort((a, b) => (direction === 'LONG'
+    ? a.lower_bound - currentPrice - (b.lower_bound - currentPrice)
+    : currentPrice - a.upper_bound - (currentPrice - b.upper_bound)));
+  return zones[0] || null;
+}
 function increment(target, key) {
   const value = key || 'UNKNOWN';
   target[value] = (target[value] || 0) + 1;
@@ -93,6 +114,7 @@ function createSummary() {
     aligned_pivot_forward_eligibility: {},
     aligned_pivot_reference_count: 0,
     aligned_pivot_reference_structural_rr: [],
+    higher_timeframe_zone_diagnostics: {},
     aligned_pivot_reference_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []])),
     aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
     setup_types: {},
@@ -108,6 +130,39 @@ function createSummary() {
     manual_review_by_reward_risk_band: {},
     manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
   };
+}
+function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, atr) {
+  if (!summary.higher_timeframe_zone_diagnostics[timeframe]) {
+    summary.higher_timeframe_zone_diagnostics[timeframe] = {
+      aligned_candidate_appearances: 0,
+      opposing_zone_available: 0,
+      no_non_stale_opposing_zone: 0,
+      freshness_counts: {},
+      inactive_due_to_distance_count: 0,
+      room_distance_atr: [],
+      structural_reward_risk: []
+    };
+  }
+  const diag = summary.higher_timeframe_zone_diagnostics[timeframe];
+  diag.aligned_candidate_appearances++;
+  const zone = nearestOpposingZone(zoneContext, assessment.direction, assessment.current_close);
+  if (!zone) {
+    diag.no_non_stale_opposing_zone++;
+    return;
+  }
+  diag.opposing_zone_available++;
+  increment(diag.freshness_counts, zone.freshness_status);
+  if (zone.is_active === false) diag.inactive_due_to_distance_count++;
+  const roomDistance = assessment.direction === 'LONG'
+    ? zone.lower_bound - assessment.current_close
+    : assessment.current_close - zone.upper_bound;
+  if (Number.isFinite(atr) && atr > 0 && roomDistance > 0) {
+    diag.room_distance_atr.push(roomDistance / atr);
+  }
+  if (Number.isFinite(assessment.risk_distance_price) && assessment.risk_distance_price > 0 &&
+      roomDistance > 0) {
+    diag.structural_reward_risk.push(roomDistance / assessment.risk_distance_price);
+  }
 }
 function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext, b2a, step) {
   summary.candidate_appearances++;
@@ -242,6 +297,11 @@ async function replaySeries(symbol, timeframe, file, metadata) {
   const seriesMeta = metadata.series.find(x => x.symbol === symbol && x.timeframe === timeframe);
   assert(seriesMeta, 'BINANCE_SOURCE_METADATA_SERIES_MISSING:' + symbol + ':' + timeframe);
   const summary = createSummary();
+  const higherTimeframes = timeframe === '1h' ? ['4h', '1d'] : timeframe === '4h' ? ['1d'] : [];
+  const higherRows = {};
+  for (const higherTf of higherTimeframes) {
+    higherRows[higherTf] = (await loadRows(FILES[symbol][higherTf], higherTf)).rows;
+  }
   const firstIndex = WINDOW_BARS - 1;
   const lastIndex = rows.length - 1 - Math.max(...HORIZONS);
   assert(lastIndex >= firstIndex, 'INSUFFICIENT_ROWS_FOR_FORWARD_OUTCOMES:' + symbol + ':' + timeframe);
@@ -281,6 +341,36 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     for (const assessment of entry.assessments) {
       recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext,
         structure.a, STEP_MS[timeframe]);
+    }
+    const alignedAssessments = entry.assessments.filter(x => x.shadow_state === 'ALIGNED');
+    if (alignedAssessments.length && higherTimeframes.length) {
+      const htfContexts = new Map();
+      for (const higherTf of higherTimeframes) {
+        const htfRows = higherRows[higherTf];
+        const htfIndex = latestClosedIndex(htfRows, asOf);
+        if (htfIndex < WINDOW_BARS - 1) {
+          htfContexts.set(higherTf, null);
+          continue;
+        }
+        const htfSlice = htfRows.slice(htfIndex - WINDOW_BARS + 1, htfIndex + 1);
+        const htfSnapshotId = [snapshotId, 'higher', higherTf].join(':');
+        const htfStructure = runStructure(htfSlice, symbol, higherTf, asOf, htfSnapshotId, 2,
+          'binance-um-archive', 'binance');
+        const htfZones = runZones(htfStructure, symbol, higherTf);
+        assert(htfZones.zoneContext.status === 'VALID', 'HTF_ZONE_CONTEXT_INVALID:' + htfSnapshotId);
+        assert(htfZones.zoneContext.zones.every(z => z.available_at_ms <= asOf), 'HTF_ZONE_LOOKAHEAD:' + htfSnapshotId);
+        htfContexts.set(higherTf, htfZones.zoneContext);
+      }
+      for (const assessment of alignedAssessments) {
+        for (const higherTf of higherTimeframes) {
+          const htfContext = htfContexts.get(higherTf);
+          if (!htfContext) {
+            recordHigherTimeframeZone(summary, higherTf, assessment, null, context.zoneContext.atr);
+          } else {
+            recordHigherTimeframeZone(summary, higherTf, assessment, htfContext, context.zoneContext.atr);
+          }
+        }
+      }
     }
   }
   return {
@@ -324,6 +414,15 @@ async function replaySeries(symbol, timeframe, file, metadata) {
         h, summarizeValues(summary.aligned_pivot_reference_forward_returns[h])
       ])),
       aligned_pivot_first_touch_outcomes: summary.aligned_pivot_first_touch_outcomes,
+      higher_timeframe_zone_diagnostics: Object.fromEntries(Object.entries(summary.higher_timeframe_zone_diagnostics).map(([tf, diag]) => [tf, {
+        aligned_candidate_appearances: diag.aligned_candidate_appearances,
+        opposing_zone_available: diag.opposing_zone_available,
+        no_non_stale_opposing_zone: diag.no_non_stale_opposing_zone,
+        freshness_counts: diag.freshness_counts,
+        inactive_due_to_distance_count: diag.inactive_due_to_distance_count,
+        room_distance_atr: summarizeValues(diag.room_distance_atr),
+        structural_reward_risk: summarizeValues(diag.structural_reward_risk)
+      }])),
       setup_types: summary.setup_types,
       directions: summary.directions,
       manual_review_count: summary.manual_review_count,
@@ -442,4 +541,4 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = { firstTouch, directionalReturn, median, HORIZONS, WINDOW_BARS };
+module.exports = { firstTouch, directionalReturn, median, latestClosedIndex, nearestOpposingZone, HORIZONS, WINDOW_BARS };
