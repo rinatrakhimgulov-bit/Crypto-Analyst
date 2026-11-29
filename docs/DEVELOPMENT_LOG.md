@@ -1387,3 +1387,28 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Critical lifecycle finding: all 8 invalidated events later transitioned back to WAIT. Across them there were 655 post-invalidation WAIT/MANUAL_REVIEW observations. Entry Readiness is stateless per snapshot and does not latch first invalidation; B7 continues re-emitting the same lifecycle while it remains in-window.
 - Do not silently treat an INVALIDATED event as active again if the intended semantics are terminal. Next research task is an explicit invalidation-latch/age-policy comparison on unique events. Do not select age thresholds without event-level future outcome evidence.
 - This replay uses synthetic B1 wrapper and the same recent windows already researched in PR #60/#62. It is not a new independent holdout or PnL backtest. No production, main or Pages changes.
+
+
+## 2026-11-29 — R4 Entry Lifecycle Guard candidate
+
+- Research-only module `src/analysis/entry-lifecycle-guard.js`, deterministic tests `tests/entry-lifecycle-guard.test.cjs`, spec `docs/specs/R4_ENTRY_LIFECYCLE_GUARD_V1_SPEC_2026-11-29.md`.
+- Draft PR #72: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/72, stacked on R3 PR #68.
+- Compares SNAPSHOT_LOCAL vs LATCH_FIRST_INVALIDATION. Optional max-age threshold has no default; sensitivity uses 5/10/20/50/100/150/180/240 bars only as research counts.
+- Exact R4 unit CI run `46238134353` SUCCESS. Historical sensitivity run `46238134412` is in progress at log time.
+- No app embedding, persistence, production signal or threshold promotion.
+
+## Operational correction — main branch (2026-11-29)
+
+- Two R4 support files were briefly created on `main` because the branch argument was omitted from two GitHub file-creation calls. They were immediately deleted in follow-up commits.
+- Current main tree no longer contains either R4 file. Main HTML blob remains `6b5521195454bc3d3be3e18cc7f4fb10682ee48b`; main ref is now `fd4cdb62976f0d97ec72d3710ebc09528acad970` because the add/delete commits remain in history.
+- No Pages build/deployment was triggered by these commits; latest Pages workflow remains the 2026-11-28 run `46137924957`.
+- All R4 files now exist only on `research/r4-entry-lifecycle-guard-2026-11-29` and its draft PR. Do not describe main's commit history as unchanged; only the main file tree/app HTML were restored.
+
+
+## R4 historical sensitivity completed — 2026-11-29
+
+- Workflow `46238134412` SUCCESS; artifact `15300539443`; report `docs/audits/R4_ENTRY_LIFECYCLE_GUARD_SENSITIVITY_2026-11-29.md`.
+- First-invalidation latch would preserve 8 unique events as INVALIDATED_LATCHED; those 8 had later returned to WAIT in the stateless Entry Readiness engine, generating 655 later nonterminal observations.
+- Age sensitivity at 5/10/20/50/100/150/180/240 bars classified 471/462/427/406/372/313/281/61 unique events as stale under SNAPSHOT_LOCAL. Under latch mode: 463/454/419/398/364/305/273/60 stale plus 8 latched invalidations.
+- These are counts at last observation, not current live candidates or outcome quality. No threshold or invalidation mode promoted.
+- PR #72 updated with completed workflow and report; remains draft/unmerged/undeployed.

@@ -5,6 +5,7 @@ const path = require('node:path');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
 const { analyze: analyzeEventLedger } = require('../src/analysis/setup-event-ledger.js');
+const { analyze: analyzeLifecycleGuard } = require('../src/analysis/entry-lifecycle-guard.js');
 const {
   loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
   FILES, LAG
@@ -29,6 +30,32 @@ function moduleVersion(result) {
 
 function summarizeLedger(ledger) {
   const events = ledger.events;
+  const ageThresholds = [5, 10, 20, 50, 100, 150, 180, 240];
+  const policies = [
+    { invalidation_mode: 'SNAPSHOT_LOCAL', max_candidate_age_bars: null },
+    { invalidation_mode: 'LATCH_FIRST_INVALIDATION', max_candidate_age_bars: null },
+    ...ageThresholds.flatMap(maxAge => [
+      { invalidation_mode: 'SNAPSHOT_LOCAL', max_candidate_age_bars: maxAge },
+      { invalidation_mode: 'LATCH_FIRST_INVALIDATION', max_candidate_age_bars: maxAge }
+    ])
+  ];
+  const policySensitivity = policies.map(policy => {
+    const guarded = analyzeLifecycleGuard({ event_ledger: ledger, policy });
+    assert(guarded.status === 'VALID', 'LIFECYCLE_GUARD_BLOCKED:' + JSON.stringify(guarded.admission.reasons));
+    return {
+      invalidation_mode: policy.invalidation_mode,
+      max_candidate_age_bars: policy.max_candidate_age_bars,
+      status_counts: guarded.diagnostics.status_counts,
+      invalidation_latched_count: guarded.diagnostics.invalidation_latched_count,
+      stale_by_age_count: guarded.diagnostics.stale_by_age_count,
+      not_observed_latest_count: guarded.diagnostics.not_observed_latest_count,
+      manual_review_allowed_count: guarded.diagnostics.manual_review_allowed_count,
+      source_events_with_invalidation_reversion: guarded.diagnostics.source_events_with_invalidation_reversion,
+      post_invalidation_nonterminal_observations: guarded.diagnostics.post_invalidation_nonterminal_observations,
+      production_decision_changed: guarded.diagnostics.production_decision_changed,
+      probability_computed: guarded.diagnostics.probability_computed
+    };
+  });
   const count = key => events.reduce((out, event) => {
     const value = event[key] || 'UNKNOWN';
     out[value] = (out[value] || 0) + 1;
@@ -50,6 +77,7 @@ function summarizeLedger(ledger) {
   return {
     status: ledger.status,
     identity_scope: ledger.identity_scope,
+    policy_sensitivity: policySensitivity,
     outcome_status: ledger.outcome_status,
     diagnostics: ledger.diagnostics,
     latest_candidate_statuses: count('candidate_status'),

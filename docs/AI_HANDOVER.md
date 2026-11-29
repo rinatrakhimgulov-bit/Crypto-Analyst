@@ -1816,3 +1816,26 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - 8 events transitioned WAIT -> INVALIDATED -> WAIT; 655 later nonterminal WAIT/MANUAL_REVIEW observations occurred after first invalidation. Entry Readiness is stateless per snapshot; invalidation is not latched. R3 records first invalidation and reversion but does not enforce terminal invalidation.
 - Next: research a first-invalidation latch and age policy over unique events; compare outcomes without choosing arbitrary thresholds. A new setup ID should be required if a structurally invalidated thesis genuinely reforms. No production integration until tested.
 - This replay uses synthetic B1 wrapper and previously researched recent Binance windows, not an independent holdout or PnL backtest.
+
+
+## R4 Entry Lifecycle Guard (2026-11-29)
+
+- Draft PR #72: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/72, base R3 branch `research/r3-setup-event-ledger-2026-11-29`.
+- Module `src/analysis/entry-lifecycle-guard.js` compares `SNAPSHOT_LOCAL` with `LATCH_FIRST_INVALIDATION`; optional age threshold has no default. Sensitivity thresholds are 5/10/20/50/100/150/180/240 bars, counts only, no outcomes.
+- Unit CI run `46238134353` SUCCESS. Historical sensitivity run `46238134412` was in progress at the last update.
+- This is research-only; no app persistence or production change.
+
+## Main branch operational note
+
+- Two R4 support files were accidentally created on main due omitted branch parameters, then immediately deleted. Current main tree has neither file; main HTML blob remains `6b5521195454bc3d3be3e18cc7f4fb10682ee48b`.
+- Main ref is now `fd4cdb62976f0d97ec72d3710ebc09528acad970`; add/delete commits remain in history. Do not claim main commit history was untouched.
+- No Pages build/deployment triggered; latest Pages run remains `46137924957` from 2026-11-28.
+
+
+## R4 historical policy sensitivity outcome (2026-11-29)
+
+- Workflow `46238134412` SUCCESS; artifact `15300539443`; report `docs/audits/R4_ENTRY_LIFECYCLE_GUARD_SENSITIVITY_2026-11-29.md`.
+- Latch policy would keep 8 unique events INVALIDATED_LATCHED after the stateless engine later returned them to WAIT; 655 post-invalidation nonterminal observations were recorded.
+- Snapshot-local stale counts at age limits 5/10/20/50/100/150/180/240 bars: 471/462/427/406/372/313/281/61 unique events. Latch mode: 463/454/419/398/364/305/273/60 stale plus 8 latched.
+- These are counts at last observation only; no forward outcome or PnL quality. No threshold or mode promoted.
+- Next: build event-level outcome evaluation on unique setup IDs, with first-touch/MAE/MFE and chronological no-lookahead rules, before selecting any age threshold or production invalidation semantics.

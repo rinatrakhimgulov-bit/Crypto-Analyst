@@ -1,0 +1,56 @@
+name: R4 Entry Lifecycle Guard Historical Sensitivity
+
+on:
+  push:
+    branches:
+      - 'research/r4-entry-lifecycle-guard-2026-11-29'
+    paths:
+      - 'src/analysis/entry-lifecycle-guard.js'
+      - 'src/analysis/setup-event-ledger.js'
+      - 'tools/setup_event_ledger_historical_replay.cjs'
+      - 'tools/shadow_context_replay_base.cjs'
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tests/setup-event-ledger-historical-replay.test.cjs'
+      - 'tests/entry-lifecycle-guard-historical-replay.test.cjs'
+      - '.github/workflows/r4-entry-lifecycle-guard-historical-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle-sensitivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax and deterministic tests
+        run: |
+          node --check src/analysis/setup-event-ledger.js
+          node --check src/analysis/entry-lifecycle-guard.js
+          node --check tools/setup_event_ledger_historical_replay.cjs
+          node --test tests/setup-event-ledger.test.cjs tests/entry-lifecycle-guard.test.cjs
+      - name: Download and SHA-256 verify Binance USD-M archives
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Replay B2/B7/Shadow/Entry and apply R3/R4 event policies
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/setup_event_ledger_historical_replay.cjs
+      - name: Validate R3 event ledger report
+        run: node tests/setup-event-ledger-historical-replay.test.cjs
+      - name: Validate R4 invalidation and age sensitivity
+        run: node tests/entry-lifecycle-guard-historical-replay.test.cjs
+      - name: Upload R3/R4 event and policy sensitivity report
+        uses: actions/upload-artifact@v4
+        with:
+          name: r4-entry-lifecycle-guard-historical-sensitivity
+          path: |
+            setup_event_ledger_historical_replay_report.json
+            shadow_recent_data/metadata.json
+          if-no-files-found: error
+          retention-days: 30
