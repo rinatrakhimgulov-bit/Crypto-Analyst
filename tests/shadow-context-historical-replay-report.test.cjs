@@ -12,6 +12,12 @@ if(report.report_version==='shadow-context-historical-replay-v1'){
   assert.ok(report.dataset.category==='linear'||report.dataset.market_type==='linear_perpetual'||
     report.dataset.base_url==='https://data.binance.vision/data/futures/um',
     'dense replay market type metadata missing');
+  assert.match(report.scope,/Binance USD-M/,'dense replay scope must identify Binance USD-M');
+  assert.doesNotMatch(report.scope,/Bybit/i,'dense replay scope must not misidentify the provider');
+  assert.ok(report.limitations.some(x=>/SHA-256 verified/.test(x)),
+    'dense replay archive integrity caveat missing');
+  assert.ok(!report.limitations.some(x=>/14 calendar days/.test(x)),
+    'dense replay must not retain sparse sampling caveat');
 }else{
   assert.fail('unsupported report version: '+report.report_version);
 }
@@ -22,6 +28,12 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
   for(const timeframe of ['1h','4h','1d']){
     const series=report.series[symbol][timeframe];
     assert.ok(series.method.sampled_snapshots>0,symbol+':'+timeframe+' has no snapshots');
+    if(report.report_version==='shadow-context-dense-recent-replay-v1'){
+      assert.equal(series.method.sampling_mode,'every_closed_candle',
+        symbol+':'+timeframe+' dense replay sampling mode mismatch');
+      assert.equal(series.method.stride_bars,1,
+        symbol+':'+timeframe+' dense replay stride mismatch');
+    }
     assert.ok(series.dataset_integrity.rows>200);
     const base=series.policies.baseline_035_075;
     assert.ok(base,'baseline policy missing');
