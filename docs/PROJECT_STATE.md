@@ -1,10 +1,10 @@
 
 # Crypto Analyst — Project State
 
-**Дата актуализации:** 2026-11-27  
+**Дата актуализации:** 2026-11-29  
 **Основная ветка:** `main`  
 **Основной исходный файл:** `CryptoAnalyst_StageA_S6_updated.html`  
-**Текущее состояние:** B2-A–B2-G интегрированы через PR #22; B3 chart UI интегрирован в `main` через PR #23 (merge commit `7d34a3539c9a655bca546bbb7b0c8ff2293b80ee`). B1/B2 аналитическое ядро и Stage A LONG/SHORT/WAIT не менялись в B3. Автоматические проверки на актуальном PR HEAD прошли; проверка владельцем на iPhone/Safari ожидается.
+**Текущее состояние:** B2-A–B2-G находятся в `main`; B3 chart UI также находится в `main`. TA-2 новый интерфейс вынесен в Draft PR #84 и пока не объединён. B2-H реализован отдельным диагностическим модулем в Draft PR #85, который построен поверх ветки TA-2. B1/B2 ядро и LONG/SHORT/WAIT не должны меняться из-за B2-H. Текущие exact-head GitHub Actions для B2-H исторического replay и браузерной интеграции ожидаются; проверка владельцем на iPhone/Safari не выполнена.
 
 ---
 
@@ -1330,6 +1330,6 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - The engine validates upstream identities, pivot provenance, final candle state and contiguous candles; ray availability begins only when the later anchor is available. Inter-anchor close violations are rejected, and independent touch episodes are distinguished from consecutive candles.
 - Standalone fixture suite: **33/33 PASS** in an isolated V8 harness, including cutoff/provenance, future-pivot, sequence-history completeness, inter-anchor episode spacing, reclaim, invalidation and expiry cases.
 - B2-H is embedded in the single-file app with exact source/inline parity. The chart has an independent “Линии тренда” layer, draws the causal forward ray separately from its dotted anchor segment, stops the ray at the first close-through/expiry, and reports line/state counts in Structure. A blocked B2-H packet does not gate B2-C…G, B7 or LONG/SHORT/WAIT.
-- The historical harness replays every closed candle with a 260-bar rolling window on BTCUSDT/ETHUSDT at 1h/4h/1d. It includes prefix injection, policy/pivot/touch/cap sensitivity and lifecycle metrics. The first complete run passed the workflow; all 18 per-series prefix comparisons were true, but its aggregate passed counter still referenced the old field name and showed zero. That reporting defect is fixed; the exact-current-head replay is pending.
+- The historical harness replays every closed candle with a 260-bar rolling window on BTCUSDT/ETHUSDT at 1h/4h/1d. It includes prefix injection, policy/pivot/touch/cap sensitivity and lifecycle metrics. The first complete run passed; all 18 per-series prefix comparisons were true. Its aggregate counter referenced an old field name and incorrectly displayed zero; this is fixed. A stricter exact-current-head run now compares full candidate/lifecycle output and is pending.
 - The archive is third-party Bybit perpetual OHLCV, not live capture. The B1 quality wrapper is synthetic in this harness. Geometry/frequency/causality evidence is not predictive edge, win rate or profitability.
 - Specification: `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md`. Do not connect B2-H to B7 or LONG/SHORT/WAIT, and do not merge/deploy, before historical evidence and explicit review.
