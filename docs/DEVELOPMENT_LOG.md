@@ -1372,3 +1372,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Exact code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, browser/mobile SUCCESS (220 closed fixture candles, real B1 validator, no overflow/page errors).
 - `BasicAnalyticsEngine` object body compared against PR base and matched byte-for-byte.
 - Internal audit: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent review is still outstanding. PR #67 remains draft/unmerged/undeployed.
+
+
+## 2026-11-29 — R2 final exact-code validation
+
+- Validated code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`; current branch head subsequently advanced to `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c` with documentation-only changes.
+- R2 workflow `46236757240`: SUCCESS, 21/21 contract tests and 5/5 parity/integration tests.
+- Analytical regression `46236757191`: SUCCESS. Chromium/mobile integration `46236757161`: SUCCESS, 220 closed synthetic candles, B1 VALID, R2 VALID/COMPLETE, Entry Readiness VALID, 390px viewport no overflow, zero page errors.
+- Dense replay + Entry Readiness replay `46236757168`: SUCCESS; artifact `15299757879`. 7,650 snapshots / 38,371 candidate appearances / 68 ALIGNED; ALIGNED median directional returns -0.26132/-0.78831/-0.81799 ATR at 5/10/20 bars. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0.
+- Replay is not independent holdout or PnL: overlapping windows already used by PR #60/#62, synthetic B1 VALID wrapper over Binance archive data, no fills/costs/funding/slippage. No threshold promotion.
+- R2 blocked status is diagnostic-only and cannot gate a valid B2 result or chart. No production LONG/SHORT/WAIT changes. PR #67 remains draft/unmerged; main/Pages/deploy untouched.
