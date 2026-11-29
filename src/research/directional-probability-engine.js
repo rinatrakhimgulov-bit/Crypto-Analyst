@@ -260,7 +260,15 @@ function calibrateTemperature(rows, model) {
     loss /= rows.length;
     if (loss < best.loss) best = { temperature, loss };
   }
-  return { temperature: best.temperature, status: 'CALIBRATED_ON_MAY_JUNE', n: rows.length, log_loss: best.loss };
+  const boundaryHit = best.temperature === 0.5 || best.temperature === 3;
+  return {
+    temperature: best.temperature,
+    status: boundaryHit ? 'CALIBRATION_OPTIMUM_AT_SEARCH_BOUNDARY' : 'CALIBRATED_WITHIN_SEARCH_RANGE',
+    boundary_hit: boundaryHit,
+    search_bounds: { min_temperature: 0.5, max_temperature: 3 },
+    n: rows.length,
+    log_loss: best.loss
+  };
 }
 function predictRows(rows, model, temperature) {
   return rows.map(row => {
