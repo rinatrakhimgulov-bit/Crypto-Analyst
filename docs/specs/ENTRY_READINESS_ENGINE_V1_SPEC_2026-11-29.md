@@ -35,6 +35,18 @@ Every supplied result must match snapshot ID, symbol, timeframe and analysis cut
 - No auto-trading, order placement, position sizing, leverage or risk-budget calculation.
 - No UI or HTML integration in this first research gate.
 
+
+## Dense historical replay
+
+The research replay uses the official Binance USD-M public archive with SHA-256 verification, BTCUSDT/ETHUSDT across 1H/4H/1D, a rolling 260-closed-candle window and every-closed-candle sampling. It evaluates the baseline Shadow Decision and Entry Readiness outputs at each exact cutoff.
+
+For MANUAL_REVIEW cases only, the replay uses the latest closed candle close as a hypothetical observation reference, then labels:
+- Direction-adjusted close return after 5/10/20 bars, normalized by pre-cutoff ATR.
+- Which structural boundary is touched first: B7 invalidation reference or the near edge of the opposing active zone.
+- If both boundaries are touched in one candle, the result is AMBIGUOUS_SAME_CANDLE because OHLC does not reveal intrabar ordering.
+
+These are retrospective labels, not simulated fills, trades, stop-losses, take-profits or PnL. Candidate appearances overlap between adjacent snapshots and are not independent.
+
 ## Validation gates
 1. Deterministic unit tests for both directions, pending/non-aligned cases, invalidation, opposing-zone obstruction, missing context and scope mismatch.
 2. Dense causal historical replay across BTC/ETH and 1H/4H/1D.
