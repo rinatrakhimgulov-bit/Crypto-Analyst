@@ -6,7 +6,7 @@ const {
 } = require('../tools/basic_baseline_historical_replay.cjs');
 
 const step = 3600000;
-function trendRows(count = 500) {
+function trendRows(count = 520) {
   return Array.from({ length: count }, (_, i) => {
     const close = 100 + i * 0.5;
     const open = close - 0.1;
@@ -47,9 +47,9 @@ assert.equal(summary.median_directional_return_atr, 2);
 
 const engine = loadProductionEngine();
 const replay = replaySeries(rows, {
-  symbol: 'BTCUSDT', timeframe: '1h'
+  symbol: 'BTCUSDT', timeframe: '1h', target_bars: 100
 }, engine);
-assert.equal(replay.snapshot_count, rows.length - SCORE_WARMUP_BARS + 1);
+assert.equal(replay.snapshot_count, 100);
 assert.equal(replay.baseline_parity_mismatches, 0);
 assert.equal(replay.prefix_violations, 0);
 assert.equal(replay.max_input_bars, WINDOW_BARS);
