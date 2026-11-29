@@ -664,9 +664,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
 @media (max-width:760px) {
   .ca-shell { display:flex; flex-direction:column; }
   .ca-main { order:1; padding:10px 10px 86px; gap:10px; }
-  .ca-sidebar { order:2; position:fixed; top:auto; bottom:0; left:0; right:0; width:100%; height:auto; padding:7px 8px calc(7px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid #2a3550; background:rgba(9,15,27,.97); backdrop-filter:blur(16px); }
+  .ca-sidebar { order:2; position:fixed; top:auto; bottom:0; left:0; right:0; z-index:50; width:100%; height:auto; padding:7px 8px calc(7px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid #2a3550; background:rgba(9,15,27,.97); backdrop-filter:blur(16px); }
   .ca-sidebar .brand, .ca-nav-caption, .ca-sidebar-foot { display:none; }
-  .ca-sidebar .app-tabs { flex-direction:row; justify-content:space-around; gap:4px; }
+  .ca-sidebar .app-tabs { position:static; top:auto; z-index:auto; flex-direction:row; justify-content:space-around; gap:4px; }
   .ca-sidebar .app-tab { flex:1 1 0; min-width:0; min-height:54px; padding:7px 3px; justify-content:center; flex-direction:column; gap:4px; font-size:10px; }
   .ca-sidebar .app-tab::before { width:5px; height:5px; flex-basis:5px; }
   .topbar { display:flex; flex-direction:column; align-items:stretch; padding:12px; gap:10px; }
