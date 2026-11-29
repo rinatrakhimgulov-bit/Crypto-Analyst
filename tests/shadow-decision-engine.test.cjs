@@ -203,6 +203,19 @@ run('candidate without breakout event ID does not bind to an unrelated latest br
   assert.equal(d.breakout_context.event_id,null);
   assert.equal(d.breakout_context.retest_assessment,'UNKNOWN');
 });
+
+run('false-breakout reclaim without its original event id remains unavailable and cannot align',()=>{
+  const x=input();
+  const candidate=x.setups.setup_candidates.find(c=>c.setup_id==='setup-short');
+  candidate.evidence={lifecycle_id:'life-short'};
+  x.regime.directional_bias='BEARISH';
+  x.impulse.event={classification:'BEARISH_IMPULSE',direction:'BEARISH'};
+  const d=analyze(x).decisions.find(c=>c.setup_id==='setup-short');
+  assert.equal(d.breakout_context.binding_status,'MISSING_REQUIRED_EVENT_ID');
+  assert.equal(d.breakout_context.retest_assessment,'UNKNOWN');
+  assert.notEqual(d.shadow_state,'ALIGNED');
+  assert.ok(d.reason_codes.includes('CANDIDATE_BREAKOUT_EVENT_ID_MISSING'));
+});
 run('duplicate exact breakout event IDs are rejected as ambiguous',()=>{
   const x=input(); x.breakout_quality.breakouts=[
     {breakout_event_id:'bo-long',direction:'BULLISH',breakout_candle_close_time_ms:98000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
