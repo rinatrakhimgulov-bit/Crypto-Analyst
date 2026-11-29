@@ -1286,3 +1286,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Browser test verifies every visible S/R zone availability x-position and pivot/event confirmation marker positions; 390px mobile layout and zero page errors passed.
 - This verifies the exact PR candidate under synthetic B1-valid fixtures, not live market data or iPhone Safari. Owner Safari visual acceptance remains pending.
 - No B1/B2/B7 analytics, journal schema, LONG/SHORT/WAIT or order execution logic changed.
+
+
+## 2026-11-29 — TA-1 current-head CI complete
+
+- Current exact PR #83 head: `0a22e273281db364bd1a26edce9c41f0256bde1c`; mergeable with its TA-0 base branch.
+- B2 application integration `46245433566`: SUCCESS, including source/inline parity, all 182 B2-A…G tests, and Chromium browser/mobile integration.
+- Analytical regression `46245433502`: SUCCESS.
+- R2 causal evidence `46245433562`: SUCCESS.
+- R2 Browser and Mobile Integration `46245433501`: SUCCESS.
+- The initial browser test failure was corrected; current head passes. Manual iPhone Safari visual acceptance is the remaining UI check. No live feed or profitability claim is made.
