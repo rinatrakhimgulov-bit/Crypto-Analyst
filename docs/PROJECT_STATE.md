@@ -1000,3 +1000,13 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Exact current integration head: `6284b355b89094816fc198bc9bd1eaed0bf0e47a`. GitHub Actions run 46166985164: SUCCESS.
 - Integration assertions: 4/4 PASS; B2-D existing 21/21; B2-D zone context 15/15; B2-E retest 24/24; B2-E breakout quality 16/16; Market Impulse 16/16. Market Regime test workflow step also passed. Total explicitly logged PASS assertions: 96.
 - Candidate remains Draft and is not deployed to GitHub Pages/main. Historical BTC/ETH prefix replay, threshold sensitivity, iPhone/PC browser acceptance and owner approval remain required before merge or any decision-path integration.
+
+
+## 2026-11-29 — Shadow Decision Layer candidate
+
+- Added a read-only shadow decision engine that evaluates confirmed B7 setup candidates against Market Regime and Market Impulse outputs.
+- Requires exact snapshot ID, symbol, timeframe and analysis cutoff identity across upstream outputs; blocks mismatched or unavailable evidence.
+- Classifies each candidate as ALIGNED, WATCH, CONFLICT, UNCONFIRMED or PENDING. These are research states, not LONG/SHORT signals.
+- Exposes aggregate diagnostics in the advanced analytics panel and retains the result in the B2 analysis object captured by the journal.
+- Existing production LONG/SHORT/WAIT logic is unchanged. No probability, profitability or execution behavior is added.
+- Candidate branch: `feature/shadow-decision-layer-2026-11-29`, based on PR #37 head. Pending CI and owner browser acceptance; not merged or deployed.
