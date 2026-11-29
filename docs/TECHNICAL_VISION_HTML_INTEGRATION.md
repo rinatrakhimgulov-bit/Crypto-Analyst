@@ -25,8 +25,8 @@
 - HTML integration tests: 5/5 PASS, including inline JavaScript syntax parsing and a static isolation check.
 - Analytical Engine Integration Candidate: PASS.
 - R2 Causal Evidence Pipeline: PASS.
-- R2 Browser and Mobile Integration: PASS on the integrated HTML commit; a rerun follows the latest B2-H mapping update.
+- R2 Browser and Mobile Integration: PASS on PR head `8daa090557e7ac686b29a8e16904f03c80b0da61`. Chromium confirms the Technical Vision card remains in the Structure tab, displays `VALID · WAIT` and `RESEARCH_ONLY`, and produces no page errors.
 
 ## Historical validation
 
-The Technical Vision replay now runs on every closed candle for BTC/ETH 1H/4H/1D and includes B2-H line evidence. It uses only information available at the snapshot cutoff. Its outcomes are descriptive research labels, not a fee/slippage-adjusted strategy backtest. The current replay run must complete and its report must pass validation before this stage is marked complete.
+The Technical Vision replay now runs on every closed candle for BTC/ETH 1H/4H/1D and includes B2-H line evidence. It uses only information available at the snapshot cutoff. Its outcomes are descriptive research labels, not a fee/slippage-adjusted strategy backtest. A preliminary full replay completed on 7,530 closed-candle snapshots: 7,526 WAIT, 3 SHORT, 1 LONG. All four directional outputs appeared on BTCUSDT 4H; ETH and BTC 1H/1D produced no LONG/SHORT. The four outcomes are too few to support an accuracy claim. The exact latest PR-head replay is still running. No fees, slippage, funding, latency or executable fills are modeled; that belongs to the later blind strategy backtest.
