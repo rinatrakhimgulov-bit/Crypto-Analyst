@@ -25,7 +25,7 @@ function fixture() {
       timeframe: TF,
       closed_state: 'TIME_DERIVED',
       provider_event_time_ms: CUTOFF,
-      received_at_ms: CUTOFF - 1000,
+      received_at_ms: CUTOFF,
       source_reference: { endpoint: '/v5/market/kline', host: 'api.bybit.com', raw_index: i },
       normalizer_version: 'bybit-rest-v1'
     });
