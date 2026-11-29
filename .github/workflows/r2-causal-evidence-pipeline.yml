@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/analysis/causal-evidence-pipeline.js'
       - 'tests/causal-evidence-pipeline.test.cjs'
+      - 'tests/causal-evidence-pipeline-parity.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
       - '.github/workflows/r2-causal-evidence-pipeline.yml'
   push:
     branches:
@@ -25,3 +27,5 @@ jobs:
         run: node --check src/analysis/causal-evidence-pipeline.js
       - name: Deterministic contract tests
         run: node --test tests/causal-evidence-pipeline.test.cjs
+      - name: Embedded application parity and integration tests
+        run: node --test tests/causal-evidence-pipeline-parity.test.cjs
