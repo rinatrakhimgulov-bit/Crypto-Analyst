@@ -84,10 +84,13 @@ async function main() {
         const metrics = chart.getPlotMetrics();
         const endIdx = Math.max(1, chart.candles.length - chart.offsetFromEnd);
         const startIdx = Math.max(0, endIdx - chart.visibleCount);
-        const firstVisible = chart.candles.findIndex(c => c.ts >= zone.visible_from_ms);
-        const visibleIdx = Math.max(startIdx, firstVisible);
+        const visibleIdx = chart.candles.findIndex(c => c.ts <= zone.visible_from_ms && zone.visible_from_ms < c.closeTs);
+        const visibleCandle = visibleIdx >= 0 ? chart.candles[visibleIdx] : null;
         const stepX = metrics.plotW / (endIdx - startIdx);
-        zoneDraw.expectedX = metrics.padLeft + (visibleIdx - startIdx) * stepX;
+        if (visibleCandle) {
+          const fraction = (zone.visible_from_ms - visibleCandle.ts) / (visibleCandle.closeTs - visibleCandle.ts);
+          zoneDraw.expectedX = metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX;
+        }
         ctx.fillRect = function(x, y, w, height) {
           if (String(this.fillStyle).includes('0.055')) {
             zoneDraw.count++;
@@ -96,6 +99,60 @@ async function main() {
           return originalFillRect(x, y, w, height);
         };
         try { chart.render(); } finally { ctx.fillRect = originalFillRect; }
+      }
+      const causalDraw = {
+        pivotExpectedX: null, pivotObservedX: null,
+        eventExpectedX: null, eventObservedX: null
+      };
+      {
+        const ctx = chart.ctx;
+        const originalFillText = ctx.fillText.bind(ctx);
+        const tags = [];
+        ctx.fillText = function(text, x, y, ...rest) {
+          if (text === 'P' || text === 'E') tags.push({ tag: text, x, y });
+          return originalFillText(text, x, y, ...rest);
+        };
+        try {
+          chart.setDisplayMode('structure');
+          chart.render();
+          const metrics = chart.getPlotMetrics();
+          const endIdx = Math.max(1, chart.candles.length - chart.offsetFromEnd);
+          const startIdx = Math.max(0, endIdx - chart.visibleCount);
+          const stepX = metrics.plotW / (endIdx - startIdx);
+          const pointAt = (timestampMs) => {
+            const idx = chart.candles.findIndex(c => c.ts <= timestampMs && timestampMs < c.closeTs);
+            if (idx < 0) return null;
+            const candle = chart.candles[idx];
+            const fraction = (timestampMs - candle.ts) / (candle.closeTs - candle.ts);
+            return {
+              idx,
+              x: metrics.padLeft + ((idx - startIdx) + fraction) * stepX
+            };
+          };
+          const marker = analysis.projection.swing_markers.find(item => {
+            const point = pointAt(item.visible_at_ms);
+            return point && point.idx >= startIdx && point.idx < endIdx &&
+              item.anchor_time_ms >= chart.candles[startIdx].ts && item.anchor_time_ms < chart.candles[endIdx - 1].closeTs;
+          });
+          if (marker) {
+            const point = pointAt(marker.visible_at_ms);
+            causalDraw.pivotExpectedX = point.x + 3;
+            causalDraw.pivotObservedX = tags.find(item => item.tag === 'P' && Math.abs(item.x - causalDraw.pivotExpectedX) < 0.75)?.x ?? null;
+          }
+          const event = analysis.projection.structure_events.find(item => {
+            const point = pointAt(item.visible_at_ms);
+            return point && point.idx >= startIdx && point.idx < endIdx &&
+              item.anchor_time_ms >= chart.candles[startIdx].ts && item.anchor_time_ms < chart.candles[endIdx - 1].closeTs;
+          });
+          if (event) {
+            const point = pointAt(event.visible_at_ms);
+            causalDraw.eventExpectedX = point.x + 3;
+            causalDraw.eventObservedX = tags.find(item => item.tag === 'E' && Math.abs(item.x - causalDraw.eventExpectedX) < 0.75)?.x ?? null;
+          }
+        } finally {
+          ctx.fillText = originalFillText;
+          chart.setDisplayMode('clean');
+        }
       }
       return {
         qualityStatus: dataset.qualityReport.status,
@@ -117,6 +174,7 @@ async function main() {
         mtfContext: analysis.projection && Object.prototype.hasOwnProperty.call(analysis.projection, 'mtf_context') ? analysis.projection.mtf_context : 'MISSING',
         chartProjectionAttached: hooks.chart.marketStructure?.status === 'VALID',
         zoneDraw,
+        causalDraw,
         panelStatus: document.getElementById('b2Status')?.textContent,
         setupStatus: analysis.setups?.status || null,
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
@@ -150,7 +208,13 @@ async function main() {
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
         (result.zones > 0 && (result.zoneDraw.count < 1 ||
-          Math.abs(result.zoneDraw.x - result.zoneDraw.expectedX) > 0.75))) {
+          Math.abs(result.zoneDraw.x - result.zoneDraw.expectedX) > 0.75)) ||
+        (result.causalDraw.pivotExpectedX !== null &&
+          (result.causalDraw.pivotObservedX === null ||
+            Math.abs(result.causalDraw.pivotObservedX - result.causalDraw.pivotExpectedX) > 0.75)) ||
+        (result.causalDraw.eventExpectedX !== null &&
+          (result.causalDraw.eventObservedX === null ||
+            Math.abs(result.causalDraw.eventObservedX - result.causalDraw.eventExpectedX) > 0.75))) {
       throw new Error('B2 browser integration assertions failed: ' + JSON.stringify(result));
     }
     await page.setViewportSize({ width: 390, height: 844 });
