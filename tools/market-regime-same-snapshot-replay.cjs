@@ -140,7 +140,7 @@ function evaluateAt(rows, index, symbol, timeframe) {
   };
 }
 function sameDecisionContext(a, b) {
-  const keys = ['snapshot_id','analysis_as_of_ms','analysis_window_closed_bars',
+  const keys = ['snapshot_id','analysis_as_of_ms','analysis_window_closed_bars','close','atr14',
     'production_decision','regime_decision','regime_status','regime_label',
     'regime_bias','regime_alignment','structure_state'];
   return keys.every(key => a[key] === b[key]);
