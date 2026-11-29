@@ -11752,8 +11752,8 @@
         ? pipeline.provenance.provider_id + ' / ' + pipeline.provenance.venue + ' / ' + pipeline.snapshot_id
         : 'Нет подтверждённого B1 provenance';
       status.textContent = 'READ-ONLY · ' + result.timeframe.toUpperCase() + ' · ' + pipelineText;
-      status.className = 'meta ' + (pipeline && pipeline.status === 'VALID' && pipeline.completeness === 'COMPLETE' && !conflicts.length
-        ? 'status-ok' : 'status-warn');
+      status.className = 'meta ' + (pipeline && pipeline.status === 'VALID' && pipeline.completeness === 'COMPLETE' &&
+        !conflicts.length && !breakoutBindingIssues ? 'status-ok' : 'status-warn');
       renderKvRows(list, [
         { k: 'Целостность причинного конвейера', v: pipelineText, cls: pipeline && pipeline.completeness === 'COMPLETE' ? '' : 'status-warn' },
         { k: 'B1 / происхождение данных', v: provenance },
