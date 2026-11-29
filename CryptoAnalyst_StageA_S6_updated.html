@@ -11609,6 +11609,15 @@
           x.direction + ': ' + x.shadow_state + ' · ' + x.reason_codes.slice(0, 3).join(', ')
         ).join(' | ')
         : '';
+      const entryReadiness = result.entryReadiness;
+      const entryReadinessText = entryReadiness && entryReadiness.status === 'VALID'
+        ? 'Кандидаты: ' + entryReadiness.diagnostics.candidate_count +
+          ' · ручная проверка: ' + entryReadiness.diagnostics.manual_review_count +
+          ' · ожидание: ' + entryReadiness.diagnostics.wait_count +
+          ' · инвалидировано: ' + entryReadiness.diagnostics.invalidated_count +
+          ' · не торговая команда'
+        : 'Недоступно · ' + (entryReadiness && entryReadiness.admission && entryReadiness.admission.reasons
+          ? entryReadiness.admission.reasons.map(x => x.code).join(', ') : 'не выполнены prerequisites');
       const impulseEvent = impulse && impulse.status === 'VALID' ? impulse.event : null;
       const impulseText = impulseEvent
         ? impulseEvent.classification + ' · ' + impulseEvent.direction +
@@ -11647,6 +11656,7 @@
         { k: 'Импульс / пролив', v: impulseText },
         { k: 'Shadow Decision Layer', v: shadowText, cls: shadowCounts && shadowCounts.conflicted_count ? 'status-warn' : '' },
         { k: 'Причины оценки сценариев', v: shadowExamples || 'Нет подтверждённых сценариев для детализации' },
+        { k: 'Entry Readiness', v: entryReadinessText },
         { k: 'Интерпретация ретеста', v: 'Статус структуры, не самостоятельный сигнал LONG/SHORT' },
         { k: 'Влияние на решение', v: 'Нет · LONG/SHORT/WAIT не изменяется' }
       ]);
