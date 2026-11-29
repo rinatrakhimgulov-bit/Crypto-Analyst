@@ -1,0 +1,64 @@
+name: Directional 2024 Blind Historical Test
+
+on:
+  push:
+    branches:
+      - research/directional-blind-test-2024-11-29
+  pull_request:
+    branches:
+      - main
+      - research/directional-blind-test-2024-11-29
+    paths:
+      - 'src/research/directional-probability-engine.js'
+      - 'tools/directional_blind_test_2024.cjs'
+      - 'tools/fetch_binance_2024_blind_test.cjs'
+      - 'tests/directional-probability-engine.test.cjs'
+      - 'docs/specs/DIRECTIONAL_BLIND_TEST_2024_SPEC_2026-11-29.md'
+      - '.github/workflows/directional-blind-test-2024.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: directional-blind-2024-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blind-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify runtime and archive extraction utility
+        run: |
+          node --version
+          unzip -v | head -n 2
+
+      - name: Run deterministic causal/model tests
+        run: node --test tests/directional-probability-engine.test.cjs
+
+      - name: Download and verify official Binance USD-M archives
+        run: node tools/fetch_binance_2024_blind_test.cjs
+
+      - name: Run sealed 2024 train-calibrate-blind-holdout experiment
+        run: node tools/directional_blind_test_2024.cjs
+
+      - name: Upload immutable research artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: directional-blind-test-2024-\${{ github.sha }}
+          path: |
+            directional_2024_data/manifest.json
+            directional_2024_report/directional_blind_test_2024_report.json
+            directional_2024_report/holdout_seal.json
+            directional_2024_report/holdout_predictions_h*.json
+            directional_2024_report/model_h*.json
+          if-no-files-found: error
+          retention-days: 90
