@@ -35,7 +35,7 @@ function fixture() {
     volume_base: 10,
     closed_state: 'CONFIRMED'
   }));
-  const asOf = candles[4].close_time_ms + LAG;
+  const asOf = candles[candles.length - 1].close_time_ms + LAG;
   const snapshot = {
     contract_version: '1.1.0',
     snapshot_id: 'fixture:r3:btc:1h',
@@ -118,7 +118,8 @@ run('a failed bullish breakout contributes bearish evidence only when fresh', ()
   input.regime.directional_bias = 'NEUTRAL';
   input.impulse.event.direction = 'NEUTRAL';
   input.impulse.event.classification = 'NO_IMPULSE';
-  const last = input.snapshot.candles_by_timeframe['1h'][4];
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
   input.breakout_quality.breakouts = [{
     direction: 'BULLISH',
     breakout_candle_close_time_ms: last.close_time_ms - STEP,
