@@ -16,6 +16,7 @@ assert.ok(report.summary.aligned_pivot_reference_count >= 0);
 for (const horizon of ['5', '10', '20']) {
   assert.equal(Object.values(report.summary.aligned_pivot_first_touch_outcomes[horizon]).reduce((a, b) => a + b, 0),
     report.summary.aligned_pivot_reference_count);
+  assert.equal(report.summary.aligned_pivot_first_touch_outcomes[horizon].OPPOSING_ZONE_FIRST || 0, 0);
 }
 assert.deepEqual(report.method.forward_horizons_bars, [5, 10, 20]);
 assert.ok(report.summary.snapshots >= 100);
