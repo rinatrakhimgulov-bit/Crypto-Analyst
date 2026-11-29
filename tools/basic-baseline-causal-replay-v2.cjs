@@ -15,6 +15,8 @@ const STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
 const EVALUATION_DAYS = { '1h': 120, '4h': 240, '1d': 365 };
 const HORIZONS = [5, 10, 20];
 const MIN_HISTORY = 200;
+const ANALYSIS_WINDOW_RAW_BARS = 400;
+const ANALYSIS_WINDOW_CLOSED_BARS = ANALYSIS_WINDOW_RAW_BARS - 1;
 const REPORT_PATH = 'basic_baseline_causal_replay_v2_report.json';
 const PREDICTION_DIR = 'basic_baseline_causal_predictions_v2';
 const STRATEGIES = [
@@ -113,13 +115,17 @@ async function loadRows(file, timeframe) {
     'DATA_INTEGRITY_FAILURE:' + file + ':' + JSON.stringify(integrity));
   return { rows, integrity, csv_sha256: sha256(csv) };
 }
-function classifyBaseline(rows, index, indicators) {
+function classifyBaseline(rows, index) {
   const c = rows[index];
-  const e20 = indicators.ema20[index], e20Prev = indicators.ema20[index - 1];
-  const e50 = indicators.ema50[index], e50Prev = indicators.ema50[index - 1];
-  const e200 = indicators.ema200[index], e200Prev = indicators.ema200[index - 1];
-  const atr14 = indicators.atr14[index];
-  const priorVolumes = rows.slice(Math.max(0, index - 20), index).map(x => x.volume_base);
+  const windowStart = Math.max(0, index + 1 - ANALYSIS_WINDOW_CLOSED_BARS);
+  const windowRows = rows.slice(windowStart, index + 1);
+  const localIndex = windowRows.length - 1;
+  const indicators = computeIndicators(windowRows);
+  const e20 = indicators.ema20[localIndex], e20Prev = indicators.ema20[localIndex - 1];
+  const e50 = indicators.ema50[localIndex], e50Prev = indicators.ema50[localIndex - 1];
+  const e200 = indicators.ema200[localIndex], e200Prev = indicators.ema200[localIndex - 1];
+  const atr14 = indicators.atr14[localIndex];
+  const priorVolumes = windowRows.slice(Math.max(0, localIndex - 20), localIndex).map(x => x.volume_base);
   const avgPrior = priorVolumes.length
     ? priorVolumes.reduce((sum, v) => sum + v, 0) / priorVolumes.length : null;
   const volumeRatio = Number.isFinite(avgPrior) && avgPrior > 0 ? c.volume_base / avgPrior : null;
@@ -267,9 +273,9 @@ function summarizeStrategy(predictions, rows, strategy) {
   };
 }
 function prefixCheck(rows, index) {
-  const full = classifyBaseline(rows, index, computeIndicators(rows));
+  const full = classifyBaseline(rows, index);
   const prefixRows = rows.slice(0, index + 1);
-  const prefix = classifyBaseline(prefixRows, index, computeIndicators(prefixRows));
+  const prefix = classifyBaseline(prefixRows, index);
   const keys = ['ema20','previous_ema20','ema50','previous_ema50','ema200','previous_ema200',
     'atr14','volume_ratio','production_decision','comparator_without_volume',
     'comparator_ema50_trend','comparator_ema200_trend','comparator_simple_majority'];
@@ -318,14 +324,13 @@ function summarizeAggregate(seriesList, strategy) {
 async function replaySeries(symbol, timeframe, file) {
   const loaded = await loadRows(file, timeframe);
   const rows = loaded.rows;
-  const indicators = computeIndicators(rows);
   const evaluationStartMs = rows[rows.length - 1].close_time_ms - EVALUATION_DAYS[timeframe] * 86400000;
   const found = rows.findIndex(x => x.open_time_ms >= evaluationStartMs);
   const first = Math.max(MIN_HISTORY - 1, found < 0 ? rows.length - 1 : found);
   const last = rows.length - Math.max(...HORIZONS) - 1;
   const predictions = [];
   for (let index = first; index <= last; index++) {
-    predictions.push(classifyBaseline(rows, index, indicators));
+    predictions.push(classifyBaseline(rows, index));
   }
   assert(predictions.length > 0, 'NO_PREDICTIONS:' + symbol + ':' + timeframe);
   const checkIndices = [0, Math.floor(predictions.length / 2), predictions.length - 1]
@@ -381,10 +386,15 @@ async function main() {
       timeframes: ['1h','4h','1d'] },
     methodology: {
       production_rule: 'close vs EMA20 + EMA20 rising/falling + EMA20 vs EMA50 + volume ratio >= 1.0',
+      production_history_window: {
+        raw_api_request_bars: ANALYSIS_WINDOW_RAW_BARS,
+        expected_closed_bars_after_forming_candle_exclusion: ANALYSIS_WINDOW_CLOSED_BARS,
+        derivation: 'Main application requests 400 raw Bybit kline rows; the current forming candle is excluded from BasicAnalyticsEngine closedCandles.'
+      },
       ema_seed: 'SMA of first N closes, then recursive alpha=2/(N+1)',
       atr14: 'Wilder smoothing seeded by mean true range of bars 1..14',
       volume_ratio: 'current closed candle base volume / mean of previous 20 closed candles',
-      sample_stride_bars: 1, horizons_bars: HORIZONS,
+      sample_stride_bars: 1, analysis_window_closed_bars: ANALYSIS_WINDOW_CLOSED_BARS, horizons_bars: HORIZONS,
       evaluation_window_days_by_timeframe: EVALUATION_DAYS,
       predictions_sealed_before_labels: true,
       episode_definition: 'contiguous same-direction signal run; WAIT or opposite direction closes an episode; first appearance is the episode observation',
@@ -426,4 +436,5 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 module.exports = { ema, atr, computeIndicators, validateRows, classifyBaseline,
+  ANALYSIS_WINDOW_RAW_BARS, ANALYSIS_WINDOW_CLOSED_BARS,
   forwardStats, collapseEpisodes, nonOverlappingEpisodes, prefixCheck, summarizeStrategy };
