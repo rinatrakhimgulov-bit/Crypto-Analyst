@@ -89,6 +89,10 @@ test('training and prediction pipeline is deterministic', () => {
   const modelB = fitModel(rows, { epochs: 50 });
   assert.deepEqual(modelA.weights, modelB.weights);
   const calibration = calibrateTemperature(rows, modelA);
+  assert.ok(['INSUFFICIENT_CALIBRATION_SAMPLE', 'CALIBRATION_OPTIMUM_AT_SEARCH_BOUNDARY',
+    'CALIBRATED_WITHIN_SEARCH_RANGE'].includes(calibration.status));
+  if (calibration.status === 'CALIBRATION_OPTIMUM_AT_SEARCH_BOUNDARY') assert.equal(calibration.boundary_hit, true);
+  if (calibration.status === 'CALIBRATED_WITHIN_SEARCH_RANGE') assert.equal(calibration.boundary_hit, false);
   const predictions = predictRows(rows.slice(0, 20), modelA, calibration.temperature);
   assert.equal(predictions.length, 20);
   assert.ok(predictions.every(p =>
