@@ -1124,3 +1124,19 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Dense replay: 2,720 snapshots, 12,369 candidate appearances, 25 ALIGNED appearances, zero MANUAL_REVIEW. Every ALIGNED appearance lacked a non-stale opposing B2-D zone; 17 waited for zone context and 8 were invalidated.
 - B2-A swing-pivot fallback was tested only as a research reference. Of 19 pivots, 11 were already touched in the signal candle; only six untouched pivots had positive structural room/risk, and all six ratios were below 1:1. No fallback promotion.
 - Next: research higher-timeframe opposing zones and alternative causal structure references. Production logic remains unchanged.
+
+
+## Entry Readiness follow-up — extended history and target-reference research (2026-11-29)
+
+- Extended Binance USD-M research windows to 1H 90d, 4H 180d, 1D 365d.
+- Dense replay + Entry Readiness + MTF + rolling-extreme report validation: workflow run \`46229675332\` SUCCESS; artifact \`15297248945\`. Analytical integration tests: \`46229675316\` SUCCESS.
+- 7,530 snapshots; 38,039 candidate appearances; 68 ALIGNED appearances; zero MANUAL_REVIEW. Twelve structurally invalidated; 56 ALIGNED candidates waited because no usable same-timeframe opposing zone was available.
+- Same-timeframe zone diagnosis: 30/68 had opposing zones but all stale; 38/68 had no opposing-side zone.
+- MTF: 97 same-cutoff higher-timeframe checks; one fresh 1D support zone for an ETHUSDT 1H SHORT (5 daily bars since last touch, 2.960 ATR room, structural room/risk 2.724). Other 96 checks found no non-stale opposing zone.
+- B2-A pivots: 54/68 had an opposing pivot; 21 already touched on signal candle; 27 had positive room and invalidation distance. All per-series median room/risk ratios <1 (BTC 1H 0.291 n=15; BTC 4H 0.085 n=4; BTC 1D 0.117 n=1; ETH 1H 0.253 n=5; ETH 4H 0.132 n=2).
+- Rolling prior-candle extremes:
+  - 20 bars: 5 eligible references, all room/risk <1; none touched within 20 bars.
+  - 50 bars: 23 eligible; per-series median room/risk 0.093–0.920.
+  - 100 bars: 32 eligible; only BTC 1D median >1 (1.209, n=3), but none of those three targets touched within 20 bars.
+- Decision: no stale-zone, swing-pivot, MTF-zone or rolling-extreme fallback is promoted. Do not weaken freshness filters to force MANUAL_REVIEW.
+- Next: inspect B2-D zone-generation/freshness behavior and consider higher-timeframe structural context only with more evidence. Entry Readiness remains research-only, no HTML/UI, no merge/deployment.
