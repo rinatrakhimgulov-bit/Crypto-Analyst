@@ -192,6 +192,42 @@ test('binds shadow and entry assessments to known setup IDs', () => {
   assert.equal(analyze(input).admission.reasons[0].code, 'SHADOW_SETUP_BINDING_INVALID');
 });
 
+test('keeps Entry Readiness manual review separate from directional evidence and signals', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [{
+      setup_id: 'setup-manual-1',
+      direction: 'LONG',
+      status: 'CONFIRMED',
+      available_at_ms: CUTOFF,
+      invalidation_level: 98
+    }]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-manual-1',
+      direction: 'LONG',
+      shadow_state: 'ALIGNED',
+      reason_codes: ['TEST_ALIGNED']
+    }]
+  });
+  validModule(input, 'entry_readiness', {
+    assessments: [{
+      setup_id: 'setup-manual-1',
+      direction: 'LONG',
+      status: 'MANUAL_REVIEW',
+      reason_codes: ['ALIGNED_CONTEXT_AND_POSITIVE_STRUCTURAL_ROOM']
+    }]
+  });
+  const result = analyze(input);
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.entry_readiness.manual_review_count, 1);
+  assert.equal(result.entry_readiness.assessments[0].status, 'MANUAL_REVIEW');
+  assert.equal(result.decision_authority, 'READ_ONLY_NO_SIGNAL');
+  assert.equal(result.diagnostics.production_decision_changed, false);
+  assert.equal(result.diagnostics.probability_computed, false);
+});
+
 test('reports direct directional conflicts without inventing a score or trade signal', () => {
   const input = fixture();
   validModule(input, 'regime', { regime: 'UPTREND', directional_bias: 'BULLISH' });
