@@ -407,6 +407,24 @@ async function main() {
     }
     const toolbarChecks = await page.evaluate(() => {
       const chart = window.__CryptoAnalystTestHooks.chart;
+      const step = 3600000;
+      const now = Date.now();
+      const fixtureCandles = Array.from({ length: 220 }, (_, index) => {
+        const ts = now - (220 - index) * step;
+        const open = 50000 + index * 0.2;
+        const close = open + Math.sin(index * 0.3) * 2;
+        return {
+          ts, closeTs: ts + step, open,
+          high: Math.max(open, close) + 1,
+          low: Math.min(open, close) - 1,
+          close, volume: 10 + (index % 5), confirmed: true
+        };
+      });
+      chart.setData(fixtureCandles, fixtureCandles.length, {
+        closedCandlesRef: fixtureCandles, ema20: [], ema50: [], ema200: [],
+        swings: { highs: [], lows: [] }, levels: { support: null, resistance: null }
+      }, null);
+      const candleCount = chart.candles.length;
       const before = chart.visibleCount;
       document.querySelector('[data-ca-chart-action="zoom-in"]').click();
       const zoomIn = chart.visibleCount;
@@ -422,7 +440,7 @@ async function main() {
       const layersOpened = details.open;
       document.querySelector('[data-ca-chart-action="cursor"]').click();
       const cursorActive = document.querySelector('[data-ca-chart-action="cursor"]').classList.contains('active');
-      return { before, zoomIn, zoomOut, fit, layersOpened, cursorActive };
+      return { candleCount, before, zoomIn, zoomOut, fit, layersOpened, cursorActive };
     });
     if (!(toolbarChecks.zoomIn < toolbarChecks.before) ||
         !(toolbarChecks.zoomOut > toolbarChecks.zoomIn) ||
