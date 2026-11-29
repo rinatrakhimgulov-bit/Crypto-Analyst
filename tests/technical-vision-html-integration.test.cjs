@@ -12,7 +12,7 @@ function test(name, fn) {
 }
 
 test('Technical Vision engine is embedded in the application', () => {
-  assert.match(html, /ENGINE_VERSION = '1\.0\.1-technical-vision'/);
+  assert.match(html, /ENGINE_VERSION = '1\.0\.2-technical-vision'/);
   assert.match(html, /TechnicalVisionEngine\.analyze\(/);
 });
 
