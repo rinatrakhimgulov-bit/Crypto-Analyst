@@ -351,7 +351,7 @@ async function main() {
     const m = series.metrics;
     aggregate.snapshots += m.snapshots;
     aggregate.blocked += m.blocked;
-    aggregate.coverage_calls += m.coverage_calls;
+    aggregate.coverage_calls += (m.biases.UP || 0) + (m.biases.DOWN || 0);
     for (const key of Object.keys(aggregate.biases)) aggregate.biases[key] += m.biases[key] || 0;
     for (const [reason, count] of Object.entries(m.reasons)) {
       aggregate.reasons[reason] = (aggregate.reasons[reason] || 0) + count;
