@@ -70,3 +70,20 @@ The result is diagnostic. Any candidate policy requires:
 5. A separate review and explicit acceptance before any production change.
 
 Do not select a policy solely because it increases SUPPORTS or ALIGNED counts.
+
+
+## Dense replay findings — exact-head run
+
+Exact code/test head: \`2bddec0ee8a95267a5315edf7ba5ff4d587341c4\`. All four PR workflows completed successfully, including the impulse sensitivity workflow. Artifact: \`15296506099\`.
+
+- 2,840 closed-candle snapshots across BTCUSDT/ETHUSDT × 1H/4H/1D; 17 policy variants.
+- Baseline directional-pressure evidence was true on 82/2,840 snapshots. The observed 75th percentile of directional pressure was 0.66667, confirming that 0.67 excludes the two-of-three bucket.
+- Baseline Shadow Decision counts exactly match the dense replay: ALIGNED 25, WATCH 2,366, CONFLICT 4,674, UNCONFIRMED 5,319, PENDING 317. Baseline impulse alignment: SUPPORTS 110, CONFLICTS 112, NO_CONFIRMATION 12,479.
+- At 0.66 pressure, pressure evidence rises to 957 snapshots; SUPPORTS rises to 774 and CONFLICTS to 702; final ALIGNED rises from 25 to 175. The 0.50 and 0.66 variants are identical, as expected for a three-bar discrete pressure measure. A 1.00 threshold matches the 0.67 baseline.
+- However, the 175 ALIGNED appearances at 0.66 have weak/negative descriptive forward close outcomes: 5 bars n=175, median -0.39748 ATR, positive rate 38.29%; 10 bars n=173, median -0.62252 ATR, positive rate 36.99%; 20 bars n=173, median -0.76259 ATR, positive rate 42.77%.
+- The limited combined 0.66 pressure + 1.00 ATR displacement variant reaches 190 ALIGNED appearances, but its forward medians are also negative at all three horizons.
+- Two-, four- and five-bar windows do not show a stable improvement across horizons. Range- and volume-threshold variants do not change Shadow state/alignment totals in this engine path; they mainly alter evidence flags and STRONG_SELL_OFF classification.
+
+### Decision
+
+Do **not** lower the production pressure threshold. The sensitivity experiment confirms the mathematical 3-of-3 behavior of 0.67, but relaxing it materially increases apparent alignment without improving the descriptive forward outcomes. Keep the existing 0.67 baseline for now. This remains a finite, overlapping, non-independent sample and is not a profitability test or a production promotion case.
