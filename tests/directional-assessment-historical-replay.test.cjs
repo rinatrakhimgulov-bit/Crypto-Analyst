@@ -2,12 +2,16 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 const report = JSON.parse(fs.readFileSync('directional_assessment_historical_replay_report.json', 'utf8'));
-assert.equal(report.report_version, 'r3-directional-assessment-historical-replay-v1');
+assert.equal(report.report_version, 'r3-directional-assessment-historical-replay-v2');
 assert.ok(report.engine_version.startsWith('1.0.0-directional-assessment'));
-assert.equal(report.methodology.sample_stride_bars, 1);
-assert.equal(report.methodology.evaluation_window_days, 120);
+assert.equal(report.methodology.sample_stride_bars, 21);
+assert.deepEqual(report.methodology.evaluation_window_days_by_timeframe, { '1h': 120, '4h': 240, '1d': 365 });
+assert.equal(report.methodology.no_shared_horizon_windows, true);
+assert.equal(report.methodology.predictions_sealed_before_labels, true);
+assert.equal(report.prediction_seals.length, 6);
 assert.deepEqual(report.methodology.horizons_bars, [5, 10, 20]);
 assert.ok(report.methodology.overlap.includes('not an independent holdout'));
 assert.ok(report.limitations.some(item => item.includes('not a clean holdout')));
@@ -28,6 +32,17 @@ for (const symbol of symbols) {
     assert.equal(series.source.integrity.gaps, 0);
     assert.equal(series.source.integrity.offGrid, 0);
     const metrics = series.metrics;
+    const seal = series.prediction_seal;
+    assert.equal(seal.future_labels_joined, false);
+    assert.ok(seal.prediction_count > 0);
+    const predictionBytes = fs.readFileSync(seal.prediction_file);
+    assert.equal(crypto.createHash('sha256').update(predictionBytes).digest('hex'), seal.predictions_sha256);
+    const predictionPayload = JSON.parse(predictionBytes.toString('utf8'));
+    const predictionIndices = predictionPayload.predictions.map(item => item.end_index);
+    assert.equal(predictionIndices.length, seal.prediction_count);
+    for (let i = 1; i < predictionIndices.length; i++) {
+      assert.ok(predictionIndices[i] - predictionIndices[i - 1] >= 21);
+    }
     assert.ok(metrics.snapshots > 0);
     assert.equal(metrics.blocked, 0);
     assert.equal(metrics.biases.UP + metrics.biases.DOWN + metrics.biases.NO_CLEAR_EDGE, metrics.snapshots);
