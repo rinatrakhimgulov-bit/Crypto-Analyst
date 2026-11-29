@@ -105,6 +105,10 @@ async function main() {
         reasons: analysis.reasons || [],
         causalEvidenceStatus: analysis.causalEvidence?.status || null,
         causalEvidenceCompleteness: analysis.causalEvidence?.completeness || null,
+        directionalAssessmentStatus: analysis.directionalAssessment?.status || null,
+        directionalAssessmentBias: analysis.directionalAssessment?.bias || null,
+        directionalAssessmentProbability: analysis.directionalAssessment?.probability ?? 'MISSING',
+        directionalAssessmentAuthority: analysis.directionalAssessment?.decision_authority || null,
         causalDecisionAuthority: analysis.causalEvidence?.decision_authority || null,
         entryReadinessModuleState: analysis.causalEvidence?.module_statuses?.entry_readiness?.state || null,
         causalPanelStatus: document.getElementById('advancedAnalyticsStatus')?.textContent || '',
@@ -130,10 +134,15 @@ async function main() {
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
         result.causalEvidenceStatus !== 'VALID' ||
         result.causalEvidenceCompleteness !== 'COMPLETE' ||
+        result.directionalAssessmentStatus !== 'VALID' ||
+        !['UP', 'DOWN', 'NO_CLEAR_EDGE'].includes(result.directionalAssessmentBias) ||
+        result.directionalAssessmentProbability !== null ||
+        result.directionalAssessmentAuthority !== 'READ_ONLY_NO_SIGNAL' ||
         result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
         result.entryReadinessModuleState !== 'VALID' ||
         !result.causalPanelStatus.includes('COMPLETE') ||
         !result.causalPanelText.includes('Entry Readiness') ||
+        !result.causalPanelText.includes('Оценка направления (не сигнал)') ||
         !result.causalPanelText.includes('Кандидаты: 0') ||
         !result.causalPanelText.includes('ручная проверка: 0') ||
         !result.causalPanelText.includes('ожидание: 0') ||
