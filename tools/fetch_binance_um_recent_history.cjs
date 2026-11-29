@@ -38,7 +38,7 @@ function parseArchiveCsv(csv,stepMs,serverTimeMs){
       open:values[0],high:values[1],low:values[2],close:values[3],
       volume_base:values[4],volume_quote:values[5]});
   }
-  return rows;
+  return rows.sort((a,b)=>a.open_time_ms-b.open_time_ms);
 }
 function validateRows(rows,expectedCount,stepMs,label){
   assert(rows.length>=expectedCount,label+'_INSUFFICIENT_CLOSED_ROWS:'+rows.length+'/'+expectedCount);
