@@ -1791,3 +1791,13 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Entry Readiness 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0. All 68 ALIGNED appearances lacked usable non-stale opposing zones.
 - Treat this as a reproducibility/regression run on the same recent windows already used in PR #60/#62, not an independent holdout. B1 replay wrapper remains synthetic; Binance archive is not live Bybit; no PnL evidence.
 - No thresholds promoted. Continue with event identity across snapshots and MTF common-cutoff research only after R2 review. Do not merge/deploy without user approval.
+
+
+## R3 Setup Event Ledger — current state (2026-11-29)
+
+- Draft PR #68: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/68; base is R2 branch `integration/r2-causal-evidence-pipeline-2026-11-29`.
+- Pure reducer `src/analysis/setup-event-ledger.js` accepts admitted R2 evidence packets. Event key is provider_id + venue + symbol + timeframe + setup_id.
+- It collapses repeated appearances, records first/last observation, candidate/Shadow/Entry state transitions, reasons and module engine/policy versions.
+- It never infers terminal outcome from absence, never claims independence, never computes probability/PnL, and does not persist or modify production signals.
+- Unit tests passed on original R3 code head `d2f7cfd...`; docs-only commits after that head may have triggered no R3 code workflow. Check latest branch head and workflow before claiming exact-head status.
+- Next: construct a causal replay adapter that emits genuine R2 evidence packets, then run the ledger across sequential snapshots and compare unique setup events vs repeated appearances. Keep synthetic B1 replay wrappers explicitly separate from live B1 packets. Storage/journal persistence is a later separately reviewed step.
