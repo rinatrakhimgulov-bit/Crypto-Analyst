@@ -1751,7 +1751,7 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 ### What was implemented
 - New standalone module `src/analysis/causal-evidence-pipeline.js` with byte-for-byte embedded copy in `CryptoAnalyst_StageA_S6_updated.html`.
 - `runB2Analysis()` now supplies B2-C structure, B2-D zone context, B2-E breakout quality, regime, impulse, B7 setups and Shadow Decision to the read-only aggregator.
-- `Entry Readiness` is passed as null and must remain visibly UNAVAILABLE until the HTML actually invokes that engine. Do not fabricate an Entry result.
+- Entry Readiness is now embedded and invoked separately after B7 and Shadow are VALID; it is not fed back into directional evidence or BasicAnalyticsEngine.
 - The advanced analytics panel shows pipeline status/completeness, provider provenance, non-valid module states and directional conflicts.
 - Pipeline does not compute a probability or score and does not change BasicAnalyticsEngine LONG/SHORT/WAIT.
 
