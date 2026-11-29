@@ -58,10 +58,10 @@ This is not a reliable estimate of impulse confirmation frequency: the replay sa
 
 ## Dense recent-window follow-up — 2026-11-29
 
-The separate dense replay uses the official Binance USD-M public archive with SHA-256 verification and samples every closed candle. Exact-head validation succeeded on `bbc0570d935678f1926c77b67a6bf054d0337f4c` (dense workflow `46226147237`, artifact `15296241877`).
+The separate dense replay uses the official Binance USD-M public archive with SHA-256 verification and samples every closed candle. Initial dense validation succeeded on `bbc0570d935678f1926c77b67a6bf054d0337f4c` (workflow `46226147237`). After correcting stale provider/cadence text in the report metadata, exact-head validation succeeded on `16e50ec361bc944628ea615a5f0e423bc70ffd59` (dense workflow `46226420648`, corrected artifact `15295618221`). The initial artifact is superseded.
 
 - 2,840 snapshots and 12,701 candidate appearances across BTCUSDT/ETHUSDT × 1H/4H/1D.
 - Impulse alignment: SUPPORTS 110, CONFLICTS 112, NO_CONFIRMATION 12,479. The dense cadence now observes the three-bar impulse window; the low SUPPORTS count is therefore not attributable to the previous 14-day sampling gap.
-- Final ALIGNED state: 25 appearances. Their forward close returns are mixed and sample size is inadequate for inference.
+- Final ALIGNED state: 25 appearances. Directional forward close returns in pre-cutoff ATR units: 5 bars n=25, median +0.31379 ATR, positive rate 56%; 10 bars median -0.73138 ATR, positive rate 40%; 20 bars median +0.16145 ATR, positive rate 52%. The sample is inadequate for inference.
 - Baseline zone thresholds remain 0.35/0.75 ATR. No threshold or production decision behavior is promoted.
 - Next experiment should isolate impulse policy sensitivity (window length, displacement, range expansion, volume expansion and directional pressure) while holding the rest of the analysis constant. Compare classification frequency, shadow-state transitions and descriptive forward outcomes. Do not select parameters solely to increase SUPPORTS or ALIGNED counts.
