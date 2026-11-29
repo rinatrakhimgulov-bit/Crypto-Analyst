@@ -1167,3 +1167,18 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Replay design: BTC/ETH × 1h/4h/1d, 260 closed candles, ~14-day stride, causal same-cutoff B7/regime/zone/breakout/impulse inputs, eight threshold variants, forward close outcomes at 5/10/20 bars in ATR units.
 - These are overlapping sampled observations, not independent trades; no PnL, fees or strategy edge is evaluated.
 - Historical workflow run and report validation are pending.
+
+
+## Exact-head historical replay results — 2026-11-29
+
+- Candidate head: `d815a822317e68888c37d88262138fdcfeedc12e`.
+- Full analytical regression: GitHub Actions run `46225399090` — SUCCESS; 139 PASS log assertions, 0 FAIL.
+- Shadow historical replay and report validation: run `46225399140` — SUCCESS; all replay, report-check and artifact-upload steps completed.
+- Dataset: pinned Bybit archive commit `9ca04178df06ce649f00779a49e11094fe5b1c70`, BTC/ETH × 1h/4h/1d, 780 sampled snapshots.
+- Baseline 0.35/0.75 ATR: 2,288 candidate appearances; 2,230 confirmed; 58 pending. States: CONFLICT 928, UNCONFIRMED 966, WATCH 333, ALIGNED 3, PENDING 58.
+- Baseline zone labels: CLEAR 1,940, NEAR 188, VERY_NEAR 160.
+- Threshold sensitivity: very-near 0.20 changes 32/2,288 candidate states (29 CONFLICT→UNCONFIRMED, 3 CONFLICT→WATCH); very-near 0.50 changes 41/2,288 (39 UNCONFIRMED→CONFLICT, 2 WATCH→CONFLICT). Changing the NEAR boundary from 0.50 to 0.75 to 1.00 changes zone labels but did not change aggregate shadow-state counts in this sample.
+- Baseline forward direction-adjusted close returns (ATR units): VERY_NEAR n=157, median -0.24282 / +0.01360 / +0.29315 at 5/10/20 bars; NEAR n=185, -0.09169 / +0.11196 / -0.19182; CLEAR n=1,871, +0.01134 / +0.01563 / +0.17461. Positive rates are near 40–55% and differ by horizon/series; this is not a demonstrated trading edge.
+- Interpretation: retain 0.35/0.75 as the unpromoted baseline. Historical evidence does not justify changing thresholds. The near-boundary has no observed impact on final state distribution because only three candidates were ALIGNED. The strict regime/impulse conjunction merits separate diagnostic review before any threshold or decision-path change.
+- Report artifact: workflow run `46225399140`, artifact `15295179430`.
+- Limitations remain: overlapping sampled windows, synthetic B1 VALID wrapper, fixed 500ms research finality lag, archive ends 2025-12-05, and forward close returns are not simulated trades.
