@@ -72,6 +72,7 @@ run('future breakout event is excluded by analysis cutoff',()=>{
     quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}];
   const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
   assert.equal(d.breakout_context.state,'NO_MATCHING_BREAKOUT');
+  assert.equal(d.breakout_context.binding_status,'AFTER_CUTOFF');
 });
 run('weak breakout evidence remains descriptive and does not promote',()=>{
   const x=input(); x.breakout_quality.breakouts=[{breakout_event_id:'bo-long',direction:'BULLISH',breakout_candle_close_time_ms:99000,
@@ -113,7 +114,7 @@ run('exact B7 breakout event is selected instead of a newer unrelated same-direc
   assert.equal(d.breakout_context.binding_status,'EXACT_MATCH');
   assert.equal(d.breakout_context.state,'STRONG');
 });
-run('false breakout reclaim inverts its exact failed-retet event into directional support',()=>{
+run('false breakout reclaim inverts its exact failed-retest event into directional support',()=>{
   const x=input();
   x.regime.directional_bias='BEARISH';
   x.impulse.event={classification:'BEARISH_IMPULSE',direction:'BEARISH'};
@@ -186,6 +187,17 @@ run('does not let unavailable optional context masquerade as evidence',()=>{
   const x=input(); x.zone_context.status='BLOCKED'; x.breakout_quality.status='BLOCKED';
   const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
   assert.equal(d.zone_context.state,'UNAVAILABLE'); assert.equal(d.breakout_context.state,'UNAVAILABLE');
+});
+run('candidate without breakout event ID does not bind to an unrelated latest breakout',()=>{
+  const x=input();
+  x.setups.setup_candidates[0].evidence={lifecycle_id:'life-long'};
+  x.breakout_quality.breakouts=[
+    {breakout_event_id:'unrelated',direction:'BULLISH',breakout_candle_close_time_ms:99000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}
+  ];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.breakout_context.binding_status,'NO_CANDIDATE_EVENT_ID');
+  assert.equal(d.breakout_context.event_id,null);
+  assert.equal(d.breakout_context.retest_assessment,'UNKNOWN');
 });
 run('duplicate exact breakout event IDs are rejected as ambiguous',()=>{
   const x=input(); x.breakout_quality.breakouts=[
