@@ -90,7 +90,7 @@
         b2b.policy_version !== policy.b2b_policy_version || !isObject(b2b.admission) || b2b.admission.status !== 'ADMITTED' ||
         b2b.admission.snapshot_id !== snapshot.snapshot_id ||
         b2b.admission.b2a_engine_version !== policy.b2a_engine_version ||
-        b2b.admission.b2a_policy_version !== policy.b2a_policy_version || !Array.isArray(b2b.sequence_history)) {
+        b2b.admission.b2a_policy_version !== policy.b2a_policy_version || !Array.isArray(b2b.raw_pivots) || !Array.isArray(b2b.sequence_history) || !Array.isArray(b2a.pivots)) {
       return blocked('BLOCKED','B2B_IDENTITY_OR_STATUS_INVALID',meta);
     }
     const step = TIMEFRAME_MS[tf];
@@ -110,12 +110,34 @@
       previousCloseTime = c.close_time_ms;
     }
     const candleIndex = new Map(candles.map((c,i) => [c.open_time_ms,i]));
+    const sourcePivots = new Map();
+    for (const p of b2a.pivots) {
+      if (!p || typeof p.pivot_id !== 'string' || sourcePivots.has(p.pivot_id) ||
+          !Number.isSafeInteger(p.source_time_ms) || !Number.isSafeInteger(p.available_at_ms) ||
+          !Number.isSafeInteger(p.confirmed_at_ms) || p.source_time_ms > p.confirmed_at_ms ||
+          p.confirmed_at_ms > p.available_at_ms || !Number.isFinite(p.price) ||
+          (p.type !== 'SWING_HIGH' && p.type !== 'SWING_LOW')) return blocked('INVALID','B2A_PIVOT_PROVENANCE_INVALID',meta);
+      sourcePivots.set(p.pivot_id,p);
+    }
+    const rawIds = new Set();
+    for (const p of b2b.raw_pivots) {
+      const source = p && sourcePivots.get(p.pivot_id);
+      if (!source || rawIds.has(p.pivot_id) || p.type !== source.type || p.price !== source.price ||
+          p.source_time_ms !== source.source_time_ms || p.available_at_ms !== source.available_at_ms ||
+          p.confirmed_at_ms !== source.confirmed_at_ms) return blocked('INVALID','B2B_RAW_PIVOT_MISMATCH',meta);
+      rawIds.add(p.pivot_id);
+    }
+    if (rawIds.size !== sourcePivots.size) return blocked('INVALID','B2B_RAW_PIVOT_SET_INCOMPLETE',meta);
     let priorPivotAvailability = -1;
     for (const p of b2b.sequence_history) {
       if (!p || !Number.isSafeInteger(p.available_at_ms) || p.available_at_ms < priorPivotAvailability ||
           !Number.isSafeInteger(p.source_time_ms) || p.source_time_ms > p.available_at_ms ||
           !Number.isSafeInteger(p.confirmed_at_ms) || p.confirmed_at_ms < p.source_time_ms ||
           p.confirmed_at_ms > p.available_at_ms) return blocked('INVALID','B2B_PIVOT_CAUSAL_ORDER_INVALID',meta);
+      const source = sourcePivots.get(p.pivot_id);
+      if (!source || source.type !== p.type || source.price !== p.price ||
+          source.source_time_ms !== p.source_time_ms || source.available_at_ms !== p.available_at_ms ||
+          source.confirmed_at_ms !== p.confirmed_at_ms) return blocked('INVALID','B2B_SEQUENCE_HISTORY_PIVOT_MISMATCH',meta);
       priorPivotAvailability = p.available_at_ms;
     }
     const pivots = b2b.sequence_history.filter(p => {
