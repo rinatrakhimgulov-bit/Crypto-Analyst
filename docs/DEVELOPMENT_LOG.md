@@ -1206,3 +1206,13 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Only 25 candidates were finally ALIGNED. The 5/10/20-bar forward close outcomes are mixed and underpowered; they are not trades or PnL. Repeated snapshots overlap and are not independent.
 - Keep baseline thresholds unchanged. Next research-only step is a controlled impulse-policy sensitivity grid; do not alter production policy from frequency counts alone.
 - No merge, deployment or production decision-path change.
+
+
+## Dense replay report metadata correction — 2026-11-29
+
+- Review of the first dense artifact found stale report text: the JSON scope incorrectly named Bybit and the limitations retained the sparse 14-day sampling caveat, although the workflow actually ingested Binance USD-M archive candles at every closed-candle stride.
+- Corrected the report generator and strengthened report tests to enforce the Binance USD-M source, SHA-256 archive provenance, `every_closed_candle` mode and stride 1 for all six series.
+- Corrected exact code/test head: `16e50ec361bc944628ea615a5f0e423bc70ffd59`. Analytical regression `46226420691`, sparse replay `46226420664`, and dense replay `46226420648` all SUCCESS.
+- Corrected dense artifact: `15295618221`. The earlier artifact `15296241877` is superseded because its report caveats were stale; its computed summary counts were unchanged.
+- Dense sample remains 2,840 snapshots / 12,701 candidate appearances. Final ALIGNED n=25; forward directional close outcomes remain mixed and do not establish predictive edge.
+- No production behavior, main branch, merge or deployment changed.
