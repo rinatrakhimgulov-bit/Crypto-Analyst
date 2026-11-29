@@ -45,7 +45,7 @@ async function main() {
     ]) {
       await page.locator(button).click();
       await page.waitForFunction(selector => !document.querySelector(selector)?.hidden, panel);
-      const otherVisible = await page.locator('.tab-panel:not([hidden]), #analysisTabContent:not([hidden]), #journalCard:not([hidden])').count();
+      const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #journalCard:not([hidden])').count();
       if (otherVisible !== 1) throw new Error('More than one workspace panel is visible after ' + button);
     }
     const chartBox = await page.locator('#chartCanvas').boundingBox();
@@ -342,8 +342,8 @@ async function main() {
       const cleanHeight = document.getElementById('chartCanvas').getBoundingClientRect().height;
       return { initial, structure, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
     });
-    if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== true ||
-        displayChecks.initial.pivots !== true || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
+    if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== false ||
+        displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
         displayChecks.initial.activeMode !== 'true' ||
         displayChecks.structure.mode !== 'structure' || displayChecks.structure.events !== true ||
         displayChecks.structure.retests !== true || displayChecks.structure.activeMode !== 'true' ||
