@@ -80,6 +80,7 @@ function createSummary() {
     reason_codes: {},
     aligned_wait_reasons: {},
     aligned_zone_availability: {},
+    aligned_zone_diagnostics: {},
     aligned_nearest_opposing_distance_atr: [],
     aligned_pivot_availability: {},
     aligned_nearest_pivot_distance_atr: [],
@@ -117,6 +118,11 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
   if (assessment.shadow_state === 'ALIGNED') {
     const role = assessment.direction === 'LONG' ? 'RESISTANCE' : 'SUPPORT';
     const price = assessment.current_close;
+    for (const zone of zoneContext.zones || []) {
+      const key = [zone.role, zone.relative_position, zone.freshness_status,
+        zone.is_active ? 'ACTIVE' : 'INACTIVE'].join('|');
+      increment(summary.aligned_zone_diagnostics, key);
+    }
     const candidates = (zoneContext.zones || []).filter(zone => zone.role === role &&
       zone.freshness_status !== 'STALE' && Number.isFinite(zone.distance_atr) &&
       (role === 'RESISTANCE' ? zone.lower_bound >= price : zone.upper_bound <= price));
@@ -261,6 +267,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       reason_codes: summary.reason_codes,
       aligned_wait_reasons: summary.aligned_wait_reasons,
       aligned_zone_availability: summary.aligned_zone_availability,
+      aligned_zone_diagnostics: summary.aligned_zone_diagnostics,
       aligned_nearest_opposing_distance_atr: summarizeValues(summary.aligned_nearest_opposing_distance_atr),
       aligned_pivot_availability: summary.aligned_pivot_availability,
       aligned_nearest_pivot_distance_atr: summarizeValues(summary.aligned_nearest_pivot_distance_atr),
@@ -327,7 +334,7 @@ async function main() {
     series: {},
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
-      aligned_pivot_availability: {}, manual_review_count: 0,
+      aligned_zone_diagnostics: {}, aligned_pivot_availability: {}, manual_review_count: 0,
       aligned_pivot_reference_count: 0,
       aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
       first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
@@ -358,6 +365,7 @@ async function main() {
       mergeCounts(report.summary.reason_codes, result.summary.reason_codes);
       mergeCounts(report.summary.aligned_wait_reasons, result.summary.aligned_wait_reasons);
       mergeCounts(report.summary.aligned_zone_availability, result.summary.aligned_zone_availability);
+      mergeCounts(report.summary.aligned_zone_diagnostics, result.summary.aligned_zone_diagnostics);
       mergeCounts(report.summary.aligned_pivot_availability, result.summary.aligned_pivot_availability);
       for (const horizon of HORIZONS) {
         mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
