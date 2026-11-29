@@ -6,12 +6,13 @@ const { analyze } = require('../src/analysis/directional-assessment-engine.js');
 const STEP = 3600000;
 const LAG = 500;
 const POLICY = {
-  version: 'directional-assessment-v1.0.1',
+  version: 'directional-assessment-v1.1.0-majority',
   b1_contract_version: '1.1.0',
   b1_validator_version: '1.1.0',
   b1_quality_policy_version: 'b1-quality-policy-2026-11-27-v1',
   finality_safety_lag_ms: LAG,
   min_supporting_domains: 2,
+  consensus_mode: 'STRICT_NO_OPPOSITION',
   breakout_max_age_bars: 20,
   regime_engine_version: '1.0.0-market-regime',
   regime_policy_version: 'market-regime-policy-v1',
@@ -102,6 +103,43 @@ run('two agreeing domains produce an upward directional lean without probability
   assert.equal(result.diagnostics.supporting_up_domains, 2);
   assert.equal(result.probability, null);
   assert.equal(result.calibration_status, 'NOT_CALIBRATED');
+});
+
+run('majority policy allows two domains to outweigh one opposing domain', () => {
+  const input = fixture();
+  input.policy.consensus_mode = 'MAJORITY_2_OF_3';
+  input.impulse.event.direction = 'BEARISH';
+  input.impulse.event.classification = 'BEARISH_IMPULSE';
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
+  input.breakout_quality.breakouts = [{
+    direction: 'BULLISH',
+    breakout_candle_close_time_ms: last.close_time_ms - STEP,
+    retest_status: 'RETEST_SUCCESSFUL',
+    quality_status: 'STRONG_EVIDENCE'
+  }];
+  const result = analyze(input);
+  assert.equal(result.bias, 'UP');
+  assert.ok(result.reasons.includes('TWO_DOMAINS_OUTVOTE_ONE_OPPOSING_DOMAIN_UP'));
+});
+
+run('majority policy permits two countertrend domains to outweigh regime', () => {
+  const input = fixture();
+  input.policy.consensus_mode = 'MAJORITY_2_OF_3';
+  input.regime.directional_bias = 'BULLISH';
+  input.impulse.event.direction = 'BEARISH';
+  input.impulse.event.classification = 'BEARISH_IMPULSE';
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
+  input.breakout_quality.breakouts = [{
+    direction: 'BULLISH',
+    breakout_candle_close_time_ms: last.close_time_ms - STEP,
+    retest_status: 'RETEST_FAILED',
+    quality_status: 'STRONG_EVIDENCE'
+  }];
+  const result = analyze(input);
+  assert.equal(result.bias, 'DOWN');
+  assert.ok(result.reasons.includes('TWO_DOMAINS_OUTVOTE_ONE_OPPOSING_DOMAIN_DOWN'));
 });
 
 run('opposing trend and impulse do not manufacture a direction', () => {

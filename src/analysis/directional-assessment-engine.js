@@ -7,8 +7,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createDirectionalAssessmentEngine() {
   'use strict';
 
-  const ENGINE_VERSION = '1.0.1-directional-assessment';
-  const POLICY_VERSION = 'directional-assessment-v1.0.1';
+  const ENGINE_VERSION = '1.1.0-directional-assessment-majority';
+  const POLICY_VERSION = 'directional-assessment-v1.1.0-majority';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
   const DIRECTIONS = new Set(['BULLISH', 'BEARISH', 'NEUTRAL']);
@@ -212,6 +212,7 @@
         typeof policy.b1_quality_policy_version !== 'string' ||
         !Number.isSafeInteger(policy.finality_safety_lag_ms) || policy.finality_safety_lag_ms < 0 ||
         !Number.isSafeInteger(policy.min_supporting_domains) || policy.min_supporting_domains !== 2 ||
+        !['STRICT_NO_OPPOSITION', 'MAJORITY_2_OF_3'].includes(policy.consensus_mode) ||
         !Number.isSafeInteger(policy.breakout_max_age_bars) || policy.breakout_max_age_bars < 1 || policy.breakout_max_age_bars > 100 ||
         policy.regime_engine_version !== '1.0.0-market-regime' ||
         policy.regime_policy_version !== 'market-regime-policy-v1' ||
@@ -312,14 +313,21 @@
     const down = Object.values(domains).filter(domain => domain.direction === 'BEARISH').length;
     const available = Object.values(domains).filter(domain => domain.state !== 'UNAVAILABLE').length;
     let bias = 'NO_CLEAR_EDGE';
-    if (available >= policy.min_supporting_domains && up >= policy.min_supporting_domains && down === 0) bias = 'UP';
-    else if (available >= policy.min_supporting_domains && down >= policy.min_supporting_domains && up === 0) bias = 'DOWN';
+    const majorityMode = policy.consensus_mode === 'MAJORITY_2_OF_3';
+    if (available >= policy.min_supporting_domains && up >= policy.min_supporting_domains &&
+        (majorityMode ? up > down : down === 0)) bias = 'UP';
+    else if (available >= policy.min_supporting_domains && down >= policy.min_supporting_domains &&
+        (majorityMode ? down > up : up === 0)) bias = 'DOWN';
 
     const partial = Object.values(states).some(state => state !== 'VALID') ||
       evidence.completeness !== 'COMPLETE';
     const reasons = [];
-    if (bias === 'UP') reasons.push('TWO_OR_MORE_EVIDENCE_DOMAINS_SUPPORT_UP');
-    else if (bias === 'DOWN') reasons.push('TWO_OR_MORE_EVIDENCE_DOMAINS_SUPPORT_DOWN');
+    if (bias === 'UP') reasons.push(majorityMode && down > 0
+      ? 'TWO_DOMAINS_OUTVOTE_ONE_OPPOSING_DOMAIN_UP'
+      : 'TWO_OR_MORE_EVIDENCE_DOMAINS_SUPPORT_UP');
+    else if (bias === 'DOWN') reasons.push(majorityMode && up > 0
+      ? 'TWO_DOMAINS_OUTVOTE_ONE_OPPOSING_DOMAIN_DOWN'
+      : 'TWO_OR_MORE_EVIDENCE_DOMAINS_SUPPORT_DOWN');
     else reasons.push(up && down ? 'DIRECTIONAL_EVIDENCE_CONFLICT' : 'INSUFFICIENT_DIRECTIONAL_CONSENSUS');
     if (partial) reasons.push('SOME_ANALYTICAL_MODULES_UNAVAILABLE');
 
@@ -335,6 +343,7 @@
         supporting_up_domains: up,
         supporting_down_domains: down,
         minimum_supporting_domains: policy.min_supporting_domains,
+        consensus_mode: policy.consensus_mode,
         breakout_max_age_bars: policy.breakout_max_age_bars
       },
       reasons,
