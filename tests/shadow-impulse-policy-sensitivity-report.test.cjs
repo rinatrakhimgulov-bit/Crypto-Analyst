@@ -26,6 +26,7 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
     const series=report.series[symbol][timeframe];
     assert.ok(series.method.sampled_snapshots>0);
     assert.equal(series.method.stride_bars,1);
+    assert.equal(series.method.breakout_context_window_bars,260);
     assert.equal(Object.keys(series.policies).length,7);
   }
 }
