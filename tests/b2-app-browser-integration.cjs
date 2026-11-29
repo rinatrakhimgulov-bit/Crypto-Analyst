@@ -442,7 +442,7 @@ async function main() {
       const cursorActive = document.querySelector('[data-ca-chart-action="cursor"]').classList.contains('active');
       return { candleCount, before, zoomIn, zoomOut, fit, layersOpened, cursorActive };
     });
-    if (!(toolbarChecks.zoomIn < toolbarChecks.before) ||
+    if (toolbarChecks.candleCount !== 220 || !(toolbarChecks.zoomIn < toolbarChecks.before) ||
         !(toolbarChecks.zoomOut > toolbarChecks.zoomIn) ||
         toolbarChecks.fit.visibleCount !== 80 || toolbarChecks.fit.offsetFromEnd !== 0 ||
         !toolbarChecks.layersOpened || !toolbarChecks.cursorActive) {
