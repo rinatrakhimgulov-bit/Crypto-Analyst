@@ -307,7 +307,9 @@ test('rejects VALID module results without non-empty engine and policy versions'
   regime.policy_version = '   ';
   const result = analyze(input);
   assert.equal(result.status, 'BLOCKED');
-  assert.equal(result.admission.reasons[0].code, 'MODULE_VERSION_IDENTITY_INVALID');
+  assert.equal(result.admission.reasons[0].code, 'ENGINE_RESULT_INVALID_OR_NON_CAUSAL');
+  assert.equal(result.details.module, 'regime');
+  assert.equal(result.details.reason, 'MODULE_VERSION_IDENTITY_INVALID');
 });
 
 test('keeps blocked optional modules distinct from absent modules', () => {
