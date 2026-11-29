@@ -69,6 +69,15 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
         diag.aligned_candidate_appearances);
       assert.ok(Array.isArray(diag.examples));
       assert.equal(diag.examples.length, diag.structural_reward_risk.n);
+      for (const horizon of ['5', '10', '20']) {
+        assert.ok(diag.first_touch_outcomes[horizon]);
+        assert.equal(Object.values(diag.first_touch_outcomes[horizon]).reduce((a, b) => a + b, 0),
+          diag.structural_reward_risk.n);
+      }
+      for (const example of diag.examples) {
+        assert.ok(example.first_touch_outcomes);
+        for (const horizon of ['5', '10', '20']) assert.ok(example.first_touch_outcomes[horizon]);
+      }
     }
     for (const horizon of ['5', '10', '20']) {
       assert.ok(series.summary.first_touch_outcomes[horizon]);
