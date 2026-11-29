@@ -1338,3 +1338,9 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Chromium run `46235443240` SUCCESS on `6c524a9430d17ef49c73343f06adb63d2e2cf97c`: 220 closed fixture candles passed real B1 validation, R2 returned VALID/PARTIAL, chart zones rendered at expected coordinates, 390px viewport had no horizontal overflow, no page errors.
 - Standalone/embedded source parity was restored at `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`. Exact-head R2 tests are pending at log time.
 - No production decision conditions, main branch or GitHub Pages deployment changed. Entry Readiness remains explicitly UNAVAILABLE in the app path.
+
+
+- Follow-up hardening: corrected R2 B1 validation to match the real v1.1.0 canonical contract (compact provider symbol vs slash-form canonical symbol, host provenance, optional null quote volume, candle provider/normalizer/source-reference provenance, positive open timestamps). Replaced the synthetic-shaped test fixture with production-shaped B1 fields.
+- Embedded R2 source is synchronized byte-for-byte with the standalone module. The exact-source parity test now checks both R2 and Entry Readiness.
+- Embedded the existing Entry Readiness engine and wired it into `runB2Analysis()` only when B7 and Shadow are VALID. The result remains separate, read-only and uncalibrated; `MANUAL_REVIEW` is not a trade command and never changes production LONG/SHORT/WAIT.
+- Latest exact-head CI after this change is pending. Earlier browser run `46235443240` passed before Entry Readiness was embedded; it is not evidence for the newest head.
