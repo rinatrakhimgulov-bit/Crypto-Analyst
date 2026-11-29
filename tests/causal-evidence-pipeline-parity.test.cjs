@@ -46,6 +46,21 @@ test('all inline application scripts parse with R2 engines embedded', () => {
   }
 });
 
+test('R2 rejection remains diagnostic and cannot block a valid core B2 result', () => {
+  const runStart = html.indexOf('function runB2Analysis(dataset)');
+  const runEnd = html.indexOf('// 2. БАЗОВОЕ АНАЛИТИЧЕСКОЕ ЯДРО', runStart);
+  assert.ok(runStart >= 0 && runEnd > runStart);
+  const runB2 = html.slice(runStart, runEnd);
+  assert.ok(runB2.includes("status: 'VALID'"));
+  assert.ok(!runB2.includes('status: causalEvidence.status'));
+  assert.ok(runB2.includes('// R2 is diagnostic-only'));
+  const panelStart = html.indexOf('function renderAdvancedAnalyticsPanel(result)');
+  const panelEnd = html.indexOf('\n    function ', panelStart + 10);
+  const panel = html.slice(panelStart, panelEnd);
+  assert.ok(panel.includes('pipelineReasons'));
+  assert.ok(panel.includes('Причины блокировки конвейера'));
+});
+
 test('runB2Analysis attaches the read-only evidence packet without changing the legacy decision engine', () => {
   const runStart = html.indexOf('function runB2Analysis(dataset)');
   const runEnd = html.indexOf('// 2. БАЗОВОЕ АНАЛИТИЧЕСКОЕ ЯДРО', runStart);
