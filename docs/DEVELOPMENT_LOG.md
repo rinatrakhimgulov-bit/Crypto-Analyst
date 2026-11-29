@@ -1361,3 +1361,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - This is not a new independent holdout: windows overlap the recent research data already used in PR #60/#62. It is reproducibility/regression validation.
 - Historical B1 remains a synthetic VALID wrapper, Binance not live Bybit, 500ms time-derived finality; overlapping appearances are not independent; no PnL/fill/fee/funding/slippage model.
 - Full interpretation and caveats: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`. No thresholds promoted; no production/main/Pages changes.
+## 2026-11-29 — R2 second-pass hardening
+
+- Added non-empty engine/policy version requirements for every VALID module result.
+- Added exact one-to-one Shadow decision and Entry Readiness assessment coverage for setup candidates, with matching identity/direction and Shadow setup status.
+- Kept duplicate-specific validation ahead of aggregate coverage checks so duplicate records return the precise binding failure.
+- Corrected integration boundary: R2 BLOCKED is diagnostic only and cannot change an otherwise valid core B2 result or suppress chart rendering.
+- Corrected blocked-state panel wording: when R2 is blocked, module/conflict state is “not assessed,” not “all valid” or “no conflicts.”
+- Added browser coverage for the blocked R2 panel state and parity assertions for the non-gating core B2 contract.
+- Exact code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, browser/mobile SUCCESS (220 closed fixture candles, real B1 validator, no overflow/page errors).
+- `BasicAnalyticsEngine` object body compared against PR base and matched byte-for-byte.
+- Internal audit: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent review is still outstanding. PR #67 remains draft/unmerged/undeployed.
