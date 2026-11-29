@@ -11,6 +11,7 @@ assert.equal(report.method.sampling_mode, 'every_closed_candle');
 assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes).length > 0);
 assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_wait_reasons === 'object');
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
+assert.ok(report.summary.aligned_zone_diagnostics && typeof report.summary.aligned_zone_diagnostics === 'object');
 assert.ok(report.summary.aligned_pivot_availability && typeof report.summary.aligned_pivot_availability === 'object');
 assert.ok(report.summary.aligned_pivot_reference_count >= 0);
 for (const horizon of ['5', '10', '20']) {
