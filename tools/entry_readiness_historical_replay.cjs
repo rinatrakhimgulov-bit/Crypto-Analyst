@@ -357,9 +357,10 @@ async function replaySeries(symbol, timeframe, file, metadata) {
         const htfStructure = runStructure(htfSlice, symbol, higherTf, asOf, htfSnapshotId, 2,
           'binance-um-archive', 'binance');
         const htfZones = runZones(htfStructure, symbol, higherTf);
-        assert(htfZones.zoneContext.status === 'VALID', 'HTF_ZONE_CONTEXT_INVALID:' + htfSnapshotId);
-        assert(htfZones.zoneContext.zones.every(z => z.available_at_ms <= asOf), 'HTF_ZONE_LOOKAHEAD:' + htfSnapshotId);
-        htfContexts.set(higherTf, htfZones.zoneContext);
+        const htfZoneContext = runZoneContextWithPolicy(htfStructure, htfZones);
+        assert(htfZoneContext.status === 'VALID', 'HTF_ZONE_CONTEXT_INVALID:' + htfSnapshotId);
+        assert(htfZoneContext.zones.every(z => z.available_at_ms <= asOf), 'HTF_ZONE_LOOKAHEAD:' + htfSnapshotId);
+        htfContexts.set(higherTf, htfZoneContext);
       }
       for (const assessment of alignedAssessments) {
         for (const higherTf of higherTimeframes) {
