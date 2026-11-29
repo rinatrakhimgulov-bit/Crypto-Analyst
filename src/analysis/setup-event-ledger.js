@@ -233,6 +233,10 @@
             candidate_status: null,
             shadow_state: null,
             entry_readiness_status: null,
+            invalidation_observed_once: false,
+            first_invalidated_at_ms: null,
+            invalidation_reversion_count: 0,
+            post_invalidation_nonterminal_observation_count: 0,
             invalidation_level: Number.isFinite(candidate.invalidation_level) ? candidate.invalidation_level : null,
             transitions: [],
             observations: []
@@ -257,6 +261,19 @@
           (shadowModuleState === 'VALID' ? 'NO_DECISION' : shadowModuleState);
         const entryStatus = entryAssessment ? entryAssessment.status :
           (entryState === 'VALID' ? 'NOT_ASSESSED' : entryState);
+        const previousEntryStatus = event.entry_readiness_status;
+        if (entryStatus === 'INVALIDATED' && !event.invalidation_observed_once) {
+          event.invalidation_observed_once = true;
+          event.first_invalidated_at_ms = packet.analysis_as_of_ms;
+        }
+        if (previousEntryStatus === 'INVALIDATED' && entryStatus !== 'INVALIDATED') {
+          event.invalidation_reversion_count++;
+        }
+        if (event.invalidation_observed_once &&
+            packet.analysis_as_of_ms > event.first_invalidated_at_ms &&
+            ['WAIT', 'MANUAL_REVIEW'].includes(entryStatus)) {
+          event.post_invalidation_nonterminal_observation_count++;
+        }
 
         event.appearance_count++;
         transitionCount += appendTransition(event, 'candidate_status', candidate.status, packet.analysis_as_of_ms, packet.snapshot_id);
