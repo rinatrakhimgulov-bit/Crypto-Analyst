@@ -7430,6 +7430,9 @@
       if (previousCloseTime >= 0 && c.open_time_ms !== previousCloseTime) return blocked('INVALID','CANDLE_GAP_OR_OVERLAP',meta);
       previousCloseTime = c.close_time_ms;
     }
+    // Cache ATR once per candle. Candidate-pair loops reuse these values; recalculating
+    // a 14-bar ATR for every pair was needlessly multiplying historical replay cost.
+    const atrValues = candles.map((_, index) => atrAt(candles, index, policy.atr_period));
     const candleIndex = new Map(candles.map((c,i) => [c.open_time_ms,i]));
     const candleByClose = new Map(candles.map((c,i) => [c.close_time_ms,i]));
     const sourcePivots = new Map();
@@ -7503,11 +7506,11 @@
         const falling = type === 'SWING_HIGH' && b.price < a.price;
         if (!rising && !falling) { rejected.push('DIRECTION'); continue; }
         const slope=(b.price-a.price)/separation;
-        const atr=atrAt(candles,bi,policy.atr_period);
+        const atr=atrValues[bi];
         if (!atr || Math.abs(slope)/atr > policy.max_slope_atr_per_bar) { rejected.push('SLOPE_OR_ATR'); continue; }
         let fitBars=0, closeViolations=0, interAnchorTouches=0, interAnchorTouchEpisodes=0, lastInterAnchorTouch=-Infinity, clearanceSumAtr=0;
         for(let k=ai+1;k<bi;k++){
-          const ak=atrAt(candles,k,policy.atr_period); if(!ak) continue;
+          const ak=atrValues[k]; if(!ak) continue;
           fitBars++;
           const y=a.price+slope*(k-ai), c=candles[k], buffer=ak*policy.break_buffer_atr;
           const violates=type==='SWING_LOW' ? c.close<y-buffer : c.close>y+buffer;
@@ -7552,7 +7555,7 @@
       for(let i=line.anchor_index_2+1;i<=lastIndex;i++){
         const c=candles[i], candleAvailable=c.close_time_ms+policy.finality_safety_lag_ms;
         if(candleAvailable>asOf || candleAvailable<line.available_at_ms) continue;
-        const atr=atrAt(candles,i,policy.atr_period); if(!atr) continue;
+        const atr=atrValues[i]; if(!atr) continue;
         const y=linePrice(line,i), tolerance=atr*policy.touch_tolerance_atr, buffer=atr*policy.break_buffer_atr;
         const bandLow=y-tolerance, bandHigh=y+tolerance;
         const intersects=c.low<=bandHigh && c.high>=bandLow;
@@ -7621,8 +7624,7 @@
   }
   return Object.freeze({ENGINE_VERSION,TIMEFRAME_MS,analyze});
 });
-
-    /* B2H_TRENDLINE_ENGINE_END */
+/* B2H_TRENDLINE_ENGINE_END */
 
     const B2_POLICY_A = Object.freeze({
       version: 'b2a-causal-swing-v1',
