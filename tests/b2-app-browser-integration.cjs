@@ -21,7 +21,7 @@ async function main() {
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
     await page.goto(`http://127.0.0.1:${PORT}?test=1`, { waitUntil: 'domcontentloaded' });
-    const expectedTabs = ['График', 'Структура', 'Сценарии', 'Журнал'];
+    const expectedTabs = ['График', 'B2 · Структура', 'B7 · Сценарии', 'Данные', 'Решение', 'Журнал'];
     const actualTabs = await page.locator('.app-tabs [role="tab"]').allTextContents();
     if (JSON.stringify(actualTabs.map(x => x.trim())) !== JSON.stringify(expectedTabs)) {
       throw new Error('Unexpected workspace tabs: ' + JSON.stringify(actualTabs));
