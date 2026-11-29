@@ -1391,3 +1391,35 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Identified missing chart-reading capabilities: trendlines/rays/channels, graphical formations, Volume Profile/VWAP and order-flow data.
 - Identified a UI causality gap: pivot/event projections preserve availability timestamps, but chart annotations are positioned using source anchors without an explicit visible confirmation point/detail.
 - Added TA-0 audit and B2-H design specification. No source logic or LONG/SHORT/WAIT behavior changed in this checkpoint.
+
+
+## 2026-11-29 — TA-1 causal chart annotations
+
+- Added a causal time-to-chart coordinate helper that maps availability timestamps into the candle interval that contains them.
+- Confirmed swing pivots and structure events retain their source anchors while displaying separate P/E confirmation markers and a subtle connector to the availability point.
+- Confirmed support/resistance zones now begin at their exact availability position; retest lifecycle marks use their availability position rather than the next candle after it.
+- Extended browser integration assertions to check zone start and pivot/event confirmation x-coordinates. CI workflow branch filters now include the TA candidate branches.
+- Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`. Exact-head CI and owner iPhone Safari verification remain pending.
+
+
+## 2026-11-29 — TA-1 exact-head verification passed
+
+- Candidate head `6f69600975770c41e83ad07b8271775ddca6567c` passed B2 application integration workflow `46245337721`: source/inline parity, all 182 B2-A…G deterministic tests, and Chromium browser/mobile integration.
+- R2 contract workflow `46245337728` and R2 browser/mobile workflow `46245337686` also passed.
+- The initial browser failure exposed two genuine verification gaps: the test compared a single zone when multiple zones were drawn, and event-level prices could fall outside the chart scale. The revised test checks each visible zone; visible causal evidence contributes to scale only if it was available by the visible viewport end.
+- Owner iPhone Safari visual review remains outstanding. No live-feed or profitability claim is made.
+
+
+## 2026-11-29 — TA-1 current-head verification complete
+
+- Current PR #83 head `0a22e273281db364bd1a26edce9c41f0256bde1c` is mergeable and all relevant CI passed.
+- B2 app integration `46245433566`: SUCCESS (source/inline parity, 182 B2-A…G deterministic tests, Chromium browser/mobile).
+- Analytical regression `46245433502`, R2 causal evidence `46245433562`, and R2 browser/mobile `46245433501`: SUCCESS.
+- TA-1 remains draft until the owner checks the chart in iPhone Safari. The current code changes only chart presentation; analysis and decision logic remain unchanged.
+
+
+## 2026-11-29 — TA-1 documentation-head CI
+
+- Documentation-only follow-up after TA-1 code/test checkpoint passed on branch head `1a04d29fa3e08066718b44b6b123b65db159c547`.
+- B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, and R2 browser/mobile `46245542159` all SUCCESS.
+- Manual iPhone Safari visual acceptance remains the only outstanding TA-1 check.

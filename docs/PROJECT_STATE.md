@@ -1264,3 +1264,42 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Next design increment: B2-H Trendline/Ray/Channel Geometry Engine, consuming existing causal B2 pivots rather than duplicating swing detection. Spec: `docs/specs/B2H_TRENDLINE_CHANNEL_ENGINE_SPEC_2026-11-29.md`.
 - Before new overlays, correct the visual distinction between source/anchor time and object availability time for pivots and structure events. The projection contains both; the current renderer still positions these annotations by anchor time and lacks a user-visible confirmation-time detail.
 - No changes to LONG/SHORT/WAIT, B1/B2/B7 algorithms or production deployment in this documentation checkpoint.
+
+
+## 2026-11-29 — TA-1 causal chart annotations (implementation candidate)
+
+- TA-1 now maps pivot/event availability timestamps to the exact candle interval containing the timestamp.
+- Swing pivot source labels remain at their anchor candles; separate `P` confirmation markers and dashed connectors show when pivots became knowable.
+- Structure event source labels remain at the break candle; separate `E` markers show event availability after close finality.
+- Confirmed zones start at their exact availability point; retest lifecycle marks use their availability point.
+- Browser integration test now checks the x-coordinate of zone start and pivot/event confirmation markers. B2 app integration workflow includes the TA branch filters.
+- V8 syntax checks passed for all 6 inline script blocks and the browser integration test. Browser CI and iPhone Safari verification are still pending.
+- Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`.
+- This candidate changes chart rendering only. B1/B2/B7 analytics, journal records and LONG/SHORT/WAIT logic are unchanged.
+
+
+## 2026-11-29 — TA-1 exact-head CI verification
+
+- Exact candidate head: `6f69600975770c41e83ad07b8271775ddca6567c`.
+- B2 application integration workflow `46245337721`: SUCCESS. Source/inline parity, B2-A 21/21, B2-B 21/21, B2-C 35/35, B2-D 21/21, B2-E 24/24, B2-F 30/30, B2-G 30/30 and Chromium browser/mobile integration all passed (182 deterministic engine tests total).
+- R2 causal evidence workflow `46245337728`: SUCCESS. R2 browser/mobile integration `46245337686`: SUCCESS.
+- Browser test verifies every visible S/R zone availability x-position and pivot/event confirmation marker positions; 390px mobile layout and zero page errors passed.
+- This verifies the exact PR candidate under synthetic B1-valid fixtures, not live market data or iPhone Safari. Owner Safari visual acceptance remains pending.
+- No B1/B2/B7 analytics, journal schema, LONG/SHORT/WAIT or order execution logic changed.
+
+
+## 2026-11-29 — TA-1 current-head CI complete
+
+- Current exact PR #83 head: `0a22e273281db364bd1a26edce9c41f0256bde1c`; mergeable with its TA-0 base branch.
+- B2 application integration `46245433566`: SUCCESS, including source/inline parity, all 182 B2-A…G tests, and Chromium browser/mobile integration.
+- Analytical regression `46245433502`: SUCCESS.
+- R2 causal evidence `46245433562`: SUCCESS.
+- R2 Browser and Mobile Integration `46245433501`: SUCCESS.
+- The initial browser test failure was corrected; current head passes. Manual iPhone Safari visual acceptance is the remaining UI check. No live feed or profitability claim is made.
+
+
+## 2026-11-29 — TA-1 documentation-head verification
+
+- After the code/test checkpoint, only documentation updates were added. Current branch head before this state-log update: `1a04d29fa3e08066718b44b6b123b65db159c547`.
+- Workflows on that head all completed SUCCESS: B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, R2 browser/mobile `46245542159`.
+- This confirms the current code and documentation candidate; iPhone Safari visual acceptance is still a manual owner check.
