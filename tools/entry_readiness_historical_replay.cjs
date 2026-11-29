@@ -480,8 +480,7 @@ async function main() {
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
       aligned_zone_diagnostics: {}, aligned_zone_pipeline: {},
-      aligned_nearest_stale_opposing_zone_age_bars: { n: 0, median: null, min: null, max: null },
-      aligned_nearest_stale_opposing_zone_distance_atr: { n: 0, median: null, min: null, max: null },
+      aligned_stale_opposing_zone_diagnostics_by_series: {},
       aligned_directions: {}, aligned_selected_zone_availability: {},
       aligned_pivot_availability: {}, aligned_pivot_forward_eligibility: {},
       aligned_pivot_reference_structural_rr: [],
@@ -510,6 +509,10 @@ async function main() {
     for (const timeframe of ['1h', '4h', '1d']) {
       const result = await replaySeries(symbol, timeframe, FILES[symbol][timeframe], metadata);
       report.series[symbol][timeframe] = result;
+      report.summary.aligned_stale_opposing_zone_diagnostics_by_series[`${symbol}_${timeframe}`] = {
+        age_bars: result.summary.aligned_nearest_stale_opposing_zone_age_bars,
+        distance_atr: result.summary.aligned_nearest_stale_opposing_zone_distance_atr
+      };
       report.summary.snapshots += result.summary.snapshots;
       report.summary.candidate_appearances += result.summary.candidate_appearances;
       report.summary.manual_review_count += result.summary.manual_review_count;
