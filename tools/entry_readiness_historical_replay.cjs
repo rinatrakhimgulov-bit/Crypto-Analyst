@@ -131,7 +131,7 @@ function createSummary() {
     manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
   };
 }
-function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, atr) {
+function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, atr, meta) {
   if (!summary.higher_timeframe_zone_diagnostics[timeframe]) {
     summary.higher_timeframe_zone_diagnostics[timeframe] = {
       aligned_candidate_appearances: 0,
@@ -140,7 +140,8 @@ function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, 
       freshness_counts: {},
       inactive_due_to_distance_count: 0,
       room_distance_atr: [],
-      structural_reward_risk: []
+      structural_reward_risk: [],
+      examples: []
     };
   }
   const diag = summary.higher_timeframe_zone_diagnostics[timeframe];
@@ -161,7 +162,27 @@ function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, 
   }
   if (Number.isFinite(assessment.risk_distance_price) && assessment.risk_distance_price > 0 &&
       roomDistance > 0) {
-    diag.structural_reward_risk.push(roomDistance / assessment.risk_distance_price);
+    const ratio = roomDistance / assessment.risk_distance_price;
+    diag.structural_reward_risk.push(ratio);
+    diag.examples.push({
+      snapshot_id: meta.snapshot_id,
+      analysis_as_of_ms: meta.analysis_as_of_ms,
+      setup_id: assessment.setup_id,
+      direction: assessment.direction,
+      current_close: assessment.current_close,
+      source_timeframe: timeframe,
+      zone_id: zone.zone_id,
+      zone_role: zone.role,
+      zone_freshness: zone.freshness_status,
+      zone_age_bars: zone.age_bars,
+      zone_is_active_on_source_timeframe: zone.is_active,
+      zone_bounds: { lower: zone.lower_bound, upper: zone.upper_bound },
+      room_distance_price: Number(roomDistance.toFixed(8)),
+      room_distance_atr: Number((roomDistance / atr).toFixed(5)),
+      structural_invalidation_level: assessment.structural_invalidation_level,
+      risk_distance_price: assessment.risk_distance_price,
+      structural_reward_risk: Number(ratio.toFixed(5))
+    });
   }
 }
 function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext, b2a, step) {
@@ -366,9 +387,11 @@ async function replaySeries(symbol, timeframe, file, metadata) {
         for (const higherTf of higherTimeframes) {
           const htfContext = htfContexts.get(higherTf);
           if (!htfContext) {
-            recordHigherTimeframeZone(summary, higherTf, assessment, null, context.zoneContext.atr);
+            recordHigherTimeframeZone(summary, higherTf, assessment, null, context.zoneContext.atr,
+              { snapshot_id: snapshotId, analysis_as_of_ms: asOf });
           } else {
-            recordHigherTimeframeZone(summary, higherTf, assessment, htfContext, context.zoneContext.atr);
+            recordHigherTimeframeZone(summary, higherTf, assessment, htfContext, context.zoneContext.atr,
+              { snapshot_id: snapshotId, analysis_as_of_ms: asOf });
           }
         }
       }
@@ -422,7 +445,8 @@ async function replaySeries(symbol, timeframe, file, metadata) {
         freshness_counts: diag.freshness_counts,
         inactive_due_to_distance_count: diag.inactive_due_to_distance_count,
         room_distance_atr: summarizeValues(diag.room_distance_atr),
-        structural_reward_risk: summarizeValues(diag.structural_reward_risk)
+        structural_reward_risk: summarizeValues(diag.structural_reward_risk),
+        examples: diag.examples
       }])),
       setup_types: summary.setup_types,
       directions: summary.directions,
