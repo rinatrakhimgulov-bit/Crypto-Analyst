@@ -657,3 +657,5 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 | 2026-11-29 | Shadow confluence diagnostic | Run `46225551630` / `46225551631`, head `af75314d08eaf516ae1295a581466b3d9f64e919` | Regime/impulse alignment counts recorded; sparse impulse sampling caveat identified |
 
 | 2026-11-29 | Dense recent Shadow Context replay | `tools/fetch_binance_um_recent_history.cjs`, `tools/shadow_context_historical_replay.cjs`, `tools/shadow_context_replay_base.cjs`, `.github/workflows/shadow-context-dense-recent-replay.yml`, `tests/fetch-binance-um-recent-history.test.cjs` | Exact-head CI success; 2,840 dense snapshots; archive checksums verified; no production promotion |
+
+| 2026-11-29 | Dense impulse policy sensitivity | `tools/shadow_context_replay_base.cjs`, `tools/shadow_impulse_policy_sensitivity_replay.cjs`, `tests/shadow-impulse-policy-sensitivity*.test.cjs`, `.github/workflows/shadow-impulse-policy-sensitivity.yml`, `docs/specs/SHADOW_IMPULSE_POLICY_SENSITIVITY_SPEC_2026-11-29.md` | Exact-head CI success; 7 variants; baseline retained; no production promotion |

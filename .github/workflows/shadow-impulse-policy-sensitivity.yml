@@ -3,11 +3,11 @@ name: Shadow Impulse Policy Sensitivity
 on:
   pull_request:
     paths:
-      - 'src/analysis/market-impulse-event-engine.js'
       - 'src/analysis/shadow-decision-engine.js'
       - 'tools/shadow_context_replay_base.cjs'
-      - 'tools/shadow_impulse_policy_sensitivity.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tools/shadow_impulse_policy_sensitivity_replay.cjs'
+      - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-impulse-policy-sensitivity.test.cjs'
       - 'tests/shadow-impulse-policy-sensitivity-report.test.cjs'
       - '.github/workflows/shadow-impulse-policy-sensitivity.yml'
@@ -18,7 +18,6 @@ permissions:
 
 jobs:
   impulse-policy-sensitivity:
-    if: ${{ startsWith(github.head_ref, 'research/impulse-policy-sensitivity-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -26,28 +25,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Check research scripts
+      - name: Check replay syntax
         run: |
           node --check tools/fetch_binance_um_recent_history.cjs
-          node --check tools/shadow_impulse_policy_sensitivity.cjs
-          node --check tools/shadow_context_replay_base.cjs
-      - name: Test archive ingestion
+          node --check tools/shadow_impulse_policy_sensitivity_replay.cjs
+      - name: Test archive ingestion helpers
         run: node tests/fetch-binance-um-recent-history.test.cjs
-      - name: Test sensitivity grid and return math
+      - name: Test impulse sensitivity helpers
         run: node tests/shadow-impulse-policy-sensitivity.test.cjs
-      - name: Shadow engine regression
+      - name: Test Shadow Decision Engine regression
         run: node tests/shadow-decision-engine.test.cjs
-      - name: Download and SHA-256 verify recent BTC and ETH USD-M archive candles
+      - name: Fetch and SHA-256 verify recent USD-M futures archive candles
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/fetch_binance_um_recent_history.cjs
-      - name: Replay every closed candle across all impulse policy variants
+      - name: Replay seven impulse policy variants on every closed candle
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
-        run: node tools/shadow_impulse_policy_sensitivity.cjs
+        run: node tools/shadow_impulse_policy_sensitivity_replay.cjs
       - name: Validate impulse sensitivity report
         run: node tests/shadow-impulse-policy-sensitivity-report.test.cjs
-      - name: Upload impulse sensitivity report and source metadata
+      - name: Upload impulse sensitivity report and archive provenance
         uses: actions/upload-artifact@v4
         with:
           name: shadow-impulse-policy-sensitivity-report
