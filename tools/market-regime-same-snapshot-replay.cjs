@@ -128,6 +128,7 @@ function evaluateAt(rows, index, symbol, timeframe) {
   return {
     index, candle_open_time_ms: candle.open_time_ms, analysis_as_of_ms: asOf,
     snapshot_id: snapshotId, analysis_window_closed_bars: windowRows.length,
+    close: baseline.close, atr14: baseline.atr14,
     production_decision: baseline.production_decision,
     production_reason: baseline.production_reason,
     regime_decision: decisionFromBias(regime.directional_bias),
