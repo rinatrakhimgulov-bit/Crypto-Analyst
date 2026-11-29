@@ -67,3 +67,41 @@ The current Shadow Decision Engine's breakout assessment selects the latest brea
 This is especially important for FALSE_BREAKOUT_RECLAIM: B7 intentionally sets the candidate direction opposite the original breakout direction and carries the original breakout_event_id/lifecycle_id in evidence. A direction-only lookup can therefore select an unrelated later breakout rather than the breakout lifecycle that produced the candidate.
 
 This may contaminate retest SUPPORTS/CONFLICTS labels and the resulting Shadow state. The event-level replay keeps the existing Shadow implementation frozen so it can describe the current behavior. A separate corrective change should bind Shadow breakout context to the candidate's exact breakout_event_id and invert failed-retest semantics for a reclaim candidate. Do not promote current retest/Shadow labels until that fix is independently tested.
+
+
+## Event-level replay v2 result
+
+Actions run: 46236762645
+Artifact: shadow-context-dense-recent-replay-report.zip
+Report version: shadow-context-dense-event-replay-v2
+
+The first-confirmed lifecycle pass reduced 38,371 appearances to:
+- 680 unique setup_id events;
+- 678 unique lifecycle episodes;
+- 0 ambiguous same-snapshot opposing-direction lifecycle episodes;
+- greedy non-overlapping lifecycle counts: 394 at 5 bars, 297 at 10 bars, 198 at 20 bars.
+
+Baseline lifecycle-first outcomes:
+
+| Shadow state | Episodes | H5 median / positive rate | H10 median / positive rate | H20 median / positive rate |
+|---|---:|---:|---:|---:|
+| ALIGNED | 2 | -3.70873 ATR / 0% | -3.75842 ATR / 0% | -3.26140 ATR / 0% |
+| CONFLICT | 289 | -0.02696 ATR / 49.13% | +0.17117 ATR / 53.82% | -0.11689 ATR / 48.60% |
+| WATCH | 97 | -0.26724 ATR / 37.11% | -0.41202 ATR / 41.67% | -0.19967 ATR / 41.67% |
+| UNCONFIRMED | 290 | -0.04719 ATR / 47.93% | -0.30917 ATR / 44.48% | -0.33949 ATR / 46.21% |
+
+Baseline lifecycle-first setup-type outcomes:
+
+| Setup type | Episodes | H5 median / positive rate | H10 median / positive rate | H20 median / positive rate |
+|---|---:|---:|---:|---:|
+| BREAKOUT_RETEST | 265 | -0.17103 ATR / 41.89% | -0.20074 ATR / 45.45% | -0.20206 ATR / 43.94% |
+| FALSE_BREAKOUT_RECLAIM | 177 | -0.02696 ATR / 49.72% | +0.01876 ATR / 50.85% | -0.06706 ATR / 49.15% |
+| TREND_CONTINUATION_AFTER_CORRECTION | 236 | +0.00218 ATR / 50.00% | -0.09634 ATR / 48.51% | -0.26587 ATR / 47.21% |
+
+The previous appearance-level positive CONFLICT result largely disappears after lifecycle deduplication. ALIGNED has only two lifecycle episodes, so it is far too small for a performance conclusion. No setup type shows a stable directional edge in this sample. Do not promote any threshold, setup policy or Shadow state.
+
+## Corrective finding to carry forward
+
+The current Shadow Decision Engine selects the latest breakout matching the candidate direction; it does not bind breakout assessment to the candidate's B7 evidence.breakout_event_id. For FALSE_BREAKOUT_RECLAIM, B7 deliberately sets candidate direction opposite to the original breakout and retains the original event ID. The current direction-only lookup can therefore use an unrelated breakout and mislabel retest support/conflict.
+
+This is a confirmed source-level binding gap, not yet a proven explanation for the replay results. Keep this replay frozen as the pre-fix baseline. Correct the binding in a separate PR, add tests for BREAKOUT_RETEST and FALSE_BREAKOUT_RECLAIM, then rerun the same event-level replay for a before/after comparison.
