@@ -1382,3 +1382,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Dense replay + Entry Readiness replay `46236757168`: SUCCESS; artifact `15299757879`. 7,650 snapshots / 38,371 candidate appearances / 68 ALIGNED; ALIGNED median directional returns -0.26132/-0.78831/-0.81799 ATR at 5/10/20 bars. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0.
 - Replay is not independent holdout or PnL: overlapping windows already used by PR #60/#62, synthetic B1 VALID wrapper over Binance archive data, no fills/costs/funding/slippage. No threshold promotion.
 - R2 blocked status is diagnostic-only and cannot gate a valid B2 result or chart. No production LONG/SHORT/WAIT changes. PR #67 remains draft/unmerged; main/Pages/deploy untouched.
+
+
+## 2026-11-29 — TA-0 audit and B2-H design
+
+- Audited the active PR #67 candidate branch, including B2-A…G, B7 setup candidates, local Market Journal and automatic observation capture.
+- Reused the prior B6 audit instead of duplicating the B2 module review. B2 remains structure evidence, not a proven trading edge; MTF remains disconnected; zone/retest parameters remain exploratory.
+- Identified missing chart-reading capabilities: trendlines/rays/channels, graphical formations, Volume Profile/VWAP and order-flow data.
+- Identified a UI causality gap: pivot/event projections preserve availability timestamps, but chart annotations are positioned using source anchors without an explicit visible confirmation point/detail.
+- Added TA-0 audit and B2-H design specification. No source logic or LONG/SHORT/WAIT behavior changed in this checkpoint.
