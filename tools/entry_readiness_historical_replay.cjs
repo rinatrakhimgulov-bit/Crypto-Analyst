@@ -117,6 +117,7 @@ function createSummary() {
     aligned_zone_diagnostics: {},
     aligned_zone_pipeline: {},
     freshness_sensitivity: createFreshnessSensitivity(),
+    freshness_sensitivity_exclusions: {},
     aligned_nearest_stale_opposing_zone_age_bars: [],
     aligned_nearest_stale_opposing_zone_distance_atr: [],
     aligned_directions: {},
@@ -246,37 +247,45 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
       : !selected ? 'ACTIVE_OPPOSING_ZONE_NOT_SELECTED'
       : 'ACTIVE_OPPOSING_ZONE_SELECTED';
     increment(summary.aligned_zone_pipeline, pipelineState);
-    const maxActiveDistance = zoneContext.active_zone_selection &&
-      Number.isFinite(zoneContext.active_zone_selection.max_active_distance_atr)
-      ? zoneContext.active_zone_selection.max_active_distance_atr : 5;
-    for (const threshold of FRESHNESS_THRESHOLDS) {
-      const sensitivity = summary.freshness_sensitivity[String(threshold)];
-      sensitivity.candidate_count++;
-      const eligible = sideZones.filter(zone =>
-        Number.isFinite(zone.age_bars) && zone.age_bars <= threshold &&
-        Number.isFinite(zone.distance_atr) && zone.distance_atr <= maxActiveDistance
-      ).sort((a, b) => a.distance_atr - b.distance_atr ||
-        (b.evidence && b.evidence.touch_count || 0) - (a.evidence && a.evidence.touch_count || 0));
-      if (!eligible.length) {
-        sensitivity.no_eligible_zone_count++;
-        continue;
+    if (assessment.status === 'INVALIDATED') {
+      increment(summary.freshness_sensitivity_exclusions, 'ALIGNED_INVALIDATED');
+    } else if (assessment.status === 'WAIT' &&
+        (assessment.reason_codes || []).includes('OPPOSING_ZONE_CONTEXT_UNAVAILABLE')) {
+      const maxActiveDistance = zoneContext.active_zone_selection &&
+        Number.isFinite(zoneContext.active_zone_selection.max_active_distance_atr)
+        ? zoneContext.active_zone_selection.max_active_distance_atr : 5;
+      for (const threshold of FRESHNESS_THRESHOLDS) {
+        const sensitivity = summary.freshness_sensitivity[String(threshold)];
+        sensitivity.candidate_count++;
+        const eligible = sideZones.filter(zone =>
+          Number.isFinite(zone.age_bars) && zone.age_bars <= threshold &&
+          Number.isFinite(zone.distance_atr) && zone.distance_atr <= maxActiveDistance
+        ).sort((a, b) => a.distance_atr - b.distance_atr ||
+          (b.evidence && b.evidence.touch_count || 0) - (a.evidence && a.evidence.touch_count || 0));
+        if (!eligible.length) {
+          sensitivity.no_eligible_zone_count++;
+          continue;
+        }
+        const targetZone = eligible[0];
+        sensitivity.selected_zone_count++;
+        const roomDistance = assessment.direction === 'LONG'
+          ? targetZone.lower_bound - price : price - targetZone.upper_bound;
+        if (Number.isSafeInteger(targetZone.age_bars)) sensitivity.target_age_bars.push(targetZone.age_bars);
+        if (Number.isFinite(targetZone.distance_atr)) sensitivity.target_distance_atr.push(targetZone.distance_atr);
+        if (!(roomDistance > 0) || !Number.isFinite(assessment.risk_distance_price) ||
+            !(assessment.risk_distance_price > 0)) continue;
+        sensitivity.valid_target_count++;
+        sensitivity.structural_reward_risk.push(roomDistance / assessment.risk_distance_price);
+        for (const horizon of HORIZONS) {
+          const outcome = firstTouch(rows, endIndex, horizon, assessment.direction,
+            assessment.structural_invalidation_level,
+            assessment.direction === 'LONG' ? targetZone.lower_bound : targetZone.upper_bound);
+          increment(sensitivity.first_touch_outcomes[horizon], outcome);
+        }
       }
-      const targetZone = eligible[0];
-      sensitivity.selected_zone_count++;
-      const roomDistance = assessment.direction === 'LONG'
-        ? targetZone.lower_bound - price : price - targetZone.upper_bound;
-      if (Number.isSafeInteger(targetZone.age_bars)) sensitivity.target_age_bars.push(targetZone.age_bars);
-      if (Number.isFinite(targetZone.distance_atr)) sensitivity.target_distance_atr.push(targetZone.distance_atr);
-      if (!(roomDistance > 0) || !Number.isFinite(assessment.risk_distance_price) ||
-          !(assessment.risk_distance_price > 0)) continue;
-      sensitivity.valid_target_count++;
-      sensitivity.structural_reward_risk.push(roomDistance / assessment.risk_distance_price);
-      for (const horizon of HORIZONS) {
-        const outcome = firstTouch(rows, endIndex, horizon, assessment.direction,
-          assessment.structural_invalidation_level,
-          assessment.direction === 'LONG' ? targetZone.lower_bound : targetZone.upper_bound);
-        increment(sensitivity.first_touch_outcomes[horizon], outcome);
-      }
+    } else {
+      increment(summary.freshness_sensitivity_exclusions,
+        'ALIGNED_NOT_ZONE_WAIT|' + (assessment.reason_codes || []).join('+'));
     }
     if (activeZones.length && !selected) {
       for (const zone of activeZones) {
@@ -479,6 +488,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_zone_availability: summary.aligned_zone_availability,
       aligned_zone_diagnostics: summary.aligned_zone_diagnostics,
       aligned_zone_pipeline: summary.aligned_zone_pipeline,
+      freshness_sensitivity_exclusions: summary.freshness_sensitivity_exclusions,
       freshness_sensitivity: Object.fromEntries(FRESHNESS_THRESHOLDS.map(threshold => {
         const item = summary.freshness_sensitivity[String(threshold)];
         return [String(threshold), {
