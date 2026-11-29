@@ -61,5 +61,7 @@ jobs:
         run: node tests/b2g-chart-projection-engine.test.cjs
       - name: B2-H causal trendline geometry tests
         run: node tests/b2h-trendline-engine.test.cjs
+      - name: B2-H source and inline parity
+        run: node tests/b2h-source-inline-parity.test.cjs
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs
