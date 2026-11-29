@@ -1303,3 +1303,23 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - After the code/test checkpoint, only documentation updates were added. Current branch head before this state-log update: `1a04d29fa3e08066718b44b6b123b65db159c547`.
 - Workflows on that head all completed SUCCESS: B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, R2 browser/mobile `46245542159`.
 - This confirms the current code and documentation candidate; iPhone Safari visual acceptance is still a manual owner check.
+
+
+## 2026-11-29 — TA-2 tabbed workspace UI candidate
+
+- Draft PR #84: `feature/ta2-tabbed-workspace-2026-11-29`, stacked on PR #83.
+- Default landing panel is now the full-width chart. Navigation separates Chart, Structure, Scenarios and Journal.
+- B1 data quality, B2 structure and advanced analytics are moved to Structure; baseline decision and B7 setup candidates are moved to Scenarios; existing journal panel is preserved.
+- Clean chart preset now starts without S/R zones, swing labels, events, retests or EMA overlays; volume remains visible. Overlay controls are collapsed under “Слои графика и индикаторы”.
+- No analytical calculations, decision rules, journal schema or execution behavior changed.
+- V8 syntax checks passed for all 6 inline scripts and the browser integration test. First browser CI on earlier candidate head failed because old mobile assertions expected B2 and B7 cards to be visible simultaneously; test has been updated to switch tabs and assert each panel in its own tab. Exact corrected-head CI is pending. iPhone Safari review pending.
+- Historical replay is not shown as an active tab until implemented.
+
+
+## 2026-11-29 — TA-2 tabbed workspace candidate
+
+- Draft PR #84 adds four tabs: Chart, Structure, Scenarios, Journal. Chart is the default full-width panel; B1/B2/advanced context moves to Structure; baseline decision and B7 setup move to Scenarios; existing journal remains its own panel.
+- Added a workspace specification at `docs/specs/TA2_TABBED_WORKSPACE_UI_SPEC_2026-11-29.md`.
+- Browser tests now assert tab order, panel placement, exclusive visibility, mobile layout and chart recovery after tab switching.
+- First browser run exposed a test assumption: S/R zones were measured while chart was in Clean mode. Test instrumentation now temporarily selects Structure display mode when measuring zones, then restores the previous mode. Awaiting current-head CI.
+- UI-only change. No analytical calculations, signal logic or journal schema changed. Historical replay remains a future implementation step and is not shown as an active tab.

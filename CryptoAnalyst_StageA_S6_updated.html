@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Crypto Analyst" />
-  <title>Crypto Analyst — Прототип (Этап 1)</title>
+  <title>Crypto Analyst — Рыночная аналитика</title>
   <script>
     (function attachManifest() {
       const manifest = {
@@ -151,6 +151,55 @@
       font-size: 12px;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
+    }
+
+    .app-tabs {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      padding: 4px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .app-tabs::-webkit-scrollbar { display: none; }
+    .app-tab {
+      flex: 1 0 auto;
+      min-width: 76px;
+      min-height: 38px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .app-tab.active {
+      color: #061018;
+      background: var(--accent);
+      border-color: rgba(56,189,248,.65);
+    }
+    .tab-panel[hidden] { display: none !important; }
+    .grid-main.tab-panel { grid-template-columns: minmax(0, 1fr); }
+    .tab-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+      gap: 12px;
+      min-width: 0;
+      align-items: start;
+    }
+    .tab-chart-card { width: 100%; }
+    @media (max-width: 600px) {
+      .app-tabs { position: sticky; top: 0; z-index: 20; }
+      .app-tab { min-width: 0; padding: 8px 11px; font-size: 12px; }
     }
 
     /* Баннер устаревших данных */
@@ -303,6 +352,23 @@
       background: rgba(56, 189, 248, 0.12);
     }
 
+    .chart-layer-details {
+      width: 100%;
+      min-width: 0;
+      border-top: 1px solid rgba(36, 48, 73, 0.75);
+      padding-top: 6px;
+    }
+    .chart-layer-details summary {
+      width: fit-content;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+      cursor: pointer;
+      user-select: none;
+      padding: 3px 0;
+    }
+    .chart-layer-details[open] summary { color: var(--accent); }
+    .chart-layer-details .chart-layer-controls { margin-top: 7px; }
     .chart-toolbar-hint {
       color: var(--muted);
       font-size: 10.5px;
@@ -541,7 +607,7 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-title">Crypto Analyst</span>
-        <span class="badge">ЭТАП 1 · ПРОТОТИП</span>
+        <span class="badge">РЫНОЧНАЯ АНАЛИТИКА</span>
       </div>
 
       <div class="controls">
@@ -569,13 +635,15 @@
 
     <!-- Предупреждение об устаревших данных при ошибке обновления -->
     <nav class="app-tabs" role="tablist" aria-label="Разделы приложения">
-      <button type="button" class="btn" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">Анализ</button>
-      <button type="button" class="btn" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
+      <button type="button" class="app-tab active" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">График</button>
+      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">Структура</button>
+      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">Сценарии</button>
+      <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
     </nav>
     <div class="stale-banner" id="staleBanner"></div>
 
     <!-- Основной блок: график + решение + контроль данных -->
-    <div class="grid-main" id="analysisTabContent" role="tabpanel" aria-labelledby="analysisTabBtn">
+    <div class="grid-main tab-panel" id="analysisTabContent" role="tabpanel" aria-labelledby="analysisTabBtn">
       <section class="card chart-card">
         <div class="card-header">
           <span class="card-title" id="chartTitle">График — BTCUSDT (4H)</span>
@@ -589,15 +657,18 @@
             <button type="button" class="chart-mode-btn" data-chart-mode="structure" aria-pressed="false">Структура</button>
             <button type="button" class="chart-mode-btn" data-chart-mode="full" aria-pressed="false">Полный</button>
           </div>
-          <div class="chart-layer-controls" id="chartLayerControls" role="group" aria-label="Слои графика">
-            <button type="button" class="chart-layer-btn" data-chart-layer="zones" aria-pressed="true">Зоны S/R</button>
-            <button type="button" class="chart-layer-btn" data-chart-layer="pivots" aria-pressed="true">Экстремумы</button>
-            <button type="button" class="chart-layer-btn" data-chart-layer="events" aria-pressed="false">BOS / CHoCH</button>
-            <button type="button" class="chart-layer-btn" data-chart-layer="retests" aria-pressed="false">Ретесты</button>
-            <button type="button" class="chart-layer-btn" data-chart-layer="emas" aria-pressed="true">EMA</button>
-            <button type="button" class="chart-layer-btn" data-chart-layer="volume" aria-pressed="true">Объём</button>
-          </div>
-          <div class="chart-toolbar-hint">Режим задаёт готовый набор слоёв. Любой слой можно включить или выключить отдельно.</div>
+          <details class="chart-layer-details">
+            <summary>Слои графика и индикаторы</summary>
+            <div class="chart-layer-controls" id="chartLayerControls" role="group" aria-label="Слои графика">
+              <button type="button" class="chart-layer-btn" data-chart-layer="zones" aria-pressed="false">Зоны S/R</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="pivots" aria-pressed="false">Экстремумы</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="events" aria-pressed="false">BOS / CHoCH</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="retests" aria-pressed="false">Ретесты</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="emas" aria-pressed="false">EMA</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="volume" aria-pressed="true">Объём</button>
+            </div>
+            <div class="chart-toolbar-hint">Включайте только те обозначения, которые нужны для текущего разбора.</div>
+          </details>
         </div>
 
         <div class="chart-wrap">
@@ -605,13 +676,9 @@
         </div>
 
         <div class="chart-legend">
-          <span><i class="dot" style="background:#22c55e"></i>Рост / <i class="dot" style="background:#ef4444"></i>Падение</span>
-          <span><i class="dot" style="background:#38bdf8"></i>EMA(20)</span>
-          <span><i class="dot" style="background:#a855f7"></i>EMA(50)</span>
-          <span><i class="dot" style="background:#eab308"></i>EMA(200)</span>
-          <span><i class="dot" style="background:rgba(34, 197, 94, 0.62)"></i>Объём (базовый актив)</span>
-          <span><i class="dot" style="background:#f59e0b"></i>Локальные экстремумы (SH/SL)</span>
-          <span><i class="dot" style="background:#94a3b8"></i>Последняя свеча — формируется</span>
+          <span><i class="dot" style="background:#22c55e"></i>Бычья свеча / <i class="dot" style="background:#ef4444"></i>Медвежья свеча</span>
+          <span><i class="dot" style="background:rgba(34, 197, 94, 0.62)"></i>Объём</span>
+          <span><i class="dot" style="background:#94a3b8"></i>Текущая свеча формируется до закрытия</span>
         </div>
 
         <div class="tiles">
@@ -806,28 +873,64 @@
     </div>
     <script>
       (function initAppTabs() {
+        const chartPanel = document.getElementById('analysisTabContent');
+        const journalPanel = document.getElementById('journalCard');
+        const staleBanner = document.getElementById('staleBanner');
+        const structurePanel = document.createElement('section');
+        structurePanel.id = 'structureTabContent';
+        structurePanel.className = 'tab-panel tab-card-grid';
+        structurePanel.setAttribute('role', 'tabpanel');
+        structurePanel.setAttribute('aria-labelledby', 'structureTabBtn');
+        const scenariosPanel = document.createElement('section');
+        scenariosPanel.id = 'scenarioTabContent';
+        scenariosPanel.className = 'tab-panel tab-card-grid';
+        scenariosPanel.setAttribute('role', 'tabpanel');
+        scenariosPanel.setAttribute('aria-labelledby', 'scenariosTabBtn');
+        staleBanner.after(structurePanel, scenariosPanel);
+
+        const sideStack = chartPanel.querySelector('.side-stack');
+        const chartCard = chartPanel.querySelector('.chart-card');
+        const moveTo = (selector, target) => {
+          const node = document.querySelector(selector);
+          if (node) target.appendChild(node);
+          return node;
+        };
+        if (chartCard) chartCard.classList.add('tab-chart-card');
+        const dataCard = document.getElementById('connStatus')?.closest('.card');
+        if (dataCard) structurePanel.appendChild(dataCard);
+        moveTo('#b2StructureCard', structurePanel);
+        moveTo('#advancedAnalyticsCard', structurePanel);
+        moveTo('#analysisRoadmap', structurePanel);
+        moveTo('#analysisDisclaimer', structurePanel);
+        const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
+        if (decisionCard) scenariosPanel.appendChild(decisionCard);
+        moveTo('#b7SetupCard', scenariosPanel);
+        if (sideStack) sideStack.remove();
+
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
+          structure: document.getElementById('structureTabBtn'),
+          scenarios: document.getElementById('scenariosTabBtn'),
           journal: document.getElementById('journalTabBtn')
         };
         const panels = {
-          analysis: [
-            document.getElementById('analysisTabContent'),
-            document.getElementById('analysisRoadmap'),
-            document.getElementById('analysisDisclaimer')
-          ],
-          journal: [document.getElementById('journalCard')]
+          analysis: [chartPanel],
+          structure: [structurePanel],
+          scenarios: [scenariosPanel],
+          journal: [journalPanel]
         };
         function activateTab(name) {
-          const active = name === 'journal' ? 'journal' : 'analysis';
+          const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
-            if (buttons[key]) buttons[key].setAttribute('aria-selected', String(key === active));
+            if (buttons[key]) {
+              buttons[key].setAttribute('aria-selected', String(key === active));
+              buttons[key].classList.toggle('active', key === active);
+            }
           });
           if (active === 'analysis') window.dispatchEvent(new Event('resize'));
         }
-        buttons.analysis.addEventListener('click', () => activateTab('analysis'));
-        buttons.journal.addEventListener('click', () => activateTab('journal'));
+        Object.keys(buttons).forEach(key => buttons[key]?.addEventListener('click', () => activateTab(key)));
         activateTab('analysis');
       })();
     </script>
@@ -9893,7 +9996,7 @@
         this.marketPrice = null;
         this.displayMode = 'clean';
         this.displayLayers = {
-          zones: true, pivots: true, events: false, retests: false,
+          zones: false, pivots: false, events: false, retests: false,
           emas: false, volume: true, legacyLevels: false
         };
         this.visibleCount = 80;
@@ -9909,7 +10012,7 @@
 
       setDisplayMode(mode) {
         const presets = {
-          clean: { zones: true, pivots: true, events: false, retests: false, emas: false, volume: true, legacyLevels: false },
+          clean: { zones: false, pivots: false, events: false, retests: false, emas: false, volume: true, legacyLevels: false },
           structure: { zones: true, pivots: true, events: true, retests: true, emas: true, volume: true, legacyLevels: false },
           full: { zones: true, pivots: true, events: true, retests: true, emas: true, volume: true, legacyLevels: true }
         };
