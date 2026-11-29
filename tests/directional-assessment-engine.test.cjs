@@ -6,7 +6,7 @@ const { analyze } = require('../src/analysis/directional-assessment-engine.js');
 const STEP = 3600000;
 const LAG = 500;
 const POLICY = {
-  version: 'directional-assessment-v1',
+  version: 'directional-assessment-v1.0.1',
   b1_contract_version: '1.1.0',
   b1_validator_version: '1.1.0',
   b1_quality_policy_version: 'b1-quality-policy-2026-11-27-v1',
