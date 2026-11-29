@@ -20,7 +20,7 @@ assert.equal(summary.max_drawdown_bps, 10);
 
 const rows = [];
 const step = 3600000;
-for (let i = 0; i < 430; i++) {
+for (let i = 0; i < 450; i++) {
   const open = 100 + i * 0.2;
   rows.push({
     open_time_ms: i * step,
@@ -48,4 +48,4 @@ for (const h of [5, 10, 20]) {
   assert.equal(result.trade_examples[h][0].entry_time_ms, rows[400].open_time_ms);
   assert.equal(result.trade_examples[h][0].exit_time_ms, rows[399 + h].close_time_ms);
 }
-process.stdout.write('Execution-cost sensitivity replay tests: PASS\n');
+process.stdout.write('Execution-cost sensitivity replay tests: PASS\\n');
