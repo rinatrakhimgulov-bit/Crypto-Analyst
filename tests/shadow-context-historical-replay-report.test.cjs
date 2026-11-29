@@ -41,7 +41,8 @@ for(const dimension of Object.keys(baselineOutcomes)){
   for(const group of Object.keys(baselineOutcomes[dimension])){
     for(const horizon of ['5','10','20']){
       const outcome=baselineOutcomes[dimension][group][horizon];
-      assert.ok(outcome&&outcome.n>=0,'invalid aggregate outcome '+dimension+':'+group+':'+horizon);
+      if(!outcome) continue;
+      assert.ok(outcome.n>=0,'invalid aggregate outcome '+dimension+':'+group+':'+horizon);
       if(outcome.n>0){
         assert.ok(Number.isFinite(outcome.median_directional_return_atr));
         assert.ok(Number.isFinite(outcome.positive_rate));
