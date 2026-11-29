@@ -8,7 +8,7 @@
 
 How often does the existing production LONG/SHORT/WAIT rule issue directional calls on recent BTC/ETH markets, what causes WAIT, and do those calls outperform transparent EMA50 and EMA200 directional baselines on forward close returns?
 
-This replay diagnoses the existing baseline. It is not a new strategy experiment and is not an untouched blind holdout.
+This replay diagnoses the existing baseline over a multi-year development window. It is not a new strategy experiment and is not an untouched blind holdout.
 
 ## Data
 
@@ -17,7 +17,7 @@ This replay diagnoses the existing baseline. It is not a new strategy experiment
 - 1H, 4H and 1D.
 - Every ZIP archive is SHA-256 verified against its official `.CHECKSUM` file.
 - Each series is checked for OHLCV validity, duplicates, gaps and timeframe grid alignment.
-- The downloader captures a recent rolling window ending at the latest published closed archive data. Exact archive hashes and time ranges are written to `shadow_recent_data/metadata.json`.
+- The scored analysis window begins approximately 2023-10-01 and ends at the latest published closed archive data available at capture time. Each timeframe also receives a 260-candle warm-up prefix and a small forward-label buffer. Exact archive hashes, row counts, warm-up/target/buffer sizes and time ranges are written to `shadow_recent_data/metadata.json`.
 
 ## Causal replay protocol
 
