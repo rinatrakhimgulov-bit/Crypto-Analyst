@@ -92,6 +92,8 @@ test('returns a read-only partial evidence packet for a valid B1 snapshot', () =
   assert.equal(result.diagnostics.unavailable_module_count, 8);
   assert.equal(result.diagnostics.probability_computed, false);
   assert.equal(result.diagnostics.production_decision_changed, false);
+  assert.equal(result.diagnostics.event_identity_scope, 'WITHIN_SNAPSHOT_ONLY');
+  assert.equal(result.diagnostics.unique_setup_id_count_within_snapshot, 0);
   assert.equal(result.directional_evidence.setup_candidates.length, 0);
   assert.equal(result.directional_evidence.regime, null);
   assert.equal(Object.isFrozen(result), true);
