@@ -90,6 +90,8 @@ run('aligned confirmed setup receives structural manual-review assessment', () =
   assert.equal(result.assessments[0].risk_distance_price, 6);
   assert.equal(result.assessments[0].room_distance_price, 2);
   assert.equal(result.assessments[0].structural_reward_risk, Number((1 / 3).toFixed(5)));
+  assert.equal(result.assessments[0].confirmation_age_bars, 1);
+  assert.equal(result.assessments[0].confirmation_extension_atr, 1.5);
   assert.equal(result.assessments[0].entry_price, null);
   assert.equal(result.assessments[0].stop_loss, null);
   assert.equal(result.assessments[0].take_profit, null);
