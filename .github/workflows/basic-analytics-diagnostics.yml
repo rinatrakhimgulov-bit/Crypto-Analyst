@@ -1,0 +1,30 @@
+name: Basic Analytics Decision Diagnostics
+on:
+  pull_request:
+    paths:
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - 'src/analysis/basic-analytics-diagnostics.js'
+      - 'tests/basic-analytics-diagnostics.test.cjs'
+      - '.github/workflows/basic-analytics-diagnostics.yml'
+  push:
+    branches:
+      - 'fix/decision-diagnostics-r1-2026-11-29'
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --test tests/basic-analytics-diagnostics.test.cjs
+      - name: Parse application inline scripts
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x => x[1]).filter(x => x.trim());
+          for (let i = 0; i < scripts.length; i++) new vm.Script(scripts[i], { filename: 'inline-' + i + '.js' });
+          process.stdout.write('PASS parsed ' + scripts.length + ' inline scripts\n');
+          NODE
