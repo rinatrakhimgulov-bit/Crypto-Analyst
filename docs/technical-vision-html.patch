@@ -1,1 +1,12 @@
-PLACEHOLDER_FULL_PATCH
+# Full unified diff is large (~25KB). Use the integrated HTML from the Grok session artifact
+# CryptoAnalyst_StageA_S6_updated.html (Technical Vision embedded) OR rebuild:
+#
+# 1. Start from branch tip
+# 2. Embed src/analysis/technical-vision-engine.js (v1.0.1) before runB2Analysis
+# 3. Call TechnicalVisionEngine.analyze in runB2Analysis return path
+# 4. Add #technicalVisionCard + renderTechnicalVisionPanel
+#
+# See docs/TECHNICAL_VISION_HTML_INTEGRATION.md
+#
+# Engine fix v1.0.1: Shadow is dependent overlay on B7 (no double +2).
+# Invalidation prefers B7_SETUP over SHADOW.
