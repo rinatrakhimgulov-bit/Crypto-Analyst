@@ -8,7 +8,8 @@ const {
 } = require('./shadow_context_replay_base.cjs');
 
 const WINDOW_BARS = 260;
-const STRIDE_BARS = { '1h': 336, '4h': 84, '1d': 14 };
+const DENSE_MODE = process.env.SHADOW_DENSE_REPLAY === '1';
+const STRIDE_BARS = DENSE_MODE ? { '1h': 1, '4h': 1, '1d': 1 } : { '1h': 336, '4h': 84, '1d': 14 };
 const REPORT_PATH = 'shadow_context_historical_replay_report.json';
 const POLICIES = [
   { id: 'tight_020_050', zone_very_near_atr: 0.20, zone_near_atr: 0.50 },
@@ -202,7 +203,7 @@ async function replaySeries(symbol,timeframe,file) {
   }
   return {
     symbol,timeframe,dataset_integrity:loaded.integrity,
-    method:{lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],approximate_calendar_stride_days:14,
+    method:{lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
       sampled_snapshots:validSnapshots,cutoff_rule:'only closed candles at or before analysis_as_of; fixed 500ms research lag',
       outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation'},
     confirmed_setup_appearances:confirmedSetups,pending_setup_appearances:pendingSetups,
@@ -212,14 +213,14 @@ async function replaySeries(symbol,timeframe,file) {
 
 async function main(){
   const output={
-    report_version:'shadow-context-historical-replay-v1',
+    report_version:DENSE_MODE?'shadow-context-dense-recent-replay-v1':'shadow-context-historical-replay-v1',
     generated_at:new Date().toISOString(),
-    dataset:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
+    dataset:DENSE_MODE?{source:'Bybit V5 public /v5/market/kline',category:'linear',venue:'Bybit USDT-M linear perpetual',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
-    scope:'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
+    scope:DENSE_MODE?'Research-only dense causal replay of recent Bybit futures candles, sampled every closed bar to evaluate short-window impulse alignment. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
     policies:POLICIES, horizons_bars:HORIZONS, series:{},
     limitations:[
-      'Historical archive ends 2025-12-05 and contains no 2026 data.',
+      ...(DENSE_MODE?['Recent data is fetched from the public Bybit V5 endpoint at workflow runtime; the report metadata records exact retrieval windows.']:['Historical archive ends 2025-12-05 and contains no 2026 data.']),
       'B1 quality is a synthetic VALID wrapper after structural CSV integrity checks; the live B1 validator and historical provider timestamps are not replayed.',
       'Candle finality uses a fixed 500ms time-derived research lag.',
       'Snapshots are sampled approximately every 14 calendar days; short-lived setups between snapshots may be missed.',
