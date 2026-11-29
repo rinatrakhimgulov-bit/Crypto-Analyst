@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/analysis/technical-vision-engine.js'
       - 'tests/technical-vision-engine.test.cjs'
+      - 'tests/technical-vision-html-integration.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
       - '.github/workflows/technical-vision-engine.yml'
   push:
     branches:
@@ -30,5 +32,7 @@ jobs:
           node-version: '20'
       - name: Syntax check
         run: node --check src/analysis/technical-vision-engine.js
-      - name: Run Technical Vision tests
+      - name: Run Technical Vision engine tests
         run: node tests/technical-vision-engine.test.cjs
+      - name: Run Technical Vision HTML integration tests
+        run: node tests/technical-vision-html-integration.test.cjs
