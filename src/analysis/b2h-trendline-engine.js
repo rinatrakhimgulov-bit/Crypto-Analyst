@@ -185,7 +185,7 @@
         const slope=(b.price-a.price)/separation;
         const atr=atrAt(candles,bi,policy.atr_period);
         if (!atr || Math.abs(slope)/atr > policy.max_slope_atr_per_bar) { rejected.push('SLOPE_OR_ATR'); continue; }
-        let fitBars=0, closeViolations=0, interAnchorTouches=0, interAnchorTouchEpisodes=0, inInterAnchorTouchEpisode=false, clearanceSumAtr=0;
+        let fitBars=0, closeViolations=0, interAnchorTouches=0, interAnchorTouchEpisodes=0, lastInterAnchorTouch=-Infinity, clearanceSumAtr=0;
         for(let k=ai+1;k<bi;k++){
           const ak=atrAt(candles,k,policy.atr_period); if(!ak) continue;
           fitBars++;
@@ -194,7 +194,7 @@
           if(violates) closeViolations++;
           const band=ak*policy.touch_tolerance_atr;
           const intersects=c.low<=y+band && c.high>=y-band;
-          if(intersects){interAnchorTouches++;if(!inInterAnchorTouchEpisode)interAnchorTouchEpisodes++;inInterAnchorTouchEpisode=true;}else inInterAnchorTouchEpisode=false;
+          if(intersects){interAnchorTouches++;if(k-lastInterAnchorTouch>=policy.min_touch_episode_bars)interAnchorTouchEpisodes++;lastInterAnchorTouch=k;}
           const clearance=type==='SWING_LOW' ? (c.close-y)/ak : (y-c.close)/ak;
           clearanceSumAtr+=clearance;
         }
