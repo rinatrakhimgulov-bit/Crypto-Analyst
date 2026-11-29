@@ -651,6 +651,7 @@ async function main() {
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
       aligned_zone_diagnostics: {}, aligned_zone_pipeline: {},
+      freshness_sensitivity_exclusions: {},
       aligned_stale_opposing_zone_diagnostics_by_series: {},
       freshness_sensitivity_by_series: {},
       aligned_directions: {}, aligned_selected_zone_availability: {},
@@ -673,6 +674,7 @@ async function main() {
       'Structural invalidation is not a guaranteed stop loss; opposing-zone boundary is not a take-profit order.',
       'First-touch labels do not model intrabar path, spread, slippage, fees, funding, latency, leverage, position sizing or liquidation.',
       'This is not a strategy PnL simulation; expectancy, win rate, drawdown and profitability are not evaluated.',
+      'Freshness sensitivity is an age/distance filter over current zone snapshots; it does not rerun the B2-D zone state machine under alternate freshness policies and is not a production-equivalent counterfactual.',
       'No age, extension or structural reward/risk threshold is calibrated or promoted.'
     ]
   };
@@ -698,6 +700,7 @@ async function main() {
       mergeCounts(report.summary.aligned_zone_availability, result.summary.aligned_zone_availability);
       mergeCounts(report.summary.aligned_zone_diagnostics, result.summary.aligned_zone_diagnostics);
       mergeCounts(report.summary.aligned_zone_pipeline, result.summary.aligned_zone_pipeline);
+      mergeCounts(report.summary.freshness_sensitivity_exclusions, result.summary.freshness_sensitivity_exclusions);
       mergeCounts(report.summary.aligned_directions, result.summary.aligned_directions);
       mergeCounts(report.summary.aligned_selected_zone_availability, result.summary.aligned_selected_zone_availability);
       mergeCounts(report.summary.aligned_pivot_availability, result.summary.aligned_pivot_availability);

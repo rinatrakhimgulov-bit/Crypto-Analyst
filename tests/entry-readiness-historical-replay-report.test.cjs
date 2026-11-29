@@ -13,10 +13,16 @@ assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_w
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
 assert.ok(report.summary.aligned_zone_diagnostics && typeof report.summary.aligned_zone_diagnostics === 'object');
 assert.ok(report.summary.aligned_zone_pipeline && typeof report.summary.aligned_zone_pipeline === 'object');
+assert.ok(report.summary.freshness_sensitivity_exclusions &&
+  typeof report.summary.freshness_sensitivity_exclusions === 'object');
 assert.ok(report.summary.aligned_stale_opposing_zone_diagnostics_by_series &&
   typeof report.summary.aligned_stale_opposing_zone_diagnostics_by_series === 'object');
 assert.ok(report.summary.freshness_sensitivity_by_series &&
   typeof report.summary.freshness_sensitivity_by_series === 'object');
+assert.equal(Object.values(report.summary.freshness_sensitivity_exclusions).reduce((a, b) => a + b, 0),
+  Object.values(report.series).flatMap(symbol => Object.values(symbol))
+    .reduce((total, series) => total + Object.values(series.summary.freshness_sensitivity_exclusions || {})
+      .reduce((a, b) => a + b, 0), 0));
 for (const series of Object.values(report.summary.freshness_sensitivity_by_series)) {
   assert.deepEqual(Object.keys(series).sort(), ['100', '150', '180', '20', '40', '60']);
   const thresholds = Object.keys(series).map(Number).sort((a, b) => a - b);
@@ -99,6 +105,7 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
 for (const limitation of [
   /not an entry signal/i, /not a guaranteed stop loss/i,
   /not a take-profit order/i, /not a strategy PnL/i,
+  /does not rerun the B2-D zone state machine/i,
   /not independent observations/i
 ]) assert.ok(report.limitations.some(x => limitation.test(x)), 'missing limitation: ' + limitation);
 process.stdout.write('PASS Entry Readiness dense replay report validation\n');
