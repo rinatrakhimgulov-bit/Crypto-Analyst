@@ -37,14 +37,14 @@ The event key is scoped by symbol and timeframe so equal setup IDs in different 
 For each unique event:
 - first/last observed cutoff and snapshot IDs;
 - first/last candidate availability timestamps;
-- appearance count;
-- candidate status, Shadow state and Entry Readiness state transitions;
+- appearance count, observed span and age since candidate availability;
+- candidate status, Shadow state and Entry Readiness from-to transitions;
 - per-snapshot reason codes, B1 contract/validator/policy provenance, explicit source mode and module engine/policy versions;
 - latest-snapshot presence marker.
 
 PENDING to CONFIRMED is a valid candidate-state transition. Shadow and Entry states are recorded independently. BLOCKED, UNAVAILABLE, NO_DECISION and NOT_ASSESSED remain distinguishable.
 
-Absence from a later snapshot does not imply expiry, invalidation, completion or a market outcome. Such events remain unresolved and are marked NOT_OBSERVED_IN_LATEST_SNAPSHOT.
+Absence from a later snapshot does not imply expiry, invalidation, completion or a market outcome. Such events remain unresolved and are marked NOT_OBSERVED_IN_LATEST_SNAPSHOT. A long observed span is diagnostic only; it does not automatically expire a setup.
 
 ## Statistical and safety boundaries
 
