@@ -32,6 +32,13 @@ function base(overrides = {}) {
   };
 }
 
+test('invalid diagnostic input also returns a deeply immutable result', () => {
+  const result = build(null);
+  assert.equal(result.status, 'BLOCKED');
+  assert.ok(Object.isFrozen(result));
+  assert.ok(Object.isFrozen(result.reason_codes));
+});
+
 test('diagnostic helper version is explicit and deterministic', () => {
   assert.equal(ENGINE_VERSION, '1.0.0-basic-decision-diagnostics');
   assert.deepEqual(build(base()), build(base()));
