@@ -1,0 +1,171 @@
+'use strict';
+
+// B2-H: causal trendline/ray geometry. This module is deliberately read-only:
+// it describes price geometry and never emits LONG/SHORT or profitability scores.
+(function attachB2H(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.B2HTrendlineEngine = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createB2HTrendlineEngine() {
+  const ENGINE_VERSION = '1.0.0-b2h';
+  const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
+
+  const freezeDeep = value => {
+    if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+    Object.freeze(value);
+    Object.keys(value).forEach(key => freezeDeep(value[key]));
+    return value;
+  };
+  const isObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  const blocked = (status, code, meta = {}) => freezeDeep({
+    engine_version: ENGINE_VERSION, policy_version: meta.policyVersion || null, status,
+    admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
+    snapshot_id: meta.snapshotId || null, symbol: meta.symbol || null,
+    timeframe: meta.timeframe || null, analysis_as_of_ms: meta.asOf ?? null,
+    lines: [], diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
+  });
+
+  function validatePolicy(p) {
+    if (!isObject(p) || typeof p.version !== 'string' || !p.version.trim()) return 'POLICY_VERSION_INVALID';
+    for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2b_engine_version','b2b_policy_version']) {
+      if (typeof p[key] !== 'string' || !p[key].trim()) return 'POLICY_BINDING_MISSING_' + key.toUpperCase();
+    }
+    const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars'];
+    for (const key of ints) if (!Number.isSafeInteger(p[key]) || p[key] < 1) return 'POLICY_INVALID_' + key.toUpperCase();
+    for (const key of ['max_slope_atr_per_bar','touch_tolerance_atr','break_buffer_atr']) {
+      if (!Number.isFinite(p[key]) || p[key] <= 0) return 'POLICY_INVALID_' + key.toUpperCase();
+    }
+    return null;
+  }
+
+  function trueRange(c, prevClose) {
+    return Math.max(c.high - c.low, Math.abs(c.high - prevClose), Math.abs(c.low - prevClose));
+  }
+  function atrAt(candles, index, period) {
+    const start = index - period + 1;
+    if (start < 1) return null;
+    const ranges = [];
+    for (let i = start; i <= index; i++) ranges.push(trueRange(candles[i], candles[i - 1].close));
+    const value = ranges.reduce((a,b) => a + b, 0) / ranges.length;
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  function linePrice(line, index) {
+    return line.anchor_price_1 + line.slope_per_bar * (index - line.anchor_index_1);
+  }
+  function lineId(type, a, b, policyVersion) {
+    return ['B2H', policyVersion, type, a.pivot_id, b.pivot_id].join(':');
+  }
+
+  function analyze(input) {
+    const policy = input && input.policy;
+    const policyError = validatePolicy(policy);
+    if (policyError) return blocked('INVALID', policyError, { policyVersion: policy && policy.version });
+    const snapshot = input && input.snapshot;
+    const quality = input && input.quality_report;
+    const b2b = input && input.b2b_result;
+    const asOf = input && input.analysis_as_of_ms;
+    const tf = input && input.timeframe;
+    const meta = { policyVersion: policy.version, snapshotId: snapshot && snapshot.snapshot_id,
+      symbol: snapshot && snapshot.canonical_symbol, timeframe: tf, asOf };
+    if (!isObject(snapshot) || !isObject(quality) || !isObject(b2b)) return blocked('INVALID','INPUTS_MISSING',meta);
+    if (!Number.isSafeInteger(asOf) || asOf <= 0 || snapshot.analysis_as_of_ms !== asOf ||
+        snapshot.contract_version !== policy.b1_contract_version ||
+        snapshot.provider_server_time_ms !== asOf || !snapshot.provider_metadata ||
+        snapshot.provider_metadata.time_source !== 'provider') return blocked('INVALID','SNAPSHOT_CUTOFF_OR_CONTRACT_INVALID',meta);
+    if (quality.status !== 'VALID' || quality.snapshot_id !== snapshot.snapshot_id ||
+        quality.validator_version !== policy.b1_validator_version ||
+        quality.policy_version !== policy.b1_quality_policy_version) return blocked('BLOCKED','B1_QUALITY_NOT_ADMITTED',meta);
+    if (b2b.status !== 'VALID' || b2b.snapshot_id !== snapshot.snapshot_id ||
+        b2b.symbol !== snapshot.canonical_symbol || b2b.timeframe !== tf ||
+        b2b.analysis_as_of_ms !== asOf || b2b.engine_version !== policy.b2b_engine_version ||
+        b2b.policy_version !== policy.b2b_policy_version || !Array.isArray(b2b.sequence_history)) {
+      return blocked('BLOCKED','B2B_IDENTITY_OR_STATUS_INVALID',meta);
+    }
+    const step = TIMEFRAME_MS[tf];
+    const candles = snapshot.candles_by_timeframe && snapshot.candles_by_timeframe[tf];
+    if (!step || !Array.isArray(candles) || candles.length <= policy.atr_period + 2) return blocked('INVALID','CANDLE_SERIES_INVALID',meta);
+    let previousCloseTime = -1;
+    for (const c of candles) {
+      if (!isObject(c) || !Number.isSafeInteger(c.open_time_ms) || !Number.isSafeInteger(c.close_time_ms) ||
+          c.close_time_ms - c.open_time_ms !== step || c.open_time_ms % step !== 0 ||
+          c.close_time_ms + (snapshot.finality_safety_lag_ms || 0) > asOf ||
+          !CLOSED_STATES.has(c.closed_state) || c.canonical_symbol !== snapshot.canonical_symbol ||
+          c.market_type !== snapshot.market_type || c.timeframe !== tf ||
+          !['open','high','low','close'].every(k => Number.isFinite(c[k]) && c[k] > 0) ||
+          c.high < Math.max(c.open,c.close,c.low) || c.low > Math.min(c.open,c.close,c.high) ||
+          c.open_time_ms <= previousCloseTime) return blocked('INVALID','CANDLE_FINALITY_OR_PROVENANCE_INVALID',meta);
+      previousCloseTime = c.close_time_ms;
+    }
+    const candleIndex = new Map(candles.map((c,i) => [c.open_time_ms,i]));
+    const pivots = b2b.sequence_history.filter(p => p && p.sequence_status === 'ACCEPTED_AT_AVAILABILITY' &&
+      Number.isSafeInteger(p.available_at_ms) && p.available_at_ms <= asOf &&
+      Number.isSafeInteger(p.source_time_ms) && candleIndex.has(p.source_time_ms) &&
+      Number.isFinite(p.price) && p.price > 0 && (p.type === 'SWING_HIGH' || p.type === 'SWING_LOW'));
+    const bySide = {
+      SWING_LOW: pivots.filter(p => p.type === 'SWING_LOW').slice(-policy.max_pivots_per_side),
+      SWING_HIGH: pivots.filter(p => p.type === 'SWING_HIGH').slice(-policy.max_pivots_per_side)
+    };
+    const candidates = [], rejected = [];
+    for (const [type, side] of Object.entries(bySide)) {
+      for (let i=0; i<side.length; i++) for (let j=i+1; j<side.length; j++) {
+        const a=side[i], b=side[j], ai=candleIndex.get(a.source_time_ms), bi=candleIndex.get(b.source_time_ms);
+        const separation=bi-ai;
+        if (separation < policy.min_anchor_separation_bars) { rejected.push('ANCHOR_SEPARATION'); continue; }
+        if (separation > policy.max_anchor_age_bars) { rejected.push('ANCHOR_AGE'); continue; }
+        const rising = type === 'SWING_LOW' && b.price > a.price;
+        const falling = type === 'SWING_HIGH' && b.price < a.price;
+        if (!rising && !falling) { rejected.push('DIRECTION'); continue; }
+        const slope=(b.price-a.price)/separation;
+        const atr=atrAt(candles,bi,policy.atr_period);
+        if (!atr || Math.abs(slope)/atr > policy.max_slope_atr_per_bar) { rejected.push('SLOPE_OR_ATR'); continue; }
+        const available=Math.max(a.available_at_ms,b.available_at_ms);
+        candidates.push({
+          line_id: lineId(type,a,b,policy.version), type: type === 'SWING_LOW' ? 'RISING_SUPPORT' : 'FALLING_RESISTANCE',
+          anchor_pivot_ids:[a.pivot_id,b.pivot_id], anchor_source_times_ms:[a.source_time_ms,b.source_time_ms],
+          anchor_available_times_ms:[a.available_at_ms,b.available_at_ms],
+          anchor_index_1:ai, anchor_index_2:bi, anchor_price_1:a.price, anchor_price_2:b.price,
+          slope_per_bar:slope, available_at_ms:available, input_snapshot_id:snapshot.snapshot_id,
+          symbol:snapshot.canonical_symbol,timeframe:tf,policy_version:policy.version
+        });
+      }
+    }
+    candidates.sort((a,b)=>b.available_at_ms-a.available_at_ms || a.line_id.localeCompare(b.line_id));
+    const chosen=[];
+    for (const type of ['RISING_SUPPORT','FALLING_RESISTANCE']) {
+      chosen.push(...candidates.filter(x=>x.type===type).slice(0,policy.max_active_lines_per_side));
+    }
+    const lines=chosen.map(line=>{
+      let touches=0, inEpisode=false, lastTouch=-Infinity, state='ACTIVE';
+      const events=[];
+      for(let i=line.anchor_index_2+1;i<candles.length;i++){
+        const c=candles[i], candleAvailable=c.close_time_ms+(snapshot.finality_safety_lag_ms||0);
+        if(candleAvailable>asOf || candleAvailable<line.available_at_ms) continue;
+        const atr=atrAt(candles,i,policy.atr_period); if(!atr) continue;
+        const y=linePrice(line,i), tolerance=atr*policy.touch_tolerance_atr, buffer=atr*policy.break_buffer_atr;
+        const intersects=c.low<=y+tolerance && c.high>=y-tolerance;
+        const closeThrough=line.type==='RISING_SUPPORT' ? c.close<y-buffer : c.close>y+buffer;
+        const closeHold=line.type==='RISING_SUPPORT' ? c.close>=y : c.close<=y;
+        if(intersects && !inEpisode && i-lastTouch>=policy.min_touch_episode_bars){
+          touches++; lastTouch=i; inEpisode=true;
+          events.push({type:'WICK_TOUCH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
+            distance_atr:Math.min(Math.abs(c.high-y),Math.abs(c.low-y))/atr});
+        } else if(!intersects) inEpisode=false;
+        if(closeThrough){ state='BROKEN'; events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
+          close:c.close,line_price:y,buffer_atr:buffer/atr}); break; }
+        if(intersects && closeHold) events.push({type:'CLOSE_HOLD',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close});
+      }
+      if(state==='ACTIVE' && touches>=3) state='THIRD_TOUCH_CONFIRMED';
+      return {...line,state,independent_touch_count:touches,events};
+    });
+    return freezeDeep({
+      engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
+      admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2b_engine_version:b2b.engine_version,b2b_policy_version:b2b.policy_version,
+        quality_report:{snapshot_id:quality.snapshot_id,validator_version:quality.validator_version,policy_version:quality.policy_version,checked_at_ms:quality.checked_at_ms}},
+      snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,timeframe:tf,analysis_as_of_ms:asOf,
+      lines,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
+        rejected_count:rejected.length,rejections:rejected.reduce((o,k)=>(o[k]=(o[k]||0)+1,o),{})}
+    });
+  }
+  return Object.freeze({ENGINE_VERSION,TIMEFRAME_MS,analyze});
+});
