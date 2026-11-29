@@ -12,6 +12,7 @@ const {
 } = require('./shadow_context_replay_base.cjs');
 
 const WINDOW_BARS = 260;
+const EVALUATION_WINDOW_DAYS = 120;
 const HORIZONS = [5, 10, 20];
 const REPORT_PATH = 'directional_assessment_historical_replay_report.json';
 const PROVIDER = {
@@ -190,9 +191,12 @@ function forwardReturn(direction, currentClose, futureClose, atr) {
 async function replaySeries(providerSymbol, timeframe, file) {
   const loaded = await loadRows(file, timeframe);
   const rows = loaded.rows;
+  const evaluationStartMs = rows[rows.length - 1].close_time_ms - EVALUATION_WINDOW_DAYS * 86400000;
+  const firstEvaluationIndex = Math.max(WINDOW_BARS - 1,
+    rows.findIndex(row => row.open_time_ms >= evaluationStartMs));
   const metrics = createMetrics();
   const blockedReasons = {};
-  for (let endIndex = WINDOW_BARS - 1; endIndex < rows.length; endIndex++) {
+  for (let endIndex = firstEvaluationIndex; endIndex < rows.length; endIndex++) {
     const slice = rows.slice(endIndex - WINDOW_BARS + 1, endIndex + 1);
     const last = slice[slice.length - 1];
     const asOf = last.close_time_ms + LAG;
@@ -292,6 +296,9 @@ async function replaySeries(providerSymbol, timeframe, file) {
       rows: loaded.integrity.rows,
       start: loaded.integrity.start,
       end: loaded.integrity.end,
+      evaluation_start: new Date(rows[firstEvaluationIndex].open_time_ms).toISOString(),
+      evaluation_end: new Date(rows[rows.length - 1].close_time_ms).toISOString(),
+      evaluation_window_days: EVALUATION_WINDOW_DAYS,
       integrity: loaded.integrity
     },
     metrics: finalizeMetrics(metrics),
@@ -310,6 +317,7 @@ async function main() {
     policy: buildPolicy(),
     methodology: {
       window_bars: WINDOW_BARS,
+      evaluation_window_days: EVALUATION_WINDOW_DAYS,
       sample_stride_bars: 1,
       horizons_bars: HORIZONS,
       features_cutoff: 'Each decision uses only the rolling 260 closed-candle prefix ending at that decision candle.',
