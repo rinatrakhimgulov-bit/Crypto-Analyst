@@ -295,7 +295,21 @@ function runZoneContextWithPolicy(structure, zones, policyOverrides = {}) {
     'B2-D zone context blocked: ' + JSON.stringify(zoneContext.admission.reasons));
   return zoneContext;
 }
-function runAnalyticalContext(structure, zones, breakoutWindowBars = 160) {
+function runImpulseWithPolicy(structure, zones, zoneContext, policyOverrides = {}) {
+  const { snapshot, quality } = structure;
+  const timeframe = Object.keys(snapshot.candles_by_timeframe)[0];
+  const policy = { ...IMPULSE_POLICY, ...policyOverrides };
+  const impulse = analyzeImpulse({
+    policy, snapshot, quality_report: quality,
+    b2e_result: zones.e, zone_context_result: zoneContext,
+    analysis_as_of_ms: snapshot.analysis_as_of_ms, timeframe
+  });
+  assert(impulse.status === 'VALID',
+    'Market impulse blocked: ' + JSON.stringify(impulse.admission.reasons));
+  return impulse;
+}
+
+function runAnalyticalContext(structure, zones, breakoutWindowBars = 160, impulsePolicyOverrides = {}) {
   const { snapshot, quality, c } = structure;
   const timeframe = Object.keys(snapshot.candles_by_timeframe)[0];
   const asOf = snapshot.analysis_as_of_ms;
@@ -320,13 +334,7 @@ function runAnalyticalContext(structure, zones, breakoutWindowBars = 160) {
   });
   assert(regime.status === 'VALID',
     'Market regime v1 blocked: ' + JSON.stringify(regime.admission.reasons));
-  const impulse = analyzeImpulse({
-    policy: IMPULSE_POLICY, snapshot, quality_report: quality,
-    b2e_result: zones.e, zone_context_result: zoneContext,
-    analysis_as_of_ms: asOf, timeframe
-  });
-  assert(impulse.status === 'VALID',
-    'Market impulse blocked: ' + JSON.stringify(impulse.admission.reasons));
+  const impulse = runImpulseWithPolicy(structure, zones, zoneContext, impulsePolicyOverrides);
   return { regime, zoneContext, breakoutQuality, impulse };
 }
 function summarizeAnalyticalContext(result) {
@@ -759,4 +767,4 @@ if (require.main === module) {
   main().catch(error => { console.error(error && error.stack ? error.stack : error); process.exitCode = 1; });
 }
 
-module.exports = { loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext, summarizeAnalyticalContext, FILES, STEP, LAG, QUALITY, REGIME_POLICY_V2, ZONE_CONTEXT_POLICY };
+module.exports = { loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runImpulseWithPolicy, runAnalyticalContext, summarizeAnalyticalContext, FILES, STEP, LAG, QUALITY, REGIME_POLICY_V2, ZONE_CONTEXT_POLICY, IMPULSE_POLICY };
