@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {mapKlineRows,validateRows,SERIES,WARMUP_BARS}=require('../tools/fetch_binance_um_recent_history.cjs');
+const step=3600000,base=Math.floor(1700000000000/step)*step,server=base+5*step+1000;
+const row=i=>[base+i*step,'100','102','99','101','10',base+(i+1)*step-1,'1000','20','5','500','0'];
+const rows=mapKlineRows([row(4),row(3),row(2),row(1),row(0)],step,server);
+assert.deepEqual(rows.map(x=>x.open_time_ms),[base,base+step,base+2*step,base+3*step,base+4*step]);
+assert.equal(rows[0].volume_base,10);
+assert.equal(rows[0].volume_quote,1000);
+assert.equal(validateRows(rows,5,step,'TEST').length,5);
+const withOpen=mapKlineRows([... [row(4),row(3),row(2),row(1),row(0)],row(5)],step,server);
+assert.equal(withOpen.length,5,'forming candle must be excluded');
+assert.throws(()=>mapKlineRows([[base,'100','102','99','101','10',base+step,'1000']],step,server),/INTERVAL_MISMATCH/);
+assert.throws(()=>validateRows([rows[0],rows[2]],2,step,'GAP'),/GAP/);
+assert.equal(SERIES.length,6);
+assert.equal(WARMUP_BARS,260);
+process.stdout.write('PASS Binance USD-M recent kline helpers 9/9\n');
