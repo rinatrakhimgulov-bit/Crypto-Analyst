@@ -77,6 +77,7 @@ function createSummary() {
     statuses: {},
     shadow_states: {},
     reason_codes: {},
+    aligned_wait_reasons: {},
     setup_types: {},
     directions: {},
     structural_reward_risk_samples: [],
@@ -97,7 +98,12 @@ function recordAssessment(summary, assessment, rows, endIndex, atr) {
   increment(summary.shadow_states, assessment.shadow_state);
   increment(summary.setup_types, assessment.setup_type);
   increment(summary.directions, assessment.direction);
-  for (const reason of assessment.reason_codes || []) increment(summary.reason_codes, reason);
+  for (const reason of assessment.reason_codes || []) {
+    increment(summary.reason_codes, reason);
+    if (assessment.shadow_state === 'ALIGNED' && assessment.status === 'WAIT') {
+      increment(summary.aligned_wait_reasons, reason);
+    }
+  }
   if (assessment.status !== 'MANUAL_REVIEW') return;
   summary.manual_review_count++;
   increment(summary.manual_review_by_direction, assessment.direction);
@@ -198,6 +204,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       statuses: summary.statuses,
       shadow_states: summary.shadow_states,
       reason_codes: summary.reason_codes,
+      aligned_wait_reasons: summary.aligned_wait_reasons,
       setup_types: summary.setup_types,
       directions: summary.directions,
       manual_review_count: summary.manual_review_count,
@@ -263,7 +270,7 @@ async function main() {
       'MANUAL_REVIEW is not an entry signal. Hypothetical reference is the latest closed candle close, not a modeled fill.',
       'Structural invalidation is not a guaranteed stop loss; opposing-zone boundary is not a take-profit order.',
       'First-touch labels do not model intrabar path, spread, slippage, fees, funding, latency, leverage, position sizing or liquidation.',
-      'No strategy PnL, expectancy, win rate, drawdown or profitability is evaluated.',
+      'This is not a strategy PnL simulation; expectancy, win rate, drawdown and profitability are not evaluated.',
       'No age, extension or structural reward/risk threshold is calibrated or promoted.'
     ]
   };
@@ -277,6 +284,8 @@ async function main() {
       report.summary.manual_review_count += result.summary.manual_review_count;
       mergeCounts(report.summary.statuses, result.summary.statuses);
       mergeCounts(report.summary.shadow_states, result.summary.shadow_states);
+      mergeCounts(report.summary.reason_codes, result.summary.reason_codes);
+      mergeCounts(report.summary.aligned_wait_reasons, result.summary.aligned_wait_reasons);
       for (const horizon of HORIZONS) {
         mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
       }
