@@ -72,6 +72,26 @@ jobs:
         run: node tools/market-regime-same-snapshot-replay.cjs
       - name: R3 report, identity and prediction-seal validation
         run: node tests/market-regime-same-snapshot-replay-report.test.cjs
+      - name: Blinded RANGE review workbench unit tests
+        run: node tests/range-manual-review-pack.test.cjs
+      - name: Generate blinded RANGE chart-review workbench
+        run: node tools/range-manual-review-pack.cjs
+      - name: Upload blinded RANGE chart-review workbench
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: range-manual-review-workbench
+          path: range_manual_review_workbench.html
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload separate RANGE review answer key
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: range-manual-review-answer-key
+          path: range_manual_review_answer_key.csv
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload R2 and R3 reports and sealed predictions
         if: always()
         uses: actions/upload-artifact@v4
