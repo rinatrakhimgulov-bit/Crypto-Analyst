@@ -361,7 +361,11 @@
         String(a.setup_id).localeCompare(String(b.setup_id)));
       return matched[0];
     })();
-    const invalidation = visionDecision === 'WAIT' || !selectedSetup ? null :
+    if (!selectedSetup && visionDecision !== 'WAIT') {
+      visionDecision = 'WAIT';
+      decisionReason = 'CONFIRMED_SETUP_NOT_SELECTED';
+    }
+    const invalidation = visionDecision === 'WAIT' ? null :
       (Number.isFinite(selectedSetup.invalidation_level)
         ? { source: 'B7_SETUP', level: selectedSetup.invalidation_level, setup_id: selectedSetup.setup_id }
         : null);
