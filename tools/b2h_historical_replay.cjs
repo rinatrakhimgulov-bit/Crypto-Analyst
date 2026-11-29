@@ -80,16 +80,23 @@ function summarize(result,rows){
   };
 }
 function lineGeometry(result){
-  return result.candidate_lines.map(x=>({
+  const candidates=result.candidate_lines.map(x=>({
     line_id:x.line_id,type:x.type,anchors:x.anchor_pivot_ids,
-    source_times:x.anchor_source_times_ms,available_at_ms:x.available_at_ms,
-    slope_per_bar:x.slope_per_bar,selection_status:x.selection_status,
-    inter_anchor_touch_episodes:x.inter_anchor_touch_episodes
+    source_times:x.anchor_source_times_ms,available_times:x.anchor_available_times_ms,
+    available_at_ms:x.available_at_ms,slope_per_bar:x.slope_per_bar,
+    selection_status:x.selection_status,inter_anchor_touch_episodes:x.inter_anchor_touch_episodes,
+    inter_anchor_fit_ratio:x.inter_anchor_fit_ratio
   })).sort((a,b)=>a.line_id.localeCompare(b.line_id));
+  const lifecycle=result.lines.map(x=>({
+    line_id:x.line_id,state:x.state,state_reason:x.state_reason,
+    independent_touch_count:x.independent_touch_count,
+    events:x.events.map(e=>({type:e.type,candle_time_ms:e.candle_time_ms??null,
+      available_at_ms:e.available_at_ms,reason:e.reason??null}))
+  })).sort((a,b)=>a.line_id.localeCompare(b.line_id));
+  return {candidates,lifecycle};
 }
 function compareGeometry(a,b){
-  const x=lineGeometry(a),y=lineGeometry(b);
-  return JSON.stringify(x)===JSON.stringify(y);
+  return JSON.stringify(lineGeometry(a))===JSON.stringify(lineGeometry(b));
 }
 function runRollingReplay(rows,symbol,tf){
   const windowBars=260;
@@ -230,8 +237,8 @@ async function replaySeries(symbol,tf,file){
     const stable=compareGeometry(standalone,withFutureRecords);
     prefixChecks.push({fraction,candles:prefix.length,lines:standalone.lines.length,
       future_pivots_injected:fullStrengthTwo.b.sequence_history.filter(x=>x.available_at_ms>cutoff).length,
-      identical_line_geometry:stable});
-    assert(stable,'B2H future-data leakage in prefix replay '+symbol+' '+tf+' '+fraction);
+      identical_prefix_output:stable});
+    assert(stable,'B2H future-data leakage in full prefix output replay '+symbol+' '+tf+' '+fraction);
   }
   const sensitivity={};
   for(const policy of POLICIES){
