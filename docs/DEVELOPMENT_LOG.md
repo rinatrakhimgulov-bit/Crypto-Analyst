@@ -1392,7 +1392,10 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - This is an uncalibrated evidence-consensus heuristic, not a statistical probability. The engine outputs no probability, entry, SL, TP or production signal.
 - Added exact B1/R2/module identity, cutoff, candle finality, continuity and breakout-age checks.
 - Integrated the result into the existing analytics pipeline and advanced analytics panel without changing BasicAnalyticsEngine.
-- Added deterministic tests, embedded-source parity checks, and Chromium assertions. CI and browser validation are pending.
+- Added deterministic tests, embedded-source parity checks, and Chromium assertions. R3 workflow #73 passed, including historical replay and report validation; Chromium/mobile #166 passed; R2 causal pipeline #183 passed; analytical regression #392 passed.
 - The existing historical replay is not a clean validation set: it overlaps earlier research and did not show a positive directional edge for Shadow ALIGNED candidates. No threshold is being promoted from that replay.
 
 - Added a separate Bybit-archive historical replay that runs R2 and R3 at each 1H/4H/1D closed-candle cutoff, compares R3 with regime-only direction, and measures forward close returns normalized by pre-cutoff ATR. This is descriptive and overlaps earlier research; it is explicitly not an independent holdout or PnL backtest.
+
+- R3 historical replay audit: 7,440 snapshots, 0 blocked, 6.08% directional coverage. 428/452 R3 calls exactly matched Market Regime (94.69%; zero conflicts); same-timestamp outcomes were identical to the regime-only baseline. The 24 regime-neutral calls had inconsistent outcomes. R3 v1 is NOT PROMOTABLE; no production LONG/SHORT/WAIT changes. See `docs/audits/R3_DIRECTIONAL_ASSESSMENT_REPLAY_2026-11-29.md`.
+- R3 validation workflow run `46238674266` SUCCESS; artifact `15301555387`. R2 causal pipeline `46238674148` SUCCESS; Chromium/mobile `46238674147` SUCCESS; analytical regression `46238674137` SUCCESS.
