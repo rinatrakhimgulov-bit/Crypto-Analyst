@@ -140,7 +140,8 @@ async function main(){
   for(const series of SERIES){
     const result=await fetchSeries(series,now);
     metadata.series.push(result);
-    process.stdout.write(JSON.stringify({symbol:result.symbol,timeframe:result.timeframe,rows:result.rows,archives:result.archive_count,start:result.start,end:result.end})+'\n');
+    metadata.missing_archives.push(...result.missing_archives);
+    process.stdout.write(JSON.stringify({symbol:result.symbol,timeframe:result.timeframe,rows:result.rows,archives:result.archive_count,missing_archives:result.missing_archives.length,start:result.start,end:result.end})+'\n');
   }
   fs.writeFileSync(path.join(OUT_DIR,'metadata.json'),JSON.stringify(metadata,null,2)+'\n');
   process.stdout.write('Verified and wrote '+metadata.series.length+' dense futures series to '+OUT_DIR+'\n');
