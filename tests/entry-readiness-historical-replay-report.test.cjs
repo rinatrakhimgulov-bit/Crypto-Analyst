@@ -12,6 +12,18 @@ assert.equal(Object.values(report.summary.technical_vision.status_counts).reduce
   report.summary.snapshots);
 assert.ok(report.summary.technical_vision.decisions && typeof report.summary.technical_vision.decisions === 'object');
 assert.ok(report.summary.technical_vision.outcomes_by_horizon);
+assert.ok(report.summary.technical_vision.unique_setup_ids_count <=
+  report.summary.technical_vision.selected_setup_appearances);
+assert.equal(Object.values(report.summary.technical_vision.entry_readiness_status_counts)
+  .reduce((a, b) => a + b, 0), report.summary.technical_vision.selected_setup_appearances);
+assert.ok(Array.isArray(report.summary.technical_vision.signal_examples));
+assert.ok(report.summary.technical_vision.signal_examples.length <=
+  report.summary.technical_vision.selected_setup_appearances);
+for (const example of report.summary.technical_vision.signal_examples) {
+  assert.ok(example.snapshot_id && example.setup_id);
+  assert.ok(['LONG', 'SHORT'].includes(example.direction));
+  assert.ok(['MANUAL_REVIEW', 'WAIT', 'INVALIDATED', 'NO_MATCH'].includes(example.entry_readiness_status));
+}
 for (const horizon of ['5', '10', '20']) {
   const outcome = report.summary.technical_vision.outcomes_by_horizon[horizon];
   assert.ok(outcome && outcome.n >= 0);
