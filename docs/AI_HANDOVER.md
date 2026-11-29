@@ -1812,3 +1812,29 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Interpretation: these are descriptive, overlapping candidate appearances on recent windows already used by PR #60/#62. Historical B1 uses a synthetic VALID wrapper over Binance USD-M archive data, not the live Bybit feed. This is reproducibility/regression evidence, not an independent holdout, trade simulation or PnL result. No thresholds or production decisions were promoted.
 - R2 is strictly diagnostic: a blocked R2 packet must not gate a valid core B2 result, suppress the chart or change BasicAnalyticsEngine LONG/SHORT/WAIT. No directional score or probability is computed.
 - PR #67 remains Draft/Open, stacked on `feature/entry-readiness-engine-2026-11-29`; not merged. Main, GitHub Pages and deployment remain untouched. Do not merge/deploy without explicit user approval.
+
+## 2026-11-29 — B2-H causal trendline/ray candidate handover
+
+Current branch: `feature/b2h-trendline-ray-engine-2026-11-29`  
+Draft PR: #85, stacked on TA-2 PR #84 (`feature/ta2-tabbed-workspace-2026-11-29`). Do not merge or deploy without explicit user approval and completed acceptance gates.
+
+### Implementation
+- `src/analysis/b2h-trendline-engine.js`: read-only rising support / falling resistance ray geometry. Requires matching B1 quality, B2-A and B2-B identities/provenance; rejects forming/gapped candles, future pivots, mismatched raw pivot sets and incomplete/out-of-order B2-B sequence history.
+- The second anchor controls `available_at_ms`. Candidate pairs are filtered by direction, anchor spacing/age, ATR-normalized slope, inter-anchor close violations and independent contact episodes. Candidate ranking and per-side cap are deterministic.
+- Lifecycle evidence includes NEAR_LINE, WICK_TOUCH, LINE_CONTACT, CLOSE_HOLD, CLOSE_THROUGH, INVALIDATED, RECLAIM, THIRD_TOUCH_CONFIRMED and EXPIRED. This is chart evidence only.
+- The same engine is embedded in `CryptoAnalyst_StageA_S6_updated.html`; current source/inline parity was checked exactly. The chart has a “Линии тренда” layer, separate dotted anchor segment and forward ray, and stops a ray at its first close-through/expiry. Structure shows B2-H status and line counts.
+- A blocked B2-H result is diagnostic-only and does not gate B2-C…G, B7, the chart or LONG/SHORT/WAIT.
+- `tests/b2h-trendline-engine.test.cjs`: **33/33 PASS** in an isolated V8 harness. Includes bullish/bearish geometry, equation/ATR slope, anchor availability, prefix fixture, contact spacing, reclaim/invalidation/expiry, future pivots, OHLC provenance, raw-pivot parity, sequence-history completeness, gaps, candidate cap and immutability.
+- `tests/b2h-source-inline-parity.test.cjs` and `tests/b2-app-browser-integration.cjs` are wired into the B2 application workflow. Exact-current-head CI is still pending.
+
+### Historical replay and evidence caveats
+- `tools/b2h_historical_replay.cjs` replays every closed candle using a 260-bar rolling window for BTCUSDT/ETHUSDT at 1h/4h/1d. It checks archive integrity, line frequency, confirmation vs replay-sampling lag, selection delay/visibility, lifecycle states, prefix-output invariance, and sensitivity to pivot strength, policy, touch episodes and line caps.
+- Dataset: pinned third-party archive `mestoness/btc-eth-candles-history`, commit `9ca04178df06ce649f00779a49e11094fe5b1c70`. It is archived Bybit perpetual OHLCV, not live capture. The B1 quality wrapper is synthetic in this harness.
+- A first full-candle run completed successfully and all 18 individual prefix comparisons were true. Its aggregate `passed` counter used a stale property name and incorrectly displayed 0; that counter and the prefix-output comparator have since been fixed. The latest exact-head replay artifact is still pending.
+- Do not infer win rate, predictive edge, expectancy, profitability or optimal parameters from line counts, contacts or breaks. Do not connect B2-H to B7 or LONG/SHORT/WAIT.
+
+### Immediate continuation
+1. Wait for exact-current-head GitHub Actions: B2-H historical replay, B2 app integration/browser/mobile, analytical regression and causal-evidence workflows.
+2. Inspect all six historical series and the corrected prefix summary. Use 2/4/8-per-side cap sensitivity to choose a readable default; investigate excessive line density, break frequency and selection visibility before accepting the engine.
+3. After the ray engine is accepted, implement parallel channels with a frozen, symmetric geometric rule. Then implement manual rays/horizontal levels/ranges, geometric formations, expanded candle/volume interpretation and hidden-future historical mode as separate stages.
+4. Perform visual verification on the owner's iPhone in Safari. PR #84 still requires its own Safari acceptance; PR #85 remains draft and unmerged.
