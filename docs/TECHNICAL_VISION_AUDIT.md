@@ -54,3 +54,36 @@ Verification:
 - `node tests/technical-vision-engine.test.cjs`: 10/10 PASS on GitHub Actions run [46254184608](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46254184608)
 - Analytical Engine Integration Candidate workflow: PASS on the same head commit.
 - Historical BTC/ETH replay, browser UI integration and trading-edge validation are not claimed complete.
+
+
+## Stage 1–5 implementation status (PR #86)
+
+### Causal admission and setup identity
+
+- Every nested `available_at_ms` and `*_available_at_ms` timestamp in admitted packets is validated against `analysis_as_of_ms`.
+- Malformed and future availability timestamps block admission.
+- B7 candidates require unique non-empty `setup_id`, valid direction/status and an integer availability timestamp.
+- Every Shadow decision must map one-to-one to a B7 candidate, with matching `setup_id`, direction, setup status and exact availability timestamp. Orphaned, duplicate, missing, mismatched and incomplete-coverage packets are blocked.
+- A directional Technical Vision result requires one confirmed B7 candidate paired with Shadow `ALIGNED`, the same availability timestamp, and a positive finite B7 invalidation level.
+- `WATCH`, `CONFLICT`, missing Shadow, missing invalidation or no unambiguous pair cannot produce LONG/SHORT.
+- Scoring and final scenario selection use the same latest eligible setup. Invalidation is taken only from that selected setup.
+- B2-H line packets are consumed using the actual `lines` schema; future ray events are subject to the same causal cutoff.
+
+### Tests and CI
+
+- Technical Vision unit tests: 15/15 PASS on the latest verified engine run.
+- HTML integration tests: 5/5 PASS.
+- HTML inline JavaScript syntax parsing: PASS.
+- Analytical Engine Integration Candidate: PASS.
+- R2 Causal Evidence Pipeline: PASS.
+- R2 Browser and Mobile Integration: PASS on the previous complete HTML commit; a rerun is in progress after the latest B2-H schema synchronization.
+
+### HTML integration
+
+The tested engine is embedded in `CryptoAnalyst_StageA_S6_updated.html`. The app creates a `technicalVision` result from the same B1 snapshot/cutoff and renders the `Техническое зрение` card. The card resets on instrument/timeframe changes and displays BLOCKED/WAIT safely.
+
+`BasicAnalyticsEngine` is not modified and does not read Technical Vision. The output remains `RESEARCH_ONLY`.
+
+### Historical replay
+
+The existing Binance USD-M dense replay already verifies B7, Shadow and Entry Readiness on every closed candle for BTC/ETH across 1H/4H/1D. A new replay path now invokes Technical Vision on the same per-candle cutoff and includes B2-H rays. The cost-free forward-return report is still research-only and does not represent executable PnL. Final metrics will be recorded after the updated GitHub Actions replay completes.
