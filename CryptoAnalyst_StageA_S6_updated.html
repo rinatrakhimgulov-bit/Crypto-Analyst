@@ -12143,6 +12143,15 @@
       const retestCounts = {};
       for (const life of p.retest_lifecycles || []) retestCounts[life.status] = (retestCounts[life.status] || 0) + 1;
       const retestSummary = Object.entries(retestCounts).map(([k, v]) => k.replace('RETEST_', '') + ': ' + v).join(' · ') || 'Нет подтверждённых событий';
+      const h = result.trendlines;
+      const hLines = h && h.status === 'VALID' && Array.isArray(h.lines) ? h.lines : [];
+      const hStates = {};
+      for (const line of hLines) hStates[line.state] = (hStates[line.state] || 0) + 1;
+      const hSummary = h && h.status === 'VALID'
+        ? hLines.length + ' линий · ' + hLines.filter(x => x.type === 'RISING_SUPPORT').length + ' поддержек · ' +
+          hLines.filter(x => x.type === 'FALLING_RESISTANCE').length + ' сопротивлений · ' +
+          (Object.entries(hStates).map(([k,v]) => k + ': ' + v).join(' · ') || 'нет линий')
+        : 'BLOCKED · ' + ((h && h.admission && h.admission.reasons || []).map(x => x.code).join(', ') || 'нет результата');
       status.textContent = 'VALID · ' + result.timeframe.toUpperCase();
       status.className = 'meta status-ok';
       renderKvRows(list, [
@@ -12151,6 +12160,8 @@
         { k: 'Неоднозначные экстремумы', v: String(p.ambiguous_pivots.length) },
         { k: 'Последнее событие', v: lastEvent ? lastEvent.event_type + ' · ' + (lastEvent.direction || '') : 'Нет подтверждённого BOS/CHoCH' },
         { k: 'Зоны S/R', v: String(p.zones.length) + ' подтверждённых · ' + String(p.candidate_levels.length) + ' кандидатов' },
+        { k: 'Линии тренда B2-H', v: hSummary, cls: h && h.status === 'VALID' ? 'status-ok' : 'status-warn' },
+        { k: 'Кандидаты B2-H', v: h && h.status === 'VALID' ? String(h.diagnostics.candidate_count) + ' · ' + String(h.diagnostics.selected_line_count) + ' отобрано' : 'Не оценены' },
         { k: 'Ретесты', v: retestSummary },
         { k: 'Время меток', v: 'P — подтверждение pivot · E — доступность события' },
         { k: 'MTF', v: 'Отключён: нужна live-калибровка provider-time spread', cls: 'status-warn' }
