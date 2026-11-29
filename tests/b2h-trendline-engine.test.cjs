@@ -18,6 +18,7 @@ const policy = {
   max_anchor_age_bars: 40,
   max_active_lines_per_side: 8,
   min_touch_episode_bars: 3,
+  min_inter_anchor_touch_episodes: 0,
   max_line_lifetime_bars: 45,
   finality_safety_lag_ms: 1000,
   max_slope_atr_per_bar: 2,
