@@ -277,9 +277,12 @@
           breakoutContext.candidate_event_id !== expectedBreakoutEventId)) {
         return blocked('SHADOW_BREAKOUT_CANDIDATE_EVENT_BINDING_INVALID', meta);
       }
-      if (!expectedBreakoutEventId && breakoutContext &&
-          bindingStatus !== 'NO_CANDIDATE_EVENT_ID') {
-        return blocked('SHADOW_BREAKOUT_UNEXPECTED_EVENT_BINDING', meta);
+      if (!expectedBreakoutEventId && breakoutContext) {
+        const requiresEventId = ['BREAKOUT_RETEST', 'FALSE_BREAKOUT_RECLAIM'].includes(candidate.setup_type);
+        const expectedNoEventStatus = requiresEventId ? 'MISSING_REQUIRED_EVENT_ID' : 'NO_CANDIDATE_EVENT_ID';
+        if (bindingStatus !== expectedNoEventStatus) {
+          return blocked('SHADOW_BREAKOUT_EVENT_ID_REQUIREMENT_INVALID', meta);
+        }
       }
       if (bindingStatus === 'EXACT_MATCH' &&
           (!expectedBreakoutEventId || breakoutContext.event_id !== expectedBreakoutEventId)) {
