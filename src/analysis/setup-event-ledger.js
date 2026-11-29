@@ -206,6 +206,12 @@
             setup_id: candidate.setup_id,
             provider_id: packet.provenance.provider_id,
             venue: packet.provenance.venue,
+            data_provenance: {
+              contract_version: packet.provenance.contract_version || null,
+              provider_symbol: packet.provenance.provider_symbol || null,
+              quality_validator_version: packet.provenance.quality_validator_version || null,
+              quality_policy_version: packet.provenance.quality_policy_version || null
+            },
             symbol: packet.symbol,
             timeframe: packet.timeframe,
             identity,
@@ -262,6 +268,12 @@
             shadow: shadow && Array.isArray(shadow.reason_codes) ? shadow.reason_codes.slice() : [],
             entry_readiness: entryAssessment && Array.isArray(entryAssessment.reason_codes)
               ? entryAssessment.reason_codes.slice() : []
+          },
+          data_provenance: {
+            contract_version: packet.provenance.contract_version || null,
+            provider_symbol: packet.provenance.provider_symbol || null,
+            quality_validator_version: packet.provenance.quality_validator_version || null,
+            quality_policy_version: packet.provenance.quality_policy_version || null
           },
           module_versions: {
             setups: packet.module_statuses.setups ? {
