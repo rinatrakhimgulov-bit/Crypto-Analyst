@@ -24,9 +24,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Materialize pre-change Shadow baseline from PR base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          SHADOW_BASELINE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          git show "$BASE_SHA:src/analysis/shadow-decision-engine.js" > src/analysis/shadow-decision-engine.baseline.cjs
+          test -s src/analysis/shadow-decision-engine.baseline.cjs
       - name: Check replay and ingestion syntax
         run: |
           node --check tools/fetch_binance_um_recent_history.cjs
@@ -48,6 +57,7 @@ jobs:
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
           SHADOW_DENSE_REPLAY: '1'
+          SHADOW_BASELINE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: node tools/shadow_context_historical_replay.cjs
       - name: Validate dense replay report
         run: node tests/shadow-context-historical-replay-report.test.cjs
