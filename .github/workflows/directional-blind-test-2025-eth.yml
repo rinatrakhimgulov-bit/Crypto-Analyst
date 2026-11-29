@@ -1,0 +1,57 @@
+name: Directional 2025 ETH Blind Historical Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/directional-blind-test-2025-eth-2026-11-29
+  pull_request:
+    branches:
+      - main
+      - research/directional-blind-test-2025-eth-2026-11-29
+    paths:
+      - 'src/research/directional-probability-engine.js'
+      - 'tools/directional_blind_test_2025_eth.cjs'
+      - 'tools/fetch_binance_2025_eth_blind_test.cjs'
+      - 'tests/directional-probability-engine.test.cjs'
+      - 'docs/specs/DIRECTIONAL_BLIND_TEST_2025_ETH_SPEC_2026-11-29.md'
+      - '.github/workflows/directional-blind-test-2025-eth.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: directional-blind-2025-eth-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blind-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify runtime and archive extraction utility
+        run: |
+          node --version
+          unzip -v | head -n 2
+      - name: Run deterministic causal/model tests
+        run: node --test tests/directional-probability-engine.test.cjs
+      - name: Download and verify official Binance USD-M ETH archives
+        run: node tools/fetch_binance_2025_eth_blind_test.cjs
+      - name: Run sealed 2025 ETH train-calibrate-blind-holdout experiment
+        run: node tools/directional_blind_test_2025_eth.cjs
+      - name: Upload immutable ETH research artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: directional-blind-test-2025-eth-${{ github.run_id }}
+          path: |
+            directional_2025_eth_data/manifest.json
+            directional_2025_eth_report/directional_blind_test_2025_eth_report.json
+            directional_2025_eth_report/holdout_seal.json
+            directional_2025_eth_report/holdout_predictions_h*.json
+            directional_2025_eth_report/model_h*.json
+          if-no-files-found: error
+          retention-days: 90
