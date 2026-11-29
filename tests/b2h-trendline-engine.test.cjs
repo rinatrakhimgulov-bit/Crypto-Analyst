@@ -134,6 +134,35 @@ function run() {
     const b=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(JSON.stringify(a),JSON.stringify(b));
   });
+  test('inter-anchor close violations reject a false rising support line',()=>{
+    const f=fixture();
+    const c=f.snapshot.candles_by_timeframe['1h'][10];
+    c.open=95;c.high=97;c.low=94;c.close=96;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.equal(r.lines.some(x=>x.anchor_pivot_ids.join(',')==='L5,L15'),false);
+    assert.ok(r.diagnostics.rejections.INTER_ANCHOR_CLOSE_VIOLATION>=1);
+  });
+  test('inter-anchor close violations reject a false falling resistance line',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    for(let i=0;i<rows.length;i++){
+      let high=132,low=128,close=130;
+      if(i===5){high=150;low=147;close=148;}
+      if(i===15){high=140;low=137;close=138;}
+      rows[i].high=high;rows[i].low=low;rows[i].close=close;rows[i].open=close-0.2;
+    }
+    const p=[
+      {pivot_id:'H5',type:'SWING_HIGH',price:150,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
+      {pivot_id:'H15',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+    ];
+    rows[10].open=155;rows[10].high=157;rows[10].low=154;rows[10].close=156;
+    f.b2a.pivots=p.slice();f.b2b.raw_pivots=p.slice();f.b2b.sequence_history=p.slice();
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.equal(r.lines.some(x=>x.anchor_pivot_ids.join(',')==='H5,H15'),false);
+    assert.ok(r.diagnostics.rejections.INTER_ANCHOR_CLOSE_VIOLATION>=1);
+  });
   test('independent contacts count episodes, not consecutive candles',()=>{
     const f=fixture();
     const rows=f.snapshot.candles_by_timeframe['1h'];
@@ -210,6 +239,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/16 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/18 PASS\n');
 }
 run();
