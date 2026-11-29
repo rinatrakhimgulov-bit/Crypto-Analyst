@@ -134,10 +134,12 @@
           !Number.isSafeInteger(p.source_time_ms) || p.source_time_ms > p.available_at_ms ||
           !Number.isSafeInteger(p.confirmed_at_ms) || p.confirmed_at_ms < p.source_time_ms ||
           p.confirmed_at_ms > p.available_at_ms) return blocked('INVALID','B2B_PIVOT_CAUSAL_ORDER_INVALID',meta);
-      const source = sourcePivots.get(p.pivot_id);
-      if (!source || source.type !== p.type || source.price !== p.price ||
-          source.source_time_ms !== p.source_time_ms || source.available_at_ms !== p.available_at_ms ||
-          source.confirmed_at_ms !== p.confirmed_at_ms) return blocked('INVALID','B2B_SEQUENCE_HISTORY_PIVOT_MISMATCH',meta);
+      if (p.available_at_ms <= asOf) {
+        const source = sourcePivots.get(p.pivot_id);
+        if (!source || source.type !== p.type || source.price !== p.price ||
+            source.source_time_ms !== p.source_time_ms || source.available_at_ms !== p.available_at_ms ||
+            source.confirmed_at_ms !== p.confirmed_at_ms) return blocked('INVALID','B2B_SEQUENCE_HISTORY_PIVOT_MISMATCH',meta);
+      }
       priorPivotAvailability = p.available_at_ms;
     }
     const pivots = b2b.sequence_history.filter(p => {
