@@ -1819,19 +1819,22 @@ Current branch: `feature/b2h-trendline-ray-engine-2026-11-29`
 Draft PR: #85, stacked on TA-2 PR #84 (`feature/ta2-tabbed-workspace-2026-11-29`). Do not merge or deploy without explicit user approval and completed acceptance gates.
 
 ### Implementation
-- `src/analysis/b2h-trendline-engine.js`: read-only rising support / falling resistance ray geometry. Requires matching B1 quality, B2-A and B2-B identities/provenance; rejects forming or gapped candles and future/unavailable pivots. Ray starts at the second anchor and becomes available at the later anchor's availability time.
-- Rejects intervening closes beyond ATR break buffer. Configurable independent inter-anchor contact episodes prevent consecutive bars in one cluster being counted as separate confirmations. Deterministic candidate ranking and per-side cap.
-- Emits descriptive lifecycle evidence only: NEAR_LINE, WICK_TOUCH, LINE_CONTACT, CLOSE_HOLD, CLOSE_THROUGH, INVALIDATED, RECLAIM, THIRD_TOUCH_CONFIRMED, EXPIRED.
-- `tests/b2h-trendline-engine.test.cjs`: 30 fixture tests; last isolated V8 run returned 30/30 PASS.
-- `tools/b2h_historical_replay.cjs` + workflow: pinned BTCUSDT/ETHUSDT Bybit archive on 1h/4h/1d, full-history pivot-strength comparison, three policy variants, every-closed-candle rolling replay with 260-bar window, candidate/selection lag, line lifecycle, 25/50/75% prefix invariance, and sensitivity to 0/1/2 independent inter-anchor contact episodes.
+- `src/analysis/b2h-trendline-engine.js`: read-only rising support / falling resistance ray geometry. Requires matching B1 quality, B2-A and B2-B identities/provenance; rejects forming/gapped candles, future pivots, mismatched raw pivot sets and incomplete/out-of-order B2-B sequence history.
+- The second anchor controls `available_at_ms`. Candidate pairs are filtered by direction, anchor spacing/age, ATR-normalized slope, inter-anchor close violations and independent contact episodes. Candidate ranking and per-side cap are deterministic.
+- Lifecycle evidence includes NEAR_LINE, WICK_TOUCH, LINE_CONTACT, CLOSE_HOLD, CLOSE_THROUGH, INVALIDATED, RECLAIM, THIRD_TOUCH_CONFIRMED and EXPIRED. This is chart evidence only.
+- The same engine is embedded in `CryptoAnalyst_StageA_S6_updated.html`; current source/inline parity was checked exactly. The chart has a “Линии тренда” layer, separate dotted anchor segment and forward ray, and stops a ray at its first close-through/expiry. Structure shows B2-H status and line counts.
+- A blocked B2-H result is diagnostic-only and does not gate B2-C…G, B7, the chart or LONG/SHORT/WAIT.
+- `tests/b2h-trendline-engine.test.cjs`: **33/33 PASS** in an isolated V8 harness. Includes bullish/bearish geometry, equation/ATR slope, anchor availability, prefix fixture, contact spacing, reclaim/invalidation/expiry, future pivots, OHLC provenance, raw-pivot parity, sequence-history completeness, gaps, candidate cap and immutability.
+- `tests/b2h-source-inline-parity.test.cjs` and `tests/b2-app-browser-integration.cjs` are wired into the B2 application workflow. Exact-current-head CI is still pending.
 
-### Evidence caveats
-The dataset is a pinned third-party archive (`mestoness/btc-eth-candles-history`, commit `9ca04178df06ce649f00779a49e11094fe5b1c70`), not a live Bybit capture. The existing replay harness supplies a synthetic B1 quality wrapper. Treat replay as geometry/causality/reproducibility evidence only. Do not claim win rate, predictive edge, expectancy, profitability or optimal parameters. No strategy threshold may be promoted from these descriptive results alone.
+### Historical replay and evidence caveats
+- `tools/b2h_historical_replay.cjs` replays every closed candle using a 260-bar rolling window for BTCUSDT/ETHUSDT at 1h/4h/1d. It checks archive integrity, line frequency, confirmation vs replay-sampling lag, selection delay/visibility, lifecycle states, prefix-output invariance, and sensitivity to pivot strength, policy, touch episodes and line caps.
+- Dataset: pinned third-party archive `mestoness/btc-eth-candles-history`, commit `9ca04178df06ce649f00779a49e11094fe5b1c70`. It is archived Bybit perpetual OHLCV, not live capture. The B1 quality wrapper is synthetic in this harness.
+- A first full-candle run completed successfully and all 18 individual prefix comparisons were true. Its aggregate `passed` counter used a stale property name and incorrectly displayed 0; that counter and the prefix-output comparator have since been fixed. The latest exact-head replay artifact is still pending.
+- Do not infer win rate, predictive edge, expectancy, profitability or optimal parameters from line counts, contacts or breaks. Do not connect B2-H to B7 or LONG/SHORT/WAIT.
 
 ### Immediate continuation
-1. Wait for exact-head GitHub Actions on the latest PR #85 commit, especially `B2-H historical BTC ETH replay`, `B2 application integration verification`, browser/mobile integration, analytical regression and causal evidence.
-2. Download and inspect the historical replay artifact. Verify all six series, archive integrity, prefix checks and nonzero/credible geometry frequencies. Investigate any zero-line, excessive-density, suspiciously high break, or large confirmation/selection delay results; do not hide failed series.
-3. Fix replay/test defects and rerun exact-head CI. The prefix report's passed count must use `identical_prefix_output`.
-4. Only after acceptable evidence, plan the next isolated implementation: parallel channels. Manual drawing tools, geometric formations, candle/volume interpretation and hidden-future historical mode remain separate stages.
-5. Keep B2-H disconnected from B7 and LONG/SHORT/WAIT until an independent chronological holdout and explicit strategy evaluation justify integration.
-6. PR #84 still requires the owner's iPhone Safari visual acceptance; PR #85 must not be merged before its base and all acceptance gates are resolved.
+1. Wait for exact-current-head GitHub Actions: B2-H historical replay, B2 app integration/browser/mobile, analytical regression and causal-evidence workflows.
+2. Inspect all six historical series and the corrected prefix summary. Use 2/4/8-per-side cap sensitivity to choose a readable default; investigate excessive line density, break frequency and selection visibility before accepting the engine.
+3. After the ray engine is accepted, implement parallel channels with a frozen, symmetric geometric rule. Then implement manual rays/horizontal levels/ranges, geometric formations, expanded candle/volume interpretation and hidden-future historical mode as separate stages.
+4. Perform visual verification on the owner's iPhone in Safari. PR #84 still requires its own Safari acceptance; PR #85 remains draft and unmerged.
