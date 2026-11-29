@@ -1408,3 +1408,11 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - R2 contract workflow `46245337728` and R2 browser/mobile workflow `46245337686` also passed.
 - The initial browser failure exposed two genuine verification gaps: the test compared a single zone when multiple zones were drawn, and event-level prices could fall outside the chart scale. The revised test checks each visible zone; visible causal evidence contributes to scale only if it was available by the visible viewport end.
 - Owner iPhone Safari visual review remains outstanding. No live-feed or profitability claim is made.
+
+
+## 2026-11-29 — TA-1 current-head verification complete
+
+- Current PR #83 head `0a22e273281db364bd1a26edce9c41f0256bde1c` is mergeable and all relevant CI passed.
+- B2 app integration `46245433566`: SUCCESS (source/inline parity, 182 B2-A…G deterministic tests, Chromium browser/mobile).
+- Analytical regression `46245433502`, R2 causal evidence `46245433562`, and R2 browser/mobile `46245433501`: SUCCESS.
+- TA-1 remains draft until the owner checks the chart in iPhone Safari. The current code changes only chart presentation; analysis and decision logic remain unchanged.
