@@ -1081,3 +1081,19 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Next research requirement: run a dense recent-window replay at a stride aligned to the impulse event window, preferably using a fresh 2026 futures archive, before drawing conclusions about impulse/regime confluence.
 
 - Historical replay diagnostics now report forward outcomes by zone state, Shadow state, regime alignment, impulse alignment, combined alignment pair and retest assessment. This is descriptive research only; no production threshold or LONG/SHORT/WAIT behavior changed.
+
+
+## 2026-11-29 — Dense recent Shadow Context replay (2026 futures data)
+
+- Exact candidate head: `bbc0570d935678f1926c77b67a6bf054d0337f4c`.
+- Exact-head CI: analytical regression run `46226147220` SUCCESS; historical replay `46226147253` SUCCESS; dense recent replay `46226147237` SUCCESS.
+- Dense report artifact: `15296241877` (`shadow-context-dense-recent-replay-report`).
+- Data source: Binance official public USD-M futures archive, each ZIP SHA-256 verified. BTCUSDT and ETHUSDT, 1H/4H/1D. Recent data is distinct from the older Bybit archive used in the sparse replay.
+- 2,840 every-closed-candle snapshots; 12,701 B7 candidate appearances (12,384 confirmed, 317 pending).
+- Baseline Shadow states: UNCONFIRMED 5,319; CONFLICT 4,674; WATCH 2,366; ALIGNED 25; PENDING 317.
+- Regime alignment: ALIGNED 3,070; NEUTRAL 7,177; CONFLICT 2,454.
+- Impulse alignment: SUPPORTS 110; CONFLICTS 112; NO_CONFIRMATION 12,479. Dense every-candle sampling removes the earlier 14-day sampling gap as an explanation for the low confirmation count. This points to a policy-sensitivity question, not a proven engine defect.
+- Reason counts include REGIME_DIRECTION_NOT_ESTABLISHED 5,319; REGIME_OPPOSES_SETUP 2,454; PARTIAL_DIRECTIONAL_ALIGNMENT 2,366; SAME_DIRECTION_BREAKOUT_RETEST_FAILED 1,914; opposing zones VERY_NEAR 773 / NEAR 1,156.
+- Only 25 candidate appearances reached ALIGNED. Their sample is too small and forward close outcomes are mixed by horizon; no predictive edge is established.
+- No production LONG/SHORT/WAIT logic, thresholds, or UI behavior changed. No merge or deployment.
+- Next research gate: impulse-policy sensitivity grid in a separate research-only PR. Compare confirmation frequency, shadow-state transitions and descriptive forward close outcomes without promoting any parameter.
