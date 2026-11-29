@@ -141,7 +141,7 @@ async function main(){
       prefix_fractions:PREFIX_FRACTIONS,pivot_strengths:STRENGTHS,
       rolling_window_bars:260,rolling_stride_bars:1,base_min_inter_anchor_touch_episodes:BASE.min_inter_anchor_touch_episodes,
       lifecycle_evaluated_for_all_candidates:true,
-      prefix_invariance_scope:'Full selected lines, all candidate lines, lifecycle events, and diagnostics with future sequence pivots injected.'
+      prefix_invariance_scope:'Full selected lines, all candidate lines, lifecycle events, and diagnostics with future sequence pivots injected.',
       policy_grid:POLICIES.map(p=>({id:p.id,...p})),
       outcomes:'Descriptive line geometry/lifecycle statistics only. No trading edge, profitability, win rate, expectancy, or optimal parameters are inferred.'
     },
