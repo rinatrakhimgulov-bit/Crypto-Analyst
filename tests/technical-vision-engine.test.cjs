@@ -261,6 +261,22 @@ function run() {
     assert.strictEqual(r.invalidation, null);
   });
 
+  test('blocks incomplete Shadow coverage of B7 setup candidates', () => {
+    const meta = baseMeta();
+    const setups = validSetups(meta, 'LONG');
+    setups.setup_candidates.push({
+      setup_id: 's2', setup_type: 'BREAKOUT_RETEST', direction: 'LONG',
+      status: 'CONFIRMED', available_at_ms: meta.analysis_as_of_ms - 100,
+      invalidation_level: 90
+    });
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), setups,
+      shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'TV_SHADOW_SETUP_COVERAGE_INVALID');
+  });
+
   console.log('technical-vision-engine tests:', passed, '/', passed);
 }
 
