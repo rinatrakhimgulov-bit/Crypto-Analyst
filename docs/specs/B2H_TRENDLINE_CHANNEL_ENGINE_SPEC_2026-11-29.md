@@ -1,7 +1,7 @@
 # B2-H — Trendline, Ray and Channel Geometry Engine
 
 **Дата:** 2026-11-29  
-**Статус:** B2-H v1 implemented in source and chart UI; exact-head historical replay and browser CI are being verified. Parallel channels remain deferred.  
+**Статус:** umbrella roadmap for B2-H ray/channel geometry. Ray implementation details and acceptance criteria are authoritative in `B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md`. B2-H ray v1 is implemented; exact-head historical replay and browser CI are being verified. Parallel channels remain deferred.  
 **Dependency:** existing B1 canonical snapshot + B2-A causal pivots + B2-B swing sequence. B2-C structure and B2-G projection may be consumed as optional context, but B2-H must not depend on B7/Shadow/R2 or create a trade decision.
 
 ## 1. Purpose
