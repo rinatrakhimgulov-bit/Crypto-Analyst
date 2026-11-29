@@ -358,7 +358,9 @@ function main() {
       series: metadata.series.map(x => ({
         symbol: x.symbol, timeframe: x.timeframe, rows: x.rows,
         warmup_bars: x.warmup_bars, target_bars: x.target_bars, buffer_bars: x.buffer_bars,
-        start: x.start, analysis_start: x.start, end: x.end, archive_count: x.archive_count,
+        start: x.start,
+        analysis_start: (results.find(r => r.symbol === x.symbol && r.timeframe === x.timeframe) || {}).analysis_start || null,
+        end: x.end, archive_count: x.archive_count,
         missing_archive_count: (x.missing_archives || []).length
       }))
     },
