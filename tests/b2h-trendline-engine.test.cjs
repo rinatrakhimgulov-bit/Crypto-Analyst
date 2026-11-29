@@ -5,7 +5,7 @@ const B2H = require('../src/analysis/b2h-trendline-engine.js');
 const HOUR = 3600000;
 const policy = {
   version: 'b2h-causal-lines-v1',
-  b1_contract_version: 'b1-v1',
+  b1_contract_version: 'b1-v1',\n  b2a_engine_version: '2.0.0-b2a',\n  b2a_policy_version: 'b2a-causal-swing-v1',
   b1_validator_version: 'b1-validator-v1',
   b1_quality_policy_version: 'b1-quality-v1',
   b2b_engine_version: '2.2.0-b2b',
@@ -20,7 +20,7 @@ const policy = {
   finality_safety_lag_ms: 1000,
   max_slope_atr_per_bar: 2,
   touch_tolerance_atr: 0.35,
-  break_buffer_atr: 0.25
+  break_buffer_atr: 0.25,\n  near_line_atr: 0.75
 };
 
 function fixture(asOfIndex = 59) {
@@ -55,7 +55,7 @@ function fixture(asOfIndex = 59) {
   };
   const quality={status:'VALID',snapshot_id:snapshot.snapshot_id,validator_version:'b1-validator-v1',
     policy_version:'b1-quality-v1',checked_at_ms:asOf};
-  const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
+  const b2a={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',\n    analysis_as_of_ms:asOf,engine_version:'2.0.0-b2a',policy_version:'b2a-causal-swing-v1',\n    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id}};\n  const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
     admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id},sequence_history:pivots};
   return {snapshot,quality,quality_report:quality,b2b,b2b_result:b2b,asOf};
