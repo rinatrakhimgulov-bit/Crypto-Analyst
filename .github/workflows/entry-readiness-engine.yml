@@ -1,0 +1,25 @@
+name: Entry Readiness Engine Research Gate
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/entry-readiness-engine.js'
+      - 'tests/entry-readiness-engine.test.cjs'
+      - '.github/workflows/entry-readiness-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  entry-readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check syntax
+        run: node --check src/analysis/entry-readiness-engine.js
+      - name: Run Entry Readiness Engine tests
+        run: node tests/entry-readiness-engine.test.cjs
