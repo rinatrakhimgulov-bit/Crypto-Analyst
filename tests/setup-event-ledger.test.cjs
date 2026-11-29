@@ -248,6 +248,7 @@ test('consumes actual R2 pipeline output across sequential B1 snapshots', () => 
   assert.equal(result.events[0].shadow_state, 'ALIGNED');
   assert.equal(result.events[0].entry_readiness_status, 'MANUAL_REVIEW');
   assert.equal(result.events[0].data_provenance.quality_validator_version, '1.1.0');
+  assert.equal(result.events[0].data_provenance.source_mode, 'LIVE_ORIGIN_UNDECLARED');
 });
 
 test('deduplicates repeated appearances into one stable setup event and tracks state transitions', () => {
