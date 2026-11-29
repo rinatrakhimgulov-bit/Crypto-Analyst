@@ -221,6 +221,8 @@ function summarizeTechnicalVision(acc) {
 function createSummary() {
   return {
     technical_vision: createTechnicalVisionAccumulator(),
+    b2h_evaluated_snapshots: 0,
+    b2h_selected_line_count: 0,
     snapshots: 0,
     candidate_appearances: 0,
     statuses: {},
@@ -552,14 +554,6 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     const snapshotId = ['entry-readiness', symbol, timeframe, end.open_time_ms].join(':');
     const structure = runStructure(slice, symbol, timeframe, asOf, snapshotId, 2,
       'binance-um-archive', 'binance');
-    const trendlines = analyzeTrendlines({
-      policy: B2H_POLICY, snapshot: structure.snapshot, quality_report: structure.quality,
-      b2a_result: structure.a, b2b_result: structure.b,
-      timeframe, analysis_as_of_ms: asOf
-    });
-    assert(trendlines.status === 'VALID', 'B2H_INVALID:' + snapshotId);
-    assert(trendlines.lines.every(line => line.available_at_ms <= asOf &&
-      (line.events || []).every(event => event.available_at_ms <= asOf)), 'B2H_LOOKAHEAD:' + snapshotId);
     const zones = runZones(structure, symbol, timeframe);
     const setups = runSetups(structure, zones);
     const context = runAnalyticalContext(structure, zones, WINDOW_BARS);
@@ -578,6 +572,19 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       breakout_quality: context.breakoutQuality, zone_context: context.zoneContext
     });
     assert(shadow.status === 'VALID', 'SHADOW_INVALID:' + snapshotId);
+    let trendlines = null;
+    if (shadow.decisions.some(decision => decision.shadow_state === 'ALIGNED')) {
+      trendlines = analyzeTrendlines({
+        policy: B2H_POLICY, snapshot: structure.snapshot, quality_report: structure.quality,
+        b2a_result: structure.a, b2b_result: structure.b,
+        timeframe, analysis_as_of_ms: asOf
+      });
+      assert(trendlines.status === 'VALID', 'B2H_INVALID:' + snapshotId);
+      assert(trendlines.lines.every(line => line.available_at_ms <= asOf &&
+        (line.events || []).every(event => event.available_at_ms <= asOf)), 'B2H_LOOKAHEAD:' + snapshotId);
+      summary.b2h_evaluated_snapshots++;
+      summary.b2h_selected_line_count += trendlines.lines.length;
+    }
     const technicalVision = analyzeTechnicalVision({
       snapshot_id: snapshotId, symbol, timeframe, analysis_as_of_ms: asOf,
       structure: structure.c, regime: context.regime, impulse: context.impulse,
@@ -652,6 +659,8 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     },
     summary: {
       technical_vision: summarizeTechnicalVision(summary.technical_vision),
+      b2h_evaluated_snapshots: summary.b2h_evaluated_snapshots,
+      b2h_selected_line_count: summary.b2h_selected_line_count,
       snapshots: summary.snapshots,
       candidate_appearances: summary.candidate_appearances,
       statuses: summary.statuses,
@@ -770,7 +779,8 @@ async function main() {
       first_touch_rule: 'OHLC touch ordering; if invalidation and opposing zone are both touched in one candle, label AMBIGUOUS_SAME_CANDLE'
     },
     series: {},
-    summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
+    summary: { snapshots: 0, b2h_evaluated_snapshots: 0, b2h_selected_line_count: 0,
+      candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
       aligned_zone_diagnostics: {}, aligned_zone_pipeline: {},
       freshness_sensitivity_exclusions: {},
@@ -816,6 +826,8 @@ async function main() {
       report.summary.freshness_sensitivity_by_series[`${symbol}_${timeframe}`] =
         result.summary.freshness_sensitivity;
       report.summary.snapshots += result.summary.snapshots;
+      report.summary.b2h_evaluated_snapshots += result.summary.b2h_evaluated_snapshots;
+      report.summary.b2h_selected_line_count += result.summary.b2h_selected_line_count;
       report.summary.candidate_appearances += result.summary.candidate_appearances;
       report.summary.manual_review_count += result.summary.manual_review_count;
       report.summary.aligned_pivot_reference_count += result.summary.aligned_pivot_reference_count;
