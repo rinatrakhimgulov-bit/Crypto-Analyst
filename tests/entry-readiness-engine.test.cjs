@@ -59,7 +59,7 @@ function fixture(options = {}) {
     }]
   };
   const zone = {
-    ...scope, engine_version: '1.0.0-b2d-zone-context', atr: 2,
+    ...scope, engine_version: '1.0.0-b2d-zone-context', atr: 2, current_close: candles[2].close,
     active_zone_selection: {
       nearest_resistance: { zone_id: 'res-1', lower_bound: 112, upper_bound: 114 },
       nearest_support: { zone_id: 'sup-1', lower_bound: 100, upper_bound: 102 }
