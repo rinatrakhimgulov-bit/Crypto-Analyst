@@ -195,6 +195,27 @@ function run() {
     assert.ok(line);
     assert.equal(line.inter_anchor_touch_episodes,1);
   });
+  test('inter-anchor contacts need the configured bar separation to count twice',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[10].low=104;rows[10].high=107;rows[10].open=106;rows[10].close=106.5;
+    rows[12].low=106;rows[12].high=109;rows[12].open=108;rows[12].close=108.5;
+    const p={...policy,min_inter_anchor_touch_episodes:2};
+    const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.lines.some(x=>x.anchor_pivot_ids.join(',')==='L5,L15'),false);
+    assert.ok(r.diagnostics.rejections.INTER_ANCHOR_TOUCHES_INSUFFICIENT>=1);
+  });
+  test('inter-anchor contacts separated by the minimum bars count as independent',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[10].low=104;rows[10].high=107;rows[10].open=106;rows[10].close=106.5;
+    rows[13].low=107;rows[13].high=110;rows[13].open=109;rows[13].close=109.5;
+    const p={...policy,min_inter_anchor_touch_episodes:2};
+    const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.ok(line);
+    assert.equal(line.inter_anchor_touch_episodes,2);
+  });
   test('independent contacts count episodes, not consecutive candles',()=>{
     const f=fixture();
     const rows=f.snapshot.candles_by_timeframe['1h'];
@@ -346,6 +367,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/30 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/32 PASS\n');
 }
 run();
