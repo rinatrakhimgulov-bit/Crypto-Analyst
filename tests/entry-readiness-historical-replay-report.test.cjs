@@ -10,6 +10,7 @@ assert.equal(report.dataset.series_count, 6);
 assert.equal(report.method.sampling_mode, 'every_closed_candle');
 assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes).length > 0);
 assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_wait_reasons === 'object');
+assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
 assert.deepEqual(report.method.forward_horizons_bars, [5, 10, 20]);
 assert.ok(report.summary.snapshots >= 100);
 assert.ok(report.summary.candidate_appearances >= report.summary.manual_review_count);
