@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { firstTouch, directionalReturn, median, latestClosedIndex, nearestOpposingZone } = require('../tools/entry_readiness_historical_replay.cjs');
+const { firstTouch, directionalReturn, median, latestClosedIndex, nearestOpposingZone, findRollingExtreme } = require('../tools/entry_readiness_historical_replay.cjs');
 
 const candles = [
   { high: 110, low: 100, close: 105 },
@@ -56,6 +56,17 @@ run('nearest higher-timeframe SHORT support is the closest zone below price', ()
     { zone_id: 'stale', role: 'SUPPORT', freshness_status: 'STALE', lower_bound: 99, upper_bound: 99.5 }
   ] }, 'SHORT', 100);
   assert.equal(zone.zone_id, 'near');
+});
+run('rolling LONG extreme uses only prior candles and finds the highest high', () => {
+  const rows = [{ high: 105, low: 99 }, { high: 110, low: 97 }, { high: 108, low: 98 }, { high: 120, low: 90 }];
+  assert.deepEqual(findRollingExtreme(rows, 3, 3, 'LONG'), { price: 110, index: 1, age_bars: 2 });
+});
+run('rolling SHORT extreme finds the lowest prior low', () => {
+  const rows = [{ high: 105, low: 99 }, { high: 110, low: 95 }, { high: 108, low: 96 }, { high: 120, low: 90 }];
+  assert.deepEqual(findRollingExtreme(rows, 3, 3, 'SHORT'), { price: 95, index: 1, age_bars: 2 });
+});
+run('rolling extreme requires the full lookback history', () => {
+  assert.equal(findRollingExtreme([{ high: 10, low: 5 }], 0, 20, 'LONG'), null);
 });
 run('median handles odd, even and empty samples', () => {
   assert.equal(median([3, 1, 2]), 2);
