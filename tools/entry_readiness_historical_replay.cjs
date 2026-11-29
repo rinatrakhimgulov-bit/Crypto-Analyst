@@ -177,7 +177,6 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       JSON.stringify(entry.admission && entry.admission.reasons));
     assert(entry.assessments.every(x => x.available_at_ms <= asOf), 'ENTRY_LOOKAHEAD:' + snapshotId);
     summary.snapshots++;
-    const candidates = new Map(setups.setup_candidates.map(x => [x.setup_id, x]));
     for (const assessment of entry.assessments) {
       recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr);
     }
@@ -260,7 +259,8 @@ async function main() {
     },
     series: {},
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
-      manual_review_count: 0, first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
+      reason_codes: {}, aligned_wait_reasons: {}, manual_review_count: 0,
+      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
     limitations: [
       'Binance USD-M archive is not the application live Bybit feed; source checksums are recorded in metadata.',
       'B1 is represented by the replay helper synthetic VALID wrapper after archive OHLCV integrity checks.',
