@@ -1216,3 +1216,11 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Corrected dense artifact: `15295618221`. The earlier artifact `15296241877` is superseded because its report caveats were stale; its computed summary counts were unchanged.
 - Dense sample remains 2,840 snapshots / 12,701 candidate appearances. Final ALIGNED n=25; forward directional close outcomes remain mixed and do not establish predictive edge.
 - No production behavior, main branch, merge or deployment changed.
+
+
+## Dense replay provider provenance correction — 2026-11-29
+
+- The dense replay had reused the historical helper's default synthetic Bybit provider identity even though the candles came from Binance USD-M archives. The replay now explicitly stamps dense snapshots as `binance-um-archive` / `binance`; sparse historical replay retains its Bybit archive identity.
+- Report output includes provider_id and venue per series, and acceptance tests enforce the source mapping.
+- Exact code/test head `0753a0a3c7b9b7aed207ebd07af8f7941a4263cd`: analytical regression `46226737916`, sparse replay `46226737913`, dense replay `46226737904`, all SUCCESS. Corrected dense artifact `15295683510`.
+- No production decision path, main branch, merge or deployment changed.
