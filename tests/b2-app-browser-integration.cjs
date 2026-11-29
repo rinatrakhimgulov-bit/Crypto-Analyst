@@ -83,6 +83,10 @@ async function main() {
       hooks.renderB2Panel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
       hooks.renderTechnicalVisionPanel(analysis);
+      const technicalVisionPanelAfterRender = {
+        status: document.getElementById('technicalVisionStatus')?.textContent || '',
+        text: document.getElementById('technicalVisionList')?.textContent || ''
+      };
       hooks.renderAdvancedAnalyticsPanel(analysis);
       const blockedDiagnostic = {
         ...analysis,
@@ -264,8 +268,8 @@ async function main() {
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
         setupPanelStatus: document.getElementById('b7Status')?.textContent,
         setupEngineAvailable: typeof hooks.B7ExplainableSetupEngine?.analyze === 'function',
-        technicalVisionStatus: document.getElementById('technicalVisionStatus')?.textContent || '',
-        technicalVisionText: document.getElementById('technicalVisionList')?.textContent || '',
+        technicalVisionStatus: technicalVisionPanelAfterRender.status,
+        technicalVisionText: technicalVisionPanelAfterRender.text,
         technicalVisionResultStatus: analysis.technicalVision?.status || null,
         technicalVisionDecision: analysis.technicalVision?.vision_decision || null,
         blockedQualityStatus: blocked.status,
