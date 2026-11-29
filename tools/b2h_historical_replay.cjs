@@ -107,7 +107,8 @@ function runRollingReplay(rows,symbol,tf){
   const sensitivity={
     conservative:{ids:new Set(),breaks:new Set()},
     permissive:{ids:new Set(),breaks:new Set()},
-    strength3:new Set(),strength5:new Set(),touch0:new Set(),touch1:new Set(),touch2:new Set()
+    strength3:new Set(),strength5:new Set(),touch0:new Set(),touch1:new Set(),touch2:new Set(),
+    cap2:{ids:new Set(),totalSelected:0},cap4:{ids:new Set(),totalSelected:0},cap8:{ids:new Set(),totalSelected:0}
   };
   let samples=0,totalSelected=0,totalCandidates=0;
   for(let end=windowBars-1;end<rows.length;end+=strideBars){
@@ -154,6 +155,14 @@ function runRollingReplay(rows,symbol,tf){
           b2a_result:run.structure.a,b2b_result:run.structure.b,timeframe:tf,analysis_as_of_ms:run.asOf});
         assert(variant.status==='VALID','B2H touch-threshold sensitivity blocked '+threshold);
         for(const line of variant.lines)sensitivity['touch'+threshold].add(line.line_id);
+      }
+      for(const cap of [2,4,8]){
+        const variant=analyzeH({policy:makePolicy({...POLICIES[1],max_active_lines_per_side:cap}),
+          snapshot:run.structure.snapshot,quality_report:run.structure.quality,
+          b2a_result:run.structure.a,b2b_result:run.structure.b,timeframe:tf,analysis_as_of_ms:run.asOf});
+        assert(variant.status==='VALID','B2H line-cap sensitivity blocked '+cap);
+        const bucket=sensitivity['cap'+cap];bucket.totalSelected+=variant.lines.length;
+        for(const line of variant.lines)bucket.ids.add(line.line_id);
       }
       for(const strength of [3,5]){
         const variant=runHCorrect(slice,symbol,tf,strength,POLICIES[1],
@@ -202,6 +211,9 @@ function runRollingReplay(rows,symbol,tf){
       min_inter_anchor_touch_episodes_0_unique_lines:sensitivity.touch0.size,
       min_inter_anchor_touch_episodes_1_unique_lines:sensitivity.touch1.size,
       min_inter_anchor_touch_episodes_2_unique_lines:sensitivity.touch2.size,
+      max_active_lines_per_side_2:{unique_lines:sensitivity.cap2.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap2.totalSelected/Math.ceil(samples/16)).toFixed(4))},
+      max_active_lines_per_side_4:{unique_lines:sensitivity.cap4.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap4.totalSelected/Math.ceil(samples/16)).toFixed(4))},
+      max_active_lines_per_side_8:{unique_lines:sensitivity.cap8.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap8.totalSelected/Math.ceil(samples/16)).toFixed(4))},
       sensitivity_sample_count:Math.ceil(samples/16)
     },
     caveat:'Every closed candle is replayed with a rolling window. Second-anchor confirmation lag is measured from the anchor source candle to its causal availability. Detection lag is measured at closed-candle replay snapshots and therefore includes snapshot sampling resolution. Lines are deduplicated by pivot-derived ID; selection visibility is not true line lifetime. Counts are descriptive, not false-positive or profitability measures.'
