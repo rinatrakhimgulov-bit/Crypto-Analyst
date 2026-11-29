@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createEntryReadinessEngine() {
   'use strict';
 
-  // Research gate only: MANUAL_REVIEW is not an executable trade instruction; pivot fallback remains unapproved.
+  // Research gate only: MANUAL_REVIEW is not an executable trade instruction; no pivot fallback is approved by replay.
   const ENGINE_VERSION = '1.0.0-entry-readiness';
   const POLICY_VERSION = 'entry-readiness-policy-v1';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
