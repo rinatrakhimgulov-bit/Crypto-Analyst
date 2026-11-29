@@ -1,0 +1,27 @@
+name: R4 Entry Lifecycle Guard
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/entry-lifecycle-guard.js'
+      - 'tests/entry-lifecycle-guard.test.cjs'
+      - '.github/workflows/r4-entry-lifecycle-guard.yml'
+  push:
+    branches:
+      - 'research/r4-entry-lifecycle-guard-2026-11-29'
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check src/analysis/entry-lifecycle-guard.js
+      - name: Deterministic lifecycle policy tests
+        run: node --test tests/entry-lifecycle-guard.test.cjs
