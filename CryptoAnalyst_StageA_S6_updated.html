@@ -8539,11 +8539,13 @@
               item.breakout_candle_close_time_ms > cutoff) {
             return { item: null, binding_status: 'FUTURE', reason: 'CANDIDATE_BREAKOUT_EVENT_AFTER_CUTOFF' };
           }
-          const expectedOriginal = evidence.original_breakout_direction;
           if (isFalseBreakout) {
-            const candidateOpposite = expectedOriginal === 'BULLISH' ? 'SHORT' :
-              expectedOriginal === 'BEARISH' ? 'LONG' : null;
-            if (!candidateOpposite || item.direction !== expectedOriginal || candidate.direction !== candidateOpposite) {
+            // B7 carries the original event ID and sets the candidate opposite to that event.
+            // Derive the original direction from the uniquely bound event itself; it is not a
+            // separately required B7 evidence field.
+            const candidateOpposite = item.direction === 'BULLISH' ? 'SHORT' :
+              item.direction === 'BEARISH' ? 'LONG' : null;
+            if (!candidateOpposite || candidate.direction !== candidateOpposite) {
               return { item: null, binding_status: 'MISMATCH', reason: 'FALSE_BREAKOUT_EVENT_DIRECTION_MISMATCH' };
             }
           } else {
