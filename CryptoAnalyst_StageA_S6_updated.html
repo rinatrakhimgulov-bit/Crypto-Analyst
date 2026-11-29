@@ -9890,8 +9890,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createTechnicalVisionEngine() {
   'use strict';
 
-  const ENGINE_VERSION = '1.0.1-technical-vision';
-  const POLICY_VERSION = 'technical-vision-policy-v1';
+  const ENGINE_VERSION = '1.0.2-technical-vision';
+  const POLICY_VERSION = 'technical-vision-policy-v2';
   const TIMEFRAMES = new Set(['1h', '4h', '1d']);
 
   function freezeDeep(value) {
@@ -10369,8 +10369,10 @@
         'MTF confluence optional until provider-time calibration',
         'Historical edge must be validated separately with costs',
         'Does not modify production LONG/SHORT/WAIT from BasicAnalyticsEngine',
+        'Directional LONG/SHORT requires one exact, time-matched B7 + ALIGNED Shadow pair with a positive B7 invalidation level',
         'Shadow is scored as dependent overlay on the matching B7 setup, not an independent second confirmation',
-      'All nested evidence availability timestamps must be at or before analysis_as_of_ms'
+        'B2-H selected line evidence is contextual only and does not independently create a direction',
+        'All nested evidence availability timestamps must be at or before analysis_as_of_ms'
       ]
     });
   }
