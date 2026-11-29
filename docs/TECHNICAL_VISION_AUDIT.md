@@ -71,7 +71,7 @@ Verification:
 
 ### Tests and CI
 
-- Technical Vision unit tests: 15/15 PASS on the latest verified engine run.
+- Technical Vision unit tests: 17/17 PASS on the latest verified engine run.
 - HTML integration tests: 5/5 PASS.
 - HTML inline JavaScript syntax parsing: PASS.
 - Analytical Engine Integration Candidate: PASS.
@@ -87,3 +87,6 @@ The tested engine is embedded in `CryptoAnalyst_StageA_S6_updated.html`. The app
 ### Historical replay
 
 The existing Binance USD-M dense replay already verifies B7, Shadow and Entry Readiness on every closed candle for BTC/ETH across 1H/4H/1D. A new replay path now invokes Technical Vision on the same per-candle cutoff and includes B2-H rays. The cost-free forward-return report is still research-only and does not represent executable PnL. Final metrics will be recorded after the updated GitHub Actions replay completes.
+
+
+Policy version: `technical-vision-policy-v2`. Directional LONG/SHORT now additionally requires a complete one-to-one B7/Shadow coverage packet, exact availability-time equality, Shadow `ALIGNED`, and a positive finite invalidation level. `WATCH` or incomplete coverage cannot qualify.
