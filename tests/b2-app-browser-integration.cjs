@@ -100,6 +100,27 @@ async function main() {
           swings: { highs: [], lows: [] }, levels: { support: null, resistance: null }
         }, dataset.prices.currentMarketPrice);
         hooks.chart.setMarketStructure(analysis.projection);
+        hooks.chart.setTrendlineStructure(analysis.trendlines);
+      }
+      const trendlineDraw = { count: 0, status: analysis.trendlines?.status || null, lines: analysis.trendlines?.lines?.length || 0 };
+      if (analysis.status === 'VALID' && dataset.closedCandles.length > 200) {
+        const c1 = dataset.closedCandles[180], c2 = dataset.closedCandles[190];
+        const fakeLine = {
+          line_id:'B2H_BROWSER_RAY', type:'RISING_SUPPORT', state:'ACTIVE',
+          anchor_source_times_ms:[c1.ts,c2.ts], anchor_price_1:c1.low, anchor_price_2:c2.low,
+          slope_per_bar:(c2.low-c1.low)/10, available_at_ms:c2.closeTs+1000,
+          events:[]
+        };
+        const chart = hooks.chart, ctx = chart.ctx, originalStroke = ctx.stroke.bind(ctx);
+        chart.setTrendlineStructure({status:'VALID',analysis_as_of_ms:providerTime,lines:[fakeLine]});
+        chart.setDisplayLayer('trendlines',true);
+        ctx.stroke = function(...args) {
+          if (this.strokeStyle === '#38bdf8') trendlineDraw.count++;
+          return originalStroke(...args);
+        };
+        try { chart.render(); } finally { ctx.stroke = originalStroke; }
+        chart.setTrendlineStructure(analysis.trendlines);
+        chart.setDisplayMode('clean');
       }
       const blockedDataset = {
         ...dataset,
@@ -231,6 +252,9 @@ async function main() {
         retests: analysis.projection?.retest_lifecycles?.length ?? 0,
         mtfContext: analysis.projection && Object.prototype.hasOwnProperty.call(analysis.projection, 'mtf_context') ? analysis.projection.mtf_context : 'MISSING',
         chartProjectionAttached: hooks.chart.marketStructure?.status === 'VALID',
+        trendlineStatus: analysis.trendlines?.status || null,
+        trendlineLayerAttached: hooks.chart.trendlineStructure?.status === 'VALID',
+        trendlineDraw,
         zoneDraw,
         causalDraw,
         panelStatus: document.getElementById('b2Status')?.textContent,
@@ -245,6 +269,7 @@ async function main() {
     });
     if (result.qualityStatus !== 'VALID' || result.closedCount < 100 ||
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
+        result.trendlineStatus !== 'VALID' || result.trendlineLayerAttached !== true || result.trendlineDraw.count < 1 ||
         result.causalEvidenceStatus !== 'VALID' ||
         result.causalEvidenceCompleteness !== 'COMPLETE' ||
         result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
@@ -330,6 +355,7 @@ async function main() {
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
         emas: chart.displayLayers.emas,
+        trendlines: chart.displayLayers.trendlines,
         activeMode: document.querySelector('[data-chart-mode="clean"]')?.getAttribute('aria-pressed')
       };
       document.querySelector('[data-chart-mode="structure"]').click();
@@ -337,6 +363,7 @@ async function main() {
         mode: chart.displayMode,
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
+        trendlines: chart.displayLayers.trendlines,
         activeMode: document.querySelector('[data-chart-mode="structure"]')?.getAttribute('aria-pressed')
       };
       document.querySelector('[data-chart-layer="events"]').click();
@@ -360,12 +387,12 @@ async function main() {
         displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
         displayChecks.initial.activeMode !== 'true' ||
         displayChecks.structure.mode !== 'structure' || displayChecks.structure.events !== true ||
-        displayChecks.structure.retests !== true || displayChecks.structure.activeMode !== 'true' ||
+        displayChecks.structure.retests !== true || displayChecks.structure.trendlines !== true || displayChecks.structure.activeMode !== 'true' ||
         displayChecks.custom.mode !== 'custom' || displayChecks.custom.events !== false ||
         displayChecks.custom.eventsPressed !== 'false' ||
         displayChecks.full.mode !== 'full' || displayChecks.full.legacyLevels !== true ||
         displayChecks.full.events !== true || displayChecks.full.retests !== true ||
-        displayChecks.layerButtons !== 6 || displayChecks.modeButtons !== 3 ||
+        displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }
