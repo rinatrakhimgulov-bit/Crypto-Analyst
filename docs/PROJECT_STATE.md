@@ -1097,3 +1097,20 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Only 25 candidate appearances reached ALIGNED. Their sample is too small and forward close outcomes are mixed by horizon; no predictive edge is established.
 - No production LONG/SHORT/WAIT logic, thresholds, or UI behavior changed. No merge or deployment.
 - Next research gate: impulse-policy sensitivity grid in a separate research-only PR. Compare confirmation frequency, shadow-state transitions and descriptive forward close outcomes without promoting any parameter.
+
+
+## 2026-11-29 — Impulse policy sensitivity results
+
+- PR #60: `feature/shadow-impulse-policy-sensitivity-2026-11-29`, exact head `de778848b1abb6d7b78416f0204621b58631e979`.
+- Exact-head CI: analytical regression `46226520150` SUCCESS; impulse sensitivity `46226520149` SUCCESS; historical replay `46226520128` SUCCESS; dense recent replay `46226520147` SUCCESS.
+- Report artifact: `15296455773`.
+- 2,840 snapshots; 12,701 candidate appearances across BTC/ETH × 1H/4H/1D. Every policy receives the same candidates and the same 260-bar breakout-quality context; only the impulse policy changes.
+- Baseline 3-bar: SUPPORTS 110, CONFLICTS 112, NO_CONFIRMATION 12,479; Shadow ALIGNED 25.
+- Strict 3-bar: SUPPORTS 57, CONFLICTS 57; ALIGNED 8.
+- Balanced 3-bar: SUPPORTS 1,196, CONFLICTS 1,095; ALIGNED 243. ALIGNED forward median close return was negative at 5/10/20 bars (-0.461/-0.623/-0.817 ATR).
+- Lenient 3-bar: SUPPORTS 1,727, CONFLICTS 1,623; ALIGNED 359. ALIGNED forward median close return remained negative (-0.454/-0.367/-0.889 ATR).
+- Baseline 5-bar: SUPPORTS 82, CONFLICTS 105; ALIGNED 27; forward outcomes mixed and underpowered.
+- Balanced/lenient 5-bar variants raised impulse confirmations and ALIGNED counts, but ALIGNED outcomes remained weak/negative overall.
+- Interpretation: increasing confirmation frequency by relaxing thresholds did not improve descriptive forward outcomes in this sample. Do not loosen the baseline. Strict 3-bar outcomes have small n=54 SUPPORTS; insufficient for production promotion. Five-bar baseline also lacks convincing evidence.
+- All forward returns are descriptive, overlapping and non-independent; no strategy/PnL evidence.
+- No production impulse policy, LONG/SHORT/WAIT path or UI changed.
