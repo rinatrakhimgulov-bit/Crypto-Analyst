@@ -134,7 +134,7 @@
       } else if (regimeAlignment === 'ALIGNED' && impulseAlignment === 'SUPPORTS' &&
           zone.state !== 'NEAR' && breakout.retest_assessment !== 'WAITING') {
         shadowState = 'ALIGNED'; reasons.push('REGIME_AND_IMPULSE_SUPPORT_SETUP');
-      } else if (regimeAlignment === 'ALIGNED' || impulseAlignment === 'SUPPORTS') {
+      } else if (regimeAlignment === 'ALIGNED') {
         shadowState = 'WATCH'; reasons.push('PARTIAL_DIRECTIONAL_ALIGNMENT');
       } else {
         reasons.push('REGIME_DIRECTION_NOT_ESTABLISHED');
