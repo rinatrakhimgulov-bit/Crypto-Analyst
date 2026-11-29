@@ -63,7 +63,7 @@ function fixture(asOfIndex = 59) {
     admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id}};
   const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
-    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:'b2a-causal-swing-v1'},sequence_history:pivots};
+    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:'b2a-causal-swing-v1'},raw_pivots:pivots,sequence_history:pivots};
   return {snapshot,quality,quality_report:quality,b2a,b2a_result:b2a,b2b,b2b_result:b2b,asOf};
 }
 
@@ -108,7 +108,7 @@ function run() {
       if(i===30){high=125.2;low=122.8;close=123.8;}
       rows[i].high=high; rows[i].low=low; rows[i].close=close; rows[i].open=close-0.2;
     }
-    f.b2b.sequence_history=[
+    const fallingPivots=[
       {pivot_id:'H5',type:'SWING_HIGH',price:150,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
       {pivot_id:'H15',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
     ];
