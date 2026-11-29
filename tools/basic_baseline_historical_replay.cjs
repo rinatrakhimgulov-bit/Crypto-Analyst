@@ -10,7 +10,8 @@ const { audit } = require('../src/analysis/basic-decision-audit.js');
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = process.env.BASIC_BASELINE_REPORT_PATH || 'basic_baseline_historical_replay_report.json';
 const HTML_PATH = process.env.BASIC_BASELINE_HTML_PATH || 'CryptoAnalyst_StageA_S6_updated.html';
-const WINDOW_BARS = 260;
+const WINDOW_BARS = 160;
+const SCORE_WARMUP_BARS = 260;
 const HORIZONS = [5, 10, 20];
 const QUALITY_POLICY_VERSION = 'b1-quality-policy-2026-11-27-v1';
 const TIMEFRAME_CONFIG = {
@@ -100,7 +101,7 @@ function loadProductionEngine(htmlPath = HTML_PATH) {
   return sandbox.BasicAnalyticsEngine;
 }
 function buildDataset(prefix, symbol, timeframe) {
-  assert(Array.isArray(prefix) && prefix.length >= WINDOW_BARS, 'PREFIX_TOO_SHORT');
+  assert(Array.isArray(prefix) && prefix.length === WINDOW_BARS, 'PREFIX_LENGTH_MUST_MATCH_PRODUCTION_REQUEST_LIMIT');
   const config = TIMEFRAME_CONFIG[timeframe];
   assert(config, 'UNSUPPORTED_TIMEFRAME ' + timeframe);
   const last = prefix[prefix.length - 1];
@@ -144,6 +145,26 @@ function buildDataset(prefix, symbol, timeframe) {
     }
   };
 }
+function calculateEmaSeries(rows, period = 200) {
+  const output = Array(rows.length).fill(null);
+  if (rows.length < period) return output;
+  const alpha = 2 / (period + 1);
+  let sum = 0;
+  let ema = null;
+  for (let i = 0; i < rows.length; i++) {
+    if (i < period) {
+      sum += rows[i].close;
+      if (i === period - 1) {
+        ema = sum / period;
+        output[i] = ema;
+      }
+    } else {
+      ema = rows[i].close * alpha + ema * (1 - alpha);
+      output[i] = ema;
+    }
+  }
+  return output;
+}
 function measureOutcome(rows, index, horizon, direction, atr) {
   const future = rows[index + horizon];
   if (!future || !Number.isFinite(atr) || atr <= 0) return null;
@@ -178,6 +199,8 @@ function replaySeries(rows, seriesMeta, engine) {
   const ema50Baseline = Object.fromEntries(HORIZONS.map(h => [h, []]));
   const ema200Baseline = Object.fromEntries(HORIZONS.map(h => [h, []]));
   const lastAcceptedIndex = Object.fromEntries(HORIZONS.map(h => [h, -Infinity]));
+  const externalEma200 = calculateEmaSeries(rows, 200);
+  let productionEma200AvailableCount = 0;
   let activeDirection = null;
   let signalAppearances = 0;
   let episodeCount = 0;
@@ -189,7 +212,7 @@ function replaySeries(rows, seriesMeta, engine) {
   const mismatchExamples = [];
   const signalExamples = [];
 
-  for (let index = WINDOW_BARS - 1; index < rows.length; index++) {
+  for (let index = SCORE_WARMUP_BARS - 1; index < rows.length; index++) {
     const start = Math.max(0, index - WINDOW_BARS + 1);
     const prefix = rows.slice(start, index + 1);
     const cutoff = rows[index].close_time_ms + 500;
@@ -210,6 +233,7 @@ function replaySeries(rows, seriesMeta, engine) {
         reason_codes: diagnostic.reason_codes
       });
     }
+    if (Number.isFinite(analysis.metrics.lastEma200)) productionEma200AvailableCount++;
     const decision = analysis.decision;
     decisions[decision] = (decisions[decision] || 0) + 1;
     increment(allPrimaryReasons, diagnostic.primary_reason_code);
@@ -279,11 +303,11 @@ function replaySeries(rows, seriesMeta, engine) {
     }
   }
 
-  const snapshotCount = rows.length - WINDOW_BARS + 1;
+  const snapshotCount = rows.length - SCORE_WARMUP_BARS + 1;
   return {
     symbol, timeframe,
     data_start: new Date(rows[0].open_time_ms).toISOString(),
-    analysis_start: new Date(rows[WINDOW_BARS - 1].open_time_ms).toISOString(),
+    analysis_start: new Date(rows[SCORE_WARMUP_BARS - 1].open_time_ms).toISOString(),
     data_end: new Date(rows[rows.length - 1].close_time_ms).toISOString(),
     input_window_bars: WINDOW_BARS,
     snapshot_count: snapshotCount,
@@ -297,6 +321,8 @@ function replaySeries(rows, seriesMeta, engine) {
     baseline_parity_mismatches: parityMismatches,
     prefix_violations: prefixViolations,
     max_input_bars: maxInputBars,
+    production_ema200_available_count: productionEma200AvailableCount,
+    external_ema200_baseline: 'CAUSAL_FULL_HISTORY_EMA200_OUTSIDE_160_CANDLE_PRODUCTION_INPUT',
     mismatch_examples: mismatchExamples,
     signal_examples: signalExamples,
     outcomes: {
@@ -373,6 +399,9 @@ function main() {
       symbols: ['BTCUSDT', 'ETHUSDT'],
       timeframes: ['1h', '4h', '1d'],
       rolling_input_window_bars: WINDOW_BARS,
+      scored_warmup_bars: SCORE_WARMUP_BARS,
+      production_request_default_limit: 160,
+      external_ema200_baseline: 'causal full-history EMA200; not available inside the 160-candle production input',
       target_window_start_approx_utc: '2023-10-01',
       target_window_end: 'latest published closed archive at capture time',
       finality_safety_lag_ms: 500,
@@ -404,5 +433,5 @@ if (require.main === module) {
 }
 module.exports = {
   readSeriesCsv, loadProductionEngine, buildDataset, measureOutcome,
-  summarizeOutcomes, replaySeries, WINDOW_BARS, HORIZONS
+  summarizeOutcomes, calculateEmaSeries, replaySeries, WINDOW_BARS, SCORE_WARMUP_BARS, HORIZONS
 };
