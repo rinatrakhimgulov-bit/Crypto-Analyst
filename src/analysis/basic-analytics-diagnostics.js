@@ -11,6 +11,13 @@
     return Number.isFinite(value);
   }
 
+  function freezeDeep(value) {
+    if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+    Object.freeze(value);
+    for (const key of Object.keys(value)) freezeDeep(value[key]);
+    return value;
+  }
+
   function state(value) {
     return value === true ? 'PASS' : value === false ? 'FAIL' : 'UNAVAILABLE';
   }
@@ -169,7 +176,7 @@
       ]
     };
 
-    return Object.freeze(result);
+    return freezeDeep(result);
   }
 
   return Object.freeze({ ENGINE_VERSION, build });
