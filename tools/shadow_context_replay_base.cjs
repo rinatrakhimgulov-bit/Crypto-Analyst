@@ -13,7 +13,6 @@ const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engi
 const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.js');
 
 const { analyze: analyzeRegime } = require('../src/analysis/market-regime-engine.js');
-const { analyze: analyzeRegimeV2 } = require('../src/analysis/market-regime-engine-v2.js');
 const { analyze: analyzeZoneContext } = require('../src/analysis/b2d-zone-context-engine.js');
 const { analyze: analyzeBreakoutQuality } = require('../src/analysis/b2e-breakout-quality-engine.js');
 const { analyze: analyzeImpulse } = require('../src/analysis/market-impulse-event-engine.js');
@@ -314,9 +313,6 @@ function runAnalyticalContext(structure, zones, breakoutWindowBars = 160) {
   });
   assert(regime.status === 'VALID',
     'Market regime v1 blocked: ' + JSON.stringify(regime.admission.reasons));
-  const regimeV2 = runRegimeV2(structure);
-  assert(regimeV2.status === 'VALID',
-    'Market regime v2 blocked: ' + JSON.stringify(regimeV2.admission.reasons));
   const impulse = analyzeImpulse({
     policy: IMPULSE_POLICY, snapshot, quality_report: quality,
     b2e_result: zones.e, zone_context_result: zoneContext,
@@ -324,7 +320,7 @@ function runAnalyticalContext(structure, zones, breakoutWindowBars = 160) {
   });
   assert(impulse.status === 'VALID',
     'Market impulse blocked: ' + JSON.stringify(impulse.admission.reasons));
-  return { regime, regimeV2, zoneContext, breakoutQuality, impulse };
+  return { regime, zoneContext, breakoutQuality, impulse };
 }
 function summarizeAnalyticalContext(result) {
   const selection = result.zoneContext.active_zone_selection;
@@ -756,4 +752,4 @@ if (require.main === module) {
   main().catch(error => { console.error(error && error.stack ? error.stack : error); process.exitCode = 1; });
 }
 
-module.exports = { loadRows, runStructure, runZones, runSetups, runRegimeV2, runZoneContextWithPolicy, runAnalyticalContext, summarizeAnalyticalContext, FILES, STEP, LAG, QUALITY, REGIME_POLICY_V2, ZONE_CONTEXT_POLICY };
+module.exports = { loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext, summarizeAnalyticalContext, FILES, STEP, LAG, QUALITY, REGIME_POLICY_V2, ZONE_CONTEXT_POLICY };
