@@ -10229,11 +10229,37 @@
         }
         const b2ZonesForScale = this.displayLayers.zones && this.marketStructure && Array.isArray(this.marketStructure.zones)
           ? this.marketStructure.zones : [];
+        const visibleEndCloseMs = this.candles[endIdx - 1] && this.candles[endIdx - 1].closeTs;
         for (const zone of b2ZonesForScale) {
+          if (Number.isSafeInteger(visibleEndCloseMs) && zone.visible_from_ms > visibleEndCloseMs) continue;
           if (Number.isFinite(zone.lower_bound) && Number.isFinite(zone.upper_bound) &&
               zone.upper_bound >= minP * 0.985 && zone.lower_bound <= maxP * 1.015) {
             minP = Math.min(minP, zone.lower_bound);
             maxP = Math.max(maxP, zone.upper_bound);
+          }
+        }
+        // Include only technical evidence that had become available by the end
+        // of the visible chart window. This prevents off-screen future pivots or
+        // events from changing the historical price scale while scrolling back.
+        const includeAvailablePrice = (availableAtMs, price) => {
+          if (!Number.isSafeInteger(availableAtMs) || !Number.isFinite(price) ||
+              !this.marketStructure || availableAtMs > this.marketStructure.analysis_as_of_ms) return;
+          const idx = this.candles.findIndex(c => c.ts <= availableAtMs && availableAtMs < c.closeTs);
+          if (idx >= startIdx && idx < endIdx) {
+            minP = Math.min(minP, price);
+            maxP = Math.max(maxP, price);
+          }
+        };
+        if (this.marketStructure) {
+          if (this.displayLayers.pivots) {
+            for (const marker of this.marketStructure.swing_markers || []) {
+              includeAvailablePrice(marker.visible_at_ms, marker.price);
+            }
+          }
+          if (this.displayLayers.events) {
+            for (const event of this.marketStructure.structure_events || []) {
+              includeAvailablePrice(event.visible_at_ms, event.level_price);
+            }
           }
         }
 
@@ -10247,6 +10273,55 @@
         const volumeHeight = Math.max(10, volumeBottom - volumeTop);
         const yForPrice = (p) => padTop + (1 - (p - minP) / (maxP - minP)) * pricePlotH;
         const stepX = plotW / slice.length;
+        // Map an evidence-availability timestamp to its exact position inside the
+        // candle interval that contains it. This keeps chart annotations causal
+        // without delaying them by an entire extra candle.
+        const xForAvailableTime = (timestampMs) => {
+          if (!Number.isSafeInteger(timestampMs)) return null;
+          for (let globalIdx = 0; globalIdx < endIdx; globalIdx++) {
+            const candle = this.candles[globalIdx];
+            if (!Number.isFinite(candle.ts) || !Number.isFinite(candle.closeTs) ||
+                candle.closeTs <= candle.ts) continue;
+            if (candle.ts <= timestampMs && timestampMs < candle.closeTs) {
+              const fraction = (timestampMs - candle.ts) / (candle.closeTs - candle.ts);
+              return {
+                globalIdx,
+                x: padLeft + ((globalIdx - startIdx) + fraction) * stepX
+              };
+            }
+          }
+          return null;
+        };
+        const drawCausalAvailability = (anchorGlobalIdx, availableAtMs, price, color, tag) => {
+          if (!Number.isFinite(price) || price < minP || price > maxP) return;
+          const point = xForAvailableTime(availableAtMs);
+          if (!point || point.globalIdx < startIdx || point.globalIdx >= endIdx ||
+              point.x < padLeft || point.x > padLeft + plotW) return;
+          const y = yForPrice(price);
+          if (Number.isInteger(anchorGlobalIdx) && anchorGlobalIdx >= startIdx &&
+              anchorGlobalIdx < endIdx) {
+            const anchorX = padLeft + ((anchorGlobalIdx - startIdx) + 0.5) * stepX;
+            if (point.x > anchorX + 1) {
+              ctx.save();
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 1;
+              ctx.setLineDash([2, 3]);
+              ctx.beginPath();
+              ctx.moveTo(anchorX, y);
+              ctx.lineTo(point.x, y);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(point.x, y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = 'bold 8px sans-serif';
+          ctx.fillText(tag, point.x + 3, y - 3);
+          ctx.restore();
+        };
         const bodyW = Math.max(2, Math.min(18, stepX * 0.65));
 
         ctx.strokeStyle = 'rgba(143, 161, 191, 0.10)';
@@ -10274,10 +10349,9 @@
               zone.upper_bound < minP || zone.lower_bound > maxP) continue;
           // Never backdate a confirmed zone: begin at the first candle whose
           // open time is at or after the zone's causal availability timestamp.
-          let firstVisibleGlobalIdx = this.candles.findIndex(c => c.ts >= zone.visible_from_ms);
-          if (firstVisibleGlobalIdx < 0 || firstVisibleGlobalIdx >= endIdx) continue;
-          firstVisibleGlobalIdx = Math.max(startIdx, firstVisibleGlobalIdx);
-          const zoneStartX = padLeft + (firstVisibleGlobalIdx - startIdx) * stepX;
+          const zoneAvailabilityPoint = xForAvailableTime(zone.visible_from_ms);
+          if (!zoneAvailabilityPoint || zoneAvailabilityPoint.globalIdx >= endIdx) continue;
+          const zoneStartX = Math.max(padLeft, zoneAvailabilityPoint.x);
           const zoneWidth = Math.max(0, padLeft + plotW - zoneStartX);
           if (zoneWidth <= 0) continue;
           const yTop = yForPrice(zone.upper_bound);
@@ -10467,54 +10541,71 @@
             if (this.displayLayers.pivots) {
               const visibleMarkers = (projection.swing_markers || []).filter(marker => {
                 const gIdx = tsToGlobalIdx.get(marker.anchor_time_ms);
-                return gIdx !== undefined && gIdx >= startIdx && gIdx < endIdx && Number.isFinite(marker.price);
+                const availablePoint = xForAvailableTime(marker.visible_at_ms);
+                const confirmationVisible = availablePoint && availablePoint.globalIdx >= startIdx && availablePoint.globalIdx < endIdx;
+                return Number.isFinite(marker.price) && Number.isSafeInteger(marker.visible_at_ms) &&
+                  marker.visible_at_ms <= projection.analysis_as_of_ms && confirmationVisible;
               });
               const markerLimit = this.displayMode === 'clean' ? 6 : this.displayMode === 'structure' ? 14 : visibleMarkers.length;
               ctx.font = 'bold 9px sans-serif';
               for (const marker of visibleMarkers.slice(-markerLimit)) {
                 const gIdx = tsToGlobalIdx.get(marker.anchor_time_ms);
-                const i = gIdx - startIdx;
-                const cx = padLeft + (i + 0.5) * stepX;
                 const isHigh = marker.pivot_type === 'SWING_HIGH';
-                const cy = yForPrice(marker.price) + (isHigh ? -8 : 15);
-                ctx.fillStyle = isHigh ? 'rgba(251, 191, 36, 0.9)' : 'rgba(125, 211, 252, 0.9)';
-                ctx.fillText(marker.label || (isHigh ? 'SH' : 'SL'), cx - 9, cy);
+                if (gIdx !== undefined && gIdx >= startIdx && gIdx < endIdx) {
+                  const i = gIdx - startIdx;
+                  const cx = padLeft + (i + 0.5) * stepX;
+                  const cy = yForPrice(marker.price) + (isHigh ? -8 : 15);
+                  ctx.fillStyle = isHigh ? 'rgba(251, 191, 36, 0.9)' : 'rgba(125, 211, 252, 0.9)';
+                  ctx.fillText(marker.label || (isHigh ? 'SH' : 'SL'), cx - 9, cy);
+                }
+                // P marks the time the pivot became knowable; the source label
+                // remains anchored to the actual swing candle.
+                drawCausalAvailability(gIdx, marker.visible_at_ms, marker.price,
+                  isHigh ? 'rgba(251, 191, 36, 0.9)' : 'rgba(125, 211, 252, 0.9)', 'P');
               }
             }
 
             if (this.displayLayers.events) {
               const visibleEvents = (projection.structure_events || []).filter(event => {
                 const gIdx = tsToGlobalIdx.get(event.anchor_time_ms);
-                return gIdx !== undefined && gIdx >= startIdx && gIdx < endIdx && Number.isFinite(event.level_price);
+                const availablePoint = xForAvailableTime(event.visible_at_ms);
+                const confirmationVisible = availablePoint && availablePoint.globalIdx >= startIdx && availablePoint.globalIdx < endIdx;
+                return Number.isFinite(event.level_price) && Number.isSafeInteger(event.visible_at_ms) &&
+                  event.visible_at_ms <= projection.analysis_as_of_ms && confirmationVisible;
               });
               const eventLimit = this.displayMode === 'full' ? 30 : 8;
               ctx.font = 'bold 9px sans-serif';
               for (const event of visibleEvents.slice(-eventLimit)) {
                 const gIdx = tsToGlobalIdx.get(event.anchor_time_ms);
-                const i = gIdx - startIdx;
-                const cx = padLeft + (i + 0.5) * stepX;
-                const cy = yForPrice(event.level_price) + (event.direction === 'BULLISH' ? -10 : 17);
-                const label = String(event.event_type || '').replace('BULLISH_', '↑').replace('BEARISH_', '↓').replace('_', ' ');
-                ctx.fillStyle = event.direction === 'BULLISH' ? '#4ade80' : '#fb7185';
-                ctx.fillText(label.slice(0, 11), Math.max(padLeft, cx - 18), cy);
+                if (gIdx !== undefined && gIdx >= startIdx && gIdx < endIdx) {
+                  const i = gIdx - startIdx;
+                  const cx = padLeft + (i + 0.5) * stepX;
+                  const cy = yForPrice(event.level_price) + (event.direction === 'BULLISH' ? -10 : 17);
+                  const label = String(event.event_type || '').replace('BULLISH_', '↑').replace('BEARISH_', '↓').replace('_', ' ');
+                  ctx.fillStyle = event.direction === 'BULLISH' ? '#4ade80' : '#fb7185';
+                  ctx.fillText(label.slice(0, 11), Math.max(padLeft, cx - 18), cy);
+                }
+                // E marks the first point at which the closed-candle break was available.
+                drawCausalAvailability(gIdx, event.visible_at_ms, event.level_price,
+                  event.direction === 'BULLISH' ? '#4ade80' : '#fb7185', 'E');
               }
             }
 
             if (this.displayLayers.retests) {
               const eventById = new Map((projection.structure_events || []).map(event => [event.id, event]));
               const visibleRetests = (projection.retest_lifecycles || []).filter(lifecycle => {
-                const gIdx = this.candles.findIndex(c => c.ts >= lifecycle.visible_at_ms);
-                return gIdx >= startIdx && gIdx < endIdx;
+                const point = xForAvailableTime(lifecycle.visible_at_ms);
+                return point && point.globalIdx >= startIdx && point.globalIdx < endIdx;
               });
               for (const lifecycle of visibleRetests.slice(-8)) {
-                const gIdx = this.candles.findIndex(c => c.ts >= lifecycle.visible_at_ms);
+                const availabilityPoint = xForAvailableTime(lifecycle.visible_at_ms);
+                const gIdx = availabilityPoint ? availabilityPoint.globalIdx : -1;
                 if (gIdx < 0) continue;
                 const event = eventById.get(lifecycle.breakout_event_id);
                 const price = lifecycle.touch && Number.isFinite(lifecycle.touch.price)
                   ? lifecycle.touch.price : event && Number.isFinite(event.level_price) ? event.level_price : null;
                 if (!Number.isFinite(price)) continue;
-                const i = gIdx - startIdx;
-                const cx = padLeft + (i + 0.5) * stepX;
+                const cx = availabilityPoint.x;
                 const cy = yForPrice(price) + (lifecycle.direction === 'BULLISH' ? -18 : 24);
                 const label = lifecycle.status === 'RETEST_SUCCESSFUL' ? 'RT ✓'
                   : lifecycle.status === 'RETEST_FAILED' ? 'RT ×'
@@ -11519,6 +11610,7 @@
         { k: 'Последнее событие', v: lastEvent ? lastEvent.event_type + ' · ' + (lastEvent.direction || '') : 'Нет подтверждённого BOS/CHoCH' },
         { k: 'Зоны S/R', v: String(p.zones.length) + ' подтверждённых · ' + String(p.candidate_levels.length) + ' кандидатов' },
         { k: 'Ретесты', v: retestSummary },
+        { k: 'Время меток', v: 'P — подтверждение pivot · E — доступность события' },
         { k: 'MTF', v: 'Отключён: нужна live-калибровка provider-time spread', cls: 'status-warn' }
       ]);
     }
