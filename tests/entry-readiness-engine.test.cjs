@@ -66,6 +66,8 @@ function fixture(options = {}) {
     }
   };
   if (options.candidate) Object.assign(candidate, options.candidate);
+  shadow.decisions[0].setup_status = candidate.status;
+  shadow.decisions[0].direction = candidate.direction;
   if (options.shadowState) shadow.decisions[0].shadow_state = options.shadowState;
   if (options.zone) Object.assign(zone.active_zone_selection, options.zone);
   if (options.scopeMismatch) zone.snapshot_id = 'other-snapshot';
@@ -87,7 +89,7 @@ run('aligned confirmed setup receives structural manual-review assessment', () =
   assert.equal(result.assessments[0].structural_invalidation_level, 104);
   assert.equal(result.assessments[0].risk_distance_price, 6);
   assert.equal(result.assessments[0].room_distance_price, 2);
-  assert.equal(result.assessments[0].structural_reward_risk, 1 / 3);
+  assert.equal(result.assessments[0].structural_reward_risk, Number((1 / 3).toFixed(5)));
   assert.equal(result.assessments[0].entry_price, null);
   assert.equal(result.assessments[0].stop_loss, null);
   assert.equal(result.assessments[0].take_profit, null);
