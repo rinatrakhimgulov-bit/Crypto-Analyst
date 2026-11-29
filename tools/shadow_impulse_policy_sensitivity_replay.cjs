@@ -165,7 +165,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
     const structure=runStructure(slice,symbol,timeframe,asOf,snapshotId,2);
     const zones=runZones(structure,symbol,timeframe);
     const setups=runSetups(structure,zones);
-    const context=runAnalyticalContext(structure,zones);
+    const context=runAnalyticalContext(structure,zones,WINDOW_BARS);
     assert(context.regime.status==='VALID','REGIME_INVALID:'+snapshotId);
     assert(context.zoneContext.status==='VALID','ZONE_CONTEXT_INVALID:'+snapshotId);
     assert(context.breakoutQuality.status==='VALID','BREAKOUT_QUALITY_INVALID:'+snapshotId);
@@ -216,7 +216,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
   }
   return {
     symbol,timeframe,dataset_integrity:loaded.integrity,
-    method:{lookback_bars:WINDOW_BARS,stride_bars:1,sampling_mode:'every_closed_candle',
+    method:{lookback_bars:WINDOW_BARS,breakout_context_window_bars:WINDOW_BARS,stride_bars:1,sampling_mode:'every_closed_candle',
       sampled_snapshots:indices.length,cutoff_rule:'same closed-candle cutoff across all impulse policy variants',
       outcome_rule:'future close at 5/10/20 bars only labels direction-adjusted return in pre-cutoff ATR units'},
     policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
@@ -235,7 +235,7 @@ async function main(){
     dataset:{source:metadata.source,base_url:metadata.base_url,market_type:metadata.market_type,
       captured_at:metadata.captured_at,checksum:metadata.checksum,metadata_file:metadataPath},
     scope:'Research-only sensitivity analysis of Market Impulse Event policy. No production parameter changes.',
-    method:{lookback_bars:WINDOW_BARS,sampling:'every closed candle',policies:POLICIES,
+    method:{lookback_bars:WINDOW_BARS,breakout_context_window_bars:WINDOW_BARS,sampling:'every closed candle',policies:POLICIES,
       horizons_bars:HORIZONS,production_baseline:IMPULSE_POLICY},
     series:{},
     limitations:[
