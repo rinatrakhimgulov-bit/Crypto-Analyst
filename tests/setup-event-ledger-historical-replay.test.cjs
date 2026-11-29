@@ -41,6 +41,13 @@ test('validates cross-snapshot setup event ledger historical replay report', () 
         series.ledger.diagnostics.appearance_count - series.ledger.diagnostics.event_count
       );
       assert.ok(series.ledger.diagnostics.event_count <= series.ledger.diagnostics.appearance_count);
+      assert.ok(series.ledger.events_ever_aligned <= series.ledger.diagnostics.event_count);
+      assert.ok(series.ledger.events_ever_invalidated <= series.ledger.diagnostics.event_count);
+      assert.ok(series.ledger.events_ever_manual_review <= series.ledger.diagnostics.event_count);
+      assert.equal(Object.values(series.ledger.transition_counts).reduce((a, b) => a + b, 0),
+        series.ledger.diagnostics.transition_count);
+      assert.ok(series.ledger.age_bars_at_last_observation.max >= series.ledger.age_bars_at_last_observation.median);
+      assert.ok(series.ledger.observed_span_bars.max >= series.ledger.observed_span_bars.median);
       snapshots += series.ledger.diagnostics.input_packet_count;
       appearances += series.ledger.diagnostics.appearance_count;
       events += series.ledger.diagnostics.event_count;
