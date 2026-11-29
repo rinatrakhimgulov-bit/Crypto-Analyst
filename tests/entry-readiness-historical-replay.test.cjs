@@ -23,7 +23,7 @@ run('same candle double touch is marked ambiguous', () => {
   assert.equal(firstTouch(candles, 0, 1, 'LONG', 104, 112), 'AMBIGUOUS_SAME_CANDLE');
 });
 run('SHORT opposing zone touch is direction-aware', () => {
-  assert.equal(firstTouch(candles, 0, 1, 'SHORT', 115, 103), 'OPPOSING_ZONE_FIRST');
+  assert.equal(firstTouch(candles, 0, 1, 'SHORT', 115, 104), 'OPPOSING_ZONE_FIRST');
 });
 run('no boundary touch within horizon is reported', () => {
   assert.equal(firstTouch(candles, 0, 1, 'LONG', 95, 120), 'NEITHER_WITHIN_HORIZON');
