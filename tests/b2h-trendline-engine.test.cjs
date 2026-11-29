@@ -48,9 +48,10 @@ function fixture(asOfIndex = 59) {
   }
   const asOf=(asOfIndex+1)*HOUR+1000;
   const pivots=[
-    {pivot_id:'L5',type:'SWING_LOW',price:100,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
-    {pivot_id:'L15',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+    {pivot_id:'L5',type:'SWING_LOW',price:100,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+    {pivot_id:'L15',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
   ].filter(p=>p.available_at_ms<=asOf);
+  const sequenceHistory=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
   const snapshot={
     snapshot_id:'fixture-btc-1h',canonical_symbol:'BTCUSDT',market_type:'linear',
     contract_version:'b1-v1',analysis_as_of_ms:asOf,provider_server_time_ms:asOf,
@@ -64,7 +65,7 @@ function fixture(asOfIndex = 59) {
     admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id},pivots:pivots.slice()};
   const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
-    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:'b2a-causal-swing-v1'},raw_pivots:pivots.slice(),sequence_history:pivots.slice()};
+    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:'b2a-causal-swing-v1'},raw_pivots:pivots.slice(),sequence_history:sequenceHistory.slice()};
   return {snapshot,quality,quality_report:quality,b2a,b2a_result:b2a,b2b,b2b_result:b2b,asOf};
 }
 
@@ -122,10 +123,10 @@ function run() {
       rows[i].high=high; rows[i].low=low; rows[i].close=close; rows[i].open=close-0.2;
     }
     const fallingPivots=[
-      {pivot_id:'H5',type:'SWING_HIGH',price:150,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
-      {pivot_id:'H15',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+      {pivot_id:'H5',type:'SWING_HIGH',price:150,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'H15',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
     ];
-    f.b2a.pivots=fallingPivots; f.b2b.raw_pivots=fallingPivots; f.b2b.sequence_history=fallingPivots;
+    f.b2a.pivots=fallingPivots; f.b2b.raw_pivots=fallingPivots; f.b2b.sequence_history=fallingPivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='FALLING_RESISTANCE' && x.anchor_pivot_ids.join(',')==='H5,H15'));
@@ -312,6 +313,20 @@ function run() {
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'INVALID');
     assert.equal(r.admission.reasons[0].code,'CANDLE_GAP_OR_OVERLAP');
+  });
+  test('B2A pivots confirmed after the cutoff fail closed',()=>{
+    const f=fixture();f.b2a.pivots[0].confirmed_at_ms=f.asOf+HOUR;f.b2a.pivots[0].available_at_ms=f.asOf+HOUR+1000;
+    f.b2b.raw_pivots[0].confirmed_at_ms=f.b2a.pivots[0].confirmed_at_ms;f.b2b.raw_pivots[0].available_at_ms=f.b2a.pivots[0].available_at_ms;
+    f.b2b.sequence_history[0].confirmed_at_ms=f.b2a.pivots[0].confirmed_at_ms;f.b2b.sequence_history[0].available_at_ms=f.b2a.pivots[0].available_at_ms;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_AVAILABLE_AFTER_CUTOFF');
+  });
+  test('accepted raw pivots cannot be omitted from B2B sequence history',()=>{
+    const f=fixture();f.b2b.sequence_history.pop();
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2B_SEQUENCE_HISTORY_INCOMPLETE');
   });
   test('input is not mutated and output is immutable',()=>{
     const f=fixture(); const before=JSON.stringify(f);
