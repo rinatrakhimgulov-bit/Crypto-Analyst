@@ -37,7 +37,7 @@ For each unique event:
 - first/last candidate availability timestamps;
 - appearance count;
 - candidate status, Shadow state and Entry Readiness state transitions;
-- per-snapshot reason codes and module versions;
+- per-snapshot reason codes, B1 contract/validator/policy provenance and module engine/policy versions;
 - latest-snapshot presence marker.
 
 PENDING to CONFIRMED is a valid candidate-state transition. Shadow and Entry states are recorded independently. BLOCKED, UNAVAILABLE, NO_DECISION and NOT_ASSESSED remain distinguishable.
