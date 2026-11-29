@@ -1,0 +1,31 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const file = 'entry_readiness_historical_replay_report.json';
+assert.ok(fs.existsSync(file), 'Entry Readiness replay report missing');
+const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+assert.equal(report.report_version, 'entry-readiness-dense-replay-v1');
+assert.ok(/Binance official public USD-M futures archive/.test(report.dataset.source));
+assert.equal(report.dataset.series_count, 6);
+assert.equal(report.method.sampling_mode, 'every_closed_candle');
+assert.deepEqual(report.method.forward_horizons_bars, [5, 10, 20]);
+assert.ok(report.summary.snapshots >= 100);
+assert.ok(report.summary.candidate_appearances >= report.summary.manual_review_count);
+for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
+  for (const timeframe of ['1h', '4h', '1d']) {
+    const series = report.series[symbol][timeframe];
+    assert.ok(series.method.sampled_snapshots > 0);
+    assert.equal(series.method.sampling_mode, 'every_closed_candle');
+    assert.ok(series.dataset_integrity.rows > 200);
+    assert.ok(series.summary.statuses && Object.keys(series.summary.statuses).length > 0);
+    for (const horizon of ['5', '10', '20']) {
+      assert.ok(series.summary.first_touch_outcomes[horizon]);
+    }
+  }
+}
+for (const limitation of [
+  /not an entry signal/i, /not a guaranteed stop loss/i,
+  /not a take-profit order/i, /not a strategy PnL/i,
+  /not independent observations/i
+]) assert.ok(report.limitations.some(x => limitation.test(x)), 'missing limitation: ' + limitation);
+process.stdout.write('PASS Entry Readiness dense replay report validation\n');
