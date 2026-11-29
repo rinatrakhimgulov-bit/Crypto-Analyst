@@ -992,16 +992,18 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           return node;
         };
         if (chartCard) chartCard.classList.add('tab-chart-card');
+
+        // Keep the overview as a real chart + insight-rail workspace.
+        // The same live DOM cards move between tabs; nothing is cloned.
         const dataCard = document.getElementById('connStatus')?.closest('.card');
-        if (dataCard) structurePanel.appendChild(dataCard);
-        moveTo('#b2StructureCard', structurePanel);
-        moveTo('#advancedAnalyticsCard', structurePanel);
+        const b2Card = document.getElementById('b2StructureCard');
+        const advancedCard = document.getElementById('advancedAnalyticsCard');
+        const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
+        const b7Card = document.getElementById('b7SetupCard');
+        const overviewCards = [decisionCard, dataCard, b2Card, b7Card, advancedCard].filter(Boolean);
+
         moveTo('#analysisRoadmap', structurePanel);
         moveTo('#analysisDisclaimer', structurePanel);
-        const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
-        if (decisionCard) scenariosPanel.appendChild(decisionCard);
-        moveTo('#b7SetupCard', scenariosPanel);
-        if (sideStack) sideStack.remove();
 
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
@@ -1017,6 +1019,16 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         };
         function activateTab(name) {
           const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
+
+          // Normalize the live cards into the overview rail first, then place
+          // only the active tab's subset in its dedicated panel.
+          if (sideStack) overviewCards.forEach(card => sideStack.appendChild(card));
+          if (active === 'structure') {
+            [dataCard, b2Card, advancedCard].filter(Boolean).forEach(card => structurePanel.appendChild(card));
+          } else if (active === 'scenarios') {
+            [decisionCard, b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
+          }
+
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
             if (buttons[key]) {
