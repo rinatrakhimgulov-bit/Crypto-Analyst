@@ -7,8 +7,11 @@ on:
       - 'tools/shadow_context_replay_base.cjs'
       - 'tools/shadow_context_historical_replay.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tools/entry_readiness_historical_replay.cjs'
       - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-context-historical-replay-report.test.cjs'
+      - 'tests/entry-readiness-historical-replay.test.cjs'
+      - 'tests/entry-readiness-historical-replay-report.test.cjs'
       - '.github/workflows/shadow-context-dense-recent-replay.yml'
   workflow_dispatch:
 
