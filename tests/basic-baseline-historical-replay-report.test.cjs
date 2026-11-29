@@ -25,6 +25,8 @@ for (const result of report.results) {
   assert.equal(result.baseline_parity_mismatches, 0);
   assert.equal(result.prefix_violations, 0);
   assert.equal(result.max_input_bars, 400);
+  assert.equal(result.snapshot_count, report.source.series.find(s => s.symbol === result.symbol && s.timeframe === result.timeframe).target_bars);
+  assert.ok(Date.parse(result.analysis_end) < Date.parse(result.data_end));
   assert.equal(result.production_ema200_available_count, result.snapshot_count);
   assert.equal(result.audit_ema200_available_count, result.snapshot_count);
   assert.equal(result.ema200_comparator_sources.includes('PRODUCTION_400_CANDLE_WINDOW'), true);
@@ -39,6 +41,9 @@ assert.ok(report.source.manifest_sha256);
 assert.equal(report.source.series.length, 6);
 for (const series of report.source.series) {
   assert.ok(series.analysis_start);
+  assert.ok(series.analysis_end);
+  assert.equal(series.warmup_bars, 400);
+  assert.equal(series.buffer_bars, 20);
   assert.ok(series.target_bars > 1000);
   assert.ok(series.archive_count > 0);
 }
