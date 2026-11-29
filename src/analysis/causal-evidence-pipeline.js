@@ -54,6 +54,12 @@
     });
   }
 
+  function canonicalizeProviderSymbol(value) {
+    const symbol = String(value || '').toUpperCase();
+    const match = symbol.match(/^([A-Z0-9]+)(USDT|USDC)$/);
+    return match ? match[1] + '/' + match[2] : symbol;
+  }
+
   function scopeOf(snapshot, timeframe, asOf) {
     return {
       snapshot_id: snapshot && snapshot.snapshot_id,
@@ -82,8 +88,9 @@
     if (!isObject(provider) || provider.time_source !== 'provider' ||
         typeof provider.provider_id !== 'string' || !provider.provider_id ||
         typeof provider.venue !== 'string' || !provider.venue ||
-        provider.provider_symbol !== snapshot.canonical_symbol ||
-        provider.market_type !== snapshot.market_type) return 'PROVIDER_PROVENANCE_INVALID';
+        typeof provider.provider_symbol !== 'string' || !provider.provider_symbol ||
+        canonicalizeProviderSymbol(provider.provider_symbol) !== snapshot.canonical_symbol ||
+        typeof provider.host !== 'string' || !provider.host) return 'PROVIDER_PROVENANCE_INVALID';
     if (report.validator_version !== QUALITY_VALIDATOR_VERSION ||
         report.policy_version !== QUALITY_POLICY_VERSION) return 'B1_VALIDATOR_OR_POLICY_VERSION_MISMATCH';
     if (report.status !== 'VALID') return 'B1_QUALITY_NOT_VALID';
@@ -109,15 +116,20 @@
           !Number.isSafeInteger(candle.open_time_ms) ||
           !Number.isSafeInteger(candle.close_time_ms) ||
           candle.close_time_ms - candle.open_time_ms !== step ||
+          candle.open_time_ms <= 0 ||
           candle.open_time_ms % step !== 0 ||
           candle.close_time_ms + FINALITY_SAFETY_LAG_MS > asOf ||
           !CLOSED_STATES.has(candle.closed_state) ||
           candle.canonical_symbol !== snapshot.canonical_symbol ||
           candle.market_type !== snapshot.market_type ||
+          candle.provider_id !== provider.provider_id ||
+          candle.venue !== provider.venue ||
+          candle.provider_symbol !== provider.provider_symbol ||
           candle.timeframe !== timeframe ||
-          !['open', 'high', 'low', 'close', 'volume_base', 'volume_quote'].every(k => Number.isFinite(candle[k])) ||
+          !['open', 'high', 'low', 'close', 'volume_base'].every(k => Number.isFinite(candle[k])) ||
+          !(candle.volume_quote == null || Number.isFinite(candle.volume_quote)) ||
           candle.open <= 0 || candle.high <= 0 || candle.low <= 0 || candle.close <= 0 ||
-          candle.volume_base < 0 || candle.volume_quote < 0 ||
+          candle.volume_base < 0 || (Number.isFinite(candle.volume_quote) && candle.volume_quote < 0) ||
           candle.high < Math.max(candle.open, candle.close, candle.low) ||
           candle.low > Math.min(candle.open, candle.close, candle.high) ||
           (previousOpen !== null && candle.open_time_ms - previousOpen !== step)) {
