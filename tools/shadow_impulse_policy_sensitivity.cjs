@@ -8,6 +8,7 @@ const {
   runImpulseWithPolicy, FILES, LAG, IMPULSE_POLICY
 } = require('./shadow_context_replay_base.cjs');
 
+// All variants share identical candles, B7 candidates and non-impulse context.
 const LOOKBACK_BARS = 260;
 const HORIZONS = [5, 10, 20];
 const VARIANTS = [
