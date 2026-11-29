@@ -9522,6 +9522,17 @@
         analysis_as_of_ms: asOf, setups, regime, impulse,
         breakout_quality: breakoutQuality, zone_context: zoneContext
       });
+      const entryReadiness = setups && setups.status === 'VALID' &&
+        shadowDecision && shadowDecision.status === 'VALID'
+        ? EntryReadinessEngine.analyze({
+            snapshot,
+            setups,
+            shadow_decision: shadowDecision,
+            zone_context: zoneContext && zoneContext.status === 'VALID' ? zoneContext : null,
+            analysis_as_of_ms: asOf,
+            timeframe
+          })
+        : null;
       const causalEvidence = CausalEvidencePipeline.analyze({
         snapshot,
         quality_report: quality,
@@ -9535,7 +9546,7 @@
           impulse,
           setups,
           shadow_decision: shadowDecision,
-          entry_readiness: null
+          entry_readiness: entryReadiness
         }
       });
       return {
@@ -9546,7 +9557,7 @@
           : [],
         timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e,
         projection, setups, regime, zoneContext, breakoutQuality, impulse, shadowDecision,
-        causalEvidence,
+        entryReadiness, causalEvidence,
         thresholds: { zone_span_pct: 0.1, retest_tolerance_pct: 0.05 }
       };
     }
