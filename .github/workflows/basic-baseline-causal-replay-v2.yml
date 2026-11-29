@@ -1,0 +1,37 @@
+name: Basic Baseline Causal Historical Replay
+on:
+  pull_request:
+    paths:
+      - 'tools/basic-baseline-causal-replay-v2.cjs'
+      - 'tests/basic-baseline-causal-replay-v2.test.cjs'
+      - 'tests/basic-baseline-causal-replay-v2-report.test.cjs'
+      - '.github/workflows/basic-baseline-causal-replay-v2.yml'
+  push:
+    branches:
+      - 'research/r1-baseline-decision-audit-main-2026-11-29'
+permissions:
+  contents: read
+jobs:
+  baseline-causal-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Replay unit tests
+        run: node tests/basic-baseline-causal-replay-v2.test.cjs
+      - name: Run six-series causal baseline replay
+        run: node tools/basic-baseline-causal-replay-v2.cjs
+      - name: Validate report, prefix checks and sealed predictions
+        run: node tests/basic-baseline-causal-replay-v2-report.test.cjs
+      - name: Upload report and sealed predictions
+        uses: actions/upload-artifact@v4
+        with:
+          name: basic-baseline-causal-replay-v2
+          path: |
+            basic_baseline_causal_replay_v2_report.json
+            basic_baseline_causal_predictions_v2/*.json
+          if-no-files-found: error
+          retention-days: 30
