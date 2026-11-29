@@ -8,6 +8,8 @@ assert.equal(report.report_version, 'entry-readiness-dense-replay-v1');
 assert.ok(/Binance official public USD-M futures archive/.test(report.dataset.source));
 assert.equal(report.dataset.series_count, 6);
 assert.equal(report.method.sampling_mode, 'every_closed_candle');
+assert.equal(report.engine_versions.shadow_decision, '1.2.0-shadow-context-event-bound');
+assert.equal(report.engine_versions.shadow_policy, 'shadow-decision-context-policy-v2-event-bound');
 assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes).length > 0);
 assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_wait_reasons === 'object');
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
