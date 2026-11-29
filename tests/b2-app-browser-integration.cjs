@@ -112,6 +112,8 @@ async function main() {
       if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
+        const originalDisplayMode = chart.displayMode;
+        chart.setDisplayMode('structure');
         const metrics = chart.getPlotMetrics();
         const endIdx = Math.max(1, chart.candles.length - chart.offsetFromEnd);
         const startIdx = Math.max(0, endIdx - chart.visibleCount);
@@ -131,7 +133,10 @@ async function main() {
           }
           return originalFillRect(x, y, w, height);
         };
-        try { chart.render(); } finally { ctx.fillRect = originalFillRect; }
+        try { chart.render(); } finally {
+          ctx.fillRect = originalFillRect;
+          chart.setDisplayMode(originalDisplayMode);
+        }
       }
       const causalDraw = {
         pivotExpectedX: null, pivotObservedX: null,
