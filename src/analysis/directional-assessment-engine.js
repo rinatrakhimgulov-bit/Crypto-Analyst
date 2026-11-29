@@ -138,18 +138,31 @@
     };
   }
 
-  function breakoutDomain(quality, firstCloseTime, lastCloseTime, step, maxAgeBars) {
+  function breakoutDomain(quality, lastCloseTime, step, maxAgeBars) {
     const rows = Array.isArray(quality.breakouts) ? quality.breakouts : [];
     if (rows.some(item => !isObject(item) ||
         !['BULLISH', 'BEARISH'].includes(item.direction) ||
         !Number.isSafeInteger(item.breakout_candle_close_time_ms) ||
-        item.breakout_candle_close_time_ms > lastCloseTime ||
-        item.breakout_candle_close_time_ms < firstCloseTime)) {
-      return { state: 'INVALID', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'BREAKOUT_OUTSIDE_SNAPSHOT_OR_AFTER_CUTOFF' };
+        item.breakout_candle_close_time_ms % step !== 0 ||
+        !['STRONG_EVIDENCE', 'MIXED_EVIDENCE', 'WEAK_EVIDENCE', 'PARTIAL_EVIDENCE']
+          .includes(item.quality_status) ||
+        !['RETEST_SUCCESSFUL', 'RETEST_FAILED', 'RETEST_EXPIRED', 'WAITING_RETEST',
+          'RETEST_PENDING_CONFIRMATION', 'RETEST_UNRESOLVED'].includes(item.retest_status))) {
+      return { state: 'INVALID', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'BREAKOUT_FIELDS_INVALID' };
     }
-    const eligible = rows.slice();
-    if (!eligible.length) return { state: 'NEUTRAL', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST', reason: 'NO_CAUSAL_BREAKOUT' };
-    eligible.sort((a, b) => b.breakout_candle_close_time_ms - a.breakout_candle_close_time_ms);
+
+    // Future events are excluded, not allowed to poison an otherwise causal snapshot.
+    const eligible = rows
+      .filter(item => item.breakout_candle_close_time_ms <= lastCloseTime)
+      .slice()
+      .sort((a, b) => b.breakout_candle_close_time_ms - a.breakout_candle_close_time_ms);
+    const futureExcludedCount = rows.length - eligible.length;
+    if (!eligible.length) return {
+      state: 'NEUTRAL', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST',
+      reason: futureExcludedCount ? 'FUTURE_BREAKOUTS_EXCLUDED' : 'NO_CAUSAL_BREAKOUT',
+      future_excluded_count: futureExcludedCount
+    };
+
     const item = eligible[0];
     const ageMs = lastCloseTime - item.breakout_candle_close_time_ms;
     if (ageMs < 0 || ageMs % step !== 0) {
@@ -158,7 +171,8 @@
     const ageBars = ageMs / step;
     if (ageBars > maxAgeBars) return {
       state: 'NEUTRAL', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST',
-      reason: 'LATEST_BREAKOUT_STALE', age_bars: ageBars
+      reason: 'LATEST_BREAKOUT_STALE', age_bars: ageBars,
+      future_excluded_count: futureExcludedCount
     };
     if (item.retest_status === 'RETEST_FAILED') {
       const failedDirection = item.direction === 'BULLISH' ? 'BEARISH' : 'BULLISH';
@@ -167,7 +181,8 @@
         direction: failedDirection, source: 'BREAKOUT_RETEST',
         reason: 'FAILED_BREAKOUT_IS_OPPOSING_EVIDENCE',
         breakout_direction: item.direction, retest_status: item.retest_status,
-        quality_status: item.quality_status, age_bars: ageBars
+        quality_status: item.quality_status, age_bars: ageBars,
+        future_excluded_count: futureExcludedCount
       };
     }
     if (item.retest_status === 'RETEST_SUCCESSFUL' && item.quality_status === 'STRONG_EVIDENCE') {
@@ -175,14 +190,16 @@
         state: item.direction === 'BULLISH' ? 'SUPPORTS_UP' : 'SUPPORTS_DOWN',
         direction: item.direction, source: 'BREAKOUT_RETEST',
         reason: 'STRONG_BREAKOUT_WITH_SUCCESSFUL_RETEST',
-        retest_status: item.retest_status, quality_status: item.quality_status, age_bars: ageBars
+        retest_status: item.retest_status, quality_status: item.quality_status, age_bars: ageBars,
+        future_excluded_count: futureExcludedCount
       };
     }
     return {
       state: 'NEUTRAL', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST',
       reason: 'BREAKOUT_NOT_CONFIRMED_BY_STRONG_SUCCESSFUL_RETEST',
       retest_status: item.retest_status || 'UNKNOWN',
-      quality_status: item.quality_status || 'UNKNOWN', age_bars: ageBars
+      quality_status: item.quality_status || 'UNKNOWN', age_bars: ageBars,
+      future_excluded_count: futureExcludedCount
     };
   }
 
@@ -283,7 +300,7 @@
         ? impulseDomain(input.impulse)
         : { state: 'UNAVAILABLE', direction: 'NEUTRAL', source: 'MARKET_IMPULSE_EVENT' },
       breakout_retest: states.breakout_quality === 'VALID'
-        ? breakoutDomain(input.breakout_quality, candles[0].close_time_ms, lastCloseTime, step, policy.breakout_max_age_bars)
+        ? breakoutDomain(input.breakout_quality, lastCloseTime, step, policy.breakout_max_age_bars)
         : { state: 'UNAVAILABLE', direction: 'NEUTRAL', source: 'BREAKOUT_RETEST' }
     };
     if (Object.values(domains).some(domain => domain.state === 'INVALID')) {
