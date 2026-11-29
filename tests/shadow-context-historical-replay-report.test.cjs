@@ -23,4 +23,18 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
 }
 assert.ok(report.summary.baseline.candidate_count>=report.summary.baseline.confirmed_count);
 assert.equal(report.summary.threshold_variants.length,8);
+assert.ok(report.summary.forward_outcomes_by_policy,'aggregate forward outcomes missing');
+const baselineOutcomes=report.summary.forward_outcomes_by_policy.baseline_035_075;
+assert.ok(baselineOutcomes,'baseline forward outcomes missing');
+for(const zoneState of Object.keys(baselineOutcomes)){
+  for(const horizon of ['5','10','20']){
+    const outcome=baselineOutcomes[zoneState][horizon];
+    assert.ok(outcome&&outcome.n>=0,'invalid aggregate outcome '+zoneState+':'+horizon);
+    if(outcome.n>0){
+      assert.ok(Number.isFinite(outcome.median_directional_return_atr));
+      assert.ok(Number.isFinite(outcome.positive_rate));
+      assert.ok(outcome.positive_rate>=0&&outcome.positive_rate<=1);
+    }
+  }
+}
 process.stdout.write('PASS shadow historical replay report validation\n');
