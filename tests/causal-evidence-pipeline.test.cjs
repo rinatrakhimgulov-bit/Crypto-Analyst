@@ -192,6 +192,105 @@ test('binds shadow and entry assessments to known setup IDs', () => {
   assert.equal(analyze(input).admission.reasons[0].code, 'SHADOW_SETUP_BINDING_INVALID');
 });
 
+test('binds Shadow breakout context to the candidate exact B7 event ID', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [{
+      setup_id: 'setup-event-1', direction: 'LONG', status: 'CONFIRMED',
+      available_at_ms: CUTOFF, evidence: { breakout_event_id: 'breakout-event-1' }
+    }]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-event-1', direction: 'LONG', setup_status: 'CONFIRMED',
+      shadow_state: 'ALIGNED',
+      breakout_context: {
+        binding_status: 'EXACT_MATCH',
+        candidate_event_id: 'breakout-event-1',
+        event_id: 'breakout-event-1'
+      }
+    }]
+  });
+  const result = analyze(input);
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.diagnostics.breakout_binding_status_counts.EXACT_MATCH, 1);
+  assert.equal(result.shadow_decisions[0].breakout_binding_status, 'EXACT_MATCH');
+  assert.equal(result.shadow_decisions[0].breakout_event_id, 'breakout-event-1');
+  assert.equal(result.shadow_decisions[0].candidate_breakout_event_id, 'breakout-event-1');
+});
+
+test('blocks Shadow breakout context bound to a different candidate event ID', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [{
+      setup_id: 'setup-event-2', direction: 'SHORT', status: 'CONFIRMED',
+      available_at_ms: CUTOFF, evidence: { breakout_event_id: 'candidate-event' }
+    }]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-event-2', direction: 'SHORT', setup_status: 'CONFIRMED',
+      shadow_state: 'CONFLICT',
+      breakout_context: {
+        binding_status: 'EXACT_MATCH',
+        candidate_event_id: 'different-event',
+        event_id: 'different-event'
+      }
+    }]
+  });
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'SHADOW_BREAKOUT_CANDIDATE_EVENT_BINDING_INVALID');
+});
+
+test('blocks an EXACT_MATCH label when the selected event ID differs from B7 evidence', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [{
+      setup_id: 'setup-event-3', direction: 'LONG', status: 'CONFIRMED',
+      available_at_ms: CUTOFF, evidence: { breakout_event_id: 'expected-event' }
+    }]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-event-3', direction: 'LONG', setup_status: 'CONFIRMED',
+      shadow_state: 'ALIGNED',
+      breakout_context: {
+        binding_status: 'EXACT_MATCH',
+        candidate_event_id: 'expected-event',
+        event_id: 'other-event'
+      }
+    }]
+  });
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'SHADOW_BREAKOUT_EXACT_EVENT_ID_MISMATCH');
+});
+
+test('accepts a candidate without a breakout event ID only when Shadow reports no candidate event ID', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [{
+      setup_id: 'setup-no-breakout', direction: 'LONG', status: 'CONFIRMED',
+      available_at_ms: CUTOFF, setup_type: 'TREND_CONTINUATION_AFTER_CORRECTION'
+    }]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-no-breakout', direction: 'LONG', setup_status: 'CONFIRMED',
+      shadow_state: 'WATCH',
+      breakout_context: {
+        binding_status: 'NO_CANDIDATE_EVENT_ID',
+        candidate_event_id: null,
+        event_id: null
+      }
+    }]
+  });
+  const result = analyze(input);
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.diagnostics.breakout_binding_status_counts.NO_CANDIDATE_EVENT_ID, 1);
+});
+
 test('keeps Entry Readiness manual review separate from directional evidence and signals', () => {
   const input = fixture();
   validModule(input, 'setups', {
