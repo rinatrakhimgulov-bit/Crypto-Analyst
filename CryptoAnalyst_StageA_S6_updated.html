@@ -9993,14 +9993,20 @@
     if (!isObject(trendlines) || trendlines.status !== 'VALID') {
       return { available: false, rays: [], note: 'B2-H_UNAVAILABLE_OR_BLOCKED' };
     }
-    const rays = Array.isArray(trendlines.rays) ? trendlines.rays :
-      (Array.isArray(trendlines.trendlines) ? trendlines.trendlines : []);
+    const rays = Array.isArray(trendlines.lines) ? trendlines.lines :
+      (Array.isArray(trendlines.rays) ? trendlines.rays :
+        (Array.isArray(trendlines.trendlines) ? trendlines.trendlines : []));
     return {
       available: true,
       ray_count: rays.length,
-      confirmed_touch_count: rays.filter(r => r && (r.status === 'CONFIRMED' || r.touch_count >= 3)).length,
-      broken_count: rays.filter(r => r && (r.broken === true || r.status === 'BROKEN')).length,
-      note: 'B2-H causal trendline rays'
+      confirmed_touch_count: rays.filter(r => r && (
+        r.state === 'THIRD_TOUCH_CONFIRMED' || r.status === 'CONFIRMED' ||
+        r.independent_touch_count >= 3 || r.touch_count >= 3
+      )).length,
+      broken_count: rays.filter(r => r && (
+        r.state === 'BROKEN' || r.state === 'BROKEN_AGAIN' || r.broken === true || r.status === 'BROKEN'
+      )).length,
+      note: 'B2-H selected causal trendline rays'
     };
   }
 
@@ -10062,7 +10068,8 @@
     if (isObject(setups) && setups.status === 'VALID' && Array.isArray(setups.setup_candidates)) {
       const directional = setups.setup_candidates.filter(c => {
         if (!isObject(c) || c.direction !== direction || c.status !== 'CONFIRMED' ||
-            !Number.isSafeInteger(c.available_at_ms)) return false;
+            !Number.isSafeInteger(c.available_at_ms) ||
+            !Number.isFinite(c.invalidation_level) || c.invalidation_level <= 0) return false;
         const overlay = shadowById.get(c.setup_id);
         return isObject(overlay) && overlay.direction === c.direction &&
           overlay.setup_status === c.status && overlay.available_at_ms === c.available_at_ms &&
@@ -10218,6 +10225,12 @@
           return blocked('TV_SHADOW_SETUP_BINDING_INVALID', meta, { setup_id: decision && decision.setup_id || null });
         }
         seenShadowIds.add(decision.setup_id);
+      }
+      if (seenShadowIds.size !== candidates.length) {
+        return blocked('TV_SHADOW_SETUP_COVERAGE_INVALID', meta, {
+          shadow_decisions: seenShadowIds.size,
+          b7_candidates: candidates.length
+        });
       }
     }
 
