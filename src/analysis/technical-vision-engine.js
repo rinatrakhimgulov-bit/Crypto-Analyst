@@ -280,16 +280,37 @@
     }
 
     // Shadow is a per-setup overlay. Reject orphaned, duplicated or mismatched confirmations.
+    if (isObject(input.setups) && input.setups.status === 'VALID') {
+      if (!Array.isArray(input.setups.setup_candidates)) {
+        return blocked('TV_B7_SETUP_COLLECTION_INVALID', meta);
+      }
+      const setupIds = new Set();
+      for (const candidate of input.setups.setup_candidates) {
+        if (!isObject(candidate) || typeof candidate.setup_id !== 'string' || !candidate.setup_id ||
+            !['LONG', 'SHORT'].includes(candidate.direction) ||
+            !['CONFIRMED', 'PENDING'].includes(candidate.status) ||
+            !Number.isSafeInteger(candidate.available_at_ms) ||
+            (candidate.invalidation_level != null && !Number.isFinite(candidate.invalidation_level)) ||
+            setupIds.has(candidate.setup_id)) {
+          return blocked('TV_B7_SETUP_CANDIDATE_INVALID', meta);
+        }
+        setupIds.add(candidate.setup_id);
+      }
+    }
+
     if (isObject(input.shadow_decision) && input.shadow_decision.status === 'VALID') {
-      const candidates = isObject(input.setups) && input.setups.status === 'VALID' &&
-        Array.isArray(input.setups.setup_candidates) ? input.setups.setup_candidates : [];
-      const byId = new Map(candidates.filter(c => isObject(c) && typeof c.setup_id === 'string')
-        .map(c => [c.setup_id, c]));
+      if (!Array.isArray(input.shadow_decision.decisions)) {
+        return blocked('TV_SHADOW_DECISION_COLLECTION_INVALID', meta);
+      }
+      const candidates = isObject(input.setups) && input.setups.status === 'VALID'
+        ? input.setups.setup_candidates : [];
+      const byId = new Map(candidates.map(candidate => [candidate.setup_id, candidate]));
       const seenShadowIds = new Set();
-      for (const decision of input.shadow_decision.decisions || []) {
-        const candidate = decision && byId.get(decision.setup_id);
+      for (const decision of input.shadow_decision.decisions) {
+        const candidate = isObject(decision) ? byId.get(decision.setup_id) : null;
         if (!isObject(decision) || !candidate || seenShadowIds.has(decision.setup_id) ||
-            decision.direction !== candidate.direction || decision.setup_status !== candidate.status) {
+            decision.direction !== candidate.direction || decision.setup_status !== candidate.status ||
+            !['ALIGNED', 'WATCH', 'CONFLICT', 'PENDING', 'UNCONFIRMED'].includes(decision.shadow_state)) {
           return blocked('TV_SHADOW_SETUP_BINDING_INVALID', meta, { setup_id: decision && decision.setup_id || null });
         }
         seenShadowIds.add(decision.setup_id);
