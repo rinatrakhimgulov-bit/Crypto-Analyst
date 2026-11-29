@@ -42,7 +42,7 @@ The module is called from `runB2Analysis()` and displayed in the advanced analyt
 - Embedded-source parity and inline-script syntax tests.
 - Chromium integration on the existing 220-candle synthetic fixture, checking R2-to-R3 wiring, UI rendering and mobile layout.
 - This browser fixture proves wiring only. It does not establish live-feed correctness or predictive value.
-- A later historical evaluation must use a pre-registered walk-forward design and a genuinely unused holdout. The 2024 Jul-Dec blind holdout has already been opened; recent 2025-2026 replay windows overlap earlier research and are not clean holdouts.
+- The current descriptive replay uses a fixed recent 120-day evaluation window from the pinned Bybit archive. A later performance evaluation must use a pre-registered walk-forward design and a genuinely unused holdout. The 2024 Jul-Dec blind holdout has already been opened; recent 2025-2026 replay windows overlap earlier research and are not clean holdouts.
 
 ## Acceptance and promotion
 
