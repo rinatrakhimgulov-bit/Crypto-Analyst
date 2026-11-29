@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createTechnicalVisionEngine() {
   'use strict';
 
-  const ENGINE_VERSION = '1.0.0-technical-vision';
+  const ENGINE_VERSION = '1.0.1-technical-vision';
   const POLICY_VERSION = 'technical-vision-policy-v1';
   const TIMEFRAMES = new Set(['1h', '4h', '1d']);
 
@@ -155,6 +155,7 @@
       for (const c of setups.setup_candidates) {
         if (!isObject(c) || c.direction !== direction) continue;
         if (c.status === 'CONFIRMED') {
+          // Base setup evidence. Shadow is a dependent overlay on the same setup — not a second independent +2.
           score += 2; args.push('B7_CONFIRMED_' + (c.setup_type || 'SETUP'));
           confirmedAligned += 1;
         } else if (c.status === 'PENDING') {
@@ -167,8 +168,9 @@
     if (isObject(shadow) && shadow.status === 'VALID' && Array.isArray(shadow.decisions)) {
       for (const d of shadow.decisions) {
         if (!isObject(d) || d.direction !== direction) continue;
-        if (d.shadow_state === 'ALIGNED') { score += 2; args.push('SHADOW_ALIGNED'); }
-        else if (d.shadow_state === 'WATCH') { score += 1; args.push('SHADOW_WATCH'); }
+        // Shadow refines the same B7 setup: small bonus/penalty only.
+        if (d.shadow_state === 'ALIGNED') { score += 1; args.push('SHADOW_ALIGNED'); }
+        else if (d.shadow_state === 'WATCH') { args.push('SHADOW_WATCH'); }
         else if (d.shadow_state === 'CONFLICT') { score -= 2; against.push('SHADOW_CONFLICT'); confirmedConflict += 1; }
         else if (d.shadow_state === 'PENDING') { against.push('SHADOW_PENDING'); }
       }
@@ -191,23 +193,27 @@
 
   function pickInvalidation(input, direction) {
     const levels = [];
+    // Prefer B7 setup invalidation (authoritative for the scenario); shadow level is fallback only.
     if (isObject(input.setups) && Array.isArray(input.setups.setup_candidates)) {
       for (const c of input.setups.setup_candidates) {
         if (isObject(c) && c.direction === direction && Number.isFinite(c.invalidation_level)) {
-          levels.push({ source: 'B7_SETUP', level: c.invalidation_level, setup_id: c.setup_id });
+          levels.push({ source: 'B7_SETUP', level: c.invalidation_level, setup_id: c.setup_id || null, priority: 0 });
         }
       }
     }
     if (isObject(input.shadow_decision) && Array.isArray(input.shadow_decision.decisions)) {
       for (const d of input.shadow_decision.decisions) {
         if (isObject(d) && d.direction === direction && Number.isFinite(d.invalidation_level)) {
-          levels.push({ source: 'SHADOW', level: d.invalidation_level, setup_id: d.setup_id });
+          levels.push({ source: 'SHADOW', level: d.invalidation_level, setup_id: d.setup_id || null, priority: 1 });
         }
       }
     }
     if (!levels.length) return null;
-    levels.sort((a, b) => direction === 'LONG' ? a.level - b.level : b.level - a.level);
-    return levels[0];
+    levels.sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return direction === 'LONG' ? a.level - b.level : b.level - a.level;
+    });
+    return { source: levels[0].source, level: levels[0].level, setup_id: levels[0].setup_id };
   }
 
   function analyze(input) {
@@ -284,10 +290,10 @@
     const targets = [];
     const zones = zonesView(input.zone_context);
     if (visionDecision === 'LONG' && zones.nearest_resistance) {
-      targets.push({ kind: 'NEAREST_RESISTANCE', ...zones.nearest_resistance });
+      targets.push(Object.assign({ kind: 'NEAREST_RESISTANCE' }, zones.nearest_resistance));
     }
     if (visionDecision === 'SHORT' && zones.nearest_support) {
-      targets.push({ kind: 'NEAREST_SUPPORT', ...zones.nearest_support });
+      targets.push(Object.assign({ kind: 'NEAREST_SUPPORT' }, zones.nearest_support));
     }
 
     let rr = null;
@@ -349,7 +355,8 @@
         'RESEARCH_ONLY: не доказательство прибыльности',
         'MTF confluence optional until provider-time calibration',
         'Historical edge must be validated separately with costs',
-        'Does not modify production LONG/SHORT/WAIT from BasicAnalyticsEngine'
+        'Does not modify production LONG/SHORT/WAIT from BasicAnalyticsEngine',
+        'Shadow is scored as dependent overlay on B7, not an independent second confirmation'
       ]
     });
   }
