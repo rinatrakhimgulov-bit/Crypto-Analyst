@@ -246,6 +246,10 @@ test('consumes actual R2 pipeline output across sequential B1 snapshots', () => 
   assert.equal(result.diagnostics.appearance_count, 2);
   assert.equal(result.events[0].candidate_status, 'CONFIRMED');
   assert.equal(result.events[0].shadow_state, 'ALIGNED');
+  assert.ok(result.events[0].transitions.some(t =>
+    t.field === 'candidate_status' && t.previous_value === 'PENDING' && t.value === 'CONFIRMED'));
+  assert.ok(result.events[0].transitions.some(t =>
+    t.field === 'shadow_state' && t.previous_value === 'UNCONFIRMED' && t.value === 'ALIGNED'));
   assert.equal(result.events[0].entry_readiness_status, 'MANUAL_REVIEW');
   assert.equal(result.events[0].data_provenance.quality_validator_version, '1.1.0');
   assert.equal(result.events[0].data_provenance.source_mode, 'LIVE_ORIGIN_UNDECLARED');
