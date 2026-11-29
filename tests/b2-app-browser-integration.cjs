@@ -311,6 +311,8 @@ async function main() {
         result.setupEngineAvailable !== true ||
         !result.technicalVisionStatus ||
         !result.technicalVisionText.includes('RESEARCH_ONLY') ||
+        !result.technicalVisionText.includes('Оценено пробоев') ||
+        !result.technicalVisionText.includes('Линии B2-H') ||
         !['VALID', 'BLOCKED'].includes(result.technicalVisionResultStatus) ||
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
