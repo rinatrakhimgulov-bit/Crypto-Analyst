@@ -117,11 +117,11 @@ async function main() {
     if (result.qualityStatus !== 'VALID' || result.closedCount < 100 ||
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
         result.causalEvidenceStatus !== 'VALID' ||
-        result.causalEvidenceCompleteness !== 'PARTIAL' ||
+        result.causalEvidenceCompleteness !== 'COMPLETE' ||
         result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
-        result.entryReadinessModuleState !== 'UNAVAILABLE' ||
-        !result.causalPanelStatus.includes('PARTIAL') ||
-        !result.causalPanelText.includes('entry_readiness:UNAVAILABLE') ||
+        result.entryReadinessModuleState !== 'VALID' ||
+        !result.causalPanelStatus.includes('COMPLETE') ||
+        !result.causalPanelText.includes('Entry Readiness') ||
         result.panelStatus !== 'VALID · 1H' ||
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
