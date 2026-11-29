@@ -5,7 +5,7 @@ const file = 'entry_readiness_historical_replay_report.json';
 assert.ok(fs.existsSync(file), 'Entry Readiness replay report missing');
 const report = JSON.parse(fs.readFileSync(file, 'utf8'));
 assert.equal(report.report_version, 'entry-readiness-dense-replay-v2-technical-vision');
-assert.equal(report.engine_versions.technical_vision, '1.0.1-technical-vision');
+assert.equal(report.engine_versions.technical_vision, '1.0.2-technical-vision');
 assert.equal(report.engine_versions.b2h, 'b2h-causal-lines-v1');
 assert.ok(report.summary.technical_vision && typeof report.summary.technical_vision === 'object');
 assert.equal(Object.values(report.summary.technical_vision.status_counts).reduce((a, b) => a + b, 0),
