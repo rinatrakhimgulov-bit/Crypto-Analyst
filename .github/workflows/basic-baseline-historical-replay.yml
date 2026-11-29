@@ -1,0 +1,38 @@
+name: Basic Baseline Historical Replay
+on:
+  pull_request:
+    paths:
+      - 'tools/basic-baseline-historical-replay.cjs'
+      - 'tests/basic-baseline-historical-replay.test.cjs'
+      - '.github/workflows/basic-baseline-historical-replay.yml'
+      - 'src/analysis/basic-decision-audit.js'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+  push:
+    branches:
+      - 'research/r1-baseline-decision-audit-main-2026-11-29'
+permissions:
+  contents: read
+jobs:
+  baseline-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Replay unit tests
+        run: node tests/basic-baseline-historical-replay.test.cjs
+      - name: Run six-series historical baseline replay
+        run: node tools/basic-baseline-historical-replay.cjs
+      - name: Validate report and sealed predictions
+        run: node tests/basic-baseline-historical-replay-report.test.cjs
+      - name: Upload report and sealed predictions
+        uses: actions/upload-artifact@v4
+        with:
+          name: basic-baseline-historical-replay
+          path: |
+            basic_baseline_historical_replay_report.json
+            basic_baseline_predictions/*.json
+          if-no-files-found: error
+          retention-days: 30
