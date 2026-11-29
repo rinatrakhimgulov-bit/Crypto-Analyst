@@ -4,6 +4,8 @@ const fs=require('node:fs');
 const path='shadow_context_historical_replay_report.json';
 assert.ok(fs.existsSync(path),'historical replay report missing');
 const report=JSON.parse(fs.readFileSync(path,'utf8'));
+assert.equal(report.engine_versions.shadow_decision, '1.2.0-shadow-context-event-bound');
+assert.equal(report.engine_versions.shadow_policy, 'shadow-decision-context-policy-v2-event-bound');
 if(report.report_version==='shadow-context-historical-replay-v1'){
   assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
 }else if(report.report_version==='shadow-context-dense-recent-replay-v1'){
