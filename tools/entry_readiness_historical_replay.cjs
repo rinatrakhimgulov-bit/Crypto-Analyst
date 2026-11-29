@@ -84,6 +84,10 @@ function createSummary() {
     aligned_pivot_availability: {},
     aligned_nearest_pivot_distance_atr: [],
     aligned_nearest_pivot_age_bars: [],
+    aligned_pivot_reference_count: 0,
+    aligned_pivot_reference_structural_rr: [],
+    aligned_pivot_reference_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []])),
+    aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
     setup_types: {},
     directions: {},
     structural_reward_risk_samples: [],
@@ -139,6 +143,20 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
       summary.aligned_nearest_pivot_distance_atr.push(distanceAtr);
       summary.aligned_nearest_pivot_age_bars.push(ageBars);
       increment(summary.aligned_pivot_availability, 'CONFIRMED_OPPOSING_SWING_AVAILABLE');
+      const riskDistance = assessment.risk_distance_price;
+      const roomDistance = assessment.direction === 'LONG' ? pivot.price - current : current - pivot.price;
+      if (Number.isFinite(riskDistance) && riskDistance > 0 && roomDistance > 0) {
+        summary.aligned_pivot_reference_count++;
+        summary.aligned_pivot_reference_structural_rr.push(roomDistance / riskDistance);
+        for (const horizon of HORIZONS) {
+          const future = rows[endIndex + horizon];
+          const ret = directionalReturn(assessment.direction, current, future && future.close, atr);
+          if (Number.isFinite(ret)) summary.aligned_pivot_reference_forward_returns[horizon].push(ret);
+          increment(summary.aligned_pivot_first_touch_outcomes[horizon],
+            firstTouch(rows, endIndex, horizon, assessment.direction,
+              assessment.structural_invalidation_level, pivot.price));
+        }
+      }
     }
   }
   if (assessment.status !== 'MANUAL_REVIEW') return;
@@ -247,6 +265,12 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_pivot_availability: summary.aligned_pivot_availability,
       aligned_nearest_pivot_distance_atr: summarizeValues(summary.aligned_nearest_pivot_distance_atr),
       aligned_nearest_pivot_age_bars: summarizeValues(summary.aligned_nearest_pivot_age_bars),
+      aligned_pivot_reference_count: summary.aligned_pivot_reference_count,
+      aligned_pivot_reference_structural_rr: summarizeValues(summary.aligned_pivot_reference_structural_rr),
+      aligned_pivot_reference_forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [
+        h, summarizeValues(summary.aligned_pivot_reference_forward_returns[h])
+      ])),
+      aligned_pivot_first_touch_outcomes: summary.aligned_pivot_first_touch_outcomes,
       setup_types: summary.setup_types,
       directions: summary.directions,
       manual_review_count: summary.manual_review_count,
@@ -326,6 +350,7 @@ async function main() {
       report.summary.snapshots += result.summary.snapshots;
       report.summary.candidate_appearances += result.summary.candidate_appearances;
       report.summary.manual_review_count += result.summary.manual_review_count;
+      report.summary.aligned_pivot_reference_count += result.summary.aligned_pivot_reference_count;
       mergeCounts(report.summary.statuses, result.summary.statuses);
       mergeCounts(report.summary.shadow_states, result.summary.shadow_states);
       mergeCounts(report.summary.reason_codes, result.summary.reason_codes);
@@ -334,6 +359,8 @@ async function main() {
       mergeCounts(report.summary.aligned_pivot_availability, result.summary.aligned_pivot_availability);
       for (const horizon of HORIZONS) {
         mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
+        mergeCounts(report.summary.aligned_pivot_first_touch_outcomes[horizon],
+          result.summary.aligned_pivot_first_touch_outcomes[horizon]);
       }
     }
   }
