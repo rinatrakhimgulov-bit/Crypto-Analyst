@@ -45,6 +45,7 @@ for (const horizon of ['5', '10', '20']) {
 }
 assert.ok(/Binance official public USD-M futures archive/.test(report.dataset.source));
 assert.equal(report.dataset.series_count, 6);
+assert.match(report.scope, /Technical Vision/);
 assert.equal(report.method.sampling_mode, 'every_closed_candle');
 assert.match(report.method.b2h_evaluation_scope, /Shadow ALIGNED/);
 assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes).length > 0);
@@ -158,6 +159,7 @@ for (const limitation of [
   /Technical Vision candidate appearances overlap/i,
   /Unique Technical Vision setup outcomes use only the first chronological appearance/i,
   /Technical Vision forward returns are close-to-close/i,
-  /B2-H was conditionally evaluated only when/i
+  /B2-H was conditionally evaluated only when/i,
+  /MTF evidence is omitted until provider-time spread is calibrated/i
 ]) assert.ok(report.limitations.some(x => limitation.test(x)), 'missing limitation: ' + limitation);
 process.stdout.write('PASS Entry Readiness dense replay report validation\n');
