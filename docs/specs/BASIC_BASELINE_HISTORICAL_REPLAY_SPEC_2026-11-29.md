@@ -17,11 +17,11 @@ This replay diagnoses the existing baseline over a multi-year development window
 - 1H, 4H and 1D.
 - Every ZIP archive is SHA-256 verified against its official `.CHECKSUM` file.
 - Each series is checked for OHLCV validity, duplicates, gaps and timeframe grid alignment.
-- The scored analysis window begins approximately 2023-10-01 and ends at the latest published closed archive data available at capture time. Each timeframe also receives a 260-candle warm-up prefix and a small forward-label buffer. Exact archive hashes, row counts, warm-up/target/buffer sizes and time ranges are written to `shadow_recent_data/metadata.json`.
+- The scored analysis window begins approximately 2023-10-01 and ends at the latest published closed archive data available at capture time. Each timeframe also receives a 400-candle warm-up prefix and a small forward-label buffer. Exact archive hashes, row counts, warm-up/target/buffer sizes and time ranges are written to `shadow_recent_data/metadata.json`.
 
 ## Causal replay protocol
 
-- One decision snapshot per closed candle after a 260-candle scored warm-up.
+- One decision snapshot per closed candle after a 400-candle scored warm-up.
 - The main chart explicitly requests 400 closed candles from the Bybit adapter. The production engine therefore receives exactly 400 candles per snapshot, matching the live chart path.
 - EMA200 is available within this 400-candle input and is reported as calculated-but-not-used by the production decision rule.
 - A second EMA200 comparator is calculated causally from the full historical prefix to quantify sensitivity to the shorter 400-candle calculation window; it is not passed into the production engine.
