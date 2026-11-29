@@ -7538,13 +7538,11 @@
     }
     candidates.sort((a,b)=>b.inter_anchor_touch_episodes-a.inter_anchor_touch_episodes || b.inter_anchor_touch_count-a.inter_anchor_touch_count || a.mean_inter_anchor_clearance_atr-b.mean_inter_anchor_clearance_atr || b.available_at_ms-a.available_at_ms || a.line_id.localeCompare(b.line_id));
     const rankedCandidates=candidates.map(line=>({...line,selection_status:'NOT_SELECTED'}));
-    const chosen=[];
     for (const type of ['RISING_SUPPORT','FALLING_RESISTANCE']) {
       const side=rankedCandidates.filter(x=>x.type===type).slice(0,policy.max_active_lines_per_side);
       side.forEach(x=>{x.selection_status='SELECTED';});
-      chosen.push(...side);
     }
-    const lines=chosen.map(line=>{
+    const evaluatedCandidates=rankedCandidates.map(line=>{
       let touches=0, inTouchEpisode=false, lastTouch=-Infinity, inNearEpisode=false;
       let state='ACTIVE', brokenAt=null, lastEventAt=null;
       const events=[];
@@ -7609,12 +7607,13 @@
       }
       return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,last_event_available_at_ms:lastEventAt,events};
     });
+    const lines=evaluatedCandidates.filter(x=>x.selection_status==='SELECTED');
     return freezeDeep({
       engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
       admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2b_engine_version:b2b.engine_version,b2b_policy_version:b2b.policy_version,
         quality_report:{snapshot_id:quality.snapshot_id,validator_version:quality.validator_version,policy_version:quality.policy_version,checked_at_ms:quality.checked_at_ms}},
       snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,timeframe:tf,analysis_as_of_ms:asOf,
-      lines,candidate_lines:rankedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
+      lines,candidate_lines:evaluatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
         rejected_count:rejected.length,rejections:rejected.reduce((o,k)=>(o[k]=(o[k]||0)+1,o),{})}
     });
   }
