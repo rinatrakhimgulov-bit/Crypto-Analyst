@@ -1114,3 +1114,13 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Interpretation: increasing confirmation frequency by relaxing thresholds did not improve descriptive forward outcomes in this sample. Do not loosen the baseline. Strict 3-bar outcomes have small n=54 SUPPORTS; insufficient for production promotion. Five-bar baseline also lacks convincing evidence.
 - All forward returns are descriptive, overlapping and non-independent; no strategy/PnL evidence.
 - No production impulse policy, LONG/SHORT/WAIT path or UI changed.
+
+
+## 2026-11-29 — Entry Readiness Engine v1 (research-only)
+
+- PR #62 is open Draft on \`feature/entry-readiness-engine-2026-11-29\`, stacked on PR #60. No merge/deployment.
+- The first Entry Readiness gate consumes B1/B7/Shadow/B2-D at one exact snapshot cutoff. It only returns MANUAL_REVIEW when the candidate is confirmed, Shadow is ALIGNED, structural invalidation is valid and an opposing active zone exists. It does not produce trade entries, SL/TP or production signals.
+- Exact-head code/test validation: Analytical Integration run \`46228655037\` SUCCESS; dense replay + Entry Readiness report run \`46228655034\` SUCCESS; artifact \`15296533952\`.
+- Dense replay: 2,720 snapshots, 12,369 candidate appearances, 25 ALIGNED appearances, zero MANUAL_REVIEW. Every ALIGNED appearance lacked a non-stale opposing B2-D zone; 17 waited for zone context and 8 were invalidated.
+- B2-A swing-pivot fallback was tested only as a research reference. Of 19 pivots, 11 were already touched in the signal candle; only six untouched pivots had positive structural room/risk, and all six ratios were below 1:1. No fallback promotion.
+- Next: research higher-timeframe opposing zones and alternative causal structure references. Production logic remains unchanged.
