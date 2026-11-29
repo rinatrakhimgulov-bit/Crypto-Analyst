@@ -4,10 +4,26 @@ on:
   push:
     branches:
       - feature/b2h-trendline-ray-engine-2026-11-29
+    paths:
+      - src/analysis/b2h-trendline-engine.js
+      - tests/b2h-trendline-engine.test.cjs
+      - tools/b2h_historical_replay.cjs
+      - tools/shadow_context_replay_base.cjs
+      - .github/workflows/b2h-historical-replay.yml
   pull_request:
     branches:
       - feature/ta2-tabbed-workspace-2026-11-29
+    paths:
+      - src/analysis/b2h-trendline-engine.js
+      - tests/b2h-trendline-engine.test.cjs
+      - tools/b2h_historical_replay.cjs
+      - tools/shadow_context_replay_base.cjs
+      - .github/workflows/b2h-historical-replay.yml
   workflow_dispatch:
+
+concurrency:
+  group: b2h-historical-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
