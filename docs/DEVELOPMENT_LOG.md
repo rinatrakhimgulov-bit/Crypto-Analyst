@@ -1441,3 +1441,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added browser checks for tabs, panel ownership, one-visible-panel behavior and chart resize after tab return.
 - First CI surfaced stale mobile layout assumptions, followed by a zone instrumentation issue caused by measuring S/R zones while Clean mode hid them. Updated the instrumentation to temporarily use Structure mode and restore the original mode. Exact-head browser CI is pending.
 - No analytical engine or journal behavior changed.
+
+## 2026-11-29 — B2-H causal trendline/ray implementation candidate
+
+- Draft PR #85 created on top of TA-2 PR #84. Added `src/analysis/b2h-trendline-engine.js`, a read-only causal geometry module for rising support and falling resistance rays.
+- Admission fails closed on B1/B2-A/B2-B identity or provenance mismatch, future/unavailable pivots, forming/unfinalized candles and candle gaps. Candidate rays start at the later confirmed anchor; inter-anchor close violations are rejected.
+- Added independent inter-anchor contact-episode filtering and deterministic candidate ranking/caps. Lifecycle records near-line, wick/contact, close-hold, close-through, reclaim, third-touch and expiry events. These are chart evidence, not trade recommendations.
+- Expanded fixture suite to 30 cases; isolated V8 execution: 30/30 PASS. Exact-head GitHub Actions remains pending.
+- Added pinned BTC/ETH 1h/4h/1d archive replay with every-candle 260-bar rolling windows, prefix checks, pivot-strength and policy sensitivity. Replay uses a third-party Bybit archive and synthetic B1 quality wrapper; no profitability or predictive edge is inferred. Historical report is pending.
+- Added `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md`. No app embedding, decision-engine connection, merge or deployment in this stage.
