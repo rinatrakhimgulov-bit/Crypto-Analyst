@@ -28,10 +28,6 @@ async function main() {
     }
     const placement = await page.evaluate(() => ({
       chart: document.getElementById('chartCanvas')?.closest('#analysisTabContent') !== null,
-      structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
-        document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
-      scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
-        document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
       journal: document.getElementById('journalCard') !== null
     }));
     if (Object.values(placement).some(value => !value)) {
@@ -45,6 +41,18 @@ async function main() {
     ]) {
       await page.locator(button).click();
       await page.waitForFunction(selector => !document.querySelector(selector)?.hidden, panel);
+      if (button === '#structureTabBtn') {
+        const structurePlaced = await page.evaluate(() =>
+          document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
+          document.getElementById('connStatus')?.closest('#structureTabContent') !== null);
+        if (!structurePlaced) throw new Error('Structure cards were not moved into the active Structure tab');
+      }
+      if (button === '#scenariosTabBtn') {
+        const scenariosPlaced = await page.evaluate(() =>
+          document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
+          document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null);
+        if (!scenariosPlaced) throw new Error('Scenario cards were not moved into the active Scenarios tab');
+      }
       const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #journalCard:not([hidden])').count();
       if (otherVisible !== 1) throw new Error('More than one workspace panel is visible after ' + button);
     }
