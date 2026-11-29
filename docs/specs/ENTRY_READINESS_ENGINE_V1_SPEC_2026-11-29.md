@@ -53,18 +53,22 @@ These are retrospective labels, not simulated fills, trades, stop-losses, take-p
 When no non-stale opposing B2-D zone exists, the replay separately measures whether a confirmed B2-A opposing swing pivot exists. It records pivot distance in ATR, pivot age in bars, and retrospective first-touch outcomes against the B7 invalidation reference. This is diagnostic only: the v1 engine continues to require a B2-D zone and does not substitute a swing pivot as a target.
 
 
-## Dense replay findings (2026-11-29)
+## Extended dense replay findings (2026-11-29)
 
-- Binance USD-M archive: BTCUSDT and ETHUSDT × 1H/4H/1D; 2,720 causal snapshots and 12,369 candidate appearances.
-- Shadow Decision produced 25 ALIGNED appearances. Entry Readiness v1 produced zero MANUAL_REVIEW cases because none of those 25 had a non-stale opposing B2-D zone available.
-- A confirmed opposing B2-A swing pivot existed in 19 of the 25 cases. Eleven pivots had already been touched in the signal candle itself. Eight were still ahead of price, but only six also had positive structural room and positive distance to invalidation.
-- All six usable pivot references had structural room/risk below 1:1: BTC 1H median 0.350 (n=3), BTC 4H 0.159 (n=2), BTC 1D 0.117 (n=1). No usable cases appeared on ETH in this sample.
-- Of those six, two reached the swing pivot first within 5 bars; four did not touch either boundary within 20 bars. These are descriptive labels, not trades or PnL.
-- Therefore a swing pivot is not promoted as a substitute target in v1. The small, overlapping sample does not establish a predictive edge.
+- Binance official public USD-M archive, SHA-256 verified. Research window: 1H 90 days, 4H 180 days, 1D 365 days.
+- 7,530 causal every-closed-candle snapshots and 38,039 candidate appearances.
+- Shadow Decision: 68 ALIGNED appearances (UNCONFIRMED 14,239; CONFLICT 17,416; WATCH 5,369; PENDING 947).
+- Entry Readiness v1: zero MANUAL_REVIEW. Twelve candidates were structurally invalidated; the remaining 56 ALIGNED appearances had no usable same-timeframe opposing zone.
+- Of the 68 ALIGNED cases, 30 had opposing zones but all were stale; 38 had no zone on the opposing side.
+- Same-cutoff higher-timeframe research made 97 checks (1H→4H/1D and 4H→1D). Only one found a non-stale opposing zone: ETHUSDT 1H SHORT using a fresh 1D support zone, 5 daily bars since its last touch, 2.960 ATR room and 2.724 structural room/risk. The other 96 checks found no non-stale opposing zone. One case is not enough to promote an MTF fallback.
+- B2-A pivot research: 54/68 had a confirmed opposing pivot; 21 had already been touched in the signal candle; 27 had an untouched pivot with positive room and positive invalidation distance. Median pivot room/risk was below 1 in every series (BTC 1H 0.291 n=15; BTC 4H 0.085 n=4; BTC 1D 0.117 n=1; ETH 1H 0.253 n=5; ETH 4H 0.132 n=2). Of 27, 22 touched the pivot first within 5 bars, one was ambiguous and four touched neither boundary within 20 bars.
+- Rolling local-extreme research (prior-candle high/low, signal candle excluded):
+  - 20 bars: five eligible references; all had room/risk below 1 and none touched the reference within 20 bars.
+  - 50 bars: 23 eligible references; median room/risk by series ranged from 0.093 to 0.920. Only a minority touched the reference first; one case hit structural invalidation first.
+  - 100 bars: 32 eligible references. Only BTC 1D had a median above 1 (1.209, n=3), but none of those three references was touched within 20 bars. Other series had median room/risk below 1.
+- No same-timeframe zone, stale-zone, B2-A pivot, MTF-zone or rolling-extreme fallback is promoted to production.
 
-These results show a structural-context gap, not a reason to weaken the ALIGNED filter or fabricate a target.
-
-
+These results show that the current structural target sources do not yet support a general entry-readiness pass. Do not weaken freshness or other filters just to create MANUAL_REVIEW cases.
 ## Higher-timeframe zone research (diagnostic only)
 
 For each ALIGNED 1H candidate, the replay checks 4H and 1D B2-D zones; for each ALIGNED 4H candidate, it checks 1D zones. The higher-timeframe candle is selected only when its close plus the 500ms finality lag is at or before the lower-timeframe snapshot cutoff. Only FRESH/AGING zones on the opposing side of the lower-timeframe close are considered. Distance is normalized by the candidate timeframe ATR. These references are reported separately and do not change Entry Readiness v1 status.
