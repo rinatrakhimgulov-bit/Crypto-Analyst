@@ -177,12 +177,15 @@
         impulseEvent.direction === expectedBias ? 'SUPPORTS' : 'CONFLICTS';
       const zone = zoneAssessment(input.zone_context, candidate.direction, thresholds);
       const breakout = breakoutAssessment(input.breakout_quality, candidate, meta.analysis_as_of_ms);
+      const bindingStatus = breakout.binding_status || 'NOT_REPORTED';
+      const bindingConflict = ['DIRECTION_MISMATCH', 'DUPLICATE_EVENT_ID'].includes(bindingStatus);
+      const bindingUnavailable = ['MISSING', 'AFTER_CUTOFF', 'QUALITY_UNAVAILABLE'].includes(bindingStatus);
       const reasons = [];
       let shadowState = 'UNCONFIRMED';
       if (candidate.status !== 'CONFIRMED') {
         shadowState = 'PENDING'; reasons.push('B7_SETUP_NOT_CONFIRMED');
       } else if (regimeAlignment === 'CONFLICT' || impulseAlignment === 'CONFLICTS' ||
-          zone.state === 'VERY_NEAR' || breakout.retest_assessment === 'CONFLICTS') {
+          zone.state === 'VERY_NEAR' || breakout.retest_assessment === 'CONFLICTS' || bindingConflict) {
         shadowState = 'CONFLICT';
         if (regimeAlignment === 'CONFLICT') reasons.push('REGIME_OPPOSES_SETUP');
         if (impulseAlignment === 'CONFLICTS') reasons.push('IMPULSE_OPPOSES_SETUP');
@@ -192,6 +195,11 @@
             ? 'FALSE_BREAKOUT_RECLAIM_EVENT_EVIDENCE_CONFLICTS'
             : 'CANDIDATE_BREAKOUT_EVENT_EVIDENCE_CONFLICTS'
         );
+      } else if (bindingUnavailable) {
+        shadowState = 'WATCH';
+        if (bindingStatus === 'MISSING') reasons.push('CANDIDATE_BREAKOUT_EVENT_MISSING');
+        else if (bindingStatus === 'AFTER_CUTOFF') reasons.push('CANDIDATE_BREAKOUT_EVENT_AFTER_CUTOFF');
+        else reasons.push('BREAKOUT_QUALITY_UNAVAILABLE_FOR_CANDIDATE_EVENT');
       } else if (regimeAlignment === 'ALIGNED' && impulseAlignment === 'SUPPORTS' &&
           zone.state !== 'NEAR' && breakout.retest_assessment !== 'WAITING') {
         shadowState = 'ALIGNED'; reasons.push('REGIME_AND_IMPULSE_SUPPORT_SETUP');
