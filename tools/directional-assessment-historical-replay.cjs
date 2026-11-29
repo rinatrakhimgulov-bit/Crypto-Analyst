@@ -154,6 +154,9 @@ function createMetrics() {
     coverage_calls: 0,
     r3: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     regime_only: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
+    regime_only_matched: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
+    regime_only_matched_calls: 0,
+    regime_neutral_on_r3_calls: 0,
     by_bias: {
       UP: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
       DOWN: Object.fromEntries(HORIZONS.map(h => [h, newBucket()]))
@@ -173,6 +176,11 @@ function finalizeMetrics(metrics) {
     directional_coverage: total ? Number((calls / total).toFixed(4)) : null,
     r3_directional_outcomes: summarizeBuckets(metrics.r3),
     regime_only_baseline_outcomes: summarizeBuckets(metrics.regime_only),
+    regime_only_matched_baseline_outcomes: summarizeBuckets(metrics.regime_only_matched),
+    regime_only_matched_calls: metrics.regime_only_matched_calls,
+    regime_neutral_on_r3_calls: metrics.regime_neutral_on_r3_calls,
+    matched_baseline_call_coverage: (metrics.biases.UP + metrics.biases.DOWN)
+      ? Number((metrics.regime_only_matched_calls / (metrics.biases.UP + metrics.biases.DOWN)).toFixed(4)) : null,
     outcomes_by_r3_bias: {
       UP: summarizeBuckets(metrics.by_bias.UP),
       DOWN: summarizeBuckets(metrics.by_bias.DOWN)
@@ -273,6 +281,10 @@ async function replaySeries(providerSymbol, timeframe, file) {
     const regimeBias = regime.directional_bias === 'BULLISH' ? 'UP'
       : regime.directional_bias === 'BEARISH' ? 'DOWN' : 'NO_CLEAR_EDGE';
     const atr = contextSource.zoneContext.atr;
+    if (result.bias === 'UP' || result.bias === 'DOWN') {
+      if (regimeBias === 'UP' || regimeBias === 'DOWN') metrics.regime_only_matched_calls++;
+      else metrics.regime_neutral_on_r3_calls++;
+    }
     for (const horizon of HORIZONS) {
       const future = rows[endIndex + horizon];
       if (!future || !Number.isFinite(atr) || atr <= 0) continue;
@@ -282,7 +294,12 @@ async function replaySeries(providerSymbol, timeframe, file) {
         addOutcome(metrics.r3[horizon], r3Return);
         addOutcome(metrics.by_bias[result.bias][horizon], r3Return);
       }
-      if (baselineReturn !== null) addOutcome(metrics.regime_only[horizon], baselineReturn);
+      if (baselineReturn !== null) {
+        addOutcome(metrics.regime_only[horizon], baselineReturn);
+        if (result.bias === 'UP' || result.bias === 'DOWN') {
+          addOutcome(metrics.regime_only_matched[horizon], baselineReturn);
+        }
+      }
     }
   }
   return {
@@ -304,7 +321,8 @@ async function replaySeries(providerSymbol, timeframe, file) {
     metrics: finalizeMetrics(metrics),
     raw_outcomes: {
       r3: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3[h].returns_atr])),
-      regime_only: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only[h].returns_atr]))
+      regime_only: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only[h].returns_atr])),
+      regime_only_matched: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only_matched[h].returns_atr]))
     }
   };
 }
@@ -352,6 +370,8 @@ async function main() {
     aggregate.snapshots += m.snapshots;
     aggregate.blocked += m.blocked;
     aggregate.coverage_calls += (m.biases.UP || 0) + (m.biases.DOWN || 0);
+    aggregate.regime_only_matched_calls += m.regime_only_matched_calls || 0;
+    aggregate.regime_neutral_on_r3_calls += m.regime_neutral_on_r3_calls || 0;
     for (const key of Object.keys(aggregate.biases)) aggregate.biases[key] += m.biases[key] || 0;
     for (const [reason, count] of Object.entries(m.reasons)) {
       aggregate.reasons[reason] = (aggregate.reasons[reason] || 0) + count;
@@ -359,6 +379,7 @@ async function main() {
     for (const horizon of HORIZONS) {
       for (const value of series.raw_outcomes.r3[horizon]) addOutcome(aggregate.r3[horizon], value);
       for (const value of series.raw_outcomes.regime_only[horizon]) addOutcome(aggregate.regime_only[horizon], value);
+      for (const value of series.raw_outcomes.regime_only_matched[horizon]) addOutcome(aggregate.regime_only_matched[horizon], value);
     }
   }
   report.aggregate = {
@@ -369,6 +390,11 @@ async function main() {
       ? Number((aggregate.coverage_calls / aggregate.snapshots).toFixed(4)) : null,
     r3_directional_outcomes: summarizeBuckets(aggregate.r3),
     regime_only_baseline_outcomes: summarizeBuckets(aggregate.regime_only),
+    regime_only_matched_baseline_outcomes: summarizeBuckets(aggregate.regime_only_matched),
+    regime_only_matched_calls: aggregate.regime_only_matched_calls,
+    regime_neutral_on_r3_calls: aggregate.regime_neutral_on_r3_calls,
+    matched_baseline_call_coverage: aggregate.coverage_calls
+      ? Number((aggregate.regime_only_matched_calls / aggregate.coverage_calls).toFixed(4)) : null,
     reasons: aggregate.reasons,
     series_count: all.length
   };
