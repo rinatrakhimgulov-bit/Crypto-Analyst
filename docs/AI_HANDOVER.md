@@ -1812,3 +1812,26 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Interpretation: these are descriptive, overlapping candidate appearances on recent windows already used by PR #60/#62. Historical B1 uses a synthetic VALID wrapper over Binance USD-M archive data, not the live Bybit feed. This is reproducibility/regression evidence, not an independent holdout, trade simulation or PnL result. No thresholds or production decisions were promoted.
 - R2 is strictly diagnostic: a blocked R2 packet must not gate a valid core B2 result, suppress the chart or change BasicAnalyticsEngine LONG/SHORT/WAIT. No directional score or probability is computed.
 - PR #67 remains Draft/Open, stacked on `feature/entry-readiness-engine-2026-11-29`; not merged. Main, GitHub Pages and deployment remain untouched. Do not merge/deploy without explicit user approval.
+
+## 2026-11-29 — B2-H causal trendline/ray candidate handover
+
+Current branch: `feature/b2h-trendline-ray-engine-2026-11-29`  
+Draft PR: #85, stacked on TA-2 PR #84 (`feature/ta2-tabbed-workspace-2026-11-29`). Do not merge or deploy without explicit user approval and completed acceptance gates.
+
+### Implementation
+- `src/analysis/b2h-trendline-engine.js`: read-only rising support / falling resistance ray geometry. Requires matching B1 quality, B2-A and B2-B identities/provenance; rejects forming or gapped candles and future/unavailable pivots. Ray starts at the second anchor and becomes available at the later anchor's availability time.
+- Rejects intervening closes beyond ATR break buffer. Configurable independent inter-anchor contact episodes prevent consecutive bars in one cluster being counted as separate confirmations. Deterministic candidate ranking and per-side cap.
+- Emits descriptive lifecycle evidence only: NEAR_LINE, WICK_TOUCH, LINE_CONTACT, CLOSE_HOLD, CLOSE_THROUGH, INVALIDATED, RECLAIM, THIRD_TOUCH_CONFIRMED, EXPIRED.
+- `tests/b2h-trendline-engine.test.cjs`: 30 fixture tests; last isolated V8 run returned 30/30 PASS.
+- `tools/b2h_historical_replay.cjs` + workflow: pinned BTCUSDT/ETHUSDT Bybit archive on 1h/4h/1d, full-history pivot-strength comparison, three policy variants, every-closed-candle rolling replay with 260-bar window, candidate/selection lag, line lifecycle, 25/50/75% prefix invariance, and sensitivity to 0/1/2 independent inter-anchor contact episodes.
+
+### Evidence caveats
+The dataset is a pinned third-party archive (`mestoness/btc-eth-candles-history`, commit `9ca04178df06ce649f00779a49e11094fe5b1c70`), not a live Bybit capture. The existing replay harness supplies a synthetic B1 quality wrapper. Treat replay as geometry/causality/reproducibility evidence only. Do not claim win rate, predictive edge, expectancy, profitability or optimal parameters. No strategy threshold may be promoted from these descriptive results alone.
+
+### Immediate continuation
+1. Wait for exact-head GitHub Actions on the latest PR #85 commit, especially `B2-H historical BTC ETH replay`, `B2 application integration verification`, browser/mobile integration, analytical regression and causal evidence.
+2. Download and inspect the historical replay artifact. Verify all six series, archive integrity, prefix checks and nonzero/credible geometry frequencies. Investigate any zero-line, excessive-density, suspiciously high break, or large confirmation/selection delay results; do not hide failed series.
+3. Fix replay/test defects and rerun exact-head CI. The prefix report's passed count must use `identical_prefix_output`.
+4. Only after acceptable evidence, plan the next isolated implementation: parallel channels. Manual drawing tools, geometric formations, candle/volume interpretation and hidden-future historical mode remain separate stages.
+5. Keep B2-H disconnected from B7 and LONG/SHORT/WAIT until an independent chronological holdout and explicit strategy evaluation justify integration.
+6. PR #84 still requires the owner's iPhone Safari visual acceptance; PR #85 must not be merged before its base and all acceptance gates are resolved.
