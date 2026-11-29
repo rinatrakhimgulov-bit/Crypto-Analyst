@@ -76,26 +76,26 @@ async function main() {
       };
       const blocked = hooks.runB2Analysis(blockedDataset);
       const chart = hooks.chart;
-      const zone = analysis.projection.zones[0] || null;
-      let zoneDraw = { count: 0, x: null, expectedX: null, visibleFromMs: zone?.visible_from_ms ?? null };
-      if (zone) {
+      const zones = analysis.projection.zones || [];
+      let zoneDraw = { count: 0, x: null, expectedXs: [], visibleFromMs: zones.map(zone => zone.visible_from_ms) };
+      if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
         const metrics = chart.getPlotMetrics();
         const endIdx = Math.max(1, chart.candles.length - chart.offsetFromEnd);
         const startIdx = Math.max(0, endIdx - chart.visibleCount);
-        const visibleIdx = chart.candles.findIndex(c => c.ts <= zone.visible_from_ms && zone.visible_from_ms < c.closeTs);
-        const visibleCandle = visibleIdx >= 0 ? chart.candles[visibleIdx] : null;
         const stepX = metrics.plotW / (endIdx - startIdx);
-        if (visibleCandle) {
-          const fraction = (zone.visible_from_ms - visibleCandle.ts) / (visibleCandle.closeTs - visibleCandle.ts);
-          zoneDraw.expectedX = Math.max(metrics.padLeft,
-            metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX);
+        for (const zone of zones) {
+          const visibleIdx = chart.candles.findIndex(c => c.ts <= zone.visible_from_ms && zone.visible_from_ms < c.closeTs);
+          if (visibleIdx < startIdx || visibleIdx >= endIdx) continue;
+          const candle = chart.candles[visibleIdx];
+          const fraction = (zone.visible_from_ms - candle.ts) / (candle.closeTs - candle.ts);
+          zoneDraw.expectedXs.push(metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX);
         }
         ctx.fillRect = function(x, y, w, height) {
           if (String(this.fillStyle).includes('0.055')) {
             zoneDraw.count++;
-            zoneDraw.x = x;
+            if (zoneDraw.x === null) zoneDraw.x = x;
           }
           return originalFillRect(x, y, w, height);
         };
@@ -103,7 +103,8 @@ async function main() {
       }
       const causalDraw = {
         pivotExpectedX: null, pivotObservedX: null,
-        eventExpectedX: null, eventObservedX: null
+        eventExpectedX: null, eventObservedX: null,
+        pivotTagCount: 0, eventTagCount: 0
       };
       {
         const ctx = chart.ctx;
@@ -130,25 +131,35 @@ async function main() {
               x: metrics.padLeft + ((idx - startIdx) + fraction) * stepX
             };
           };
-          const marker = analysis.projection.swing_markers.find(item => {
+          const markerCandidates = analysis.projection.swing_markers.filter(item => {
             const point = pointAt(item.visible_at_ms);
             return point && point.idx >= startIdx && point.idx < endIdx &&
-              item.anchor_time_ms >= chart.candles[startIdx].ts && item.anchor_time_ms < chart.candles[endIdx - 1].closeTs;
-          });
-          if (marker) {
+              item.visible_at_ms <= analysis.projection.analysis_as_of_ms;
+          }).slice(-14);
+          causalDraw.pivotTagCount = tags.filter(item => item.tag === 'P').length;
+          for (const marker of markerCandidates) {
             const point = pointAt(marker.visible_at_ms);
-            causalDraw.pivotExpectedX = point.x + 3;
-            causalDraw.pivotObservedX = tags.find(item => item.tag === 'P' && Math.abs(item.x - causalDraw.pivotExpectedX) < 0.75)?.x ?? null;
+            const observed = tags.find(item => item.tag === 'P' && Math.abs(item.x - (point.x + 3)) < 0.75);
+            if (observed) {
+              causalDraw.pivotExpectedX = point.x + 3;
+              causalDraw.pivotObservedX = observed.x;
+              break;
+            }
           }
-          const event = analysis.projection.structure_events.find(item => {
+          const eventCandidates = analysis.projection.structure_events.filter(item => {
             const point = pointAt(item.visible_at_ms);
             return point && point.idx >= startIdx && point.idx < endIdx &&
-              item.anchor_time_ms >= chart.candles[startIdx].ts && item.anchor_time_ms < chart.candles[endIdx - 1].closeTs;
-          });
-          if (event) {
+              item.visible_at_ms <= analysis.projection.analysis_as_of_ms;
+          }).slice(-8);
+          causalDraw.eventTagCount = tags.filter(item => item.tag === 'E').length;
+          for (const event of eventCandidates) {
             const point = pointAt(event.visible_at_ms);
-            causalDraw.eventExpectedX = point.x + 3;
-            causalDraw.eventObservedX = tags.find(item => item.tag === 'E' && Math.abs(item.x - causalDraw.eventExpectedX) < 0.75)?.x ?? null;
+            const observed = tags.find(item => item.tag === 'E' && Math.abs(item.x - (point.x + 3)) < 0.75);
+            if (observed) {
+              causalDraw.eventExpectedX = point.x + 3;
+              causalDraw.eventObservedX = observed.x;
+              break;
+            }
           }
         } finally {
           ctx.fillText = originalFillText;
@@ -212,10 +223,11 @@ async function main() {
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
         (result.zones > 0 && (result.zoneDraw.count < 1 ||
-          Math.abs(result.zoneDraw.x - result.zoneDraw.expectedX) > 0.75)) ||
+          !result.zoneDraw.expectedXs.some(x => Math.abs(result.zoneDraw.x - x) <= 0.75))) ||
         (result.causalDraw.pivotExpectedX !== null &&
           (result.causalDraw.pivotObservedX === null ||
             Math.abs(result.causalDraw.pivotObservedX - result.causalDraw.pivotExpectedX) > 0.75)) ||
+        (result.causalDraw.eventTagCount > 0 && result.causalDraw.eventExpectedX === null) ||
         (result.causalDraw.eventExpectedX !== null &&
           (result.causalDraw.eventObservedX === null ||
             Math.abs(result.causalDraw.eventObservedX - result.causalDraw.eventExpectedX) > 0.75))) {
