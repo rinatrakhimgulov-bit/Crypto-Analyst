@@ -21,7 +21,7 @@ async function main() {
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
     await page.goto(`http://127.0.0.1:${PORT}?test=1`, { waitUntil: 'domcontentloaded' });
-    const expectedTabs = ['График', 'B2 · Структура', 'B7 · Сценарии', 'Данные', 'Решение', 'Журнал'];
+    const expectedTabs = ['График', 'Структура', 'Сценарии', 'Данные', 'Решение', 'Журнал'];
     const actualTabs = await page.locator('.app-tabs [role="tab"]').allTextContents();
     if (JSON.stringify(actualTabs.map(x => x.trim())) !== JSON.stringify(expectedTabs)) {
       throw new Error('Unexpected workspace tabs: ' + JSON.stringify(actualTabs));
@@ -36,6 +36,8 @@ async function main() {
     for (const [button, panel] of [
       ['#structureTabBtn', '#structureTabContent'],
       ['#scenariosTabBtn', '#scenarioTabContent'],
+      ['#dataTabBtn', '#dataTabContent'],
+      ['#decisionTabBtn', '#decisionTabContent'],
       ['#journalTabBtn', '#journalCard'],
       ['#analysisTabBtn', '#analysisTabContent']
     ]) {
@@ -43,17 +45,15 @@ async function main() {
       await page.waitForFunction(selector => !document.querySelector(selector)?.hidden, panel);
       if (button === '#structureTabBtn') {
         const structurePlaced = await page.evaluate(() =>
-          document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
-          document.getElementById('connStatus')?.closest('#structureTabContent') !== null);
+          document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null);
         if (!structurePlaced) throw new Error('Structure cards were not moved into the active Structure tab');
       }
       if (button === '#scenariosTabBtn') {
         const scenariosPlaced = await page.evaluate(() =>
-          document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
-          document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null);
+          document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null);
         if (!scenariosPlaced) throw new Error('Scenario cards were not moved into the active Scenarios tab');
       }
-      const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #journalCard:not([hidden])').count();
+      const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #dataTabContent:not([hidden]), #decisionTabContent:not([hidden]), #journalCard:not([hidden])').count();
       if (otherVisible !== 1) throw new Error('More than one workspace panel is visible after ' + button);
     }
     const chartBox = await page.locator('#chartCanvas').boundingBox();
