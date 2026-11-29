@@ -1,7 +1,7 @@
 # R1 — production baseline decision audit
 
 Date: 2026-11-29  
-Status: R1 implementation and CI validation PASS; R2 causal historical replay completed; PR #94 remains draft and unmerged.
+Status: R1/R2/R3 implementation and CI validation PASS; PR #103 remains draft and unmerged.
 
 ## Purpose
 
