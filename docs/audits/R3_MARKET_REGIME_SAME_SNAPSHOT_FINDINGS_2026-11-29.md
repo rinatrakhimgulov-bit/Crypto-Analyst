@@ -2,8 +2,8 @@
 
 Date: 2026-11-29  
 PR: #104  
-Analytical workflow: [46275440263](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275440263) — SUCCESS.  
-Browser/data workflow: [46275440246](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275440246) — SUCCESS. The PR #104 browser/data workflow also passed: [46275502833](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275502833).
+Analytical workflow: [46275502826](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275440263) — SUCCESS.  
+Browser/data workflow: [46275502826](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275440246) — SUCCESS. The PR #104 browser/data workflow also passed: [46275502833](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275502833).
 
 ## Scope and validation
 
@@ -17,7 +17,7 @@ The actual B2A -> B2B -> B2C -> MarketRegimeEngine pipeline was run on the same 
 - Prediction-only files were sealed before future labels; SHA-256 and report checks passed.
 - R3 baseline outcomes matched the R2 frozen-baseline report exactly for all six series and all reported horizons.
 
-The B2-A…G tests and Chromium/mobile integration also passed. The B1 browser/data suite passed local checks, but live Bybit was explicitly skipped because both REST hosts returned HTTP 403 from the GitHub runner. This is not a live Bybit connectivity pass.
+The B2-A…G tests and Chromium/mobile integration passed in the same consolidated workflow. The B1 browser/data suite [46275502833](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275502833) passed local checks, but live Bybit was explicitly skipped because both REST hosts returned HTTP 403 from the GitHub runner. This is not a live Bybit connectivity pass.
 
 ## Legacy versus local-consolidation policy
 
