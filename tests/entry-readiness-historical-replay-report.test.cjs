@@ -19,10 +19,15 @@ assert.ok(report.summary.freshness_sensitivity_by_series &&
   typeof report.summary.freshness_sensitivity_by_series === 'object');
 for (const series of Object.values(report.summary.freshness_sensitivity_by_series)) {
   assert.deepEqual(Object.keys(series).sort(), ['100', '150', '180', '20', '40', '60']);
-  for (const threshold of Object.keys(series)) {
-    assert.equal(series[threshold].candidate_count >= series[threshold].selected_zone_count, true);
-    assert.equal(series[threshold].selected_zone_count >= series[threshold].valid_target_count, true);
-    assert.equal(series[threshold].valid_target_count >= 0, true);
+  const thresholds = Object.keys(series).map(Number).sort((a, b) => a - b);
+  let previousSelected = -1;
+  for (const threshold of thresholds) {
+    const item = series[String(threshold)];
+    assert.equal(item.candidate_count >= item.selected_zone_count, true);
+    assert.equal(item.selected_zone_count >= item.valid_target_count, true);
+    assert.equal(item.valid_target_count >= 0, true);
+    assert.equal(item.selected_zone_count >= previousSelected, true);
+    previousSelected = item.selected_zone_count;
   }
 }
 assert.ok(report.summary.aligned_directions && typeof report.summary.aligned_directions === 'object');
