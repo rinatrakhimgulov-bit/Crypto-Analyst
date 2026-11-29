@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { firstTouch, directionalReturn, median } = require('../tools/entry_readiness_historical_replay.cjs');
+const { firstTouch, directionalReturn, median, latestClosedIndex, nearestOpposingZone } = require('../tools/entry_readiness_historical_replay.cjs');
 
 const candles = [
   { high: 110, low: 100, close: 105 },
@@ -34,6 +34,28 @@ run('no boundary touch within horizon is reported', () => {
 run('directional return is normalized by ATR', () => {
   assert.equal(directionalReturn('LONG', 100, 104, 2), 2);
   assert.equal(directionalReturn('SHORT', 100, 96, 2), 2);
+});
+run('higher-timeframe cutoff selects only a candle closed before the shared cutoff', () => {
+  const rows = [{ close_time_ms: 1000 }, { close_time_ms: 2000 }, { close_time_ms: 3000 }];
+  assert.equal(latestClosedIndex(rows, 2500), 1);
+  assert.equal(latestClosedIndex(rows, 1499), -1);
+});
+run('nearest higher-timeframe LONG resistance ignores stale and wrong-side zones', () => {
+  const zone = nearestOpposingZone({ zones: [
+    { zone_id: 'stale', role: 'RESISTANCE', freshness_status: 'STALE', lower_bound: 101, upper_bound: 102 },
+    { zone_id: 'far', role: 'RESISTANCE', freshness_status: 'AGING', is_active: false, lower_bound: 104, upper_bound: 105 },
+    { zone_id: 'near', role: 'RESISTANCE', freshness_status: 'FRESH', is_active: true, lower_bound: 103, upper_bound: 104 },
+    { zone_id: 'support', role: 'SUPPORT', freshness_status: 'FRESH', lower_bound: 98, upper_bound: 99 }
+  ] }, 'LONG', 100);
+  assert.equal(zone.zone_id, 'near');
+});
+run('nearest higher-timeframe SHORT support is the closest zone below price', () => {
+  const zone = nearestOpposingZone({ zones: [
+    { zone_id: 'far', role: 'SUPPORT', freshness_status: 'AGING', lower_bound: 94, upper_bound: 96 },
+    { zone_id: 'near', role: 'SUPPORT', freshness_status: 'FRESH', lower_bound: 97, upper_bound: 98 },
+    { zone_id: 'stale', role: 'SUPPORT', freshness_status: 'STALE', lower_bound: 99, upper_bound: 99.5 }
+  ] }, 'SHORT', 100);
+  assert.equal(zone.zone_id, 'near');
 });
 run('median handles odd, even and empty samples', () => {
   assert.equal(median([3, 1, 2]), 2);
