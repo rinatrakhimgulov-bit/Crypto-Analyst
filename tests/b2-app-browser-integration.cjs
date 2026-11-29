@@ -377,21 +377,22 @@ async function main() {
         mode: chart.displayMode,
         legacyLevels: chart.displayLayers.legacyLevels,
         events: chart.displayLayers.events,
-        retests: chart.displayLayers.retests
+        retests: chart.displayLayers.retests,
+        trendlines: chart.displayLayers.trendlines
       };
       document.querySelector('[data-chart-mode="clean"]').click();
       const cleanHeight = document.getElementById('chartCanvas').getBoundingClientRect().height;
       return { initial, structure, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
     });
     if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== false ||
-        displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
+        displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false || displayChecks.initial.trendlines !== false ||
         displayChecks.initial.activeMode !== 'true' ||
         displayChecks.structure.mode !== 'structure' || displayChecks.structure.events !== true ||
         displayChecks.structure.retests !== true || displayChecks.structure.trendlines !== true || displayChecks.structure.activeMode !== 'true' ||
         displayChecks.custom.mode !== 'custom' || displayChecks.custom.events !== false ||
         displayChecks.custom.eventsPressed !== 'false' ||
         displayChecks.full.mode !== 'full' || displayChecks.full.legacyLevels !== true ||
-        displayChecks.full.events !== true || displayChecks.full.retests !== true ||
+        displayChecks.full.events !== true || displayChecks.full.retests !== true || displayChecks.full.trendlines !== true ||
         displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
