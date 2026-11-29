@@ -1361,3 +1361,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - This is not a new independent holdout: windows overlap the recent research data already used in PR #60/#62. It is reproducibility/regression validation.
 - Historical B1 remains a synthetic VALID wrapper, Binance not live Bybit, 500ms time-derived finality; overlapping appearances are not independent; no PnL/fill/fee/funding/slippage model.
 - Full interpretation and caveats: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`. No thresholds promoted; no production/main/Pages changes.
+
+
+## 2026-11-29 — R3 Setup Event Ledger candidate
+
+- Created research-only pure reducer `src/analysis/setup-event-ledger.js`, tests `tests/setup-event-ledger.test.cjs`, CI `.github/workflows/r3-setup-event-ledger.yml`, and spec `docs/specs/R3_SETUP_EVENT_LEDGER_V1_SPEC_2026-11-29.md`.
+- Draft PR #68: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/68. It is stacked on R2 PR #67 and does not change the HTML app.
+- Exact R3 head `d2f7cfd938f5f422b1eea7adbb7fe751592a7707`: syntax and deterministic event-ledger tests SUCCESS.
+- Event key includes provider_id, venue, symbol, timeframe and B7 setup_id. Repeated appearances are collapsed into one event with candidate/Shadow/Entry transitions; module engine and policy versions are recorded.
+- Absence from a later snapshot does not imply expiry or an outcome. No PnL, directional score, probability, independence claim, browser persistence or production change.
+- Next validation: feed chronologically generated R2 evidence packets into the reducer; current unit fixtures verify reducer semantics only. Do not treat the ledger as a persistent journal until a separately reviewed storage adapter is designed.
