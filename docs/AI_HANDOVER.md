@@ -1768,7 +1768,7 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 
 ### Next work
 1. Confirm all exact-head CI runs for PR #67.
-2. Add the Entry Readiness invocation using the real B7, Shadow and zone-context outputs; keep its result separate from directional evidence and do not convert MANUAL_REVIEW into an executable trade signal.
+2. Verify the Entry Readiness panel counts and ensure MANUAL_REVIEW remains non-executable.
 3. Add a synchronized multi-timeframe envelope with a common cutoff. Keep B2-F diagnostic-only until live provider time-spread calibration is established.
 4. Extend replay/validation to use real B1 provenance and unique event IDs; historical synthetic wrappers remain research-only.
 5. Do not merge or deploy without explicit user approval. Main branch and Pages remain untouched.
