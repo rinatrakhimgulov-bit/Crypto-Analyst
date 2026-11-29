@@ -233,6 +233,40 @@
       breakout_quality: moduleState(input.breakout_quality, meta, policy.breakout_quality_engine_version, policy.breakout_quality_policy_version)
     };
     if (Object.values(states).includes('INVALID')) return blocked('DIRECTIONAL_MODULE_SCOPE_INVALID', meta);
+    const reportedStates = evidence.module_statuses;
+    if (!isObject(reportedStates)) return blocked('R2_MODULE_STATUS_MAP_MISSING', meta);
+    for (const key of Object.keys(states)) {
+      const reported = reportedStates[key] && reportedStates[key].state;
+      const expected = states[key];
+      if ((expected === 'VALID' && reported !== 'VALID') ||
+          (expected !== 'VALID' && reported === 'VALID') ||
+          !['VALID', 'BLOCKED', 'UNAVAILABLE'].includes(reported)) {
+        return blocked('R2_MODULE_STATUS_BINDING_MISMATCH_' + key.toUpperCase(), meta);
+      }
+    }
+    if (states.regime === 'VALID' &&
+        !['BULLISH', 'BEARISH', 'NEUTRAL'].includes(input.regime.directional_bias)) {
+      return blocked('DIRECTIONAL_REGIME_FIELDS_INVALID', meta);
+    }
+    if (states.impulse === 'VALID' &&
+        (!isObject(input.impulse.event) ||
+         !DIRECTIONS.has(input.impulse.event.direction) ||
+         !['NO_IMPULSE', 'DIRECTIONAL_MOVE_UNCONFIRMED', 'BULLISH_IMPULSE',
+           'BEARISH_IMPULSE', 'STRONG_SELL_OFF', 'SELL_OFF_PARTIAL_EVIDENCE']
+           .includes(input.impulse.event.classification))) {
+      return blocked('DIRECTIONAL_IMPULSE_FIELDS_INVALID', meta);
+    }
+    if (states.breakout_quality === 'VALID' &&
+        (!Array.isArray(input.breakout_quality.breakouts) ||
+         input.breakout_quality.breakouts.some(item => !isObject(item) ||
+           !['BULLISH', 'BEARISH'].includes(item.direction) ||
+           !Number.isSafeInteger(item.breakout_candle_close_time_ms) ||
+           !['STRONG_EVIDENCE', 'MIXED_EVIDENCE', 'WEAK_EVIDENCE', 'PARTIAL_EVIDENCE']
+             .includes(item.quality_status) ||
+           !['RETEST_SUCCESSFUL', 'RETEST_FAILED', 'RETEST_EXPIRED', 'WAITING_RETEST',
+             'RETEST_PENDING_CONFIRMATION', 'RETEST_UNRESOLVED'].includes(item.retest_status)))) {
+      return blocked('DIRECTIONAL_BREAKOUT_FIELDS_INVALID', meta);
+    }
 
     const candles = snapshot.candles_by_timeframe[meta.timeframe];
     const lastCloseTime = candles[candles.length - 1].close_time_ms;
