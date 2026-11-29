@@ -57,6 +57,10 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
     assert.ok(series.summary.statuses && Object.keys(series.summary.statuses).length > 0);
     assert.ok(series.summary.aligned_pivot_reference_count >= 0);
     assert.ok(series.summary.aligned_pivot_first_touch_outcomes);
+    const freshness = series.summary.freshness_sensitivity;
+    assert.equal(freshness['20'].candidate_count, series.summary.shadow_states.ALIGNED || 0);
+    assert.equal(freshness['20'].selected_zone_count,
+      series.summary.aligned_selected_zone_availability.SELECTED_OPPOSING_ZONE_PRESENT || 0);
     const htf = series.summary.higher_timeframe_zone_diagnostics;
     if (timeframe === '1h') assert.deepEqual(Object.keys(htf).sort(), ['1d', '4h']);
     if (timeframe === '4h') assert.deepEqual(Object.keys(htf), ['1d']);
