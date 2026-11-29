@@ -1772,3 +1772,13 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 3. Add a synchronized multi-timeframe envelope with a common cutoff. Keep B2-F diagnostic-only until live provider time-spread calibration is established.
 4. Extend replay/validation to use real B1 provenance and unique event IDs; historical synthetic wrappers remain research-only.
 5. Do not merge or deploy without explicit user approval. Main branch and Pages remain untouched.
+
+
+## R2 follow-up: Entry Readiness integration (2026-11-29)
+
+- R2's actual B1 schema must be followed exactly: contract 1.1.0, validator 1.1.0, policy `b1-quality-policy-2026-11-27-v1`; provider symbol is compact (BTCUSDT), canonical symbol is slash-form (BTC/USDT), provider metadata contains provider_id/venue/provider_symbol/host/time_source and does not contain market_type. `volume_quote` can be null.
+- The standalone and embedded Causal Evidence Pipeline must remain byte-for-byte identical; parity test strips exactly four leading spaces from embedded lines.
+- Entry Readiness is now embedded from `src/analysis/entry-readiness-engine.js` and invoked by `runB2Analysis()` only when B7 and Shadow results are VALID. It receives a VALID zone context or null. It remains separate from directional evidence and production signal logic.
+- R2 CI workflow now runs both Causal Evidence and Entry Readiness unit tests plus source parity and app integration checks.
+- Exact-head tests for the newest commit after Entry Readiness wiring must be checked before declaring R2 complete. The last confirmed browser/mobile pass was on the prior head before Entry Readiness embedding.
+- Next: verify current exact-head CI, inspect Entry Readiness assessments and module statuses from browser fixture, then implement multi-timeframe common-cutoff envelope as a separate adapter. Do not promote B2-F to a hard gate until live provider time-spread calibration. No merge/deploy without user approval.
