@@ -1,0 +1,51 @@
+name: R3 Setup Event Ledger Historical Replay
+
+on:
+  push:
+    branches:
+      - 'research/r3-setup-event-ledger-2026-11-29'
+    paths:
+      - 'src/analysis/setup-event-ledger.js'
+      - 'tools/setup_event_ledger_historical_replay.cjs'
+      - 'tools/shadow_context_replay_base.cjs'
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tests/setup-event-ledger-historical-replay.test.cjs'
+      - '.github/workflows/r3-setup-event-ledger-historical-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  historical-event-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax and reducer tests
+        run: |
+          node --check tools/fetch_binance_um_recent_history.cjs
+          node --check tools/setup_event_ledger_historical_replay.cjs
+          node --test tests/setup-event-ledger.test.cjs
+      - name: Download and SHA-256 verify Binance USD-M archives
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Replay every closed candle through B2, B7, Shadow, Entry and R3 ledger
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/setup_event_ledger_historical_replay.cjs
+      - name: Validate event ledger replay report
+        run: node tests/setup-event-ledger-historical-replay.test.cjs
+      - name: Upload event ledger replay report and source metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: r3-setup-event-ledger-historical-replay
+          path: |
+            setup_event_ledger_historical_replay_report.json
+            shadow_recent_data/metadata.json
+          if-no-files-found: error
+          retention-days: 30
