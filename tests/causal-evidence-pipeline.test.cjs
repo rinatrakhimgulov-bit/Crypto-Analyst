@@ -207,6 +207,7 @@ test('keeps Entry Readiness manual review separate from directional evidence and
     decisions: [{
       setup_id: 'setup-manual-1',
       direction: 'LONG',
+      setup_status: 'CONFIRMED',
       shadow_state: 'ALIGNED',
       reason_codes: ['TEST_ALIGNED']
     }]
