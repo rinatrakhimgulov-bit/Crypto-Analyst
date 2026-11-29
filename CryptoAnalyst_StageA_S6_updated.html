@@ -792,6 +792,38 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   .ca-chart-tool { width:26px; height:28px; }
 }
 
+
+/* User-directed workspace: graph first, all analysis in dedicated tabs. */
+#analysisTabContent { display:block; }
+#analysisTabContent .side-stack { display:none !important; }
+#analysisTabContent .chart-card { width:100%; min-width:0; }
+#analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 300px); min-height:420px; }
+.tab-card-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+.tab-card-grid > .card { min-width:0; }
+#dataTabContent > .card:first-child { grid-column:1 / -1; }
+#decisionTabContent { grid-template-columns:minmax(0,1fr); }
+@media (orientation:landscape) and (max-width:1100px) {
+  .ca-main { padding:6px 10px 10px; gap:6px; }
+  .ca-main .topbar { min-height:48px; padding:5px 10px; }
+  .ca-main .app-tabs { min-height:34px; margin:0; overflow-x:auto; }
+  .ca-main .stale-banner { display:none; }
+  #analysisTabContent .chart-card { padding:6px; }
+  #analysisTabContent .chart-card .card-header { margin:0 0 4px; }
+  #analysisTabContent .chart-toolbar { margin:0 0 4px; padding:3px 5px; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 155px); min-height:250px; }
+  #analysisTabContent .chart-legend, #analysisTabContent .tiles { display:none !important; }
+  #analysisTabContent .ca-chart-tools { top:6px; left:6px; flex-direction:column; }
+}
+@media (orientation:landscape) and (max-width:900px) {
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 125px); min-height:220px; }
+  .ca-main .topbar .price-box { display:none; }
+}
+@media (max-width:760px) {
+  .tab-card-grid { grid-template-columns:minmax(0,1fr); }
+  #dataTabContent > .card:first-child { grid-column:auto; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 340px); min-height:420px; }
+}
+
 </style>
 </head>
 <body>
@@ -829,8 +861,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     <!-- Предупреждение об устаревших данных при ошибке обновления -->
     <nav class="app-tabs" role="tablist" aria-label="Разделы приложения">
       <button type="button" class="app-tab active" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">График</button>
-      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">Структура</button>
-      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">Сценарии</button>
+      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">B2 · Структура</button>
+      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">B7 · Сценарии</button>
+      <button type="button" class="app-tab" id="dataTabBtn" role="tab" aria-selected="false" aria-controls="dataTabContent">Данные</button>
+      <button type="button" class="app-tab" id="decisionTabBtn" role="tab" aria-selected="false" aria-controls="decisionTabContent">Решение</button>
       <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
     </nav>
     <div class="stale-banner" id="staleBanner"></div>
@@ -879,40 +913,33 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           <div class="ca-chart-watermark" aria-hidden="true">CRYPTO ANALYST <span>· MARKET STRUCTURE</span></div>
         </div>
 
-        <div class="chart-legend">
-          <span><i class="dot" style="background:#22c55e"></i>Бычья свеча / <i class="dot" style="background:#ef4444"></i>Медвежья свеча</span>
-          <span><i class="dot" style="background:rgba(34, 197, 94, 0.62)"></i>Объём</span>
-          <span><i class="dot" style="background:#94a3b8"></i>Текущая свеча формируется до закрытия</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Восходящая поддержка B2-H</span>
-          <span><i class="dot" style="background:#f59e0b"></i>Нисходящее сопротивление B2-H</span>
-        </div>
-
-        <div class="tiles">
-          <div class="tile">
-            <div class="tile-label">Направление (EMA20/50)</div>
-            <div class="tile-val" id="tileTrend">—</div>
-            <div class="tile-sub" id="tileTrendSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Волатильность ATR(14)</div>
-            <div class="tile-val" id="tileAtr">—</div>
-            <div class="tile-sub" id="tileAtrSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Объём к пред. 20</div>
-            <div class="tile-val" id="tileVol">—</div>
-            <div class="tile-sub" id="tileVolSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Ближайшие экстремумы</div>
-            <div class="tile-val" id="tileLevels">—</div>
-            <div class="tile-sub" id="tileLevelsSub">—</div>
-          </div>
-        </div>
       </section>
 
-      <div class="side-stack">
-        <!-- Аналитическое решение -->
+      <div class="side-stack" aria-hidden="true"></div>
+    </div>
+
+    <section class="tab-panel tab-card-grid" id="dataTabContent" role="tabpanel" aria-labelledby="dataTabBtn" hidden>
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">Качество и статус данных</span>
+            <span class="meta" id="connStatus">Подключение...</span>
+          </div>
+          <div class="kv-list" id="dataQualityList"></div>
+        </section>
+        <section class="card" id="advancedAnalyticsCard">
+          <div class="card-header">
+            <span class="card-title">Аналитические признаки рынка</span>
+            <span class="meta status-warn" id="advancedAnalyticsStatus">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="advancedAnalyticsList">
+            <div class="kv-row"><span class="kv-k">Режим</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Режим, зоны, качество пробоя и импульс оцениваются отдельными исследовательскими модулями. Они пока не меняют LONG/SHORT/WAIT. Пороговые значения не откалиброваны на исторической выборке.
+          </div>
+        </section>
+    </section>
+    <section class="tab-panel tab-card-grid" id="decisionTabContent" role="tabpanel" aria-labelledby="decisionTabBtn" hidden>
         <section class="card">
           <div class="card-header">
             <span class="card-title">Аналитическое решение (базовое)</span>
@@ -926,57 +953,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             <strong>Важно:</strong> это базовый эвристический разбор Этапа 1. Решение строится только по закрытым свечам при наличии EMA(20) и EMA(50); экстремумы SH/SL не являются полноценными зонами поддержки/сопротивления.
           </div>
         </section>
-
-        <!-- Контроль качества данных -->
-        <section class="card">
-          <div class="card-header">
-            <span class="card-title">Качество и статус данных</span>
-            <span class="meta" id="connStatus">Подключение...</span>
-          </div>
-          <div class="kv-list" id="dataQualityList"></div>
-        </section>
-
-        <!-- B2 Market Structure research layer -->
-        <section class="card" id="b2StructureCard">
-          <div class="card-header">
-            <span class="card-title">Рыночная структура B2</span>
-            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="b2StructureList">
-            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные. MTF-контекст отключён до калибровки времени провайдера.
-          </div>
-        </section>
-        <section class="card" id="b7SetupCard">
-          <div class="card-header">
-            <span class="card-title">Рыночные сценарии B7</span>
-            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="b7SetupList">
-            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
-          </div>
-        </section>
-
-        <section class="card" id="advancedAnalyticsCard">
-          <div class="card-header">
-            <span class="card-title">Аналитические признаки рынка</span>
-            <span class="meta status-warn" id="advancedAnalyticsStatus">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="advancedAnalyticsList">
-            <div class="kv-row"><span class="kv-k">Режим</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Режим, зоны, качество пробоя и импульс оцениваются отдельными исследовательскими модулями. Они пока не меняют LONG/SHORT/WAIT. Пороговые значения не откалиброваны на исторической выборке.
-          </div>
-        </section>
-      </div>
-    </div>
-
+    </section>
     <section class="card journal-card" id="journalCard" role="tabpanel" aria-labelledby="journalTabBtn" hidden>
       <div class="card-header">
         <span class="card-title">Журнал наблюдений</span>
@@ -1081,7 +1058,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       (function initAppTabs() {
         const chartPanel = document.getElementById('analysisTabContent');
         const journalPanel = document.getElementById('journalCard');
-        const staleBanner = document.getElementById('staleBanner');
         const structurePanel = document.createElement('section');
         structurePanel.id = 'structureTabContent';
         structurePanel.className = 'tab-panel tab-card-grid';
@@ -1092,53 +1068,49 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         scenariosPanel.className = 'tab-panel tab-card-grid';
         scenariosPanel.setAttribute('role', 'tabpanel');
         scenariosPanel.setAttribute('aria-labelledby', 'scenariosTabBtn');
+        const staleBanner = document.getElementById('staleBanner');
         staleBanner.after(structurePanel, scenariosPanel);
 
-        const sideStack = chartPanel.querySelector('.side-stack');
-        const chartCard = chartPanel.querySelector('.chart-card');
+        const dataPanel = document.getElementById('dataTabContent');
+        const decisionPanel = document.getElementById('decisionTabContent');
         const moveTo = (selector, target) => {
           const node = document.querySelector(selector);
           if (node) target.appendChild(node);
           return node;
         };
-        if (chartCard) chartCard.classList.add('tab-chart-card');
-
-        // Keep the overview as a real chart + insight-rail workspace.
-        // The same live DOM cards move between tabs; nothing is cloned.
+        // Each analytical module has one live DOM node. Cards are moved, never cloned.
         const dataCard = document.getElementById('connStatus')?.closest('.card');
         const b2Card = document.getElementById('b2StructureCard');
         const advancedCard = document.getElementById('advancedAnalyticsCard');
         const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
         const b7Card = document.getElementById('b7SetupCard');
-        const overviewCards = [decisionCard, dataCard, b2Card, b7Card, advancedCard].filter(Boolean);
-
-        moveTo('#analysisRoadmap', structurePanel);
-        moveTo('#analysisDisclaimer', structurePanel);
-
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
           structure: document.getElementById('structureTabBtn'),
           scenarios: document.getElementById('scenariosTabBtn'),
+          data: document.getElementById('dataTabBtn'),
+          decision: document.getElementById('decisionTabBtn'),
           journal: document.getElementById('journalTabBtn')
         };
         const panels = {
           analysis: [chartPanel],
           structure: [structurePanel],
           scenarios: [scenariosPanel],
+          data: [dataPanel],
+          decision: [decisionPanel],
           journal: [journalPanel]
         };
         function activateTab(name) {
           const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
-
-          // Normalize the live cards into the overview rail first, then place
-          // only the active tab's subset in its dedicated panel.
-          if (sideStack) overviewCards.forEach(card => sideStack.appendChild(card));
           if (active === 'structure') {
-            [dataCard, b2Card, advancedCard].filter(Boolean).forEach(card => structurePanel.appendChild(card));
+            [b2Card].filter(Boolean).forEach(card => structurePanel.appendChild(card));
           } else if (active === 'scenarios') {
-            [decisionCard, b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
+            [b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
+          } else if (active === 'data') {
+            [dataCard, advancedCard].filter(Boolean).forEach(card => dataPanel.appendChild(card));
+          } else if (active === 'decision') {
+            [decisionCard].filter(Boolean).forEach(card => decisionPanel.appendChild(card));
           }
-
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
             if (buttons[key]) {
