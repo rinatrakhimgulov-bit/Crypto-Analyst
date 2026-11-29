@@ -12,6 +12,7 @@ assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes
 assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_wait_reasons === 'object');
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
 assert.ok(report.summary.aligned_zone_diagnostics && typeof report.summary.aligned_zone_diagnostics === 'object');
+assert.ok(report.summary.aligned_zone_pipeline && typeof report.summary.aligned_zone_pipeline === 'object');
 assert.ok(report.summary.aligned_directions && typeof report.summary.aligned_directions === 'object');
 assert.ok(report.summary.aligned_selected_zone_availability && typeof report.summary.aligned_selected_zone_availability === 'object');
 assert.ok(report.summary.aligned_pivot_availability && typeof report.summary.aligned_pivot_availability === 'object');
