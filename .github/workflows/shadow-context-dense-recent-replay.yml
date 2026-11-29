@@ -7,8 +7,11 @@ on:
       - 'tools/shadow_context_replay_base.cjs'
       - 'tools/shadow_context_historical_replay.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tools/entry_readiness_historical_replay.cjs'
       - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-context-historical-replay-report.test.cjs'
+      - 'tests/entry-readiness-historical-replay.test.cjs'
+      - 'tests/entry-readiness-historical-replay-report.test.cjs'
       - '.github/workflows/shadow-context-dense-recent-replay.yml'
   workflow_dispatch:
 
@@ -28,10 +31,13 @@ jobs:
         run: |
           node --check tools/fetch_binance_um_recent_history.cjs
           node --check tools/shadow_context_historical_replay.cjs
+          node --check tools/entry_readiness_historical_replay.cjs
       - name: Test Binance kline ingestion helpers
         run: node tests/fetch-binance-um-recent-history.test.cjs
       - name: Test historical replay helper functions
         run: node tests/shadow-context-historical-replay.test.cjs
+      - name: Test Entry Readiness replay outcome labels
+        run: node tests/entry-readiness-historical-replay.test.cjs
       - name: Shadow engine regression
         run: node tests/shadow-decision-engine.test.cjs
       - name: Download and SHA-256 verify recent BTC and ETH USD-M archive candles
@@ -45,12 +51,19 @@ jobs:
         run: node tools/shadow_context_historical_replay.cjs
       - name: Validate dense replay report
         run: node tests/shadow-context-historical-replay-report.test.cjs
+      - name: Replay Entry Readiness on every closed candle
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/entry_readiness_historical_replay.cjs
+      - name: Validate Entry Readiness replay report
+        run: node tests/entry-readiness-historical-replay-report.test.cjs
       - name: Upload dense replay report and source metadata
         uses: actions/upload-artifact@v4
         with:
           name: shadow-context-dense-recent-replay-report
           path: |
             shadow_context_historical_replay_report.json
+            entry_readiness_historical_replay_report.json
             shadow_recent_data/metadata.json
           if-no-files-found: error
           retention-days: 30
