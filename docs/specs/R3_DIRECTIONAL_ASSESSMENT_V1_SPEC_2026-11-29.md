@@ -1,6 +1,6 @@
 # R3 Directional Assessment v1 — 2026-11-29
 
-Status: research-only implementation candidate; not calibrated and not production-authoritative.
+Status: **NOT PROMOTABLE**. Research-only implementation candidate; uncalibrated and no incremental directional edge demonstrated.
 
 ## Purpose
 
@@ -47,3 +47,12 @@ The module is called from `runB2Analysis()` and displayed in the advanced analyt
 ## Acceptance and promotion
 
 R3 may be accepted as an experimental read-only feature only if all tests pass and review finds no causal or scope defects. It must not be promoted as a trading signal until an independent, leakage-controlled evaluation demonstrates useful directional performance against simple baselines, with calibration and uncertainty reported separately.
+
+
+## R3 replay decision — 2026-11-29
+
+The 120-day descriptive Bybit archive replay completed on 7,440 snapshots with zero blocked packets. Directional coverage was 6.08% (143 UP, 309 DOWN). Positive directional outcome rates were 43.81%, 43.02% and 48.66% at 5/10/20 bars; median ATR-normalized returns were negative at all three horizons.
+
+Of 452 R3 calls, 428 (94.69%) exactly matched Market Regime direction; there were zero directional conflicts. The matched same-timestamp outcome metrics were identical to the regime-only baseline. Only 24 calls were emitted while Market Regime was neutral; those outcomes were inconsistent and too few to support a claim.
+
+Decision: do not promote R3 v1 or connect it to production LONG/SHORT/WAIT. Keep PR #70 draft. Full methodology and results: `docs/audits/R3_DIRECTIONAL_ASSESSMENT_REPLAY_2026-11-29.md`.
