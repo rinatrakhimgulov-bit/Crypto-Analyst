@@ -60,6 +60,17 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
     }
     assert.equal(s.agreement.both_directional,
       s.agreement.directional_agreements + s.agreement.directional_conflicts);
+    const groups = s.group_distribution;
+    assert.equal(groups.confirmed + groups.regime_only + groups.baseline_only +
+      groups.conflict + groups.both_wait, s.prediction_count);
+    assert.equal(groups.confirmed + groups.regime_only + groups.conflict,
+      s.regime_metrics.signal_appearances);
+    assert.equal(groups.confirmed + groups.baseline_only + groups.conflict,
+      s.baseline_metrics.signal_appearances);
+    assert.equal(groups.conflict, s.agreement.directional_conflicts);
+    assert.equal(s.conditional_metrics.confirmed.signal_appearances, groups.confirmed);
+    assert.equal(s.conditional_metrics.regime_only.signal_appearances, groups.regime_only);
+    assert.equal(s.conditional_metrics.baseline_only.signal_appearances, groups.baseline_only);
     assert.ok(s.regime_metrics.signal_appearances >= s.regime_metrics.directional_episodes);
     const frozenBaseline = baselineReport.series[symbol][timeframe].strategies.production_decision;
     assert.equal(s.baseline_metrics.signal_appearances, frozenBaseline.signal_appearances);
@@ -67,6 +78,14 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
     assert.deepEqual(s.baseline_metrics.appearance_outcomes, frozenBaseline.appearance_outcomes);
     assert.deepEqual(s.baseline_metrics.episode_outcomes, frozenBaseline.episode_outcomes);
     assert.deepEqual(s.baseline_metrics.non_overlapping_episode_outcomes, frozenBaseline.non_overlapping_episode_outcomes);
+    for (const group of ['confirmed','regime_only','baseline_only']) {
+      const groupMetrics = s.conditional_metrics[group];
+      assert.ok(groupMetrics.signal_appearances >= groupMetrics.directional_episodes);
+      for (const h of [5,10,20]) {
+        assert.ok(Number.isSafeInteger(groupMetrics.episode_outcomes[h].n));
+        if (groupMetrics.directional_episodes > 0) assert.ok(groupMetrics.episode_outcomes[h].n > 0);
+      }
+    }
     for (const h of [5,10,20]) {
       assert.ok(Number.isSafeInteger(s.regime_metrics.episode_outcomes[h].n));
       assert.ok(s.regime_metrics.episode_outcomes[h].n > 0);
