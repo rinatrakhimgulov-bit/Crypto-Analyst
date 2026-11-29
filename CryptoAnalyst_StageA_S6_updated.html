@@ -8518,6 +8518,7 @@
         if (distance <= thresholds.near_atr) return { state: 'NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NEAR' };
         return { state: 'CLEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NOT_NEAR' };
       }
+      // Bind breakout context by B7 event identity; direction-only matching is not valid evidence.
       function breakoutAssessment(quality, candidate, cutoff) {
         const evidence = isObject(candidate.evidence) ? candidate.evidence : {};
         const candidateEventId = typeof evidence.breakout_event_id === 'string' && evidence.breakout_event_id
