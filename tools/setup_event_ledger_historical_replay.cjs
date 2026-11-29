@@ -11,6 +11,7 @@ const {
 } = require('./shadow_context_replay_base.cjs');
 
 const WINDOW_BARS = 260;
+const TIMEFRAME_STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = 'setup_event_ledger_historical_replay_report.json';
 
@@ -34,6 +35,18 @@ function summarizeLedger(ledger) {
     return out;
   }, {});
   const appearances = events.map(event => event.appearance_count);
+  const eventAgeBars = events.map(event =>
+    (event.last_seen_at_ms - event.first_available_at_ms) / TIMEFRAME_STEP_MS[event.timeframe]);
+  const observedSpanBars = events.map(event =>
+    (event.last_seen_at_ms - event.first_seen_at_ms) / TIMEFRAME_STEP_MS[event.timeframe] + 1);
+  const transitionCounts = {};
+  for (const event of events) {
+    for (const transition of event.transitions) {
+      const key = transition.field + ':' + (transition.previous_value == null ? 'NONE' : transition.previous_value) +
+        '->' + transition.value;
+      transitionCounts[key] = (transitionCounts[key] || 0) + 1;
+    }
+  }
   return {
     status: ledger.status,
     identity_scope: ledger.identity_scope,
@@ -50,6 +63,20 @@ function summarizeLedger(ledger) {
     }, {}),
     outcome_inferred_from_absence_count: events.filter(event => event.outcome_inferred_from_absence).length,
     events_with_repeated_appearances: events.filter(event => event.appearance_count > 1).length,
+    events_ever_aligned: events.filter(event => event.observations.some(o => o.shadow_state === 'ALIGNED')).length,
+    events_ever_invalidated: events.filter(event => event.observations.some(o => o.entry_readiness_status === 'INVALIDATED')).length,
+    events_ever_manual_review: events.filter(event => event.observations.some(o => o.entry_readiness_status === 'MANUAL_REVIEW')).length,
+    transition_counts: transitionCounts,
+    age_bars_at_last_observation: {
+      min: eventAgeBars.length ? Number(Math.min(...eventAgeBars).toFixed(2)) : 0,
+      median: median(eventAgeBars),
+      max: eventAgeBars.length ? Number(Math.max(...eventAgeBars).toFixed(2)) : 0
+    },
+    observed_span_bars: {
+      min: observedSpanBars.length ? Number(Math.min(...observedSpanBars).toFixed(2)) : 0,
+      median: median(observedSpanBars),
+      max: observedSpanBars.length ? Number(Math.max(...observedSpanBars).toFixed(2)) : 0
+    },
     appearance_count_distribution: {
       min: appearances.length ? Math.min(...appearances) : 0,
       median: median(appearances),
@@ -65,6 +92,12 @@ function summarizeLedger(ledger) {
         timeframe: event.timeframe,
         direction: event.identity.direction,
         appearance_count: event.appearance_count,
+        age_bars_at_last_observation: Number(((event.last_seen_at_ms - event.first_available_at_ms) /
+          TIMEFRAME_STEP_MS[event.timeframe]).toFixed(2)),
+        observed_span_bars: Number(((event.last_seen_at_ms - event.first_seen_at_ms) /
+          TIMEFRAME_STEP_MS[event.timeframe] + 1).toFixed(2)),
+        transition_count: event.transitions.length,
+        state_transitions: event.transitions,
         first_seen_at_ms: event.first_seen_at_ms,
         last_seen_at_ms: event.last_seen_at_ms,
         candidate_status: event.candidate_status,
