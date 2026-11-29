@@ -655,3 +655,5 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 | 2026-11-29 | Shadow context historical replay exact-head results | Run `46225399140`, artifact `15295179430`, head `d815a822317e68888c37d88262138fdcfeedc12e` | SUCCESS; 780 snapshots, 8 threshold variants, no production promotion |
 
 | 2026-11-29 | Shadow confluence diagnostic | Run `46225551630` / `46225551631`, head `af75314d08eaf516ae1295a581466b3d9f64e919` | Regime/impulse alignment counts recorded; sparse impulse sampling caveat identified |
+
+| 2026-11-29 | Dense recent Shadow Context replay | `tools/fetch_binance_um_recent_history.cjs`, `tools/shadow_context_historical_replay.cjs`, `tools/shadow_context_replay_base.cjs`, `.github/workflows/shadow-context-dense-recent-replay.yml`, `tests/fetch-binance-um-recent-history.test.cjs` | Exact-head CI success; 2,840 dense snapshots; archive checksums verified; no production promotion |
