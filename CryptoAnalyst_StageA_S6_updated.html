@@ -11958,13 +11958,15 @@
         ).join(' | ')
         : '';
       const directional = result.directionalAssessment;
-      const directionalText = directional && directional.status === 'VALID'
-        ? directional.bias + ' · вверх: ' + directional.diagnostics.supporting_up_domains +
-          ' · вниз: ' + directional.diagnostics.supporting_down_domains +
-          ' · доступно доменов: ' + directional.diagnostics.available_domains +
-          ' · ' + directional.completeness + ' · без вероятности'
-        : 'Недоступно · ' + (directional && directional.admission && directional.admission.reasons
-          ? directional.admission.reasons.map(x => x.code).join(', ') : 'нет результата');
+      const directionalText = pipeline && pipeline.status === 'BLOCKED'
+        ? 'Не оценено: конвейер заблокирован'
+        : (directional && directional.status === 'VALID'
+          ? directional.bias + ' · вверх: ' + directional.diagnostics.supporting_up_domains +
+            ' · вниз: ' + directional.diagnostics.supporting_down_domains +
+            ' · доступно доменов: ' + directional.diagnostics.available_domains +
+            ' · ' + directional.completeness + ' · без вероятности'
+          : 'Недоступно · ' + (directional && directional.admission && directional.admission.reasons
+            ? directional.admission.reasons.map(x => x.code).join(', ') : 'нет результата'));
       const entryReadiness = result.entryReadiness;
       const entryReadinessText = entryReadiness && entryReadiness.status === 'VALID'
         ? 'Кандидаты: ' + entryReadiness.diagnostics.candidate_count +
