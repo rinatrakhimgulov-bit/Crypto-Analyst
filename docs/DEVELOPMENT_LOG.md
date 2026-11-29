@@ -1127,3 +1127,6 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 **Правила:** строгая привязка B7, Regime и Impulse к одному snapshot ID, symbol, timeframe и analysis cutoff; несовпадение блокирует расчёт. Выходные состояния: ALIGNED, WATCH, CONFLICT, UNCONFIRMED, PENDING. Это исследовательская оценка, не торговый сигнал.
 
 **Проверки:** добавлены unit-тесты и шаг CI. Результат CI и браузерная проверка владельцем должны быть внесены после выполнения. PR остаётся draft, не merged и не deployed.
+
+
+**Результат exact-head CI:** commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`, run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) — SUCCESS. Shadow Decision Engine: 7/7 PASS; HTML inline scripts parse и integration assertions PASS; все включённые регрессионные наборы Market Regime, B2-D, B2-E, breakout quality и Market Impulse прошли. Проверка владельцем на реальном браузере/iPhone не выполнялась.
