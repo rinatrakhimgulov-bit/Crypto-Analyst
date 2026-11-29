@@ -1382,3 +1382,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Dense replay + Entry Readiness replay `46236757168`: SUCCESS; artifact `15299757879`. 7,650 snapshots / 38,371 candidate appearances / 68 ALIGNED; ALIGNED median directional returns -0.26132/-0.78831/-0.81799 ATR at 5/10/20 bars. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0.
 - Replay is not independent holdout or PnL: overlapping windows already used by PR #60/#62, synthetic B1 VALID wrapper over Binance archive data, no fills/costs/funding/slippage. No threshold promotion.
 - R2 blocked status is diagnostic-only and cannot gate a valid B2 result or chart. No production LONG/SHORT/WAIT changes. PR #67 remains draft/unmerged; main/Pages/deploy untouched.
+
+
+## 2026-11-29 — TA-0 technical analysis audit and B2-H first increment
+
+- Audited current `main` separately from the integrated draft candidate. Confirmed that B2-A…B2-G exist, but chart-analysis coverage is incomplete: no channels, manual drawing tools or geometric-pattern engine; Volume Profile/VWAP/Footprint are absent.
+- Recorded the capability matrix, historical evidence limits and full technical-analysis roadmap in `docs/audits/TA0_TECHNICAL_ANALYSIS_AUDIT_2026-11-29.md`.
+- Started B2-H: causal trendline-ray engine. It consumes the active B2-B sequence with matching B1/B2 identities; builds rising support from higher lows and falling resistance from lower highs; distinguishes provisional two-anchor lines, confirmed third touches and closed-candle breaks.
+- Integrated the new ray layer into the candidate chart and added a user-toggleable `Трендовые лучи` layer. Rays begin only when both anchors are available, avoiding historical backdating.
+- Added eight deterministic tests, exact source/inline parity coverage and a CI workflow step. Results are pending exact-head CI; no test pass is claimed yet.
+- B2-H is annotation-only and does not alter current trade decisions, B7 setup rules or journal records. All line parameters are exploratory display policies, not optimized thresholds.
+- Work is on `feature/ta-trendline-rays-2026-11-29`, stacked on draft PR #67. No changes to `main` or deployment.
