@@ -10,6 +10,9 @@ assert.equal(report.dataset.commit, '9ca04178df06ce649f00779a49e11094fe5b1c70');
 assert.deepEqual(Object.keys(report.series).sort(), ['BTCUSDT','ETHUSDT']);
 assert.deepEqual(report.methodology.horizons_bars, [5,10,20]);
 assert.equal(report.methodology.sample_stride_bars, 1);
+assert.equal(report.methodology.production_history_window.raw_api_request_bars, 400);
+assert.equal(report.methodology.production_history_window.expected_closed_bars_after_forming_candle_exclusion, 399);
+assert.equal(report.methodology.analysis_window_closed_bars, 399);
 assert.equal(report.methodology.predictions_sealed_before_labels, true);
 assert.equal(report.methodology.prefix_invariance_checks_per_series, 3);
 
@@ -27,6 +30,7 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
     assert.equal(s.source.integrity.off_grid, 0);
     assert.ok(s.prediction_count > 0);
     assert.equal(s.prediction_seal.future_labels_joined, false);
+    assert.equal(s.prediction_seal.analysis_window_closed_bars, 399);
     assert.equal(s.prediction_seal.prediction_count, s.prediction_count);
     assert.equal(s.prefix_invariance_checks.length, 3);
     assert.ok(s.prefix_invariance_checks.every(x => x.pass));
@@ -37,6 +41,8 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
       s.prediction_seal.predictions_sha256);
     const payload = JSON.parse(bytes.toString('utf8'));
     assert.equal(payload.predictions.length, s.prediction_count);
+    assert.equal(payload.analysis_window_raw_bars, 400);
+    assert.equal(payload.analysis_window_closed_bars, 399);
     for (let i = 1; i < payload.predictions.length; i++) {
       assert.equal(payload.predictions[i].index, payload.predictions[i - 1].index + 1);
     }
