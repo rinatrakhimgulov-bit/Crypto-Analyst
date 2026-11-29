@@ -11,6 +11,8 @@ Collapse repeated appearances of the same B7 setup across chronological R2 evide
 
 The ledger is a pure reducer over supplied evidence packets. It does not persist data, infer future outcomes, produce a directional score, assign probabilities, or modify production LONG/SHORT/WAIT.
 
+The historical replay adapter emits R2-shaped packets directly from the same B2/B7/Shadow/Entry engines and marks them `source_mode: SYNTHETIC_REPLAY`. These are not packets produced by the live R2/B1 application path. Live-shaped R2 output remains covered separately by the end-to-end unit test.
+
 ## Identity
 
 Event key:
@@ -37,7 +39,7 @@ For each unique event:
 - first/last candidate availability timestamps;
 - appearance count;
 - candidate status, Shadow state and Entry Readiness state transitions;
-- per-snapshot reason codes, B1 contract/validator/policy provenance and module engine/policy versions;
+- per-snapshot reason codes, B1 contract/validator/policy provenance, explicit source mode and module engine/policy versions;
 - latest-snapshot presence marker.
 
 PENDING to CONFIRMED is a valid candidate-state transition. Shadow and Entry states are recorded independently. BLOCKED, UNAVAILABLE, NO_DECISION and NOT_ASSESSED remain distinguishable.
