@@ -52,7 +52,9 @@ assert.equal(report.aggregate.series_count, 6);
 assert.equal(report.aggregate.snapshots, totalSnapshots);
 assert.equal(report.aggregate.blocked, totalBlocked);
 assert.equal(totalBlocked, 0);
+assert.ok(Number.isFinite(report.aggregate.directional_coverage));
 assert.ok(report.aggregate.directional_coverage >= 0 && report.aggregate.directional_coverage <= 1);
+assert.equal(report.aggregate.directional_coverage, Number(((report.aggregate.biases.UP + report.aggregate.biases.DOWN) / report.aggregate.snapshots).toFixed(4)));
 for (const horizon of [5, 10, 20]) {
   assert.ok(Number.isSafeInteger(report.aggregate.r3_directional_outcomes[horizon].n));
   assert.ok(Number.isSafeInteger(report.aggregate.regime_only_baseline_outcomes[horizon].n));
