@@ -77,7 +77,7 @@ async function main() {
       const blocked = hooks.runB2Analysis(blockedDataset);
       const chart = hooks.chart;
       const zones = analysis.projection.zones || [];
-      let zoneDraw = { count: 0, x: null, expectedXs: [], visibleFromMs: zones.map(zone => zone.visible_from_ms) };
+      const zoneDraw = { count: 0, xs: [], expectedXs: [], visibleFromMs: zones.map(zone => zone.visible_from_ms) };
       if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
@@ -87,15 +87,16 @@ async function main() {
         const stepX = metrics.plotW / (endIdx - startIdx);
         for (const zone of zones) {
           const visibleIdx = chart.candles.findIndex(c => c.ts <= zone.visible_from_ms && zone.visible_from_ms < c.closeTs);
-          if (visibleIdx < startIdx || visibleIdx >= endIdx) continue;
+          if (visibleIdx < 0 || visibleIdx >= endIdx) continue;
           const candle = chart.candles[visibleIdx];
           const fraction = (zone.visible_from_ms - candle.ts) / (candle.closeTs - candle.ts);
-          zoneDraw.expectedXs.push(metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX);
+          zoneDraw.expectedXs.push(Math.max(metrics.padLeft,
+            metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX));
         }
         ctx.fillRect = function(x, y, w, height) {
           if (String(this.fillStyle).includes('0.055')) {
             zoneDraw.count++;
-            if (zoneDraw.x === null) zoneDraw.x = x;
+            zoneDraw.xs.push(x);
           }
           return originalFillRect(x, y, w, height);
         };
@@ -222,8 +223,10 @@ async function main() {
         result.setupEngineAvailable !== true ||
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
-        (result.zones > 0 && (result.zoneDraw.count < 1 ||
-          !result.zoneDraw.expectedXs.some(x => Math.abs(result.zoneDraw.x - x) <= 0.75))) ||
+        (result.zones > 0 && (result.zoneDraw.count < result.zones ||
+          result.zoneDraw.expectedXs.length !== result.zoneDraw.xs.length ||
+          result.zoneDraw.expectedXs.some((expected, index) =>
+            Math.abs(result.zoneDraw.xs[index] - expected) > 0.75))) ||
         (result.causalDraw.pivotExpectedX !== null &&
           (result.causalDraw.pivotObservedX === null ||
             Math.abs(result.causalDraw.pivotObservedX - result.causalDraw.pivotExpectedX) > 0.75)) ||
