@@ -30,6 +30,7 @@ async function main() {
       chart: document.getElementById('chartCanvas')?.closest('#analysisTabContent') !== null,
       structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
         document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
+      technicalVision: document.getElementById('technicalVisionCard')?.closest('#structureTabContent') !== null,
       scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
         document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
       journal: document.getElementById('journalCard') !== null
