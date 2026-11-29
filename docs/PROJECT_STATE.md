@@ -1219,3 +1219,37 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## R2 Causal Evidence Pipeline — 2026-11-29
+
+- Draft PR #67: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/67
+- Branch: `integration/r2-causal-evidence-pipeline-2026-11-29`; base branch: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401f70ea353fc48ea`.
+- Added `src/analysis/causal-evidence-pipeline.js`, embedded byte-for-byte in `CryptoAnalyst_StageA_S6_updated.html`, and connected it to `runB2Analysis()`.
+- The read-only panel now reports B1 provenance, pipeline completeness, unavailable/blocked modules and explicit regime/impulse/setup conflicts.
+- The pipeline requires the real B1 snapshot/report contract (Data Contract 1.1.0, validator 1.1.0, policy `b1-quality-policy-2026-11-27-v1`), exact snapshot/symbol/timeframe/cutoff binding, provider host/time provenance, canonical symbol normalization, finality, closed-candle continuity and nested availability cutoff checks.
+- Module outputs are classified VALID / BLOCKED / UNAVAILABLE. Duplicate setup IDs and orphan Shadow/Entry records block the packet. Input objects are not mutated.
+- No probability, directional score, trade signal or production LONG/SHORT/WAIT change is made. Entry Readiness is now embedded and invoked only when B7 setups and Shadow decisions are VALID; it produces research-only assessments, not executable instructions.
+- Exact verified code/test head: `b45f20fbb4afba437563945dff0373d9376fa3e5`.
+- R2 Causal Evidence Pipeline CI `46235780233`: SUCCESS; Analytical Engine Integration Candidate `46235780262`: SUCCESS; Chromium browser/mobile `46235776015`: SUCCESS.
+- Browser used 220 synthetic closed candles through the real B1 Data Contract and Quality Validator; R2 returned `VALID / COMPLETE`, Entry Readiness `VALID`, zero candidates/assessments, chart projection and zone drawing passed, 390px mobile viewport had no horizontal overflow and zero page errors.
+- This is integration/rendering verification, not live-feed validation, directional accuracy or profitability evidence. Dense historical replay remains a separate running workflow.
+- All changes remain in a draft PR stacked on an unmerged feature branch. `main`, GitHub Pages and deployment were not changed.
+## R2 second-pass audit — 2026-11-29
+
+- Current draft PR #67 remains stacked on `feature/entry-readiness-engine-2026-11-29`, not main.
+- Contract hardening: non-empty engine/policy versions for VALID modules; one-to-one candidate coverage for Shadow and Entry Readiness; strict candidate direction/status binding.
+- R2 is non-gating: a blocked evidence packet cannot block otherwise valid core B2 analysis or chart display. UI shows blocked reasons and does not imply unassessed modules/conflicts are clear.
+- Code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 21/21, parity/integration 5/5, analytical regression 19/19, Chromium/mobile SUCCESS.
+- BasicAnalyticsEngine function body is byte-for-byte unchanged vs PR base.
+- Replay evidence remains negative for predictive selection; see `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
+- Internal audit file: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent reviewer has not yet reviewed PR #67. Do not merge/deploy.
+
+
+## R2 final verification status — 2026-11-29
+
+- Validated code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`; current PR head `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c` differs only by a documentation update.
+- R2 contract/parity: workflow `46236757240` SUCCESS (21 contract tests + 5 parity/integration tests).
+- Analytical regression: `46236757191` SUCCESS. Chromium/mobile: `46236757161` SUCCESS, no page errors or 390px horizontal overflow.
+- Dense replay + Entry Readiness replay: `46236757168` SUCCESS, artifact `15299757879`.
+- Replay results remain negative for the 68 ALIGNED subset; no predictive edge or PnL demonstrated. Entry Readiness yielded 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW across 38,039 candidate appearances.
+- R2 is read-only and cannot block valid core B2 output. No production LONG/SHORT/WAIT changes. PR #67 is draft/unmerged and stacked on the Entry Readiness feature branch. Main and Pages untouched.

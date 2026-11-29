@@ -51,6 +51,18 @@ async function main() {
       const analysis = hooks.runB2Analysis(dataset);
       hooks.renderB2Panel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
+      hooks.renderAdvancedAnalyticsPanel(analysis);
+      const blockedDiagnostic = {
+        ...analysis,
+        causalEvidence: {
+          status: 'BLOCKED', completeness: 'BLOCKED',
+          admission: { reasons: [{ code: 'TEST_PIPELINE_BLOCK' }] },
+          module_statuses: {}
+        }
+      };
+      hooks.renderAdvancedAnalyticsPanel(blockedDiagnostic);
+      const blockedPanelText = document.getElementById('advancedAnalyticsList')?.textContent || '';
+      hooks.renderAdvancedAnalyticsPanel(analysis);
       if (analysis.status === 'VALID') {
         hooks.chart.setData(dataset.allCandles, dataset.closedCandles.length, {
           closedCandlesRef: dataset.closedCandles, ema20: [], ema50: [], ema200: [],
@@ -91,6 +103,13 @@ async function main() {
         status: analysis.status,
         stage: analysis.stage || null,
         reasons: analysis.reasons || [],
+        causalEvidenceStatus: analysis.causalEvidence?.status || null,
+        causalEvidenceCompleteness: analysis.causalEvidence?.completeness || null,
+        causalDecisionAuthority: analysis.causalEvidence?.decision_authority || null,
+        entryReadinessModuleState: analysis.causalEvidence?.module_statuses?.entry_readiness?.state || null,
+        causalPanelStatus: document.getElementById('advancedAnalyticsStatus')?.textContent || '',
+        causalPanelText: document.getElementById('advancedAnalyticsList')?.textContent || '',
+        blockedPanelText,
         pivots: analysis.projection?.swing_markers?.length ?? 0,
         events: analysis.projection?.structure_events?.length ?? 0,
         zones: analysis.projection?.zones?.length ?? 0,
@@ -109,6 +128,21 @@ async function main() {
     });
     if (result.qualityStatus !== 'VALID' || result.closedCount < 100 ||
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
+        result.causalEvidenceStatus !== 'VALID' ||
+        result.causalEvidenceCompleteness !== 'COMPLETE' ||
+        result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
+        result.entryReadinessModuleState !== 'VALID' ||
+        !result.causalPanelStatus.includes('COMPLETE') ||
+        !result.causalPanelText.includes('Entry Readiness') ||
+        !result.causalPanelText.includes('Кандидаты: 0') ||
+        !result.causalPanelText.includes('ручная проверка: 0') ||
+        !result.causalPanelText.includes('ожидание: 0') ||
+        !result.causalPanelText.includes('инвалидировано: 0') ||
+        !result.causalPanelText.includes('не торговая команда') ||
+        !result.blockedPanelText.includes('TEST_PIPELINE_BLOCK') ||
+        !result.blockedPanelText.includes('Не оценено: конвейер заблокирован') ||
+        result.blockedPanelText.includes('Все подключённые модули VALID') ||
+        result.blockedPanelText.includes('Явных противоречий нет') ||
         result.panelStatus !== 'VALID · 1H' ||
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||

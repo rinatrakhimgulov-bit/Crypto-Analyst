@@ -1741,3 +1741,74 @@ Important deployment fact: GitHub Pages still serves `main`. The current `main` 
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## Continuation checkpoint — R2 Causal Evidence Pipeline (2026-11-29)
+
+Current draft: PR #67 https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/67
+Branch: `integration/r2-causal-evidence-pipeline-2026-11-29`
+Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401f70ea353fc48ea`.
+
+### What was implemented
+- New standalone module `src/analysis/causal-evidence-pipeline.js` with byte-for-byte embedded copy in `CryptoAnalyst_StageA_S6_updated.html`.
+- `runB2Analysis()` now supplies B2-C structure, B2-D zone context, B2-E breakout quality, regime, impulse, B7 setups and Shadow Decision to the read-only aggregator.
+- Entry Readiness is now embedded and invoked separately after B7 and Shadow are VALID; it is not fed back into directional evidence or BasicAnalyticsEngine.
+- The advanced analytics panel shows pipeline status/completeness, provider provenance, non-valid module states and directional conflicts.
+- Pipeline does not compute a probability or score and does not change BasicAnalyticsEngine LONG/SHORT/WAIT.
+
+### Contract details and corrections discovered by browser testing
+- B1 canonical symbol is slash-form (e.g. `BTC/USDT`) while provider symbol is compact (e.g. `BTCUSDT`). Use B1-compatible normalization; do not require literal string equality.
+- `provider_metadata` includes `provider_id`, `venue`, `provider_symbol`, `host`, `time_source`; `market_type` is on the snapshot, not provider_metadata.
+- Each canonical candle also carries provider/normalizer/source-reference provenance; fixture shape must match the real B1 schema.
+- The browser test uses `BybitAdapter.normalize()` and the real embedded `B1DataContract` + `B1QualityValidator`, not a synthetic VALID report wrapper.
+
+### Validation evidence
+- Browser/mobile Chromium run `46235443240` SUCCESS at head `6c524a9430d17ef49c73343f06adb63d2e2cf97c`. R2 result `VALID / PARTIAL`; Entry Readiness correctly UNAVAILABLE; 220 closed synthetic fixture candles; chart projection and zone drawing matched expected X coordinate; 390px mobile layout no horizontal overflow; zero page errors.
+- Exact source parity between standalone and embedded module restored at head `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`.
+- Latest R2 contract/parity and browser runs for `d4bc525a...` must be checked before declaring exact-head validation complete.
+
+### Next work
+1. Confirm all exact-head CI runs for PR #67.
+2. Verify the Entry Readiness panel counts and ensure MANUAL_REVIEW remains non-executable.
+3. Add a synchronized multi-timeframe envelope with a common cutoff. Keep B2-F diagnostic-only until live provider time-spread calibration is established.
+4. Extend replay/validation to use real B1 provenance and unique event IDs; historical synthetic wrappers remain research-only.
+5. Do not merge or deploy without explicit user approval. Main branch and Pages remain untouched.
+
+
+## R2 follow-up: Entry Readiness integration (2026-11-29)
+
+- R2's actual B1 schema must be followed exactly: contract 1.1.0, validator 1.1.0, policy `b1-quality-policy-2026-11-27-v1`; provider symbol is compact (BTCUSDT), canonical symbol is slash-form (BTC/USDT), provider metadata contains provider_id/venue/provider_symbol/host/time_source and does not contain market_type. `volume_quote` can be null.
+- The standalone and embedded Causal Evidence Pipeline must remain byte-for-byte identical; parity test strips exactly four leading spaces from embedded lines.
+- Entry Readiness is now embedded from `src/analysis/entry-readiness-engine.js` and invoked by `runB2Analysis()` only when B7 and Shadow results are VALID. It receives a VALID zone context or null. It remains separate from directional evidence and production signal logic.
+- R2 CI workflow now runs both Causal Evidence and Entry Readiness unit tests plus source parity and app integration checks.
+- Exact-head R2 contract/parity, analytical regression and browser/mobile checks passed at b45f20f. Do not treat this as predictive or PnL validation.
+- Next: finish and inspect the dense historical replay artifact; then design a multi-timeframe common-cutoff diagnostic using measured provider-time spread. Keep B2-F diagnostic-only until the spread policy is calibrated. No merge/deploy without user approval.
+
+
+## R2 dense replay outcome (2026-11-29)
+
+- Completed workflow `46235828529`, artifact `15300465681`. Full report: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
+- 7,650 Shadow snapshots / 38,371 candidate appearances / 68 ALIGNED. ALIGNED directional medians are negative at 5/10/20 bars (−0.26132/−0.78831/−0.81799 ATR); positive rates 38.24/35.29/44.12%.
+- Entry Readiness 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0. All 68 ALIGNED appearances lacked usable non-stale opposing zones.
+- Treat this as a reproducibility/regression run on the same recent windows already used in PR #60/#62, not an independent holdout. B1 replay wrapper remains synthetic; Binance archive is not live Bybit; no PnL evidence.
+- No thresholds promoted. Continue with event identity across snapshots and MTF common-cutoff research only after R2 review. Do not merge/deploy without user approval.
+## R2 second-pass audit checkpoint (2026-11-29)
+
+- Internal second-pass audit: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. This is not an external review.
+- Hardening added after review: VALID modules require non-empty engine/policy versions; Shadow and Entry Readiness must cover every setup candidate exactly once; candidate IDs/directions/statuses must match.
+- R2 rejection is diagnostic only. `runB2Analysis()` keeps a valid core B2 result VALID; the advanced panel shows R2 block reasons and avoids false “all modules VALID” / “no conflicts” claims when evidence was not assessed.
+- Verified `BasicAnalyticsEngine` object body matches the PR base byte-for-byte.
+- Code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, Chromium/mobile SUCCESS; 220 synthetic closed candles through real embedded B1 validation, no mobile overflow, no page errors.
+- Historical replay conclusion remains negative: 68 ALIGNED appearances had negative median directional close returns; Entry Readiness produced 38,027 WAIT / 12 INVALIDATED / 0 MANUAL_REVIEW. See `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
+- External reviewer is still pending. Do not mark PR ready, merge or deploy without explicit user approval.
+
+
+## R2 final validation checkpoint — 2026-11-29
+
+- Current draft PR #67: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/67
+- Latest code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`. A later documentation-only commit updates the PR head to `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`; no code or tests changed after the validated code/test commit.
+- Exact code/test-head workflows: R2 Causal Evidence `46236757240` SUCCESS (21/21 contract tests, 5/5 parity/integration tests); Analytical Engine Integration Candidate `46236757191` SUCCESS; Chromium/mobile integration `46236757161` SUCCESS; dense recent replay + Entry Readiness replay `46236757168` SUCCESS, artifact `15299757879`.
+- Browser verification: 220 closed synthetic fixture candles passed the real embedded B1 contract/validator; R2 VALID/COMPLETE; Entry Readiness VALID; 390px mobile viewport had no horizontal overflow; zero page errors. The blocked-packet diagnostic rendering test confirms the UI displays block reasons and does not falsely claim modules/conflicts were evaluated.
+- Replay: 7,650 Shadow snapshots / 38,371 candidate appearances / 68 ALIGNED. ALIGNED median directional close returns at 5/10/20 bars: -0.26132/-0.78831/-0.81799 ATR; positive rates 38.24%/35.29%/44.12%. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0. All 68 ALIGNED appearances lacked a usable non-stale opposing zone.
+- Interpretation: these are descriptive, overlapping candidate appearances on recent windows already used by PR #60/#62. Historical B1 uses a synthetic VALID wrapper over Binance USD-M archive data, not the live Bybit feed. This is reproducibility/regression evidence, not an independent holdout, trade simulation or PnL result. No thresholds or production decisions were promoted.
+- R2 is strictly diagnostic: a blocked R2 packet must not gate a valid core B2 result, suppress the chart or change BasicAnalyticsEngine LONG/SHORT/WAIT. No directional score or probability is computed.
+- PR #67 remains Draft/Open, stacked on `feature/entry-readiness-engine-2026-11-29`; not merged. Main, GitHub Pages and deployment remain untouched. Do not merge/deploy without explicit user approval.

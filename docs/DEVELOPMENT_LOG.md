@@ -1328,3 +1328,57 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## 2026-11-29 — R2 Causal Evidence Pipeline
+
+- Created draft PR #67 on `integration/r2-causal-evidence-pipeline-2026-11-29`, stacked on `feature/entry-readiness-engine-2026-11-29`.
+- Added a read-only, versioned evidence aggregator with B1 snapshot/report provenance checks, exact scope binding, finality/cutoff checks, module-state separation, candidate identity checks and direct conflict reporting.
+- Embedded the module byte-for-byte in the standalone HTML and connected it to `runB2Analysis()`; advanced analytics UI displays `VALID/PARTIAL`, B1 provenance, unavailable modules and conflicts.
+- Browser testing caught a real schema mismatch: provider symbol is compact (`BTCUSDT`) while canonical symbol is slash-form (`BTC/USDT`); provider metadata has host/time source but no market_type field. Adapter and fixtures were aligned to the actual B1 contract.
+- Chromium run `46235443240` SUCCESS on `6c524a9430d17ef49c73343f06adb63d2e2cf97c`: 220 closed fixture candles passed real B1 validation, R2 returned VALID/PARTIAL, chart zones rendered at expected coordinates, 390px viewport had no horizontal overflow, no page errors.
+- Standalone/embedded source parity was restored at `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`. Exact-head R2 tests are pending at log time.
+- No production decision conditions, main branch or GitHub Pages deployment changed. Entry Readiness is embedded and invoked separately when B7 and Shadow are VALID. Exact verified code/test head `b45f20fbb4afba437563945dff0373d9376fa3e5`: R2 CI `46235780233`, analytical integration `46235780262` and Chromium browser/mobile `46235776015` all SUCCESS. The browser used 220 synthetic candles through real B1 validation; R2 `VALID / COMPLETE`, Entry Readiness `VALID`, zero candidates/assessments, chart projection and zone draw passed, 390px mobile no overflow, zero page errors. This is not predictive or PnL evidence.
+
+
+- Follow-up hardening: corrected R2 B1 validation to match the real v1.1.0 canonical contract (compact provider symbol vs slash-form canonical symbol, host provenance, optional null quote volume, candle provider/normalizer/source-reference provenance, positive open timestamps). Replaced the synthetic-shaped test fixture with production-shaped B1 fields.
+- Embedded R2 source is synchronized byte-for-byte with the standalone module. The exact-source parity test now checks both R2 and Entry Readiness.
+- Embedded the existing Entry Readiness engine and wired it into `runB2Analysis()` only when B7 and Shadow are VALID. The result remains separate, read-only and uncalibrated; `MANUAL_REVIEW` is not a trade command and never changes production LONG/SHORT/WAIT.
+- Latest exact-head CI after this change is pending. Earlier browser run `46235443240` passed before Entry Readiness was embedded; it is not evidence for the newest head.
+
+
+- R2 verification on exact head `b45f20fbb4afba437563945dff0373d9376fa3e5`: Causal Evidence contract + embedded parity + integration SUCCESS (`46235780233`); full analytical regression including Entry Readiness tests SUCCESS (`46235780262`). Browser/mobile Chromium run is pending at log update (`46235780187`). Dense historical replay and Entry Readiness replay are also pending (`46235780213`).
+- Browser result on prior code head `fc894fe5f945315aa5274767c763558831169592` passed: B1 VALID, 220 closed candles, causal packet VALID/COMPLETE, Entry Readiness VALID with zero candidates in this synthetic fixture, chart projection/zone rendering correct, 390px mobile viewport no horizontal overflow, zero page errors. This fixture validates wiring, not trading edge or candidate quality.
+- Setup identity metric is explicitly scoped WITHIN_SNAPSHOT_ONLY. Cross-snapshot event deduplication remains future work; no global event independence is claimed.
+- Main branch, GitHub Pages, and production LONG/SHORT/WAIT conditions remain unchanged. PR #67 remains draft/unmerged/undeployed.
+
+
+## 2026-11-29 — R2 dense recent replay completed
+
+- Workflow run `46235828529` completed SUCCESS; report artifact `15300465681` contains Shadow Context, Entry Readiness and archive metadata JSON.
+- Six Binance USD-M series (BTC/ETH × 1H/4H/1D), SHA-256 verified archives, no missing archives, zero invalid/duplicate/gapped/off-grid rows. Evaluation windows: 1H ~90 days, 4H ~180 days, 1D 365 days; 260-bar warmup; every available closed candle.
+- Shadow replay: 7,650 snapshots, 38,371 candidate appearances, only 68 ALIGNED. Their directional close-return medians were −0.26132 / −0.78831 / −0.81799 ATR at 5/10/20 bars; positive rates 38.24% / 35.29% / 44.12%. No directional edge demonstrated.
+- Entry Readiness: 7,530 snapshots, 38,039 appearances; 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW. All 68 ALIGNED appearances had no usable non-stale opposing zone; 56 WAIT, 12 invalidated.
+- This is not a new independent holdout: windows overlap the recent research data already used in PR #60/#62. It is reproducibility/regression validation.
+- Historical B1 remains a synthetic VALID wrapper, Binance not live Bybit, 500ms time-derived finality; overlapping appearances are not independent; no PnL/fill/fee/funding/slippage model.
+- Full interpretation and caveats: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`. No thresholds promoted; no production/main/Pages changes.
+## 2026-11-29 — R2 second-pass hardening
+
+- Added non-empty engine/policy version requirements for every VALID module result.
+- Added exact one-to-one Shadow decision and Entry Readiness assessment coverage for setup candidates, with matching identity/direction and Shadow setup status.
+- Kept duplicate-specific validation ahead of aggregate coverage checks so duplicate records return the precise binding failure.
+- Corrected integration boundary: R2 BLOCKED is diagnostic only and cannot change an otherwise valid core B2 result or suppress chart rendering.
+- Corrected blocked-state panel wording: when R2 is blocked, module/conflict state is “not assessed,” not “all valid” or “no conflicts.”
+- Added browser coverage for the blocked R2 panel state and parity assertions for the non-gating core B2 contract.
+- Exact code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, browser/mobile SUCCESS (220 closed fixture candles, real B1 validator, no overflow/page errors).
+- `BasicAnalyticsEngine` object body compared against PR base and matched byte-for-byte.
+- Internal audit: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent review is still outstanding. PR #67 remains draft/unmerged/undeployed.
+
+
+## 2026-11-29 — R2 final exact-code validation
+
+- Validated code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`; current branch head subsequently advanced to `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c` with documentation-only changes.
+- R2 workflow `46236757240`: SUCCESS, 21/21 contract tests and 5/5 parity/integration tests.
+- Analytical regression `46236757191`: SUCCESS. Chromium/mobile integration `46236757161`: SUCCESS, 220 closed synthetic candles, B1 VALID, R2 VALID/COMPLETE, Entry Readiness VALID, 390px viewport no overflow, zero page errors.
+- Dense replay + Entry Readiness replay `46236757168`: SUCCESS; artifact `15299757879`. 7,650 snapshots / 38,371 candidate appearances / 68 ALIGNED; ALIGNED median directional returns -0.26132/-0.78831/-0.81799 ATR at 5/10/20 bars. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0.
+- Replay is not independent holdout or PnL: overlapping windows already used by PR #60/#62, synthetic B1 VALID wrapper over Binance archive data, no fills/costs/funding/slippage. No threshold promotion.
+- R2 blocked status is diagnostic-only and cannot gate a valid B2 result or chart. No production LONG/SHORT/WAIT changes. PR #67 remains draft/unmerged; main/Pages/deploy untouched.
