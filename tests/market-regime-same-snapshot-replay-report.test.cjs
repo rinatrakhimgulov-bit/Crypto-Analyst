@@ -1,0 +1,82 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+
+const report = JSON.parse(fs.readFileSync('market_regime_same_snapshot_replay_report.json', 'utf8'));
+assert.equal(report.report_version, 'market-regime-same-snapshot-replay-v1');
+assert.equal(report.dataset.commit, '9ca04178df06ce649f00779a49e11094fe5b1c70');
+assert.equal(report.methodology.snapshot_scope.includes('399-candle'), true);
+assert.equal(report.methodology.finality_safety_lag_ms, 500);
+assert.equal(report.methodology.predictions_sealed_before_labels, true);
+assert.deepEqual(Object.keys(report.series).sort(), ['BTCUSDT','ETHUSDT']);
+
+let seriesCount = 0, totalPredictions = 0;
+const matrix = { LONG: { LONG: 0, SHORT: 0, WAIT: 0 },
+  SHORT: { LONG: 0, SHORT: 0, WAIT: 0 },
+  WAIT: { LONG: 0, SHORT: 0, WAIT: 0 } };
+for (const symbol of ['BTCUSDT','ETHUSDT']) {
+  assert.deepEqual(Object.keys(report.series[symbol]).sort(), ['1d','1h','4h']);
+  for (const timeframe of ['1h','4h','1d']) {
+    const s = report.series[symbol][timeframe];
+    seriesCount++;
+    totalPredictions += s.prediction_count;
+    assert.equal(s.source.integrity.invalid, 0);
+    assert.equal(s.source.integrity.duplicates, 0);
+    assert.equal(s.source.integrity.gaps, 0);
+    assert.equal(s.source.integrity.off_grid, 0);
+    assert.equal(s.analysis_window_raw_bars, 400);
+    assert.equal(s.analysis_window_closed_bars, 399);
+    assert.equal(s.prediction_seal.future_labels_joined, false);
+    assert.equal(s.prediction_seal.prediction_count, s.prediction_count);
+    assert.equal(s.prefix_invariance_checks.length, 3);
+    assert.ok(s.prefix_invariance_checks.every(x => x.pass));
+    const bytes = fs.readFileSync(s.prediction_seal.prediction_file);
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),
+      s.prediction_seal.predictions_sha256);
+    const payload = JSON.parse(bytes.toString('utf8'));
+    assert.equal(payload.analysis_window_closed_bars, 399);
+    assert.equal(payload.predictions.length, s.prediction_count);
+    for (let i = 0; i < payload.predictions.length; i++) {
+      const p = payload.predictions[i];
+      assert.equal(p.regime_status, 'VALID');
+      assert.equal(p.analysis_window_closed_bars, 399);
+      assert.ok(['LONG','SHORT','WAIT'].includes(p.production_decision));
+      assert.ok(['LONG','SHORT','WAIT'].includes(p.regime_decision));
+      assert.ok(['UP','DOWN','UNESTABLISHED'].includes(p.structure_state));
+      if (i) assert.equal(p.index, payload.predictions[i - 1].index + 1);
+      const step = { '1h': 3600000, '4h': 14400000, '1d': 86400000 }[timeframe];
+      assert.equal(p.analysis_as_of_ms, p.candle_open_time_ms + step + 500);
+      assert.ok(!Object.keys(p).some(k => /future|return|mfe|mae|label/i.test(k)),
+        'prediction payload must not contain future labels');
+    }
+    const matrixPart = s.agreement.matrix;
+    for (const base of ['LONG','SHORT','WAIT']) {
+      for (const regime of ['LONG','SHORT','WAIT']) matrix[base][regime] += matrixPart[base][regime];
+    }
+    assert.equal(s.agreement.both_directional,
+      s.agreement.directional_agreements + s.agreement.directional_conflicts);
+    assert.ok(s.regime_metrics.signal_appearances >= s.regime_metrics.directional_episodes);
+    for (const h of [5,10,20]) {
+      assert.ok(Number.isSafeInteger(s.regime_metrics.episode_outcomes[h].n));
+      assert.ok(Number.isSafeInteger(s.baseline_metrics.episode_outcomes[h].n));
+      assert.ok(Number.isSafeInteger(s.regime_metrics.non_overlapping_episode_count_by_horizon[h]));
+    }
+  }
+}
+assert.equal(seriesCount, 6);
+assert.equal(report.aggregate.series_count, 6);
+assert.equal(report.aggregate.prediction_count, totalPredictions);
+assert.ok(totalPredictions > 9000);
+for (const base of ['LONG','SHORT','WAIT']) {
+  for (const regime of ['LONG','SHORT','WAIT']) {
+    assert.equal(report.aggregate.agreement_matrix[base][regime], matrix[base][regime]);
+  }
+}
+const matrixTotal = Object.values(matrix).reduce((sum,row) =>
+  sum + Object.values(row).reduce((a,b)=>a+b,0), 0);
+assert.equal(matrixTotal, totalPredictions);
+assert.equal(report.aggregate.directional_agreement.both_directional,
+  report.aggregate.directional_agreement.agreements + report.aggregate.directional_agreement.conflicts);
+process.stdout.write('Market Regime same-snapshot replay report validation PASS\n');
