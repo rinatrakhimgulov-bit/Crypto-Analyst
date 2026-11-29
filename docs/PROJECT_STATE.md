@@ -1233,7 +1233,7 @@ https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/64
 - Purpose: estimate DOWN / NEUTRAL / UP separately from Entry Readiness.
 - Dataset plan: BTCUSDT Binance USD-M 1H decisions with closed 4H/1D context; warm-up Oct-Dec 2023; Jan-Apr 2024 train; May-Jun calibration; Jul-Dec blind holdout.
 - A 19-feature deterministic softmax research model, official archive checksum fetcher, replay runner, tests and dedicated workflow have been added.
-- Preliminary synthetic harness checks passed for syntax, fixed feature schema, prefix invariance and deterministic probability output.
+- Preliminary synthetic harness checks passed for syntax, fixed feature schema, prefix invariance and deterministic probability output. A synthetic end-to-end split simulation also exercised train/calibration/holdout construction, all three horizons, baselines, metrics and block bootstrap; its artificial metrics are not historical evidence.
 - Historical archive fetch, repository test suite and real blind holdout results are pending. No predictive edge is established.
 - No production HTML, LONG/SHORT/WAIT logic, main branch or deployment changed.
 
