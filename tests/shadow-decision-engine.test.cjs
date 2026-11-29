@@ -98,7 +98,7 @@ run('neutral regime plus bullish impulse does not promote a LONG setup',()=>{
   const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
   assert.equal(d.shadow_state,'UNCONFIRMED');
 });
-run('oldest breakout evidence is not selected when a newer same-direction event exists',()=>{
+run('legacy candidate without event identity uses only the documented directional fallback',()=>{
   const x=input(); x.breakout_quality.breakouts=[
     {breakout_event_id:'older',direction:'BULLISH',breakout_candle_close_time_ms:97000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
     {breakout_event_id:'newer',direction:'BULLISH',breakout_candle_close_time_ms:99000,quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_EXPIRED'}
