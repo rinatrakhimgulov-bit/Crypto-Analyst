@@ -1145,7 +1145,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               buttons[key].classList.toggle('active', key === active);
             }
           });
-          if (active === 'analysis') window.dispatchEvent(new Event('resize'));
+          if (active === 'analysis') {
+            window.dispatchEvent(new Event('resize'));
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          }
         }
         Object.keys(buttons).forEach(key => buttons[key]?.addEventListener('click', () => activateTab(key)));
         activateTab('analysis');
