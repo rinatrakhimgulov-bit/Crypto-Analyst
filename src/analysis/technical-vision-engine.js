@@ -177,7 +177,8 @@
     if (isObject(setups) && setups.status === 'VALID' && Array.isArray(setups.setup_candidates)) {
       const directional = setups.setup_candidates.filter(c => {
         if (!isObject(c) || c.direction !== direction || c.status !== 'CONFIRMED' ||
-            !Number.isSafeInteger(c.available_at_ms)) return false;
+            !Number.isSafeInteger(c.available_at_ms) ||
+            !Number.isFinite(c.invalidation_level) || c.invalidation_level <= 0) return false;
         const overlay = shadowById.get(c.setup_id);
         return isObject(overlay) && overlay.direction === c.direction &&
           overlay.setup_status === c.status && overlay.available_at_ms === c.available_at_ms &&
