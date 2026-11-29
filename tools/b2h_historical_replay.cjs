@@ -51,10 +51,19 @@ function summarize(result,rows){
   const third=events.filter(x=>x.type==='THIRD_TOUCH_CONFIRMED').length;
   const expires=events.filter(x=>x.type==='EXPIRED').length;
   const linesWithBreak=lines.filter(x=>x.events.some(e=>e.type==='CLOSE_THROUGH')).length;
-  const lineAges=lines.map(x=>{
-    const endEvent=x.events.length?x.events[x.events.length-1]:null;
-    return endEvent && Number.isFinite(endEvent.available_at_ms)
-      ? (endEvent.available_at_ms-x.available_at_ms)/STEP[x.timeframe] : null;
+  const lifecycleAges=lines.map(x=>{
+    let terminalAt=result.analysis_as_of_ms;
+    if(x.state==='EXPIRED'){
+      const expiry=x.events.find(e=>e.type==='EXPIRED');
+      if(expiry) terminalAt=expiry.available_at_ms;
+    }else if(x.state==='BROKEN'){
+      const invalidation=x.events.find(e=>e.type==='INVALIDATED');
+      if(invalidation) terminalAt=invalidation.available_at_ms;
+    }else if(x.state==='BROKEN_AGAIN'){
+      const invalidations=x.events.filter(e=>e.type==='INVALIDATED');
+      if(invalidations.length) terminalAt=invalidations[invalidations.length-1].available_at_ms;
+    }
+    return Number.isFinite(terminalAt)?(terminalAt-x.available_at_ms)/STEP[x.timeframe]:null;
   }).filter(Number.isFinite);
   return {
     candle_count:rows.length,pivot_count:result.diagnostics.pivot_count,
@@ -67,7 +76,7 @@ function summarize(result,rows){
     lines_per_1000_candles:Number((lines.length/rows.length*1000).toFixed(4)),
     contact_events_per_line:lines.length?Number(((wickTouches+contacts)/lines.length).toFixed(4)):null,
     break_share_of_selected_lines:Number((linesWithBreak/Math.max(1,lines.length)).toFixed(4)),
-    median_observed_line_lifetime_bars:median(lineAges),
+    median_observed_lifecycle_age_bars:median(lifecycleAges),
     rejection_reasons:result.diagnostics.rejections
   };
 }
