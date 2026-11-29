@@ -440,4 +440,5 @@ if (require.main === module) main().catch(error => {
 });
 module.exports = { ema, atr, computeIndicators, validateRows, classifyBaseline, loadRows,
   FILES, STEP_MS, ANALYSIS_WINDOW_RAW_BARS, ANALYSIS_WINDOW_CLOSED_BARS,
+  forwardStats, collapseEpisodes, nonOverlappingEpisodes, summarizeStrategy,
   forwardStats, collapseEpisodes, nonOverlappingEpisodes, prefixCheck, summarizeStrategy };
