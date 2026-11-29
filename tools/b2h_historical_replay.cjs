@@ -84,6 +84,7 @@ function compareGeometry(a,b){
 function runRollingReplay(rows,symbol,tf){
   const windowBars=260, strideBars=1, step=STEP[tf];
   const seen=new Map(),eventSeen=new Set(),candidateIds=new Set(),candidateSeen=new Map();
+  const candidateLifecycleSeen=new Map(),candidateEventSeen=new Set();
   const sensitivity={
     conservative:{ids:new Set(),breaks:new Set()},
     permissive:{ids:new Set(),breaks:new Set()},
@@ -108,6 +109,19 @@ function runRollingReplay(rows,symbol,tf){
         candidateSeen.set(c.line_id,rec);
       }else if(c.selection_status==='SELECTED' && rec.first_selected_as_of_ms===null){
         rec.first_selected_as_of_ms=run.asOf;
+      }
+      let life=candidateLifecycleSeen.get(c.line_id);
+      if(!life){
+        life={line_id:c.line_id,type:c.type,available_at_ms:c.available_at_ms,
+          first_observed_as_of_ms:run.asOf,last_observed_as_of_ms:run.asOf,
+          last_state:c.state,events:new Set()};
+        candidateLifecycleSeen.set(c.line_id,life);
+      }
+      life.last_observed_as_of_ms=run.asOf;
+      life.last_state=c.state;
+      for(const event of c.events||[]){
+        const eventKey=[c.line_id,event.type,event.candle_time_ms||event.available_at_ms].join('|');
+        if(!candidateEventSeen.has(eventKey)){candidateEventSeen.add(eventKey);life.events.add(event.type);}
       }
     }
     for(const line of run.result.lines){
@@ -158,7 +172,8 @@ function runRollingReplay(rows,symbol,tf){
       }
     }
   }
-  const lines=[...seen.values()],stateCounts={},typeCounts={};
+  const selectedLines=[...seen.values()];
+  const lines=[...candidateLifecycleSeen.values()],stateCounts={},typeCounts={};
   for(const line of lines){stateCounts[line.last_state]=(stateCounts[line.last_state]||0)+1;typeCounts[line.type]=(typeCounts[line.type]||0)+1;}
   const touchCount=lines.filter(x=>x.events.has('WICK_TOUCH')||x.events.has('LINE_CONTACT')).length;
   const thirdCount=lines.filter(x=>x.events.has('THIRD_TOUCH_CONFIRMED')).length;
@@ -167,10 +182,10 @@ function runRollingReplay(rows,symbol,tf){
   const expiryCount=lines.filter(x=>x.events.has('EXPIRED')).length;
   const anchorConfirmationLag=[...candidateSeen.values()].map(x=>(x.available_at_ms-x.second_anchor_source_time_ms)/step);
   const candidateDetectionLag=[...candidateSeen.values()].map(x=>(x.first_candidate_as_of_ms-x.available_at_ms)/step);
-  const selectedDetectionLag=lines.map(x=>(x.first_observed_as_of_ms-x.available_at_ms)/step);
+  const selectedDetectionLag=selectedLines.map(x=>(x.first_observed_as_of_ms-x.available_at_ms)/step);
   const selectionDelay=[...candidateSeen.values()].filter(x=>x.first_selected_as_of_ms!==null)
     .map(x=>(x.first_selected_as_of_ms-x.first_candidate_as_of_ms)/step);
-  const selectedVisibilitySpan=lines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
+  const selectedVisibilitySpan=selectedLines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
   const sampleCount=Math.ceil(samples/16);
   assert(anchorConfirmationLag.every(x=>x>=0),'Negative second-anchor confirmation lag');
   assert(candidateDetectionLag.every(x=>x>=0),'Candidate appeared before its availability timestamp');
@@ -180,8 +195,10 @@ function runRollingReplay(rows,symbol,tf){
     window_bars:windowBars,stride_bars:strideBars,snapshot_count:samples,
     average_selected_lines_per_snapshot:samples?Number((totalSelected/samples).toFixed(4)):0,
     average_candidate_pairs_per_snapshot:samples?Number((totalCandidates/samples).toFixed(4)):0,
-    unique_candidate_pairs:candidateIds.size,unique_selected_lines:lines.length,
-    candidate_selection_rate:Number((lines.length/Math.max(1,candidateIds.size)).toFixed(4)),
+    unique_candidate_pairs:candidateIds.size,unique_selected_lines:selectedLines.length,
+    unique_candidate_lines_with_lifecycle:lines.length,
+    candidate_selection_rate:Number((selectedLines.length/Math.max(1,candidateIds.size)).toFixed(4)),
+    unique_candidate_lines_per_1000_historical_candles:Number((lines.length/rows.length*1000).toFixed(4)),
     unique_line_types:typeCounts,last_observed_states:stateCounts,
     lines_with_any_contact:touchCount,lines_with_third_contact:thirdCount,
     lines_with_close_through:breakCount,lines_with_reclaim:reclaimCount,lines_expired:expiryCount,
