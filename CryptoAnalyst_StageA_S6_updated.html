@@ -11714,6 +11714,13 @@
           ' · не торговая команда'
         : 'Недоступно · ' + (entryReadiness && entryReadiness.admission && entryReadiness.admission.reasons
           ? entryReadiness.admission.reasons.map(x => x.code).join(', ') : 'не выполнены prerequisites');
+      const breakoutBindingCounts = pipeline && pipeline.diagnostics
+        ? pipeline.diagnostics.breakout_binding_status_counts || {} : {};
+      const breakoutBindingText = Object.entries(breakoutBindingCounts).length
+        ? Object.entries(breakoutBindingCounts).map(([key, value]) => key + ': ' + value).join(' · ')
+        : 'Нет кандидатов с привязкой к breakout-событию';
+      const breakoutBindingIssues = ['MISSING','DIRECTION_MISMATCH','DUPLICATE_EVENT_ID','AFTER_CUTOFF','QUALITY_UNAVAILABLE']
+        .reduce((sum, key) => sum + (breakoutBindingCounts[key] || 0), 0);
       const impulseEvent = impulse && impulse.status === 'VALID' ? impulse.event : null;
       const impulseText = impulseEvent
         ? impulseEvent.classification + ' · ' + impulseEvent.direction +
@@ -11753,6 +11760,7 @@
         { k: 'Shadow Decision Layer', v: shadowText, cls: shadowCounts && shadowCounts.conflicted_count ? 'status-warn' : '' },
         { k: 'Причины оценки сценариев', v: shadowExamples || 'Нет подтверждённых сценариев для детализации' },
         { k: 'Entry Readiness', v: entryReadinessText },
+        { k: 'Привязка пробоя к B7 событию', v: breakoutBindingText, cls: breakoutBindingIssues ? 'status-warn' : '' },
         { k: 'Интерпретация ретеста', v: 'Статус структуры, не самостоятельный сигнал LONG/SHORT' },
         { k: 'Влияние на решение', v: 'Нет · LONG/SHORT/WAIT не изменяется' }
       ]);
