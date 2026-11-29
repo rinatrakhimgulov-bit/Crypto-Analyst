@@ -7,8 +7,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createDirectionalAssessmentEngine() {
   'use strict';
 
-  const ENGINE_VERSION = '1.0.0-directional-assessment';
-  const POLICY_VERSION = 'directional-assessment-v1';
+  const ENGINE_VERSION = '1.0.1-directional-assessment';
+  const POLICY_VERSION = 'directional-assessment-v1.0.1';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
   const DIRECTIONS = new Set(['BULLISH', 'BEARISH', 'NEUTRAL']);
