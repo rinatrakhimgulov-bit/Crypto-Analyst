@@ -49,6 +49,27 @@ async function main() {
       dataset.canonicalSnapshot = B1DataContract.toSnapshot(dataset);
       dataset.qualityReport = B1QualityValidator.validate(dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
       const analysis = hooks.runB2Analysis(dataset);
+      const shadowScope = { snapshot_id:'browser-shadow-snap', symbol:'BTCUSDT', timeframe:'1h', analysis_as_of_ms:100000 };
+      const shadowAdmitted = extra => ({ status:'VALID', ...shadowScope,
+        admission:{status:'ADMITTED',snapshot_id:shadowScope.snapshot_id}, ...extra });
+      const shadowBinding = hooks.ShadowDecisionEngine.analyze({
+        ...shadowScope,
+        setups: shadowAdmitted({ setup_candidates:[{
+          setup_id:'browser-false-reclaim', setup_type:'FALSE_BREAKOUT_RECLAIM',
+          direction:'SHORT', status:'CONFIRMED', available_at_ms:99000,
+          evidence:{ breakout_event_id:'browser-original-breakout',
+            original_breakout_direction:'BULLISH', lifecycle_id:'browser-lifecycle' }
+        }] }),
+        regime: shadowAdmitted({ directional_bias:'BEARISH' }),
+        impulse: shadowAdmitted({ event:{classification:'BEARISH_IMPULSE',direction:'BEARISH'} }),
+        breakout_quality: shadowAdmitted({ breakouts:[
+          {breakout_event_id:'browser-original-breakout',direction:'BULLISH',
+            breakout_candle_close_time_ms:98000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_FAILED'},
+          {breakout_event_id:'browser-unrelated-newer',direction:'BEARISH',
+            breakout_candle_close_time_ms:99900,quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_FAILED'}
+        ] }),
+        zone_context: shadowAdmitted({ active_zone_selection:{nearest_support:null,nearest_resistance:null} })
+      }).decisions[0];
       hooks.renderB2Panel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
       hooks.renderAdvancedAnalyticsPanel(analysis);
@@ -110,6 +131,14 @@ async function main() {
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
         setupPanelStatus: document.getElementById('b7Status')?.textContent,
         setupEngineAvailable: typeof hooks.B7ExplainableSetupEngine?.analyze === 'function',
+        shadowEventBinding: shadowBinding ? {
+          state: shadowBinding.shadow_state,
+          eventId: shadowBinding.breakout_context?.event_id || null,
+          candidateEventId: shadowBinding.breakout_context?.candidate_event_id || null,
+          bindingStatus: shadowBinding.breakout_context?.binding_status || null,
+          retestAssessment: shadowBinding.breakout_context?.retest_assessment || null,
+          reasonCodes: shadowBinding.reason_codes || []
+        } : null,
         blockedQualityStatus: blocked.status,
         blockedStage: blocked.stage
       };
@@ -131,6 +160,12 @@ async function main() {
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
         result.setupEngineAvailable !== true ||
+        result.shadowEventBinding?.state !== 'ALIGNED' ||
+        result.shadowEventBinding?.eventId !== 'browser-original-breakout' ||
+        result.shadowEventBinding?.candidateEventId !== 'browser-original-breakout' ||
+        result.shadowEventBinding?.bindingStatus !== 'EXACT_MATCH' ||
+        result.shadowEventBinding?.retestAssessment !== 'SUPPORTS' ||
+        !result.shadowEventBinding?.reasonCodes.includes('FALSE_BREAKOUT_RECLAIM_CONFIRMED_BY_FAILED_RETEST') ||
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
         (result.zones > 0 && (result.zoneDraw.count < 1 ||
