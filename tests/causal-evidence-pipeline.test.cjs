@@ -270,6 +270,38 @@ test('rejects entry assessments with a mismatched direction or duplicate setup I
   assert.equal(analyze(input).admission.reasons[0].code, 'ENTRY_SETUP_BINDING_INVALID');
 });
 
+test('rejects a VALID Shadow module that omits a candidate decision', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [
+      { setup_id: 'setup-coverage-1', direction: 'LONG', status: 'CONFIRMED', available_at_ms: CUTOFF }
+    ]
+  });
+  validModule(input, 'shadow_decision', { decisions: [] });
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'SHADOW_DECISION_COVERAGE_INVALID');
+});
+
+test('rejects a VALID Entry Readiness module that omits a candidate assessment', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [
+      { setup_id: 'setup-coverage-2', direction: 'SHORT', status: 'CONFIRMED', available_at_ms: CUTOFF }
+    ]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-coverage-2', direction: 'SHORT',
+      setup_status: 'CONFIRMED', shadow_state: 'WATCH'
+    }]
+  });
+  validModule(input, 'entry_readiness', { assessments: [] });
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'ENTRY_ASSESSMENT_COVERAGE_INVALID');
+});
+
 test('reports direct directional conflicts without inventing a score or trade signal', () => {
   const input = fixture();
   validModule(input, 'regime', { regime: 'UPTREND', directional_bias: 'BULLISH' });
