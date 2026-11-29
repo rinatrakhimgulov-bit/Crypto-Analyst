@@ -1023,3 +1023,12 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Same-direction breakout evidence is selected only when its candle close is no later than the analysis cutoff. Retest success/failure/waiting/expiry is exposed separately.
 - Missing optional context is explicitly UNAVAILABLE; valid scope mismatch blocks. No production LONG/SHORT/WAIT path is changed.
 - Added deterministic tests for opposing zones, breakout quality, retest outcomes, cutoff filtering and unavailable optional inputs. Exact-head CI and source/browser review are pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment validation update
+
+- Candidate branch now includes neutral-regime guard: directional impulse alone cannot promote a candidate when regime bias is NEUTRAL.
+- Standalone engine and embedded HTML engine were checked for exact source parity after the guard fix.
+- Added deterministic boundary tests for 0.35 / 0.75 ATR, neutral-regime behavior, and latest same-direction breakout selection.
+- First PR #54 regression attempt exposed the neutral-regime promotion defect. The implementation and test were corrected. A fresh exact-head CI result has not yet been obtained; do not mark validation complete.
+- PR #54 remains Draft and stacked on PR #53. No main merge or Pages deployment.
