@@ -1371,3 +1371,8 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Event key includes provider_id, venue, symbol, timeframe and B7 setup_id. Repeated appearances are collapsed into one event with candidate/Shadow/Entry transitions; module engine and policy versions are recorded.
 - Absence from a later snapshot does not imply expiry or an outcome. No PnL, directional score, probability, independence claim, browser persistence or production change.
 - Next validation: feed chronologically generated R2 evidence packets into the reducer; current unit fixtures verify reducer semantics only. Do not treat the ledger as a persistent journal until a separately reviewed storage adapter is designed.
+
+
+- Follow-up exact-head validation on `d3c7fbaeb3d64ca0496365189154af198ffe9ebe`: R3 syntax + deterministic tests SUCCESS (`46236744105`).
+- Added an end-to-end contract test: construct production-shaped B1 snapshot/quality report, run the actual R2 Causal Evidence Pipeline, then feed two sequential R2 packets into R3. Verified one stable event across PENDING -> CONFIRMED, UNCONFIRMED -> ALIGNED, WAIT -> MANUAL_REVIEW, plus B1 quality and B7 policy provenance.
+- PR #68 body updated with the exact-head validation and dependency.
