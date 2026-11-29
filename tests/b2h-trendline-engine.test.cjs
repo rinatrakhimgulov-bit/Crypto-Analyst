@@ -90,12 +90,49 @@ function run() {
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'INVALID');
   });
+  test('falling resistance uses symmetric high-pivot geometry',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    for(let i=0;i<rows.length;i++){
+      let high=132, low=128, close=130;
+      if(i===5){high=150;low=147;close=148;}
+      if(i===15){high=140;low=137;close=138;}
+      if(i===20){high=135.2;low=132.8;close=133.8;}
+      if(i===25){high=130.2;low=127.8;close=128.8;}
+      if(i===30){high=125.2;low=122.8;close=123.8;}
+      rows[i].high=high; rows[i].low=low; rows[i].close=close; rows[i].open=close-0.2;
+    }
+    f.b2b.sequence_history=[
+      {pivot_id:'H5',type:'SWING_HIGH',price:150,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
+      {pivot_id:'H15',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+    ];
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.ok(r.lines.some(x=>x.type==='FALLING_RESISTANCE' && x.anchor_pivot_ids.join(',')==='H5,H15'));
+  });
+  test('prefix replay preserves already-available line geometry',()=>{
+    const early=fixture(30), late=fixture(59);
+    const a=B2H.analyze({...early,policy,timeframe:'1h',analysis_as_of_ms:early.asOf});
+    const b=B2H.analyze({...late,policy,timeframe:'1h',analysis_as_of_ms:late.asOf});
+    const x=a.lines.find(v=>v.anchor_pivot_ids.join(',')==='L5,L15');
+    const y=b.lines.find(v=>v.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.ok(x && y);
+    assert.equal(x.line_id,y.line_id);
+    assert.equal(x.slope_per_bar,y.slope_per_bar);
+    assert.equal(x.available_at_ms,y.available_at_ms);
+  });
+  test('same input produces deterministic output',()=>{
+    const f=fixture();
+    const a=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const b=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(JSON.stringify(a),JSON.stringify(b));
+  });
   test('input is not mutated and output is immutable',()=>{
     const f=fixture(); const before=JSON.stringify(f);
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/6 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/9 PASS\n');
 }
 run();
