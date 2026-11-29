@@ -868,6 +868,34 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
     </nav>
     <div class="stale-banner" id="staleBanner"></div>
+    <section class="tab-panel tab-card-grid" id="structureTabContent" role="tabpanel" aria-labelledby="structureTabBtn" hidden>
+      <section class="card" id="b2StructureCard">
+          <div class="card-header">
+            <span class="card-title">Рыночная структура B2</span>
+            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b2StructureList">
+            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные. MTF-контекст отключён до калибровки времени провайдера.
+          </div>
+        </section>
+    </section>
+    <section class="tab-panel tab-card-grid" id="scenarioTabContent" role="tabpanel" aria-labelledby="scenariosTabBtn" hidden>
+      <section class="card" id="b7SetupCard">
+          <div class="card-header">
+            <span class="card-title">Рыночные сценарии B7</span>
+            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b7SetupList">
+            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
+          </div>
+        </section>
+    </section>
 
     <!-- Основной блок: график + решение + контроль данных -->
     <div class="grid-main tab-panel" id="analysisTabContent" role="tabpanel" aria-labelledby="analysisTabBtn">
@@ -1058,18 +1086,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       (function initAppTabs() {
         const chartPanel = document.getElementById('analysisTabContent');
         const journalPanel = document.getElementById('journalCard');
-        const structurePanel = document.createElement('section');
-        structurePanel.id = 'structureTabContent';
-        structurePanel.className = 'tab-panel tab-card-grid';
-        structurePanel.setAttribute('role', 'tabpanel');
-        structurePanel.setAttribute('aria-labelledby', 'structureTabBtn');
-        const scenariosPanel = document.createElement('section');
-        scenariosPanel.id = 'scenarioTabContent';
-        scenariosPanel.className = 'tab-panel tab-card-grid';
-        scenariosPanel.setAttribute('role', 'tabpanel');
-        scenariosPanel.setAttribute('aria-labelledby', 'scenariosTabBtn');
-        const staleBanner = document.getElementById('staleBanner');
-        staleBanner.after(structurePanel, scenariosPanel);
+        const structurePanel = document.getElementById('structureTabContent');
+        const scenariosPanel = document.getElementById('scenarioTabContent');
 
         const dataPanel = document.getElementById('dataTabContent');
         const decisionPanel = document.getElementById('decisionTabContent');
