@@ -61,5 +61,6 @@ jobs:
           path: |
             basic_baseline_historical_replay_report.json
             shadow_recent_data/metadata.json
+            shadow_recent_data/*.csv
           if-no-files-found: error
           retention-days: 90
