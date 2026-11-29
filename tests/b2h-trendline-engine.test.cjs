@@ -44,8 +44,8 @@ function fixture(asOfIndex = 59) {
   }
   const asOf=(asOfIndex+1)*HOUR+1000;
   const pivots=[
-    {pivot_id:'L5',type:'SWING_LOW',price:100,source_time_ms:5*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
-    {pivot_id:'L15',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+    {pivot_id:'L5',type:'SWING_LOW',price:100,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
+    {pivot_id:'L15',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
   ].filter(p=>p.available_at_ms<=asOf);
   const snapshot={
     snapshot_id:'fixture-btc-1h',canonical_symbol:'BTCUSDT',market_type:'linear',
@@ -57,7 +57,7 @@ function fixture(asOfIndex = 59) {
     policy_version:'b1-quality-v1',checked_at_ms:asOf};
   const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
-    sequence_history:pivots};
+    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id},sequence_history:pivots};
   return {snapshot,quality,b2b,asOf};
 }
 
