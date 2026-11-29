@@ -114,16 +114,18 @@ run('marks a ray broken only after a closed candle becomes available', () => {
 run('does not call a two-anchor line third-touch confirmed without a third pivot', () => {
   const input = makeInput();
   input.b2a_result.pivots = input.b2a_result.pivots.filter(p => p.pivot_id !== 'low-3');
-  input.b2b_result.sequence = input.b2b_result.pivots.filter(p => p.pivot_id !== 'low-3');
+  input.b2b_result.sequence = input.b2b_result.sequence.filter(p => p.pivot_id !== 'low-3');
   const result = analyze(input);
   assert.equal(result.trendlines[0].status, 'PROVISIONAL');
   assert.equal(result.trendlines[0].third_touch, null);
 });
 run('does not create an uptrend support ray from falling lows', () => {
   const input = makeInput();
-  input.b2b_result.pivots = [
+  input.b2b_result.sequence = [
     pivot('low-a', 'SWING_LOW', 100, 2, 5),
-    pivot('low-b', 'SWING_LOW', 95, 5, 8)
+    pivot('high-a', 'SWING_HIGH', 120, 4, 7),
+    pivot('low-b', 'SWING_LOW', 95, 6, 9),
+    pivot('high-b', 'SWING_HIGH', 125, 8, 11)
   ];
   const result = analyze(input);
   assert.equal(result.trendlines.length, 0);
@@ -146,7 +148,10 @@ run('blocks invalid data quality and future analysis cutoff', () => {
 });
 run('returns a valid empty result when there are not enough swing anchors', () => {
   const input = makeInput();
-  input.b2b_result.pivots = [pivot('only-low', 'SWING_LOW', 90, 2, 5)];
+  input.b2b_result.sequence = [
+    pivot('only-low', 'SWING_LOW', 90, 2, 5),
+    pivot('high-only', 'SWING_HIGH', 110, 4, 7)
+  ];
   const result = analyze(input);
   assert.equal(result.status, 'VALID');
   assert.equal(result.trendlines.length, 0);
