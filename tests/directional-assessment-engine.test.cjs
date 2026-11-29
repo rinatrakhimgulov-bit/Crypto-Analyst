@@ -136,7 +136,8 @@ run('trend and failed bullish breakout agree on a downward lean', () => {
   input.regime.directional_bias = 'BEARISH';
   input.impulse.event.direction = 'NEUTRAL';
   input.impulse.event.classification = 'NO_IMPULSE';
-  const last = input.snapshot.candles_by_timeframe['1h'][4];
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
   input.breakout_quality.breakouts = [{
     direction: 'BULLISH',
     breakout_candle_close_time_ms: last.close_time_ms - STEP,
