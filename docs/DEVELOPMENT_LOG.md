@@ -1376,3 +1376,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Follow-up exact-head validation on `d3c7fbaeb3d64ca0496365189154af198ffe9ebe`: R3 syntax + deterministic tests SUCCESS (`46236744105`).
 - Added an end-to-end contract test: construct production-shaped B1 snapshot/quality report, run the actual R2 Causal Evidence Pipeline, then feed two sequential R2 packets into R3. Verified one stable event across PENDING -> CONFIRMED, UNCONFIRMED -> ALIGNED, WAIT -> MANUAL_REVIEW, plus B1 quality and B7 policy provenance.
 - PR #68 body updated with the exact-head validation and dependency.
+
+
+## R3 dense event ledger replay completed — 2026-11-29
+
+- Workflow `46237586826` SUCCESS; artifact `15300742026`; detailed report `docs/audits/R3_SETUP_EVENT_LEDGER_HISTORICAL_REPLAY_2026-11-29.md`.
+- 7,650 snapshots, 38,371 candidate appearances, 784 unique setup events, 37,587 repeated appearances collapsed (97.96%); 481/784 events appeared more than once.
+- Event age at last observation reached 250 bars, close to the 260-bar rolling window. B7 source inspection confirms confirmed retest candidates are re-emitted while the B2-E lifecycle remains in the rolling lifecycle list; B7 has no separate confirmed-candidate age expiry. Entry Readiness age is reported but not calibrated as a gate.
+- 50 unique events were ever ALIGNED; 8 were ever INVALIDATED; 0 reached MANUAL_REVIEW. All 784 event records ended in WAIT in the latest observed state.
+- Critical lifecycle finding: all 8 invalidated events later transitioned back to WAIT. Across them there were 655 post-invalidation WAIT/MANUAL_REVIEW observations. Entry Readiness is stateless per snapshot and does not latch first invalidation; B7 continues re-emitting the same lifecycle while it remains in-window.
+- Do not silently treat an INVALIDATED event as active again if the intended semantics are terminal. Next research task is an explicit invalidation-latch/age-policy comparison on unique events. Do not select age thresholds without event-level future outcome evidence.
+- This replay uses synthetic B1 wrapper and the same recent windows already researched in PR #60/#62. It is not a new independent holdout or PnL backtest. No production, main or Pages changes.
