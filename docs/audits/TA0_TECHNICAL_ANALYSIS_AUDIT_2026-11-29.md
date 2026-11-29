@@ -74,3 +74,18 @@ B2-H consumes only the active B2-B swing sequence and the matching B1-valid snap
 - Keep analytical annotations separate from strategy permission and manual trade decisions.
 - Keep every new algorithm under unit, integration, historical-prefix and browser/mobile regression tests.
 - No profitability claim without independent, cost-aware evidence.
+
+
+## B2-H exact-head CI checkpoint — 2026-11-29
+
+Candidate PR #81 head `04671ea4f11865a82d2f7867e0e5fd8d659adae4`.
+
+- B2 application integration workflow `46245029712`: SUCCESS.
+- Exact source/inline parity: SUCCESS for B2-A…B2-H and B7.
+- B2-A through B2-G existing regression suites: SUCCESS.
+- B2-H trendline ray tests: 8/8 PASS.
+- Browser integration and mobile layout checks: SUCCESS.
+- R2 browser/mobile integration `46245029755`: SUCCESS.
+- R2 causal evidence `46245029703` and analytical integration candidate `46245029698`: SUCCESS.
+
+This is automated CI evidence on the integrated candidate. It does not replace owner visual acceptance on iPhone Safari, independent review of the stacked source, historical ray replay, or any claim that the rays predict price direction. PR #81 remains draft and unmerged; `main` is unchanged.
