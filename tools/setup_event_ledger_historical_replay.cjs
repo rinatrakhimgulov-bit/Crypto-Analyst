@@ -43,6 +43,12 @@ function summarizeLedger(ledger) {
     latest_shadow_states: count('shadow_state'),
     latest_entry_readiness_states: count('entry_readiness_status'),
     presence_in_latest_snapshot: count('presence_in_latest_snapshot'),
+    source_mode_counts: events.reduce((out, event) => {
+      const mode = event.data_provenance && event.data_provenance.source_mode || 'UNKNOWN';
+      out[mode] = (out[mode] || 0) + 1;
+      return out;
+    }, {}),
+    outcome_inferred_from_absence_count: events.filter(event => event.outcome_inferred_from_absence).length,
     events_with_repeated_appearances: events.filter(event => event.appearance_count > 1).length,
     appearance_count_distribution: {
       min: appearances.length ? Math.min(...appearances) : 0,
