@@ -599,6 +599,149 @@
       .journal-toolbar .btn { flex: 1 1 calc(50% - 8px); }
       .journal-list { grid-template-columns: 1fr; }
     }
+  
+    /* === Dashboard visual refresh: chart-first workspace === */
+    :root {
+      --dash-bg: #070b16;
+      --dash-panel: #10172a;
+      --dash-panel-2: #141d34;
+      --dash-border: rgba(126, 143, 190, .18);
+      --dash-purple: #8b5cf6;
+      --dash-cyan: #38bdf8;
+    }
+    html, body { min-height:100%; background:var(--dash-bg); }
+    body {
+      background:
+        radial-gradient(ellipse at 78% 0%, rgba(76, 29, 149, .17), transparent 36%),
+        linear-gradient(145deg, #070b16 0%, #0b1020 56%, #090e1b 100%);
+    }
+    .app {
+      max-width:none;
+      margin:0 0 0 236px;
+      padding:14px 18px 22px;
+      gap:14px;
+    }
+    .topbar {
+      border:1px solid var(--dash-border);
+      border-radius:16px;
+      background:linear-gradient(120deg, rgba(17,24,43,.98), rgba(12,18,34,.96));
+      box-shadow:0 12px 34px rgba(0,0,0,.2);
+      padding:12px 16px;
+    }
+    .brand { gap:9px; }
+    .brand-title { font-size:17px; letter-spacing:.35px; }
+    .topbar .badge { border-color:rgba(139,92,246,.35); background:rgba(139,92,246,.13); color:#c4b5fd; }
+    .controls { gap:9px; }
+    .seg { background:#0a1020; border-color:var(--dash-border); border-radius:12px; padding:4px; }
+    .seg button { border-radius:9px; min-height:34px; }
+    .seg button.active { background:linear-gradient(135deg,#6d28d9,#4f46e5); color:white; box-shadow:0 0 18px rgba(124,58,237,.28); }
+    .price-box { padding:8px 12px; border:1px solid var(--dash-border); border-radius:12px; background:rgba(7,13,27,.72); }
+    .price-box .price { color:#34d399; }
+    .app-tabs {
+      position:fixed; z-index:50; inset:0 auto 0 0;
+      width:218px; height:100dvh; box-sizing:border-box;
+      display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+      gap:9px; padding:22px 14px;
+      border:0; border-right:1px solid rgba(126,143,190,.16);
+      border-radius:0; background:linear-gradient(180deg,rgba(12,17,33,.99),rgba(8,12,25,.99));
+      overflow:visible;
+    }
+    .app-tabs:before {
+      content:"◆  CRYPTO\\A     ANALYST";
+      white-space:pre; display:block; min-height:88px; padding:8px 8px 22px 12px;
+      color:#f1f5ff; font-size:18px; line-height:1.35; font-weight:800; letter-spacing:.4px;
+      border-bottom:1px solid rgba(126,143,190,.16); margin-bottom:12px;
+      background:linear-gradient(110deg,#a78bfa,#6366f1 55%,#38bdf8);
+      background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    }
+    .app-tab {
+      flex:0 0 auto; width:100%; min-width:0; min-height:48px; text-align:left;
+      padding:12px 14px; border:1px solid transparent; border-radius:12px;
+      color:#aeb9d7; font-size:14px; font-weight:650; background:transparent;
+    }
+    .app-tab:before { display:inline-block; width:25px; color:#a78bfa; font-size:17px; }
+    #analysisTabBtn:before { content:"⌂"; }
+    #structureTabBtn:before { content:"▥"; }
+    #scenariosTabBtn:before { content:"ϟ"; }
+    #journalTabBtn:before { content:"◷"; }
+    .app-tab.active {
+      color:#fff; border-color:rgba(167,139,250,.38);
+      background:linear-gradient(100deg,rgba(109,40,217,.58),rgba(79,70,229,.28));
+      box-shadow:inset 3px 0 0 #c084fc,0 8px 24px rgba(76,29,149,.16);
+    }
+    .stale-banner, #analysisTabContent, #structureTabContent, #scenarioTabContent, #journalCard, #analysisDisclaimer {
+      width:auto; min-width:0;
+    }
+    .grid-main { grid-template-columns:minmax(0,1fr) !important; }
+    #analysisTabContent.dashboard-layout {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(285px,330px);
+      grid-template-areas:"chart rail" "decision rail";
+      gap:14px; align-items:start;
+    }
+    #analysisTabContent .chart-card { grid-area:chart; min-width:0; }
+    #analysisTabContent .dashboard-rail { grid-area:rail; display:flex; flex-direction:column; gap:12px; min-width:0; }
+    #analysisTabContent .dashboard-decision { grid-area:decision; min-width:0; }
+    .card {
+      border-color:var(--dash-border);
+      border-radius:15px;
+      background:linear-gradient(145deg,rgba(19,27,48,.98),rgba(13,20,37,.98));
+      box-shadow:0 8px 26px rgba(0,0,0,.14);
+    }
+    .chart-card { padding:14px; }
+    .chart-wrap {
+      height:clamp(390px,58vh,650px);
+      background:#080e1c; border-color:rgba(107,126,174,.22); border-radius:12px;
+    }
+    .chart-toolbar { border-color:var(--dash-border); }
+    .chart-layer-details { border-color:var(--dash-border); border-radius:10px; }
+    .tiles { gap:9px; }
+    .tile { border-color:var(--dash-border); border-radius:11px; background:rgba(8,14,28,.62); }
+    .dashboard-rail .card { padding:13px; }
+    .dashboard-rail .card-title { font-size:14px; }
+    .dashboard-rail .note-box { font-size:11px; line-height:1.45; }
+    .dashboard-decision {
+      border:1px solid rgba(139,92,246,.65);
+      background:linear-gradient(120deg,rgba(36,22,75,.78),rgba(14,22,44,.98));
+      box-shadow:0 0 0 1px rgba(139,92,246,.12),0 12px 32px rgba(76,29,149,.14);
+    }
+    .dashboard-decision .card-title { font-size:17px; }
+    .dashboard-decision #decisionBadge { font-size:24px; padding:7px 18px; }
+    .dashboard-decision .reasons { font-size:14px; line-height:1.55; }
+    .dashboard-decision .note-box { margin-top:12px; }
+    #structureTabContent, #scenarioTabContent, #journalCard { margin-top:0; }
+    #structureTabContent, #scenarioTabContent { grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+    .disclaimer { color:#8190b4; }
+    @media (max-width: 1050px) {
+      .app { margin-left:206px; padding:12px; }
+      .app-tabs { width:190px; }
+      #analysisTabContent.dashboard-layout { grid-template-columns:minmax(0,1fr) 285px; }
+    }
+    @media (max-width: 760px) {
+      .app { margin:0; padding:9px; gap:10px; }
+      .app-tabs {
+        position:sticky; inset:auto; top:0; width:100%; height:auto;
+        flex-direction:row; gap:5px; padding:6px; margin:0;
+        border:1px solid var(--dash-border); border-radius:13px;
+        background:rgba(10,15,30,.97); backdrop-filter:blur(14px);
+        overflow-x:auto;
+      }
+      .app-tabs:before { display:none; }
+      .app-tab { flex:1 0 auto; width:auto; min-height:40px; text-align:center; padding:8px 9px; font-size:12px; }
+      .app-tab:before { display:none; }
+      .topbar { padding:10px; gap:8px; }
+      .brand { width:100%; }
+      .controls { width:100%; flex-wrap:wrap; }
+      .price-box { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:3px 8px; }
+      #analysisTabContent.dashboard-layout {
+        display:flex; flex-direction:column; gap:10px;
+      }
+      #analysisTabContent .chart-card, #analysisTabContent .dashboard-rail, #analysisTabContent .dashboard-decision { width:100%; }
+      .dashboard-rail { order:2; }
+      .dashboard-decision { order:3; }
+      .chart-wrap { height:clamp(340px,52vh,500px); }
+      .dashboard-decision #decisionBadge { font-size:20px; }
+    }
+
   </style>
 </head>
 <body>
@@ -937,6 +1080,41 @@
         activateTab('analysis');
       })();
     </script>
+      // Chart-first dashboard composition. Existing analytical nodes are moved, not cloned,
+      // so all IDs, event handlers and data bindings remain intact.
+      (function initDashboardComposition() {
+        const chartPanel = document.getElementById('analysisTabContent');
+        const structurePanel = document.getElementById('structureTabContent');
+        const scenariosPanel = document.getElementById('scenarioTabContent');
+        if (!chartPanel || !structurePanel || !scenariosPanel) return;
+        chartPanel.classList.add('dashboard-layout');
+        const rail = document.createElement('aside');
+        rail.className = 'dashboard-rail';
+        rail.setAttribute('aria-label', 'Рыночная аналитика');
+        chartPanel.appendChild(rail);
+        const move = (node, target) => { if (node && target) target.appendChild(node); };
+        move(document.getElementById('connStatus')?.closest('.card'), rail);
+        move(document.getElementById('b2StructureCard'), rail);
+        move(document.getElementById('advancedAnalyticsCard'), rail);
+        const decision = document.getElementById('decisionBadge')?.closest('.card');
+        if (decision) {
+          decision.classList.add('dashboard-decision');
+          const title = decision.querySelector('.card-title');
+          if (title) title.textContent = 'Итоговый анализ';
+          chartPanel.appendChild(decision);
+        }
+        const tabs = {
+          analysis: document.getElementById('analysisTabBtn'),
+          structure: document.getElementById('structureTabBtn'),
+          scenarios: document.getElementById('scenariosTabBtn'),
+          journal: document.getElementById('journalTabBtn')
+        };
+        if (tabs.analysis) tabs.analysis.textContent = 'Главная';
+        if (tabs.structure) tabs.structure.textContent = 'Структура';
+        if (tabs.scenarios) tabs.scenarios.textContent = 'Сценарии';
+        if (tabs.journal) tabs.journal.textContent = 'История';
+      })();
+
   </div>
 
   <script src="https://apis.google.com/js/api.js"></script>
