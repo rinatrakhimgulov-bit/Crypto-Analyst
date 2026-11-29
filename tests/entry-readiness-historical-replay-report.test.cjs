@@ -36,6 +36,7 @@ for (const horizon of ['5', '10', '20']) {
 assert.ok(/Binance official public USD-M futures archive/.test(report.dataset.source));
 assert.equal(report.dataset.series_count, 6);
 assert.equal(report.method.sampling_mode, 'every_closed_candle');
+assert.match(report.method.b2h_evaluation_scope, /Shadow ALIGNED/);
 assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes).length > 0);
 assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_wait_reasons === 'object');
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
@@ -145,6 +146,7 @@ for (const limitation of [
   /not independent observations/i,
   /Technical Vision decisions are research-only/i,
   /Technical Vision candidate appearances overlap/i,
-  /Technical Vision forward returns are close-to-close/i
+  /Technical Vision forward returns are close-to-close/i,
+  /B2-H was conditionally evaluated only when/i
 ]) assert.ok(report.limitations.some(x => limitation.test(x)), 'missing limitation: ' + limitation);
 process.stdout.write('PASS Entry Readiness dense replay report validation\n');
