@@ -6,34 +6,41 @@ const { analyze } = require('../src/analysis/causal-evidence-pipeline.js');
 
 const TF = '1h';
 const STEP = 3600000;
-const CUTOFF = 10 * STEP + 500;
+const CUTOFF = 11 * STEP + 500;
 
 function fixture() {
   const candles = [];
   for (let i = 0; i < 10; i++) {
     const open = 100 + i;
     candles.push({
-      open_time_ms: i * STEP,
-      close_time_ms: (i + 1) * STEP,
+      open_time_ms: (i + 1) * STEP,
+      close_time_ms: (i + 2) * STEP,
       open, high: open + 2, low: open - 1, close: open + 1,
-      volume_base: 10, volume_quote: 1000,
-      canonical_symbol: 'BTCUSDT',
+      volume_base: 10, volume_quote: i % 2 ? 1000 : null,
+      provider_id: 'bybit-v5-rest',
+      venue: 'bybit',
+      canonical_symbol: 'BTC/USDT',
+      provider_symbol: 'BTCUSDT',
       market_type: 'linear_perpetual',
       timeframe: TF,
-      closed_state: 'TIME_DERIVED'
+      closed_state: 'TIME_DERIVED',
+      provider_event_time_ms: CUTOFF,
+      received_at_ms: CUTOFF - 1000,
+      source_reference: { endpoint: '/v5/market/kline', host: 'api.bybit.com', raw_index: i },
+      normalizer_version: 'bybit-rest-v1'
     });
   }
   const snapshot = {
     contract_version: '1.1.0',
     snapshot_id: 'snapshot-btc-1h-001',
-    canonical_symbol: 'BTCUSDT',
+    canonical_symbol: 'BTC/USDT',
     market_type: 'linear_perpetual',
     analysis_as_of_ms: CUTOFF,
     provider_server_time_ms: CUTOFF,
     received_at_ms: CUTOFF,
     provider_metadata: {
-      provider_id: 'bybit-v5', venue: 'bybit',
-      provider_symbol: 'BTCUSDT', market_type: 'linear_perpetual',
+      provider_id: 'bybit-v5-rest', venue: 'bybit',
+      provider_symbol: 'BTCUSDT', host: 'api.bybit.com',
       time_source: 'provider'
     },
     candles_by_timeframe: { [TF]: candles },
