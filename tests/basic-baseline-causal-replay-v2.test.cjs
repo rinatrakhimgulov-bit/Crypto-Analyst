@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const {
   ema, atr, computeIndicators, validateRows, classifyBaseline,
-  forwardStats, collapseEpisodes, nonOverlappingEpisodes, prefixCheck
+  forwardStats, collapseEpisodes, nonOverlappingEpisodes, prefixCheck,
+  ANALYSIS_WINDOW_RAW_BARS, ANALYSIS_WINDOW_CLOSED_BARS
 } = require('../tools/basic-baseline-causal-replay-v2.cjs');
 
 function candle(i, close, volume = 100) {
@@ -17,7 +18,7 @@ assert.equal(e20[18], null);
 assert.ok(Math.abs(e20[19] - 109.5) < 1e-10);
 assert.ok(e20[204] > e20[203]);
 
-const rows = Array.from({ length: 260 }, (_, i) => candle(i, 100 + i));
+const rows = Array.from({ length: 600 }, (_, i) => candle(i, 100 + i));
 const atr14 = atr(rows, 14);
 assert.equal(atr14[13], null);
 assert.ok(Number.isFinite(atr14[14]));
@@ -32,12 +33,24 @@ corrupt[50] = { ...corrupt[50], open_time_ms: corrupt[49].open_time_ms };
 assert.equal(validateRows(corrupt, '1h').duplicates, 1);
 
 const indicators = computeIndicators(rows);
-const p = classifyBaseline(rows, 259, indicators);
-assert.equal(p.index, 259);
-assert.equal(p.analysis_as_of_ms, rows[259].close_time_ms + 500);
+assert.ok(Number.isFinite(indicators.ema200[599]));
+const p = classifyBaseline(rows, 599);
+assert.equal(p.index, 599);
+assert.equal(p.analysis_as_of_ms, rows[599].close_time_ms + 500);
+assert.equal(ANALYSIS_WINDOW_RAW_BARS, 400);
+assert.equal(ANALYSIS_WINDOW_CLOSED_BARS, 399);
+const oldHistoryChanged = rows.slice();
+oldHistoryChanged[0] = { ...oldHistoryChanged[0], close: 999999, open: 999999, high: 1000000, low: 999998 };
+const originalAfterWindow = classifyBaseline(rows, 599);
+const changedAfterWindow = classifyBaseline(oldHistoryChanged, 599);
+for (const key of ['ema20','previous_ema20','ema50','previous_ema50','ema200','previous_ema200',
+  'atr14','volume_ratio','production_decision','comparator_without_volume',
+  'comparator_ema50_trend','comparator_ema200_trend','comparator_simple_majority']) {
+  assert.equal(changedAfterWindow[key], originalAfterWindow[key], 'history outside rolling window must not affect ' + key);
+}
 assert.ok(['LONG','SHORT','WAIT'].includes(p.production_decision));
 assert.ok(['LONG','SHORT','WAIT'].includes(p.comparator_simple_majority));
-assert.equal(prefixCheck(rows, 259), true);
+assert.equal(prefixCheck(rows, 599), true);
 
 const futureRows = Array.from({ length: 30 }, (_, i) => ({
   ...candle(i, 100), high: i ? 104 : 101, low: i ? 96 : 99
