@@ -31,7 +31,7 @@ function directionalReturn(direction, start, future, atr) {
       ![start, future, atr].every(Number.isFinite) || atr <= 0) return null;
   return Number((((future - start) / atr) * (direction === 'LONG' ? 1 : -1)).toFixed(6));
 }
-function firstTouch(candles, startIndex, horizon, direction, invalidation, opposingBoundary) {
+function firstTouch(candles, startIndex, horizon, direction, invalidation, opposingBoundary, targetLabel = 'OPPOSING_ZONE_FIRST') {
   for (let offset = 1; offset <= horizon; offset++) {
     const candle = candles[startIndex + offset];
     if (!candle) return 'DATA_UNAVAILABLE';
@@ -43,7 +43,7 @@ function firstTouch(candles, startIndex, horizon, direction, invalidation, oppos
       : candle.low <= opposingBoundary;
     if (invalidationTouched && opposingZoneTouched) return 'AMBIGUOUS_SAME_CANDLE';
     if (invalidationTouched) return 'STRUCTURAL_INVALIDATION_FIRST';
-    if (opposingZoneTouched) return 'OPPOSING_ZONE_FIRST';
+    if (opposingZoneTouched) return targetLabel;
   }
   return 'NEITHER_WITHIN_HORIZON';
 }
@@ -154,7 +154,7 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
           if (Number.isFinite(ret)) summary.aligned_pivot_reference_forward_returns[horizon].push(ret);
           increment(summary.aligned_pivot_first_touch_outcomes[horizon],
             firstTouch(rows, endIndex, horizon, assessment.direction,
-              assessment.structural_invalidation_level, pivot.price));
+              assessment.structural_invalidation_level, pivot.price, 'SWING_PIVOT_FIRST'));
         }
       }
     }
