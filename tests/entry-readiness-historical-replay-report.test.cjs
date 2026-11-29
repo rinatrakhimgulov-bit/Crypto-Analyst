@@ -8,7 +8,7 @@ assert.equal(report.report_version, 'entry-readiness-dense-replay-v2-technical-v
 assert.equal(report.engine_versions.technical_vision, '1.0.2-technical-vision');
 assert.equal(report.engine_versions.b2h, 'b2h-causal-lines-v1');
 assert.ok(report.summary.technical_vision && typeof report.summary.technical_vision === 'object');
-assert.ok(report.summary.b2h_evaluated_snapshots >= 0);
+assert.ok(report.summary.b2h_evaluated_snapshots > 0);
 assert.ok(report.summary.b2h_evaluated_snapshots <= report.summary.snapshots);
 assert.ok(report.summary.b2h_selected_line_count >= 0);
 assert.equal(Object.values(report.summary.technical_vision.status_counts).reduce((a, b) => a + b, 0),
