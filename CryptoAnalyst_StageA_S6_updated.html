@@ -9719,7 +9719,8 @@
                !['STRONG_EVIDENCE', 'MIXED_EVIDENCE', 'WEAK_EVIDENCE', 'PARTIAL_EVIDENCE']
                  .includes(item.quality_status) ||
                !['RETEST_SUCCESSFUL', 'RETEST_FAILED', 'RETEST_EXPIRED', 'WAITING_RETEST',
-                 'RETEST_PENDING_CONFIRMATION', 'RETEST_UNRESOLVED'].includes(item.retest_status)))) {
+                 'RETEST_PENDING_CONFIRMATION', 'RETEST_UNRESOLVED', 'REJECTED',
+               'UNCONFIRMED', 'PENDING'].includes(item.retest_status)))) {
           return blocked('DIRECTIONAL_BREAKOUT_FIELDS_INVALID', meta);
         }
     
