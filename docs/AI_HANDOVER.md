@@ -1782,3 +1782,12 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - R2 CI workflow now runs both Causal Evidence and Entry Readiness unit tests plus source parity and app integration checks.
 - Exact-head R2 contract/parity, analytical regression and browser/mobile checks passed at b45f20f. Do not treat this as predictive or PnL validation.
 - Next: finish and inspect the dense historical replay artifact; then design a multi-timeframe common-cutoff diagnostic using measured provider-time spread. Keep B2-F diagnostic-only until the spread policy is calibrated. No merge/deploy without user approval.
+
+
+## R2 dense replay outcome (2026-11-29)
+
+- Completed workflow `46235828529`, artifact `15300465681`. Full report: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
+- 7,650 Shadow snapshots / 38,371 candidate appearances / 68 ALIGNED. ALIGNED directional medians are negative at 5/10/20 bars (−0.26132/−0.78831/−0.81799 ATR); positive rates 38.24/35.29/44.12%.
+- Entry Readiness 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0. All 68 ALIGNED appearances lacked usable non-stale opposing zones.
+- Treat this as a reproducibility/regression run on the same recent windows already used in PR #60/#62, not an independent holdout. B1 replay wrapper remains synthetic; Binance archive is not live Bybit; no PnL evidence.
+- No thresholds promoted. Continue with event identity across snapshots and MTF common-cutoff research only after R2 review. Do not merge/deploy without user approval.
