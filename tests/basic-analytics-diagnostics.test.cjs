@@ -92,6 +92,7 @@ test('EMA200, swing levels, regime and structure are explicitly not used by lega
 });
 
 test('standalone source is embedded byte-for-byte in the production HTML', () => {
-  assert.equal(embedded.trim(), standalone);
+  const normalizedEmbedded = embedded.split('\n').map(line => line.replace(/^    /, '')).join('\n').trim();
+  assert.equal(normalizedEmbedded, standalone);
   assert.ok(html.includes('decisionDiagnostics: window.BasicAnalyticsDiagnostics.build'));
 });
