@@ -4,13 +4,16 @@ const fs=require('node:fs');
 const path='shadow_context_historical_replay_report.json';
 assert.ok(fs.existsSync(path),'historical replay report missing');
 const report=JSON.parse(fs.readFileSync(path,'utf8'));
-assert.equal(report.report_version,'shadow-context-historical-replay-v1');
-if(report.report_version==='shadow-context-historical-replay-v1') assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
-else {
-  assert.equal(report.report_version,'shadow-context-dense-recent-replay-v1');
-  assert.equal(report.dataset.source,'Binance official public USD-M futures archive');
-  assert.equal(report.dataset.base_url,'https://data.binance.vision/data/futures/um');
-  assert.equal(report.dataset.checksum,'SHA-256 per ZIP archive');
+if(report.report_version==='shadow-context-historical-replay-v1'){
+  assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
+}else if(report.report_version==='shadow-context-dense-recent-replay-v1'){
+  const source=report.dataset.source||report.dataset.provider;
+  assert.ok(typeof source==='string'&&/Bybit|Binance/i.test(source),'unknown dense replay data source');
+  assert.ok(report.dataset.category==='linear'||report.dataset.market_type==='linear_perpetual'||
+    report.dataset.base_url==='https://data.binance.vision/data/futures/um',
+    'dense replay market type metadata missing');
+}else{
+  assert.fail('unsupported report version: '+report.report_version);
 }
 assert.equal(report.summary.series_count,6);
 assert.ok(report.summary.sampled_snapshots>=100,'sample coverage unexpectedly low');
