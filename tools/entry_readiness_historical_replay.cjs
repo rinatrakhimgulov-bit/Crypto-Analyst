@@ -50,6 +50,11 @@ function increment(target, key) {
   const value = key || 'UNKNOWN';
   target[value] = (target[value] || 0) + 1;
 }
+function mergeCounts(target, source) {
+  for (const [key, value] of Object.entries(source || {})) {
+    target[key] = (target[key] || 0) + value;
+  }
+}
 function summarizeValues(values) {
   return {
     n: values.length,
@@ -86,7 +91,7 @@ function createSummary() {
     manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
   };
 }
-function recordAssessment(summary, assessment, candidate, rows, endIndex, atr) {
+function recordAssessment(summary, assessment, rows, endIndex, atr) {
   summary.candidate_appearances++;
   increment(summary.statuses, assessment.status);
   increment(summary.shadow_states, assessment.shadow_state);
@@ -168,8 +173,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     summary.snapshots++;
     const candidates = new Map(setups.setup_candidates.map(x => [x.setup_id, x]));
     for (const assessment of entry.assessments) {
-      recordAssessment(summary, assessment, candidates.get(assessment.setup_id),
-        rows, endIndex, context.zoneContext.atr);
+      recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr);
     }
   }
   return {
@@ -271,13 +275,10 @@ async function main() {
       report.summary.snapshots += result.summary.snapshots;
       report.summary.candidate_appearances += result.summary.candidate_appearances;
       report.summary.manual_review_count += result.summary.manual_review_count;
-      for (const [key, value] of Object.entries(result.summary.statuses)) increment(report.summary.statuses, key), report.summary.statuses[key] += value - 1;
-      for (const [key, value] of Object.entries(result.summary.shadow_states)) increment(report.summary.shadow_states, key), report.summary.shadow_states[key] += value - 1;
+      mergeCounts(report.summary.statuses, result.summary.statuses);
+      mergeCounts(report.summary.shadow_states, result.summary.shadow_states);
       for (const horizon of HORIZONS) {
-        for (const [key, value] of Object.entries(result.summary.first_touch_outcomes[horizon])) {
-          increment(report.summary.first_touch_outcomes[horizon], key);
-          report.summary.first_touch_outcomes[horizon][key] += value - 1;
-        }
+        mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
       }
     }
   }
