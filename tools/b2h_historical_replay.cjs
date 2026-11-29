@@ -205,7 +205,7 @@ function runRollingReplay(rows,symbol,tf){
     unique_candidate_pairs:candidateIds.size,unique_selected_lines:selectedLines.length,
     candidate_selection_rate:Number((selectedLines.length/Math.max(1,candidateIds.size)).toFixed(4)),
     unique_candidate_lines_with_lifecycle:lines.length,
-    unique_lines_per_1000_historical_candles:Number((lines.length/rows.length*1000).toFixed(4)),
+    unique_candidate_lines_per_1000_historical_candles:Number((lines.length/rows.length*1000).toFixed(4)),
     unique_line_types:typeCounts,last_observed_states:stateCounts,
     lines_with_any_contact:touchCount,lines_with_third_contact:thirdCount,
     lines_with_close_through:breakCount,lines_with_reclaim:reclaimCount,lines_expired:expiryCount,
