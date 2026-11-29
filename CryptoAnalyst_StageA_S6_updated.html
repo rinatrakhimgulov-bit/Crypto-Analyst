@@ -880,16 +880,14 @@
           return node;
         };
         if (chartCard) chartCard.classList.add('tab-chart-card');
-        moveTo('#connStatus', structurePanel)?.closest('.card');
-        const dataCard = structurePanel.querySelector('#connStatus')?.closest('.card');
-        if (dataCard && dataCard.parentElement !== structurePanel) structurePanel.appendChild(dataCard);
+        const dataCard = document.getElementById('connStatus')?.closest('.card');
+        if (dataCard) structurePanel.appendChild(dataCard);
         moveTo('#b2StructureCard', structurePanel);
         moveTo('#advancedAnalyticsCard', structurePanel);
         moveTo('#analysisRoadmap', structurePanel);
         moveTo('#analysisDisclaimer', structurePanel);
-        moveTo('#decisionBadge', scenariosPanel)?.closest('.card');
-        const decisionCard = scenariosPanel.querySelector('#decisionBadge')?.closest('.card');
-        if (decisionCard && decisionCard.parentElement !== scenariosPanel) scenariosPanel.appendChild(decisionCard);
+        const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
+        if (decisionCard) scenariosPanel.appendChild(decisionCard);
         moveTo('#b7SetupCard', scenariosPanel);
         if (sideStack) sideStack.remove();
 
