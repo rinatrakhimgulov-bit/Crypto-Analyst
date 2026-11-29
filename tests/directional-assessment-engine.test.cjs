@@ -79,7 +79,12 @@ function fixture() {
     breakouts: []
   };
   const causal_evidence = {
-    ...scope, status: 'VALID', completeness: 'COMPLETE', decision_authority: 'READ_ONLY_NO_SIGNAL'
+    ...scope, status: 'VALID', completeness: 'COMPLETE', decision_authority: 'READ_ONLY_NO_SIGNAL',
+    module_statuses: {
+      regime: { state: 'VALID' },
+      impulse: { state: 'VALID' },
+      breakout_quality: { state: 'VALID' }
+    }
   };
   return { policy: { ...POLICY }, snapshot, quality_report, timeframe: '1h', analysis_as_of_ms: asOf,
     regime, impulse, breakout_quality, causal_evidence };
@@ -161,6 +166,9 @@ run('one available domain is insufficient for a directional conclusion', () => {
   const input = fixture();
   input.impulse.status = 'BLOCKED';
   input.breakout_quality.status = 'BLOCKED';
+  input.causal_evidence.completeness = 'PARTIAL';
+  input.causal_evidence.module_statuses.impulse.state = 'BLOCKED';
+  input.causal_evidence.module_statuses.breakout_quality.state = 'BLOCKED';
   const result = analyze(input);
   assert.equal(result.bias, 'NO_CLEAR_EDGE');
   assert.equal(result.completeness, 'PARTIAL');
@@ -178,7 +186,13 @@ run('bad quality report blocks the assessment', () => {
   assert.equal(analyze(input).status, 'BLOCKED');
 });
 
-run('input remains unchanged and output is immutable', () => {
+
+run('R2 module-status disagreement blocks the directional assessment', () => {
+  const input = fixture();
+  input.causal_evidence.module_statuses.regime.state = 'UNAVAILABLE';
+  assert.equal(analyze(input).status, 'BLOCKED');
+});
+\nrun('input remains unchanged and output is immutable', () => {
   const input = fixture();
   const before = JSON.stringify(input);
   const result = analyze(input);
