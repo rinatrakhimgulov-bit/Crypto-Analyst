@@ -22,7 +22,7 @@ const POLICY = {
 };
 
 function fixture() {
-  const candles = Array.from({ length: 5 }, (_, i) => ({
+  const candles = Array.from({ length: 30 }, (_, i) => ({
     open_time_ms: (i + 1) * STEP,
     close_time_ms: (i + 2) * STEP,
     canonical_symbol: 'BTC/USDT',
