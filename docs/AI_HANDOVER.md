@@ -1805,3 +1805,14 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 
 - R3 now includes an end-to-end integration test that runs the actual R2 Causal Evidence Pipeline on production-shaped B1 snapshot/report fixtures, then passes two sequential R2 packets into the event ledger. It verifies one stable setup event and the PENDING -> CONFIRMED, Shadow and Entry transitions.
 - Latest tested R3 code head: `d3c7fbaeb3d64ca0496365189154af198ffe9ebe`; R3 workflow `46236744105` SUCCESS. A docs-only follow-up commit may move branch head; check current Actions before claiming latest exact-head status.
+
+
+## R3 historical event replay findings (2026-11-29)
+
+- Workflow `46237586826` SUCCESS; artifact `15300742026`; report `docs/audits/R3_SETUP_EVENT_LEDGER_HISTORICAL_REPLAY_2026-11-29.md`.
+- 7,650 snapshots / 38,371 candidate appearances / 784 unique setup events / 37,587 repeated appearances collapsed (97.96%). Use unique events, not appearances, as the unit for future outcome analysis.
+- 481 of 784 events had repeated observations. Max age at last observation reached 250 bars, close to B7's 260-bar rolling lifecycle window. B7 re-emits confirmed retest candidates while the lifecycle remains in-window; there is no separate age expiry. Entry Readiness age is diagnostic only and not a calibrated gate.
+- 50 unique events ever ALIGNED, 8 ever INVALIDATED, 0 MANUAL_REVIEW. All 784 latest event states were WAIT.
+- 8 events transitioned WAIT -> INVALIDATED -> WAIT; 655 later nonterminal WAIT/MANUAL_REVIEW observations occurred after first invalidation. Entry Readiness is stateless per snapshot; invalidation is not latched. R3 records first invalidation and reversion but does not enforce terminal invalidation.
+- Next: research a first-invalidation latch and age policy over unique events; compare outcomes without choosing arbitrary thresholds. A new setup ID should be required if a structurally invalidated thesis genuinely reforms. No production integration until tested.
+- This replay uses synthetic B1 wrapper and previously researched recent Binance windows, not an independent holdout or PnL backtest.
