@@ -106,7 +106,7 @@ async function main() {
     limitations: [
       'Historical Binance USD-M archive is not the application live feed.',
       'Directional classification is not a trade simulation or PnL result.',
-      'The first experiment is BTCUSDT only; cross-asset generalization is not tested.',
+      'The experiment is ETHUSDT only; cross-asset transfer is not tested.',
       'The model is a research baseline and is not connected to production decisions.'
     ]
   };
