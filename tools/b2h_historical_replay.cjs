@@ -29,14 +29,6 @@ function assert(ok,msg){ if(!ok) throw new Error(msg); }
 function countBy(items,key){const out={};for(const x of items){const k=x[key]||'UNKNOWN';out[k]=(out[k]||0)+1;}return out;}
 function median(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return Number((a.length%2?a[m]:(a[m-1]+a[m])/2).toFixed(6));}
 function makePolicy(p){return {...BASE,...p};}
-function runH(rows,symbol,tf,strength,policy,id){
-  const end=rows[rows.length-1];
-  const asOf=end.close_time_ms+LAG;
-  const s=runStructure(rows,symbol,tf,asOf,id,strength);
-  const h=analyzeH({policy:makePolicy(policy),snapshot:s.snapshot,quality_report:s.quality,
-    b2b_result:s.b,b2b_result_unused:undefined,timeframe:tf,analysis_as_of_ms:asOf});
-  return {structure:s,result:h,asOf};
-}
 function runHCorrect(rows,symbol,tf,strength,policy,id){
   const end=rows[rows.length-1],asOf=end.close_time_ms+LAG;
   const s=runStructure(rows,symbol,tf,asOf,id,strength);
@@ -251,7 +243,7 @@ async function replaySeries(symbol,tf,file){
     rolling_replay:runRollingReplay(rows,symbol,tf),
     full_history:Object.fromEntries(STRENGTHS.map(k=>[k,fullByStrength[k].summary])),
     policy_sensitivity:sensitivity,
-    prefix_invariance:{checks:prefixChecks.length,passed:prefixChecks.filter(x=>x.identical_line_geometry).length,results:prefixChecks}
+    prefix_invariance:{checks:prefixChecks.length,passed:prefixChecks.filter(x=>x.identical_prefix_output).length,results:prefixChecks}
   };
 }
 async function main(){
