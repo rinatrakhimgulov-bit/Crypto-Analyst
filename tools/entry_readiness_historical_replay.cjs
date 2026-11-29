@@ -78,6 +78,8 @@ function createSummary() {
     shadow_states: {},
     reason_codes: {},
     aligned_wait_reasons: {},
+    aligned_zone_availability: {},
+    aligned_nearest_opposing_distance_atr: [],
     setup_types: {},
     directions: {},
     structural_reward_risk_samples: [],
@@ -92,7 +94,7 @@ function createSummary() {
     manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
   };
 }
-function recordAssessment(summary, assessment, rows, endIndex, atr) {
+function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext) {
   summary.candidate_appearances++;
   increment(summary.statuses, assessment.status);
   increment(summary.shadow_states, assessment.shadow_state);
@@ -102,6 +104,21 @@ function recordAssessment(summary, assessment, rows, endIndex, atr) {
     increment(summary.reason_codes, reason);
     if (assessment.shadow_state === 'ALIGNED' && assessment.status === 'WAIT') {
       increment(summary.aligned_wait_reasons, reason);
+    }
+  }
+  if (assessment.shadow_state === 'ALIGNED') {
+    const role = assessment.direction === 'LONG' ? 'RESISTANCE' : 'SUPPORT';
+    const price = assessment.current_close;
+    const candidates = (zoneContext.zones || []).filter(zone => zone.role === role &&
+      zone.freshness_status !== 'STALE' && Number.isFinite(zone.distance_atr) &&
+      (role === 'RESISTANCE' ? zone.lower_bound >= price : zone.upper_bound <= price));
+    candidates.sort((a, b) => a.distance_atr - b.distance_atr);
+    if (!candidates.length) increment(summary.aligned_zone_availability, 'NO_NON_STALE_OPPOSING_ZONE');
+    else {
+      const distance = candidates[0].distance_atr;
+      summary.aligned_nearest_opposing_distance_atr.push(distance);
+      increment(summary.aligned_zone_availability, distance <= 5 ? 'NON_STALE_ZONE_WITHIN_5_ATR'
+        : distance <= 10 ? 'NON_STALE_ZONE_5_TO_10_ATR' : 'NON_STALE_ZONE_OVER_10_ATR');
     }
   }
   if (assessment.status !== 'MANUAL_REVIEW') return;
@@ -178,7 +195,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     assert(entry.assessments.every(x => x.available_at_ms <= asOf), 'ENTRY_LOOKAHEAD:' + snapshotId);
     summary.snapshots++;
     for (const assessment of entry.assessments) {
-      recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr);
+      recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext);
     }
   }
   return {
@@ -204,6 +221,8 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       shadow_states: summary.shadow_states,
       reason_codes: summary.reason_codes,
       aligned_wait_reasons: summary.aligned_wait_reasons,
+      aligned_zone_availability: summary.aligned_zone_availability,
+      aligned_nearest_opposing_distance_atr: summarizeValues(summary.aligned_nearest_opposing_distance_atr),
       setup_types: summary.setup_types,
       directions: summary.directions,
       manual_review_count: summary.manual_review_count,
@@ -259,7 +278,8 @@ async function main() {
     },
     series: {},
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
-      reason_codes: {}, aligned_wait_reasons: {}, manual_review_count: 0,
+      reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
+      manual_review_count: 0,
       first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
     limitations: [
       'Binance USD-M archive is not the application live Bybit feed; source checksums are recorded in metadata.',
@@ -286,6 +306,7 @@ async function main() {
       mergeCounts(report.summary.shadow_states, result.summary.shadow_states);
       mergeCounts(report.summary.reason_codes, result.summary.reason_codes);
       mergeCounts(report.summary.aligned_wait_reasons, result.summary.aligned_wait_reasons);
+      mergeCounts(report.summary.aligned_zone_availability, result.summary.aligned_zone_availability);
       for (const horizon of HORIZONS) {
         mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
       }
