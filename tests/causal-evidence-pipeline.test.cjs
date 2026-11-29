@@ -166,7 +166,8 @@ test('rejects setup candidate evidence after the cutoff', () => {
   });
   const result = analyze(input);
   assert.equal(result.status, 'BLOCKED');
-  assert.equal(result.admission.reasons[0].code, 'SETUP_CANDIDATE_INVALID_OR_NON_CAUSAL');
+  assert.equal(result.admission.reasons[0].code, 'ENGINE_RESULT_INVALID_OR_NON_CAUSAL');
+  assert.equal(result.details.reason, 'FUTURE_EVIDENCE_AFTER_CUTOFF');
 });
 
 test('binds shadow and entry assessments to known setup IDs', () => {
@@ -199,9 +200,17 @@ test('reports direct directional conflicts without inventing a score or trade si
 test('does not mutate the supplied snapshot, quality report or engine results', () => {
   const input = fixture();
   validModule(input, 'structure', { structure_state: 'UP', events: [] });
+  validModule(input, 'zones', {
+    zones: [],
+    active_zone_selection: { nearest_support: { zone_id: 'support-1', available_at_ms: CUTOFF } },
+    diagnostics: { nested: { count: 1 } }
+  });
   const before = JSON.stringify(input);
-  analyze(input);
+  const result = analyze(input);
   assert.equal(JSON.stringify(input), before);
+  assert.equal(Object.isFrozen(input.engine_results.structure), false);
+  assert.equal(Object.isFrozen(input.engine_results.zones.active_zone_selection), false);
+  assert.equal(Object.isFrozen(result.zones.active_zone_selection), true);
 });
 
 test('keeps blocked optional modules distinct from absent modules', () => {
