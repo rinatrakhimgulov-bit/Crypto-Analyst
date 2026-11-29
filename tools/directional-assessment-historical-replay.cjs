@@ -104,6 +104,7 @@ function buildPolicy() {
     b1_quality_policy_version: QUALITY,
     finality_safety_lag_ms: LAG,
     min_supporting_domains: 2,
+    consensus_mode: 'MAJORITY_2_OF_3',
     breakout_max_age_bars: 20,
     regime_engine_version: '1.0.0-market-regime',
     regime_policy_version: 'market-regime-policy-v1',
