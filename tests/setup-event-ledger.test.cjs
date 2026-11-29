@@ -3,6 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { analyze } = require('../src/analysis/setup-event-ledger.js');
+const { analyze: analyzeR2 } = require('../src/analysis/causal-evidence-pipeline.js');
+
+const STEP = 3600000;
+const FINALITY_LAG = 500;
+const B1_POLICY = 'b1-quality-policy-2026-11-27-v1';
 
 function packet({
   snapshotId,
@@ -84,6 +89,165 @@ function entry(status = 'WAIT', overrides = {}) {
     }]
   };
 }
+
+function realR2EvidencePacket({
+  snapshotId,
+  barCount,
+  candidateStatus,
+  candidateAvailableAt,
+  shadowState,
+  entryStatus
+}) {
+  const asOf = (barCount + 1) * STEP + FINALITY_LAG;
+  const candles = Array.from({ length: barCount }, (_, index) => {
+    const openTime = (index + 1) * STEP;
+    const open = 100 + index;
+    return {
+      open_time_ms: openTime,
+      close_time_ms: openTime + STEP,
+      open, high: open + 2, low: open - 1, close: open + 1,
+      volume_base: 10,
+      volume_quote: 1000,
+      provider_id: 'bybit-v5-rest',
+      venue: 'bybit',
+      canonical_symbol: 'BTC/USDT',
+      provider_symbol: 'BTCUSDT',
+      market_type: 'linear_perpetual',
+      timeframe: '1h',
+      closed_state: 'TIME_DERIVED',
+      provider_event_time_ms: asOf,
+      received_at_ms: asOf,
+      source_reference: {
+        endpoint: '/v5/market/kline',
+        host: 'api.bybit.com',
+        raw_index: index
+      },
+      normalizer_version: 'bybit-rest-v1'
+    };
+  });
+  const snapshot = {
+    contract_version: '1.1.0',
+    snapshot_id: snapshotId,
+    canonical_symbol: 'BTC/USDT',
+    market_type: 'linear_perpetual',
+    analysis_as_of_ms: asOf,
+    provider_server_time_ms: asOf,
+    received_at_ms: asOf,
+    provider_metadata: {
+      provider_id: 'bybit-v5-rest',
+      venue: 'bybit',
+      provider_symbol: 'BTCUSDT',
+      host: 'api.bybit.com',
+      time_source: 'provider'
+    },
+    candles_by_timeframe: { '1h': candles },
+    forming_candle_by_timeframe: { '1h': null },
+    unclassified_candles_by_timeframe: { '1h': [] }
+  };
+  const qualityReport = {
+    validator_version: '1.1.0',
+    policy_version: B1_POLICY,
+    snapshot_id: snapshotId,
+    status: 'VALID',
+    reasons: [],
+    symbol: 'BTC/USDT',
+    timeframe: '1h',
+    analysis_as_of_ms: asOf,
+    received_at_ms: asOf,
+    valid_count: candles.length,
+    closed_count: candles.length,
+    forming_count: 0,
+    unknown_finality_count: 0,
+    insufficient_history: false,
+    checked_at_ms: asOf
+  };
+  const moduleResult = extra => ({
+    status: 'VALID',
+    admission: { status: 'ADMITTED', snapshot_id: snapshotId },
+    snapshot_id: snapshotId,
+    symbol: 'BTC/USDT',
+    timeframe: '1h',
+    analysis_as_of_ms: asOf,
+    ...extra
+  });
+  const setupId = 'B7:BREAKOUT_RETEST:B2E:B2C:BULLISH_BREAK:7200000:pivot-1:zone-1';
+  const engineResults = {
+    setups: moduleResult({
+      engine_version: 'b7-1',
+      policy_version: 'b7-policy-1',
+      setup_candidates: [{
+        setup_id: setupId,
+        setup_type: 'BREAKOUT_RETEST',
+        direction: 'LONG',
+        status: candidateStatus,
+        available_at_ms: candidateAvailableAt,
+        invalidation_level: candidateStatus === 'CONFIRMED' ? 98 : null,
+        reason_codes: [],
+        evidence: {
+          breakout_event_id: 'B2C:BULLISH_BREAK:7200000:pivot-1',
+          lifecycle_id: 'B2E:B2C:BULLISH_BREAK:7200000:pivot-1:zone-1',
+          historical_zone_id: 'zone-1'
+        }
+      }]
+    }),
+    shadow_decision: moduleResult({
+      engine_version: 'shadow-1',
+      policy_version: 'shadow-policy-1',
+      decisions: [{
+        setup_id: setupId,
+        direction: 'LONG',
+        shadow_state: shadowState,
+        reason_codes: []
+      }]
+    }),
+    entry_readiness: moduleResult({
+      engine_version: 'entry-1',
+      policy_version: 'entry-policy-1',
+      assessments: [{
+        setup_id: setupId,
+        direction: 'LONG',
+        status: entryStatus,
+        reason_codes: []
+      }]
+    })
+  };
+  const evidence = analyzeR2({
+    snapshot,
+    quality_report: qualityReport,
+    timeframe: '1h',
+    analysis_as_of_ms: asOf,
+    engine_results: engineResults
+  });
+  assert.equal(evidence.status, 'VALID', JSON.stringify(evidence.admission));
+  return evidence;
+}
+
+test('consumes actual R2 pipeline output across sequential B1 snapshots', () => {
+  const first = realR2EvidencePacket({
+    snapshotId: 'real-r2-snapshot-1',
+    barCount: 2,
+    candidateStatus: 'PENDING',
+    candidateAvailableAt: 2 * STEP + FINALITY_LAG,
+    shadowState: 'UNCONFIRMED',
+    entryStatus: 'WAIT'
+  });
+  const second = realR2EvidencePacket({
+    snapshotId: 'real-r2-snapshot-2',
+    barCount: 3,
+    candidateStatus: 'CONFIRMED',
+    candidateAvailableAt: 3 * STEP + FINALITY_LAG,
+    shadowState: 'ALIGNED',
+    entryStatus: 'MANUAL_REVIEW'
+  });
+  const result = analyze({ evidence_packets: [first, second] });
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.diagnostics.event_count, 1);
+  assert.equal(result.diagnostics.appearance_count, 2);
+  assert.equal(result.events[0].candidate_status, 'CONFIRMED');
+  assert.equal(result.events[0].shadow_state, 'ALIGNED');
+  assert.equal(result.events[0].entry_readiness_status, 'MANUAL_REVIEW');
+  assert.equal(result.events[0].data_provenance.quality_validator_version, '1.1.0');
+});
 
 test('deduplicates repeated appearances into one stable setup event and tracks state transitions', () => {
   const first = packet({
