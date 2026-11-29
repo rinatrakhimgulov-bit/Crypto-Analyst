@@ -1097,3 +1097,16 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Only 25 candidate appearances reached ALIGNED. Their sample is too small and forward close outcomes are mixed by horizon; no predictive edge is established.
 - No production LONG/SHORT/WAIT logic, thresholds, or UI behavior changed. No merge or deployment.
 - Next research gate: impulse-policy sensitivity grid in a separate research-only PR. Compare confirmation frequency, shadow-state transitions and descriptive forward close outcomes without promoting any parameter.
+
+
+## Dense replay exact-head correction — 2026-11-29
+
+The first dense replay artifact had stale descriptive metadata: its JSON scope named Bybit and its limitations still described 14-day sampling. The actual workflow used Binance USD-M public archive candles, SHA-256 verified, sampling every closed candle. The report generator and acceptance test were corrected to prevent this mismatch.
+
+- Current code/test head: `16e50ec361bc944628ea615a5f0e423bc70ffd59`.
+- Analytical regression `46226420691`: SUCCESS.
+- Sparse replay `46226420664`: SUCCESS.
+- Dense replay `46226420648`: SUCCESS.
+- Corrected artifact: `15295618221`; initial artifact `15296241877` is superseded.
+- The 2,840 snapshot / 12,701 candidate summary is unchanged. Only 25 cases reached final ALIGNED; forward close outcomes are mixed and do not demonstrate an edge.
+- PR #57 remains Draft, based on the Shadow Context branch. No merge to `main`, deployment or production decision-path change.
