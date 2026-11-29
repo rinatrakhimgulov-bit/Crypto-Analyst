@@ -112,6 +112,7 @@ function run() {
       {pivot_id:'H5',type:'SWING_HIGH',price:150,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
       {pivot_id:'H15',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
     ];
+    f.b2a.pivots=fallingPivots; f.b2b.raw_pivots=fallingPivots; f.b2b.sequence_history=fallingPivots;
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='FALLING_RESISTANCE' && x.anchor_pivot_ids.join(',')==='H5,H15'));
