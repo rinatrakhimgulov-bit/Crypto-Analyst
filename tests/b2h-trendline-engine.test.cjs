@@ -155,6 +155,7 @@ function run() {
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
     assert.ok(line.events.some(x=>x.type==='CLOSE_THROUGH'));
+    assert.ok(line.events.some(x=>x.type==='INVALIDATED'));
     assert.ok(line.events.some(x=>x.type==='RECLAIM'));
     const br=line.events.find(x=>x.type==='CLOSE_THROUGH');
     const rc=line.events.find(x=>x.type==='RECLAIM');
