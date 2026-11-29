@@ -59,4 +59,4 @@ assert.equal(replay.signal_appearances, replay.snapshot_count);
 assert.equal(replay.outcomes.first_signal_per_episode['5'].n, 1);
 assert.equal(replay.outcomes.first_signal_per_episode['10'].n, 1);
 assert.equal(replay.outcomes.first_signal_per_episode['20'].n, 1);
-process.stdout.write('PASS baseline replay dataset, forward-return/MAE/MFE labels, rolling-prefix and episode helpers 14/14\n');
+process.stdout.write('PASS baseline replay dataset, forward-return/MAE/MFE labels, rolling-prefix and episode helpers\n');
