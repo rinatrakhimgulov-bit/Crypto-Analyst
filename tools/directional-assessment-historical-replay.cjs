@@ -154,6 +154,10 @@ function createMetrics() {
     coverage_calls: 0,
     r3: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     r3_matched: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
+    r3_regime_neutral: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
+    r3_regime_neutral_calls: 0,
+    regime_direction_agreement_calls: 0,
+    regime_direction_conflict_calls: 0,
     regime_only: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     regime_only_matched: Object.fromEntries(HORIZONS.map(h => [h, newBucket()])),
     regime_only_matched_calls: 0,
@@ -177,6 +181,12 @@ function finalizeMetrics(metrics) {
     directional_coverage: total ? Number((calls / total).toFixed(4)) : null,
     r3_directional_outcomes: summarizeBuckets(metrics.r3),
     r3_matched_directional_outcomes: summarizeBuckets(metrics.r3_matched),
+    r3_regime_neutral_outcomes: summarizeBuckets(metrics.r3_regime_neutral),
+    r3_regime_neutral_calls: metrics.r3_regime_neutral_calls,
+    regime_direction_agreement_calls: metrics.regime_direction_agreement_calls,
+    regime_direction_conflict_calls: metrics.regime_direction_conflict_calls,
+    regime_direction_agreement_rate: (metrics.regime_only_matched_calls)
+      ? Number((metrics.regime_direction_agreement_calls / metrics.regime_only_matched_calls).toFixed(4)) : null,
     regime_only_baseline_outcomes: summarizeBuckets(metrics.regime_only),
     regime_only_matched_baseline_outcomes: summarizeBuckets(metrics.regime_only_matched),
     regime_only_matched_calls: metrics.regime_only_matched_calls,
@@ -284,8 +294,14 @@ async function replaySeries(providerSymbol, timeframe, file) {
       : regime.directional_bias === 'BEARISH' ? 'DOWN' : 'NO_CLEAR_EDGE';
     const atr = contextSource.zoneContext.atr;
     if (result.bias === 'UP' || result.bias === 'DOWN') {
-      if (regimeBias === 'UP' || regimeBias === 'DOWN') metrics.regime_only_matched_calls++;
-      else metrics.regime_neutral_on_r3_calls++;
+      if (regimeBias === 'UP' || regimeBias === 'DOWN') {
+        metrics.regime_only_matched_calls++;
+        if (result.bias === regimeBias) metrics.regime_direction_agreement_calls++;
+        else metrics.regime_direction_conflict_calls++;
+      } else {
+        metrics.regime_neutral_on_r3_calls++;
+        metrics.r3_regime_neutral_calls++;
+      }
     }
     for (const horizon of HORIZONS) {
       const future = rows[endIndex + horizon];
@@ -298,6 +314,9 @@ async function replaySeries(providerSymbol, timeframe, file) {
         if ((result.bias === 'UP' || result.bias === 'DOWN') &&
             (regimeBias === 'UP' || regimeBias === 'DOWN')) {
           addOutcome(metrics.r3_matched[horizon], r3Return);
+        }
+        if ((result.bias === 'UP' || result.bias === 'DOWN') && regimeBias === 'NO_CLEAR_EDGE') {
+          addOutcome(metrics.r3_regime_neutral[horizon], r3Return);
         }
       }
       if (baselineReturn !== null) {
@@ -328,6 +347,7 @@ async function replaySeries(providerSymbol, timeframe, file) {
     raw_outcomes: {
       r3: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3[h].returns_atr])),
       r3_matched: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3_matched[h].returns_atr])),
+      r3_regime_neutral: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3_regime_neutral[h].returns_atr])),
       regime_only: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only[h].returns_atr])),
       regime_only_matched: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only_matched[h].returns_atr]))
     }
@@ -379,6 +399,9 @@ async function main() {
     aggregate.coverage_calls += (m.biases.UP || 0) + (m.biases.DOWN || 0);
     aggregate.regime_only_matched_calls += m.regime_only_matched_calls || 0;
     aggregate.regime_neutral_on_r3_calls += m.regime_neutral_on_r3_calls || 0;
+    aggregate.r3_regime_neutral_calls += m.r3_regime_neutral_calls || 0;
+    aggregate.regime_direction_agreement_calls += m.regime_direction_agreement_calls || 0;
+    aggregate.regime_direction_conflict_calls += m.regime_direction_conflict_calls || 0;
     for (const key of Object.keys(aggregate.biases)) aggregate.biases[key] += m.biases[key] || 0;
     for (const [reason, count] of Object.entries(m.reasons)) {
       aggregate.reasons[reason] = (aggregate.reasons[reason] || 0) + count;
@@ -386,6 +409,7 @@ async function main() {
     for (const horizon of HORIZONS) {
       for (const value of series.raw_outcomes.r3[horizon]) addOutcome(aggregate.r3[horizon], value);
       for (const value of series.raw_outcomes.r3_matched[horizon]) addOutcome(aggregate.r3_matched[horizon], value);
+      for (const value of series.raw_outcomes.r3_regime_neutral[horizon]) addOutcome(aggregate.r3_regime_neutral[horizon], value);
       for (const value of series.raw_outcomes.regime_only[horizon]) addOutcome(aggregate.regime_only[horizon], value);
       for (const value of series.raw_outcomes.regime_only_matched[horizon]) addOutcome(aggregate.regime_only_matched[horizon], value);
     }
@@ -398,6 +422,12 @@ async function main() {
       ? Number((aggregate.coverage_calls / aggregate.snapshots).toFixed(4)) : null,
     r3_directional_outcomes: summarizeBuckets(aggregate.r3),
     r3_matched_directional_outcomes: summarizeBuckets(aggregate.r3_matched),
+    r3_regime_neutral_outcomes: summarizeBuckets(aggregate.r3_regime_neutral),
+    r3_regime_neutral_calls: aggregate.r3_regime_neutral_calls,
+    regime_direction_agreement_calls: aggregate.regime_direction_agreement_calls,
+    regime_direction_conflict_calls: aggregate.regime_direction_conflict_calls,
+    regime_direction_agreement_rate: aggregate.regime_only_matched_calls
+      ? Number((aggregate.regime_direction_agreement_calls / aggregate.regime_only_matched_calls).toFixed(4)) : null,
     regime_only_baseline_outcomes: summarizeBuckets(aggregate.regime_only),
     regime_only_matched_baseline_outcomes: summarizeBuckets(aggregate.regime_only_matched),
     regime_only_matched_calls: aggregate.regime_only_matched_calls,
