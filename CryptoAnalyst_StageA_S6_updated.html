@@ -827,6 +827,13 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
 </style>
 </head>
 <body>
+  <!-- Hidden compatibility targets retained for legacy metric renderers after the dashboard cards moved to dedicated tabs. -->
+  <div id="legacyMetricTargets" hidden aria-hidden="true">
+    <span id="tileTrend"></span><span id="tileTrendSub"></span>
+    <span id="tileAtr"></span><span id="tileAtrSub"></span>
+    <span id="tileVol"></span><span id="tileVolSub"></span>
+    <span id="tileLevels"></span><span id="tileLevelsSub"></span>
+  </div>
   <div class="app">
     <!-- Верхняя панель -->
     <header class="topbar">
