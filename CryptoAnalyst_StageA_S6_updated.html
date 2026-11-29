@@ -8460,7 +8460,7 @@
     
 
     // BEGIN EMBEDDED SHADOW DECISION ENGINE
-    (function attachShadowDecisionEngine(root, factory) {
+        (function attachShadowDecisionEngine(root, factory) {
       const api = factory();
       if (typeof module === 'object' && module.exports) module.exports = api;
       if (root) root.ShadowDecisionEngine = api;
@@ -8517,6 +8517,7 @@
         if (distance <= thresholds.near_atr) return { state: 'NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NEAR' };
         return { state: 'CLEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NOT_NEAR' };
       }
+      // Bind breakout context by B7 event identity; direction-only matching is not valid evidence.
       function breakoutAssessment(quality, candidate, cutoff) {
         const evidence = isObject(candidate.evidence) ? candidate.evidence : {};
         const candidateEventId = typeof evidence.breakout_event_id === 'string' && evidence.breakout_event_id
@@ -8722,8 +8723,6 @@
       }
       return Object.freeze({ ENGINE_VERSION, POLICY_VERSION, analyze });
     });
-    // END EMBEDDED SHADOW DECISION ENGINE
-
     const MARKET_REGIME_POLICY = Object.freeze({
       version: 'market-regime-policy-v1',
       ema_fast_period: 20, ema_mid_period: 50, ema_slow_period: 200,
