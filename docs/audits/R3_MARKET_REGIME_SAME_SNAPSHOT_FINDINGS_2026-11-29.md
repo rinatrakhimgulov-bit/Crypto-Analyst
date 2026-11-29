@@ -40,7 +40,7 @@ Local-consolidation v2 labels:
 - DOWNTREND: 1,533
 - IMPULSE: 494
 
-The v2 policy classified 1,482 snapshots (16.0%) as RANGE instead of leaving them in TRANSITION. Per-series RANGE counts:
+The v2 policy classified 1,482 snapshots (16.0%) as RANGE instead of leaving them in TRANSITION. This establishes that the local-range branch is reachable on historical snapshots; it does not yet prove that each label matches a human-annotated consolidation. Per-series RANGE counts:
 
 | Series | RANGE snapshots |
 |---|---:|
@@ -101,7 +101,7 @@ The additional REGIME_ONLY calls are weaker than CONFIRMED at all three episode 
 
 ## Interpretation
 
-1. The local-consolidation v2 policy fixes a labeling limitation in the legacy range gate: it identifies 1,482 RANGE snapshots while preserving UP/DOWN as macro context.
+1. The local-consolidation v2 policy makes the RANGE branch reachable with UP/DOWN macro context and emits 1,482 RANGE labels. Their chart-level correctness still needs manual annotation.
 2. It does not change LONG/SHORT/WAIT outputs in this dataset. It improves regime description, not directional prediction.
 3. When both Market Regime and baseline are directional, they agree; there are no opposing calls.
 4. The extra REGIME_ONLY group is weaker than CONFIRMED at the episode level in this sample.
