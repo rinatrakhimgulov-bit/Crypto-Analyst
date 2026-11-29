@@ -43,6 +43,10 @@ for (const symbol of symbols) {
       }
       assert.ok(Array.isArray(series.raw_outcomes.r3[horizon]));
       assert.equal(series.raw_outcomes.r3[horizon].length, metrics.r3_directional_outcomes[horizon].n);
+      assert.ok(Array.isArray(series.raw_outcomes.regime_only_matched[horizon]));
+      assert.equal(series.raw_outcomes.regime_only_matched[horizon].length,
+        metrics.regime_only_matched_baseline_outcomes[horizon].n);
+      assert.ok(metrics.regime_only_matched_baseline_outcomes[horizon].n <= metrics.r3_directional_outcomes[horizon].n);
     }
     totalSnapshots += metrics.snapshots;
     totalBlocked += metrics.blocked;
@@ -54,9 +58,14 @@ assert.equal(report.aggregate.blocked, totalBlocked);
 assert.equal(totalBlocked, 0);
 assert.ok(Number.isFinite(report.aggregate.directional_coverage));
 assert.ok(report.aggregate.directional_coverage >= 0 && report.aggregate.directional_coverage <= 1);
+assert.ok(Number.isFinite(report.aggregate.matched_baseline_call_coverage));
+assert.ok(report.aggregate.matched_baseline_call_coverage >= 0 && report.aggregate.matched_baseline_call_coverage <= 1);
+assert.ok(report.aggregate.regime_only_matched_calls <= report.aggregate.biases.UP + report.aggregate.biases.DOWN);
 assert.equal(report.aggregate.directional_coverage, Number(((report.aggregate.biases.UP + report.aggregate.biases.DOWN) / report.aggregate.snapshots).toFixed(4)));
 for (const horizon of [5, 10, 20]) {
   assert.ok(Number.isSafeInteger(report.aggregate.r3_directional_outcomes[horizon].n));
   assert.ok(Number.isSafeInteger(report.aggregate.regime_only_baseline_outcomes[horizon].n));
+  assert.ok(Number.isSafeInteger(report.aggregate.regime_only_matched_baseline_outcomes[horizon].n));
+  assert.ok(report.aggregate.regime_only_matched_baseline_outcomes[horizon].n <= report.aggregate.r3_directional_outcomes[horizon].n);
 }
 process.stdout.write('R3 historical replay report validation PASS\n');
