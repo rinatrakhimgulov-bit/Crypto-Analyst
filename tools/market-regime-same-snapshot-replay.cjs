@@ -196,19 +196,19 @@ function sameDecisionContext(a, b) {
     'structure_state'];
   return keys.every(key => a[key] === b[key]);
 }
-function agreementMatrix(predictions) {
+function agreementMatrixFor(predictions, baselineKey, regimeKey) {
   const labels = ['LONG','SHORT','WAIT'];
   const matrix = {};
   for (const baseline of labels) {
     matrix[baseline] = {};
     for (const regime of labels) {
       matrix[baseline][regime] = predictions.filter(p =>
-        p.production_decision === baseline && p.regime_decision === regime).length;
+        p[baselineKey] === baseline && p[regimeKey] === regime).length;
     }
   }
   const bothDirectional = predictions.filter(p =>
-    p.production_decision !== 'WAIT' && p.regime_decision !== 'WAIT');
-  const agreed = bothDirectional.filter(p => p.production_decision === p.regime_decision).length;
+    p[baselineKey] !== 'WAIT' && p[regimeKey] !== 'WAIT');
+  const agreed = bothDirectional.filter(p => p[baselineKey] === p[regimeKey]).length;
   const conflicts = bothDirectional.length - agreed;
   return {
     matrix, both_directional: bothDirectional.length,
@@ -216,6 +216,9 @@ function agreementMatrix(predictions) {
     directional_agreement_rate: bothDirectional.length
       ? Number((agreed / bothDirectional.length).toFixed(4)) : null
   };
+}
+function agreementMatrix(predictions) {
+  return agreementMatrixFor(predictions, 'production_decision', 'regime_decision');
 }
 function countBy(predictions, key) {
   const counts = {};
