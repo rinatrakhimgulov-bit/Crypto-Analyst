@@ -17,7 +17,7 @@ Report generated: 2026-11-29T07:21:24Z
 
 ## Main result: repeated appearances vs unique events
 
-<badge color="success">Replay and report validation passed</badge>
+**Replay and report validation passed.**
 
 | Measure | Result |
 |---|---:|
