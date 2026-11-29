@@ -1276,3 +1276,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - V8 syntax checks passed for all 6 inline script blocks and the browser integration test. Browser CI and iPhone Safari verification are still pending.
 - Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`.
 - This candidate changes chart rendering only. B1/B2/B7 analytics, journal records and LONG/SHORT/WAIT logic are unchanged.
+
+
+## 2026-11-29 — TA-1 exact-head CI verification
+
+- Exact candidate head: `6f69600975770c41e83ad07b8271775ddca6567c`.
+- B2 application integration workflow `46245337721`: SUCCESS. Source/inline parity, B2-A 21/21, B2-B 21/21, B2-C 35/35, B2-D 21/21, B2-E 24/24, B2-F 30/30, B2-G 30/30 and Chromium browser/mobile integration all passed (182 deterministic engine tests total).
+- R2 causal evidence workflow `46245337728`: SUCCESS. R2 browser/mobile integration `46245337686`: SUCCESS.
+- Browser test verifies every visible S/R zone availability x-position and pivot/event confirmation marker positions; 390px mobile layout and zero page errors passed.
+- This verifies the exact PR candidate under synthetic B1-valid fixtures, not live market data or iPhone Safari. Owner Safari visual acceptance remains pending.
+- No B1/B2/B7 analytics, journal schema, LONG/SHORT/WAIT or order execution logic changed.
