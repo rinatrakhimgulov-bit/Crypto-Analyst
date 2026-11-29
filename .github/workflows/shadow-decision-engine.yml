@@ -1,0 +1,26 @@
+name: Shadow Decision Engine
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/shadow-decision-engine.js'
+      - 'tests/shadow-decision-engine.test.cjs'
+      - 'tests/shadow-decision-engine-parity.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - '.github/workflows/shadow-decision-engine.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  shadow-decision-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check src/analysis/shadow-decision-engine.js
+      - name: Shadow contract and parity tests
+        run: node --test tests/shadow-decision-engine.test.cjs tests/shadow-decision-engine-parity.test.cjs
