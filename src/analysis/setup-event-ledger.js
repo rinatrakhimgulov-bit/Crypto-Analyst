@@ -7,10 +7,11 @@
 
   const ENGINE_VERSION = '1.0.0-setup-event-ledger';
   const LEDGER_VERSION = 'setup-event-ledger-v1';
-  const TERMINAL_OUTCOME = 'NOT_EVALUATED';
-  const VALID_CANDIDATE_STATES = new Set(['CONFIRMED', 'PENDING']);
-  const VALID_SHADOW_STATES = new Set(['ALIGNED', 'WATCH', 'CONFLICT', 'UNCONFIRMED', 'PENDING']);
-  const VALID_ENTRY_STATES = new Set(['MANUAL_REVIEW', 'WAIT', 'INVALIDATED']);
+  const OUTCOME_STATUS = 'NOT_EVALUATED';
+  const CANDIDATE_STATES = new Set(['CONFIRMED', 'PENDING']);
+  const SHADOW_STATES = new Set(['ALIGNED', 'WATCH', 'CONFLICT', 'UNCONFIRMED', 'PENDING']);
+  const ENTRY_STATES = new Set(['MANUAL_REVIEW', 'WAIT', 'INVALIDATED']);
+  const MODULE_STATES = new Set(['VALID', 'BLOCKED', 'UNAVAILABLE']);
 
   function isObject(value) {
     return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -23,14 +24,6 @@
     return value;
   }
 
-  function copy(value) {
-    if (Array.isArray(value)) return value.map(copy);
-    if (!isObject(value)) return value;
-    const out = {};
-    for (const [key, child] of Object.entries(value)) out[key] = copy(child);
-    return out;
-  }
-
   function blocked(code, details = null) {
     return freezeDeep({
       engine_version: ENGINE_VERSION,
@@ -38,11 +31,12 @@
       status: 'BLOCKED',
       admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
       decision_authority: 'READ_ONLY_NO_SIGNAL',
-      outcome_status: TERMINAL_OUTCOME,
+      outcome_status: OUTCOME_STATUS,
       events: [],
       diagnostics: {
         input_packet_count: 0,
         accepted_packet_count: 0,
+        stream_count: 0,
         event_count: 0,
         appearance_count: 0,
         collapsed_repeated_appearances: 0,
@@ -74,7 +68,7 @@
     return null;
   }
 
-  function packetStreamKey(packet) {
+  function streamKey(packet) {
     return packet.symbol + '|' + packet.timeframe;
   }
 
@@ -82,16 +76,10 @@
     return packet.symbol + '|' + packet.timeframe + '|' + candidate.setup_id;
   }
 
-  function appendTransition(target, field, value, at, snapshotId) {
-    const current = target[field];
-    if (current === value) return 0;
-    target[field] = value;
-    target.transitions.push({
-      field,
-      value,
-      observed_at_ms: at,
-      snapshot_id: snapshotId
-    });
+  function appendTransition(event, field, value, at, snapshotId) {
+    if (event[field] === value) return 0;
+    event[field] = value;
+    event.transitions.push({ field, value, observed_at_ms: at, snapshot_id: snapshotId });
     return 1;
   }
 
@@ -102,7 +90,6 @@
 
     const packets = input.evidence_packets.slice();
     const snapshotIds = new Set();
-    const latestCutoffByStream = new Map();
     for (const packet of packets) {
       const error = packetError(packet);
       if (error) return blocked(error);
@@ -116,16 +103,17 @@
       a.timeframe.localeCompare(b.timeframe) ||
       a.snapshot_id.localeCompare(b.snapshot_id));
 
+    const latestCutoffByStream = new Map();
     for (const packet of packets) {
-      const stream = packetStreamKey(packet);
-      const previous = latestCutoffByStream.get(stream);
+      const key = streamKey(packet);
+      const previous = latestCutoffByStream.get(key);
       if (previous != null && packet.analysis_as_of_ms <= previous) {
         return blocked('NON_MONOTONIC_STREAM_CUTOFF', {
           symbol: packet.symbol, timeframe: packet.timeframe,
           previous_cutoff_ms: previous, cutoff_ms: packet.analysis_as_of_ms
         });
       }
-      latestCutoffByStream.set(stream, packet.analysis_as_of_ms);
+      latestCutoffByStream.set(key, packet.analysis_as_of_ms);
     }
 
     const events = new Map();
@@ -133,34 +121,44 @@
     let transitionCount = 0;
 
     for (const packet of packets) {
+      const candidates = packet.directional_evidence.setup_candidates;
       const candidateIds = new Set();
+      const setupState = packet.module_statuses.setups && packet.module_statuses.setups.state;
+      if (candidates.length && setupState !== 'VALID') {
+        return blocked('SETUP_CANDIDATES_WITHOUT_VALID_B7', { snapshot_id: packet.snapshot_id });
+      }
+
+      const shadowModuleState = packet.module_statuses.shadow_decision &&
+        packet.module_statuses.shadow_decision.state || 'UNAVAILABLE';
+      if (!MODULE_STATES.has(shadowModuleState)) {
+        return blocked('SHADOW_MODULE_STATE_INVALID', { snapshot_id: packet.snapshot_id });
+      }
       const shadowMap = new Map();
       for (const item of packet.shadow_decisions) {
-        if (!isObject(item) || typeof item.setup_id !== 'string' ||
-            !item.setup_id || shadowMap.has(item.setup_id) ||
-            !VALID_SHADOW_STATES.has(item.shadow_state)) {
+        if (!isObject(item) || typeof item.setup_id !== 'string' || !item.setup_id ||
+            shadowMap.has(item.setup_id) || !SHADOW_STATES.has(item.shadow_state)) {
           return blocked('SHADOW_DECISION_IDENTITY_INVALID', { snapshot_id: packet.snapshot_id });
         }
         shadowMap.set(item.setup_id, item);
       }
-      const shadowModuleState = packet.module_statuses.shadow_decision &&
-        packet.module_statuses.shadow_decision.state || 'UNAVAILABLE';
+      if (shadowModuleState !== 'VALID' && shadowMap.size) {
+        return blocked('SHADOW_RESULTS_WITHOUT_VALID_MODULE', { snapshot_id: packet.snapshot_id });
+      }
+
       const entry = packet.entry_readiness;
       const entryState = packet.module_statuses.entry_readiness &&
         packet.module_statuses.entry_readiness.state || 'UNAVAILABLE';
+      if (!MODULE_STATES.has(entryState)) {
+        return blocked('ENTRY_MODULE_STATE_INVALID', { snapshot_id: packet.snapshot_id });
+      }
       const entryMap = new Map();
       if (entryState === 'VALID') {
         if (!isObject(entry) || !Array.isArray(entry.assessments)) {
           return blocked('ENTRY_READINESS_PACKET_INVALID', { snapshot_id: packet.snapshot_id });
         }
-        const entryMap = new Map();
-        if (!isObject(entry) || !Array.isArray(entry.assessments)) {
-          return blocked('ENTRY_READINESS_PACKET_INVALID', { snapshot_id: packet.snapshot_id });
-        }
         for (const item of entry.assessments) {
-          if (!isObject(item) || typeof item.setup_id !== 'string' ||
-              !item.setup_id || entryMap.has(item.setup_id) ||
-              !VALID_ENTRY_STATES.has(item.status)) {
+          if (!isObject(item) || typeof item.setup_id !== 'string' || !item.setup_id ||
+              entryMap.has(item.setup_id) || !ENTRY_STATES.has(item.status)) {
             return blocked('ENTRY_ASSESSMENT_IDENTITY_INVALID', { snapshot_id: packet.snapshot_id });
           }
           entryMap.set(item.setup_id, item);
@@ -168,12 +166,10 @@
       } else if (entry != null) {
         return blocked('ENTRY_READINESS_MODULE_STATE_MISMATCH', { snapshot_id: packet.snapshot_id });
       }
-      entryByPacket.set(packet.snapshot_id, entryMap);
 
-      for (const candidate of packet.directional_evidence.setup_candidates) {
-        if (!isObject(candidate) || typeof candidate.setup_id !== 'string' ||
-            !candidate.setup_id || candidateIds.has(candidate.setup_id) ||
-            !VALID_CANDIDATE_STATES.has(candidate.status) ||
+      for (const candidate of candidates) {
+        if (!isObject(candidate) || typeof candidate.setup_id !== 'string' || !candidate.setup_id ||
+            candidateIds.has(candidate.setup_id) || !CANDIDATE_STATES.has(candidate.status) ||
             !['LONG', 'SHORT'].includes(candidate.direction) ||
             !Number.isSafeInteger(candidate.available_at_ms) ||
             candidate.available_at_ms > packet.analysis_as_of_ms) {
@@ -182,16 +178,16 @@
         candidateIds.add(candidate.setup_id);
         appearanceCount++;
 
-        const key = eventKey(packet, candidate);
-        const shadow = shadowMap.get(candidate.setup_id);
+        const shadow = shadowMap.get(candidate.setup_id) || null;
+        const entryAssessment = entryMap.get(candidate.setup_id) || null;
         if (shadow && shadow.direction !== candidate.direction) {
           return blocked('SHADOW_DIRECTION_BINDING_INVALID', { snapshot_id: packet.snapshot_id, setup_id: candidate.setup_id });
         }
-        const entryAssessment = entryMap.get(candidate.setup_id) || null;
         if (entryAssessment && entryAssessment.direction !== candidate.direction) {
           return blocked('ENTRY_DIRECTION_BINDING_INVALID', { snapshot_id: packet.snapshot_id, setup_id: candidate.setup_id });
         }
 
+        const key = eventKey(packet, candidate);
         const identity = {
           setup_type: candidate.setup_type || 'UNKNOWN',
           direction: candidate.direction,
@@ -237,23 +233,22 @@
           if (Number.isFinite(candidate.invalidation_level)) event.invalidation_level = candidate.invalidation_level;
         }
 
-        event.appearance_count++;
-        transitionCount += appendTransition(event, 'candidate_status', candidate.status, packet.analysis_as_of_ms, packet.snapshot_id);
-        transitionCount += appendTransition(event, 'shadow_state',
-          shadow ? shadow.shadow_state : (shadowModuleState === 'VALID' ? 'NO_DECISION' : shadowModuleState),
-          packet.analysis_as_of_ms, packet.snapshot_id);
+        const shadowState = shadow ? shadow.shadow_state :
+          (shadowModuleState === 'VALID' ? 'NO_DECISION' : shadowModuleState);
         const entryStatus = entryAssessment ? entryAssessment.status :
           (entryState === 'VALID' ? 'NOT_ASSESSED' : entryState);
-        transitionCount += appendTransition(event, 'entry_readiness_status',
-          entryStatus, packet.analysis_as_of_ms, packet.snapshot_id);
+
+        event.appearance_count++;
+        transitionCount += appendTransition(event, 'candidate_status', candidate.status, packet.analysis_as_of_ms, packet.snapshot_id);
+        transitionCount += appendTransition(event, 'shadow_state', shadowState, packet.analysis_as_of_ms, packet.snapshot_id);
+        transitionCount += appendTransition(event, 'entry_readiness_status', entryStatus, packet.analysis_as_of_ms, packet.snapshot_id);
 
         event.observations.push({
           snapshot_id: packet.snapshot_id,
           analysis_as_of_ms: packet.analysis_as_of_ms,
           available_at_ms: candidate.available_at_ms,
           candidate_status: candidate.status,
-          shadow_state: shadow ? shadow.shadow_state :
-            (shadowModuleState === 'VALID' ? 'NO_DECISION' : shadowModuleState),
+          shadow_state: shadowState,
           entry_readiness_status: entryStatus,
           invalidation_level: Number.isFinite(candidate.invalidation_level) ? candidate.invalidation_level : null,
           reason_codes: {
@@ -269,18 +264,24 @@
           }
         });
       }
+
+      for (const id of shadowMap.keys()) {
+        if (!candidateIds.has(id)) return blocked('ORPHAN_SHADOW_DECISION', { snapshot_id: packet.snapshot_id, setup_id: id });
+      }
+      for (const id of entryMap.keys()) {
+        if (!candidateIds.has(id)) return blocked('ORPHAN_ENTRY_ASSESSMENT', { snapshot_id: packet.snapshot_id, setup_id: id });
+      }
     }
 
-    const latestByStream = latestCutoffByStream;
     const resultEvents = [...events.values()].map(event => {
-      const latestStreamCutoff = latestByStream.get(event.symbol + '|' + event.timeframe);
+      const latestStreamCutoff = latestCutoffByStream.get(streamKey(event));
       return {
         ...event,
         latest_stream_cutoff_ms: latestStreamCutoff,
         presence_in_latest_snapshot: event.last_seen_at_ms === latestStreamCutoff
           ? 'OBSERVED_IN_LATEST_SNAPSHOT'
           : 'NOT_OBSERVED_IN_LATEST_SNAPSHOT',
-        terminal_outcome: TERMINAL_OUTCOME,
+        outcome_status: OUTCOME_STATUS,
         outcome_inferred_from_absence: false
       };
     }).sort((a, b) =>
@@ -296,7 +297,7 @@
       status: 'VALID',
       admission: { status: 'ADMITTED', packet_count: packets.length },
       decision_authority: 'READ_ONLY_NO_SIGNAL',
-      outcome_status: TERMINAL_OUTCOME,
+      outcome_status: OUTCOME_STATUS,
       identity_scope: 'CROSS_SNAPSHOT_BY_SYMBOL_TIMEFRAME_SETUP_ID',
       events: resultEvents,
       diagnostics: {
@@ -315,5 +316,5 @@
     });
   }
 
-  return Object.freeze({ ENGINE_VERSION, LEDGER_VERSION, TERMINAL_OUTCOME, analyze });
+  return Object.freeze({ ENGINE_VERSION, LEDGER_VERSION, OUTCOME_STATUS, analyze });
 });
