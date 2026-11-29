@@ -262,6 +262,7 @@ async function main(){
       dataset_commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       note:'Third-party archived Bybit perpetual OHLCV, not a live Bybit capture. B1 quality wrapper is synthetic as in the existing B2 replay harness.',
       prefix_fractions:PREFIX_FRACTIONS,pivot_strengths:STRENGTHS,
+      rolling_window_bars:260,rolling_stride_bars:1,base_min_inter_anchor_touch_episodes:BASE.min_inter_anchor_touch_episodes,
       policy_grid:POLICIES.map(p=>({id:p.id,...p})),
       outcomes:'Descriptive line geometry/lifecycle statistics only. No trading edge, profitability, win rate, expectancy, or optimal parameters are inferred.'
     },
