@@ -69,6 +69,11 @@ These results show a structural-context gap, not a reason to weaken the ALIGNED 
 
 For each ALIGNED 1H candidate, the replay checks 4H and 1D B2-D zones; for each ALIGNED 4H candidate, it checks 1D zones. The higher-timeframe candle is selected only when its close plus the 500ms finality lag is at or before the lower-timeframe snapshot cutoff. Only FRESH/AGING zones on the opposing side of the lower-timeframe close are considered. Distance is normalized by the candidate timeframe ATR. These references are reported separately and do not change Entry Readiness v1 status.
 
+
+## Rolling local-extreme research (diagnostic only)
+
+The replay also evaluates prior-candle rolling extremes over 20, 50 and 100 bars. For LONG, it selects the highest prior high; for SHORT, the lowest prior low. The signal candle is excluded from the lookback, and any extreme already touched by the signal candle is rejected as a forward reference. The report records age, ATR distance, structural room/risk and 5/10/20-bar first-touch outcomes. These references do not change Entry Readiness v1 status.
+
 ## Validation gates
 1. Deterministic unit tests for both directions, pending/non-aligned cases, invalidation, opposing-zone obstruction, missing context and scope mismatch.
 2. Dense causal historical replay across BTC/ETH and 1H/4H/1D.
