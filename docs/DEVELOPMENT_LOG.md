@@ -1400,3 +1400,11 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Confirmed support/resistance zones now begin at their exact availability position; retest lifecycle marks use their availability position rather than the next candle after it.
 - Extended browser integration assertions to check zone start and pivot/event confirmation x-coordinates. CI workflow branch filters now include the TA candidate branches.
 - Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`. Exact-head CI and owner iPhone Safari verification remain pending.
+
+
+## 2026-11-29 — TA-1 exact-head verification passed
+
+- Candidate head `6f69600975770c41e83ad07b8271775ddca6567c` passed B2 application integration workflow `46245337721`: source/inline parity, all 182 B2-A…G deterministic tests, and Chromium browser/mobile integration.
+- R2 contract workflow `46245337728` and R2 browser/mobile workflow `46245337686` also passed.
+- The initial browser failure exposed two genuine verification gaps: the test compared a single zone when multiple zones were drawn, and event-level prices could fall outside the chart scale. The revised test checks each visible zone; visible causal evidence contributes to scale only if it was available by the visible viewport end.
+- Owner iPhone Safari visual review remains outstanding. No live-feed or profitability claim is made.
