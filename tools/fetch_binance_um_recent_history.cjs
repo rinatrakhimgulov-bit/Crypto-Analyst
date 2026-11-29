@@ -2,31 +2,43 @@
 
 const fs=require('node:fs');
 const path=require('node:path');
+const crypto=require('node:crypto');
+const {execFileSync}=require('node:child_process');
 
-const BASE_URLS=(process.env.BINANCE_FAPI_BASES||'https://fapi.binance.com,https://fapi1.binance.com,https://fapi2.binance.com,https://fapi3.binance.com,https://fapi4.binance.com').split(',').map(x=>x.trim()).filter(Boolean);
+const BASE_URL='https://data.binance.vision/data/futures/um';
 const OUT_DIR=process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data';
 const WARMUP_BARS=260;
+const BUFFER_BARS={ '1h':168, '4h':42, '1d':7 };
 const SERIES=[
   {symbol:'BTCUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:720},
   {symbol:'BTCUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:360},
-  {symbol:'BTCUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:400},
+  {symbol:'BTCUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:120},
   {symbol:'ETHUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:720},
   {symbol:'ETHUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:360},
-  {symbol:'ETHUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:400}
+  {symbol:'ETHUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:120}
 ];
 function assert(condition,message){if(!condition)throw new Error(message);}
-function mapKlineRows(list,stepMs,serverTimeMs){
-  assert(Array.isArray(list),'BINANCE_KLINE_LIST_INVALID');
-  return list.map(row=>{
-    assert(Array.isArray(row)&&row.length>=8,'BINANCE_KLINE_ROW_INVALID');
-    const openTime=Number(row[0]),closeTime=Number(row[6]);
-    const values=[row[1],row[2],row[3],row[4],row[5],row[7]].map(Number);
-    assert(Number.isSafeInteger(openTime)&&Number.isSafeInteger(closeTime)&&values.every(Number.isFinite),'BINANCE_KLINE_VALUE_INVALID');
-    assert(closeTime===openTime+stepMs-1,'BINANCE_KLINE_INTERVAL_MISMATCH');
-    return {open_time_ms:openTime,close_time_ms:openTime+stepMs,
+function ymd(date){return date.toISOString().slice(0,10);}
+function monthKey(date){return date.toISOString().slice(0,7);}
+function shiftMonth(date,delta){return new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+delta,1));}
+function parseArchiveCsv(csv,stepMs,serverTimeMs){
+  const rows=[];
+  for(const line of csv.trim().split(/\r?\n/)){
+    if(!line)continue;
+    const p=line.split(',');
+    const openTime=Number(p[0]);
+    if(!Number.isSafeInteger(openTime))continue; // optional CSV header
+    assert(p.length>=8,'BINANCE_ARCHIVE_ROW_TOO_SHORT');
+    const closeTime=Number(p[6]);
+    const values=[p[1],p[2],p[3],p[4],p[5],p[7]].map(Number);
+    assert(Number.isSafeInteger(closeTime)&&values.every(Number.isFinite),'BINANCE_ARCHIVE_ROW_INVALID');
+    assert(closeTime===openTime+stepMs-1,'BINANCE_ARCHIVE_INTERVAL_MISMATCH');
+    if(closeTime+500>serverTimeMs)continue;
+    rows.push({open_time_ms:openTime,close_time_ms:openTime+stepMs,
       open:values[0],high:values[1],low:values[2],close:values[3],
-      volume_base:values[4],volume_quote:values[5]};
-  }).filter(row=>row.close_time_ms+500<=serverTimeMs).sort((a,b)=>a.open_time_ms-b.open_time_ms);
+      volume_base:values[4],volume_quote:values[5]});
+  }
+  return rows;
 }
 function validateRows(rows,expectedCount,stepMs,label){
   assert(rows.length>=expectedCount,label+'_INSUFFICIENT_CLOSED_ROWS:'+rows.length+'/'+expectedCount);
@@ -37,63 +49,92 @@ function validateRows(rows,expectedCount,stepMs,label){
     assert(!seen.has(c.open_time_ms),label+'_DUPLICATE:'+c.open_time_ms);seen.add(c.open_time_ms);
     assert([c.open,c.high,c.low,c.close,c.volume_base,c.volume_quote].every(Number.isFinite),label+'_NON_FINITE');
     assert(c.open>0&&c.high>=Math.max(c.open,c.close,c.low)&&c.low<=Math.min(c.open,c.close,c.high),label+'_OHLC_INVALID');
-    if(i)assert(c.open_time_ms-selected[i-1].open_time_ms===stepMs,label+'_GAP');
+    if(i)assert(c.open_time_ms-selected[i-1].open_time_ms===stepMs,label+'_GAP:'+(selected[i-1].open_time_ms)+'->'+c.open_time_ms);
   }
   return selected;
 }
-async function requestJson(pathname,params={}){
-  const query=new URLSearchParams(params).toString();
+async function fetchBytes(url){
   let lastError;
-  for(const base of BASE_URLS){
-    for(let attempt=0;attempt<3;attempt++){
-      try{
-        const response=await fetch(base+pathname+(query?'?'+query:''),{
-          headers:{'User-Agent':'Crypto-Analyst-Dense-Research/1.0','Accept':'application/json'},
-          signal:AbortSignal.timeout(20000)
-        });
-        if(!response.ok)throw new Error('HTTP_'+response.status+'_'+base);
-        return {data:await response.json(),base};
-      }catch(error){
-        lastError=error;
-        if(attempt<2)await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
-      }
-    }
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      const response=await fetch(url,{headers:{'User-Agent':'Crypto-Analyst-Research-Archive/1.0'},signal:AbortSignal.timeout(30000)});
+      if(!response.ok)throw new Error('HTTP_'+response.status+' '+url);
+      return Buffer.from(await response.arrayBuffer());
+    }catch(error){lastError=error;if(attempt<2)await new Promise(r=>setTimeout(r,300*(attempt+1)));}
   }
   throw lastError;
 }
-async function fetchSeries(series,serverTime,base){
-  const expected=WARMUP_BARS+series.target_bars;
-  const startTime=Math.floor((serverTime-expected*series.step_ms)/series.step_ms)*series.step_ms;
-  const {data,base:usedBase}=await requestJson('/fapi/v1/klines',{
-    symbol:series.symbol,interval:series.interval,startTime:String(startTime),
-    endTime:String(serverTime),limit:'1500'
-  });
-  const rows=mapKlineRows(data,series.step_ms,serverTime);
+async function fetchVerifiedZip(relativePath){
+  const zipUrl=BASE_URL+'/'+relativePath;
+  const [zip,checksumBytes]=await Promise.all([fetchBytes(zipUrl),fetchBytes(zipUrl+'.CHECKSUM')]);
+  const checksumText=checksumBytes.toString('utf8').trim();
+  const expected=(checksumText.match(/[a-f0-9]{64}/i)||[])[0];
+  assert(expected,'BINANCE_ARCHIVE_CHECKSUM_FORMAT_INVALID '+relativePath);
+  const actual=crypto.createHash('sha256').update(zip).digest('hex');
+  assert(actual.toLowerCase()===expected.toLowerCase(),'BINANCE_ARCHIVE_CHECKSUM_MISMATCH '+relativePath);
+  const temp=path.join(OUT_DIR,'.archive-'+crypto.createHash('sha1').update(relativePath).digest('hex')+'.zip');
+  fs.writeFileSync(temp,zip);
+  let csv;
+  try{csv=execFileSync('unzip',['-p',temp],{encoding:'utf8',maxBuffer:64*1024*1024});}
+  finally{fs.rmSync(temp,{force:true});}
+  return {csv,sha256:actual,url:zipUrl,bytes:zip.length};
+}
+function archivePlan(series,now){
+  const total=WARMUP_BARS+series.target_bars+BUFFER_BARS[series.timeframe];
+  const startMs=Math.floor((now-total*series.step_ms)/series.step_ms)*series.step_ms;
+  const startDate=new Date(startMs);
+  const currentMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
+  const months=[];
+  for(let d=shiftMonth(startDate,0);d<currentMonth;d=shiftMonth(d,1))months.push(new Date(d));
+  const days=[];
+  const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  for(let t=currentMonth.getTime();t<today;t+=86400000)days.push(new Date(t));
+  return {total,startMs,months,days};
+}
+async function fetchSeries(series,now){
+  const plan=archivePlan(series,now);
+  const rows=[],archives=[];
+  for(const date of plan.months){
+    const ym=monthKey(date);
+    const filename=series.symbol+'-'+series.interval+'-'+ym+'.zip';
+    const relative='monthly/klines/'+series.symbol+'/'+series.interval+'/'+filename;
+    const archive=await fetchVerifiedZip(relative);
+    rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
+    archives.push({package:'monthly',period:ym,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
+  }
+  for(const date of plan.days){
+    const day=ymd(date);
+    const filename=series.symbol+'-'+series.interval+'-'+day+'.zip';
+    const relative='daily/klines/'+series.symbol+'/'+series.interval+'/'+filename;
+    const archive=await fetchVerifiedZip(relative);
+    rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
+    archives.push({package:'daily',period:day,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
+  }
+  rows.sort((a,b)=>a.open_time_ms-b.open_time_ms);
+  const expected=WARMUP_BARS+series.target_bars+BUFFER_BARS[series.timeframe];
   const selected=validateRows(rows,expected,series.step_ms,series.symbol+'_'+series.timeframe);
   const filename=series.symbol+'_'+({'1h':'60','4h':'240','1d':'D'}[series.timeframe])+'.csv';
   const lines=selected.map(r=>[r.open_time_ms,r.open,r.high,r.low,r.close,r.volume_base,r.volume_quote].join(','));
   fs.writeFileSync(path.join(OUT_DIR,filename),'open_time,open,high,low,close,volume,turnover\n'+lines.join('\n')+'\n');
   return {symbol:series.symbol,timeframe:series.timeframe,interval:series.interval,
-    expected_rows:expected,actual_rows:selected.length,
-    start:new Date(selected[0].open_time_ms).toISOString(),
+    warmup_bars:WARMUP_BARS,target_bars:series.target_bars,buffer_bars:BUFFER_BARS[series.timeframe],
+    rows:selected.length,start:new Date(selected[0].open_time_ms).toISOString(),
     end:new Date(selected[selected.length-1].close_time_ms).toISOString(),
-    server_time:new Date(serverTime).toISOString(),source:usedBase+'/fapi/v1/klines'};
+    archive_count:archives.length,archives};
 }
 async function main(){
   fs.mkdirSync(OUT_DIR,{recursive:true});
-  const timeResponse=await requestJson('/fapi/v1/time');
-  const serverTime=Number(timeResponse.data.serverTime);
-  assert(Number.isSafeInteger(serverTime)&&serverTime>0,'BINANCE_SERVER_TIME_INVALID');
-  const metadata={source:'Binance USDⓈ-M Futures public REST API',endpoint:'/fapi/v1/klines',
-    market_type:'USDⓈ-M perpetual futures',warmup_bars:WARMUP_BARS,
-    captured_at:new Date().toISOString(),server_time:new Date(serverTime).toISOString(),series:[]};
+  const now=new Date();
+  const metadata={source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',
+    market_type:'USD-M perpetual futures',checksum:'SHA-256 per ZIP archive',warmup_bars:WARMUP_BARS,
+    captured_at:now.toISOString(),series:[]};
   for(const series of SERIES){
-    const result=await fetchSeries(series,serverTime,timeResponse.base);
-    metadata.series.push(result);process.stdout.write(JSON.stringify(result)+'\n');
-    await new Promise(resolve=>setTimeout(resolve,120));
+    const result=await fetchSeries(series,now);
+    metadata.series.push(result);
+    process.stdout.write(JSON.stringify({symbol:result.symbol,timeframe:result.timeframe,rows:result.rows,archives:result.archive_count,start:result.start,end:result.end})+'\n');
   }
   fs.writeFileSync(path.join(OUT_DIR,'metadata.json'),JSON.stringify(metadata,null,2)+'\n');
-  process.stdout.write('Wrote '+metadata.series.length+' checksum-ready verified series to '+OUT_DIR+'\n');
+  process.stdout.write('Verified and wrote '+metadata.series.length+' dense futures series to '+OUT_DIR+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={mapKlineRows,validateRows,SERIES,WARMUP_BARS};
+module.exports={parseArchiveCsv,validateRows,archivePlan,SERIES,WARMUP_BARS,BUFFER_BARS};
