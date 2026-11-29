@@ -438,6 +438,6 @@ if (require.main === module) main().catch(error => {
   process.stderr.write((error && error.stack) || String(error));
   process.exitCode = 1;
 });
-module.exports = { ema, atr, computeIndicators, validateRows, classifyBaseline,
-  ANALYSIS_WINDOW_RAW_BARS, ANALYSIS_WINDOW_CLOSED_BARS,
+module.exports = { ema, atr, computeIndicators, validateRows, classifyBaseline, loadRows,
+  FILES, STEP_MS, ANALYSIS_WINDOW_RAW_BARS, ANALYSIS_WINDOW_CLOSED_BARS,
   forwardStats, collapseEpisodes, nonOverlappingEpisodes, prefixCheck, summarizeStrategy };
