@@ -1741,3 +1741,34 @@ Important deployment fact: GitHub Pages still serves `main`. The current `main` 
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## Continuation checkpoint — R2 Causal Evidence Pipeline (2026-11-29)
+
+Current draft: PR #67 https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/67
+Branch: `integration/r2-causal-evidence-pipeline-2026-11-29`
+Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401f70ea353fc48ea`.
+
+### What was implemented
+- New standalone module `src/analysis/causal-evidence-pipeline.js` with byte-for-byte embedded copy in `CryptoAnalyst_StageA_S6_updated.html`.
+- `runB2Analysis()` now supplies B2-C structure, B2-D zone context, B2-E breakout quality, regime, impulse, B7 setups and Shadow Decision to the read-only aggregator.
+- `Entry Readiness` is passed as null and must remain visibly UNAVAILABLE until the HTML actually invokes that engine. Do not fabricate an Entry result.
+- The advanced analytics panel shows pipeline status/completeness, provider provenance, non-valid module states and directional conflicts.
+- Pipeline does not compute a probability or score and does not change BasicAnalyticsEngine LONG/SHORT/WAIT.
+
+### Contract details and corrections discovered by browser testing
+- B1 canonical symbol is slash-form (e.g. `BTC/USDT`) while provider symbol is compact (e.g. `BTCUSDT`). Use B1-compatible normalization; do not require literal string equality.
+- `provider_metadata` includes `provider_id`, `venue`, `provider_symbol`, `host`, `time_source`; `market_type` is on the snapshot, not provider_metadata.
+- Each canonical candle also carries provider/normalizer/source-reference provenance; fixture shape must match the real B1 schema.
+- The browser test uses `BybitAdapter.normalize()` and the real embedded `B1DataContract` + `B1QualityValidator`, not a synthetic VALID report wrapper.
+
+### Validation evidence
+- Browser/mobile Chromium run `46235443240` SUCCESS at head `6c524a9430d17ef49c73343f06adb63d2e2cf97c`. R2 result `VALID / PARTIAL`; Entry Readiness correctly UNAVAILABLE; 220 closed synthetic fixture candles; chart projection and zone drawing matched expected X coordinate; 390px mobile layout no horizontal overflow; zero page errors.
+- Exact source parity between standalone and embedded module restored at head `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`.
+- Latest R2 contract/parity and browser runs for `d4bc525a...` must be checked before declaring exact-head validation complete.
+
+### Next work
+1. Confirm all exact-head CI runs for PR #67.
+2. Add the Entry Readiness invocation using the real B7, Shadow and zone-context outputs; keep its result separate from directional evidence and do not convert MANUAL_REVIEW into an executable trade signal.
+3. Add a synchronized multi-timeframe envelope with a common cutoff. Keep B2-F diagnostic-only until live provider time-spread calibration is established.
+4. Extend replay/validation to use real B1 provenance and unique event IDs; historical synthetic wrappers remain research-only.
+5. Do not merge or deploy without explicit user approval. Main branch and Pages remain untouched.
