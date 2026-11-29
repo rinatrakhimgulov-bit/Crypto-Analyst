@@ -1,0 +1,271 @@
+'use strict';
+
+const fs=require('node:fs');
+const path=require('node:path');
+const {analyze:analyzeShadow}=require('../src/analysis/shadow-decision-engine.js');
+const {
+  loadRows,runStructure,runZones,runSetups,runAnalyticalContext,runImpulseWithPolicy,
+  FILES,STEP,LAG,IMPULSE_POLICY
+}=require('./shadow_context_replay_base.cjs');
+
+const WINDOW_BARS=260;
+const HORIZONS=[5,10,20];
+const REPORT_PATH='shadow_impulse_policy_sensitivity_report.json';
+const POLICIES=[
+  {id:'baseline_3bar',overrides:{}},
+  {id:'strict_3bar',overrides:{
+    version:'market-impulse-sensitivity-strict-3bar',
+    impulse_displacement_atr:1.5, selloff_displacement_atr:2.4,
+    range_expansion_min_atr:1.4, volume_expansion_min_ratio:1.8,
+    directional_pressure_min:0.75, close_location_max:0.30
+  }},
+  {id:'balanced_3bar',overrides:{
+    version:'market-impulse-sensitivity-balanced-3bar',
+    impulse_displacement_atr:0.9, selloff_displacement_atr:1.8,
+    range_expansion_min_atr:1.0, volume_expansion_min_ratio:1.3,
+    directional_pressure_min:0.60, close_location_max:0.38
+  }},
+  {id:'lenient_3bar',overrides:{
+    version:'market-impulse-sensitivity-lenient-3bar',
+    impulse_displacement_atr:0.7, selloff_displacement_atr:1.5,
+    range_expansion_min_atr:0.9, volume_expansion_min_ratio:1.1,
+    directional_pressure_min:0.55, close_location_max:0.42
+  }},
+  {id:'baseline_5bar',overrides:{
+    version:'market-impulse-sensitivity-baseline-5bar',window_bars:5
+  }},
+  {id:'balanced_5bar',overrides:{
+    version:'market-impulse-sensitivity-balanced-5bar',window_bars:5,
+    impulse_displacement_atr:1.0,selloff_displacement_atr:1.8,
+    range_expansion_min_atr:1.0,volume_expansion_min_ratio:1.3,
+    directional_pressure_min:0.60,close_location_max:0.38
+  }},
+  {id:'lenient_5bar',overrides:{
+    version:'market-impulse-sensitivity-lenient-5bar',window_bars:5,
+    impulse_displacement_atr:0.8,selloff_displacement_atr:1.5,
+    range_expansion_min_atr:0.9,volume_expansion_min_ratio:1.1,
+    directional_pressure_min:0.55,close_location_max:0.42
+  }}
+];
+
+function assert(condition,message){if(!condition)throw new Error(message);}
+function sampleEndIndices(length){
+  const out=[];
+  for(let i=WINDOW_BARS-1;i<length;i++)out.push(i);
+  return out;
+}
+function median(values){
+  const sorted=values.filter(Number.isFinite).sort((a,b)=>a-b);
+  if(!sorted.length)return null;
+  const m=Math.floor(sorted.length/2);
+  return sorted.length%2?Number(sorted[m].toFixed(5)):Number(((sorted[m-1]+sorted[m])/2).toFixed(5));
+}
+function directionalForwardReturn(direction,startClose,futureClose,atr){
+  if(!['LONG','SHORT'].includes(direction)||![startClose,futureClose,atr].every(Number.isFinite)||atr<=0)return null;
+  const sign=direction==='LONG'?1:-1;
+  return Number((((futureClose-startClose)/atr)*sign).toFixed(6));
+}
+function addOutcome(groups,key,horizon,value){
+  if(!Number.isFinite(value))return;
+  groups[key] ||= {};
+  groups[key][horizon] ||= [];
+  groups[key][horizon].push(value);
+}
+function summarizeOutcomeGroups(groups){
+  const out={};
+  for(const [key,horizons] of Object.entries(groups)){
+    out[key]={};
+    for(const [horizon,values] of Object.entries(horizons)){
+      out[key][horizon]={
+        n:values.length,
+        median_directional_return_atr:median(values),
+        positive_rate:values.length?Number((values.filter(x=>x>0).length/values.length).toFixed(4)):null
+      };
+    }
+  }
+  return out;
+}
+function createAccumulator(policy){
+  return {
+    policy:{id:policy.id,overrides:policy.overrides},
+    snapshot_count:0,candidate_count:0,confirmed_count:0,pending_count:0,
+    impulse_classifications:{},impulse_directions:{},shadow_states:{},
+    impulse_alignments:{},regime_alignments:{},alignment_pairs:{},
+    retest_assessments:{},zone_states:{},setup_types:{},directions:{},reason_codes:{},
+    state_transitions_from_baseline:{},
+    by_shadow_state:{},by_impulse_alignment:{},by_alignment_pair:{},
+    by_retest_assessment:{},by_zone_state:{},by_impulse_classification:{}
+  };
+}
+function updateCount(obj,key){const k=key||'UNKNOWN';obj[k]=(obj[k]||0)+1;}
+function recordDecision(acc,decision,eventClass,returns){
+  acc.candidate_count++;
+  updateCount(acc.shadow_states,decision.shadow_state);
+  updateCount(acc.impulse_alignments,decision.impulse_alignment);
+  updateCount(acc.regime_alignments,decision.regime_alignment);
+  const pair=decision.regime_alignment+' / '+decision.impulse_alignment;
+  updateCount(acc.alignment_pairs,pair);
+  updateCount(acc.retest_assessments,decision.breakout_context.retest_assessment);
+  updateCount(acc.zone_states,decision.zone_context.state);
+  updateCount(acc.setup_types,decision.setup_type);
+  updateCount(acc.directions,decision.direction);
+  for(const reason of decision.reason_codes||[])updateCount(acc.reason_codes,reason);
+  if(decision.setup_status==='CONFIRMED'){
+    acc.confirmed_count++;
+    for(const horizon of HORIZONS){
+      const value=returns[horizon];
+      addOutcome(acc.by_shadow_state,decision.shadow_state,horizon,value);
+      addOutcome(acc.by_impulse_alignment,decision.impulse_alignment,horizon,value);
+      addOutcome(acc.by_alignment_pair,pair,horizon,value);
+      addOutcome(acc.by_retest_assessment,decision.breakout_context.retest_assessment||'UNKNOWN',horizon,value);
+      addOutcome(acc.by_zone_state,decision.zone_context.state,horizon,value);
+      addOutcome(acc.by_impulse_classification,eventClass,horizon,value);
+    }
+  }else if(decision.setup_status==='PENDING')acc.pending_count++;
+}
+function finishAccumulator(acc){
+  return {
+    policy:acc.policy,snapshot_count:acc.snapshot_count,
+    candidate_count:acc.candidate_count,confirmed_count:acc.confirmed_count,pending_count:acc.pending_count,
+    impulse_classifications:acc.impulse_classifications,impulse_directions:acc.impulse_directions,
+    shadow_states:acc.shadow_states,impulse_alignments:acc.impulse_alignments,
+    regime_alignments:acc.regime_alignments,alignment_pairs:acc.alignment_pairs,
+    retest_assessments:acc.retest_assessments,zone_states:acc.zone_states,
+    setup_types:acc.setup_types,directions:acc.directions,reason_codes:acc.reason_codes,
+    state_transitions_from_baseline:acc.state_transitions_from_baseline,
+    forward_outcomes:{
+      shadow_state:summarizeOutcomeGroups(acc.by_shadow_state),
+      impulse_alignment:summarizeOutcomeGroups(acc.by_impulse_alignment),
+      alignment_pair:summarizeOutcomeGroups(acc.by_alignment_pair),
+      retest_assessment:summarizeOutcomeGroups(acc.by_retest_assessment),
+      zone_state:summarizeOutcomeGroups(acc.by_zone_state),
+      impulse_classification:summarizeOutcomeGroups(acc.by_impulse_classification)
+    }
+  };
+}
+function validatePolicies(){
+  for(const policy of POLICIES){
+    const p={...IMPULSE_POLICY,...policy.overrides};
+    assert(Number.isSafeInteger(p.window_bars)&&p.window_bars>=2&&p.window_bars<=20,'INVALID_WINDOW:'+policy.id);
+    assert(p.impulse_displacement_atr>0&&p.selloff_displacement_atr>=p.impulse_displacement_atr,'INVALID_DISPLACEMENT:'+policy.id);
+    assert(p.range_expansion_min_atr>0&&p.volume_expansion_min_ratio>0,'INVALID_EXPANSION:'+policy.id);
+    assert(p.directional_pressure_min>=0.5&&p.directional_pressure_min<=1,'INVALID_PRESSURE:'+policy.id);
+    assert(p.close_location_max>0&&p.close_location_max<0.5,'INVALID_CLOSE_LOCATION:'+policy.id);
+  }
+  assert(POLICIES[0].id==='baseline_3bar'&&Object.keys(POLICIES[0].overrides).length===0,'BASELINE_POLICY_MUST_BE_UNCHANGED');
+}
+async function replaySeries(symbol,timeframe,file,globalAcc){
+  const loaded=await loadRows(file,timeframe),rows=loaded.rows;
+  const indices=sampleEndIndices(rows.length);
+  const local=Object.fromEntries(POLICIES.map(p=>[p.id,createAccumulator(p)]));
+  for(const endIndex of indices){
+    const slice=rows.slice(endIndex-WINDOW_BARS+1,endIndex+1);
+    const end=slice[slice.length-1],asOf=end.close_time_ms+LAG;
+    const snapshotId=['impulse-sensitivity',symbol,timeframe,end.open_time_ms].join(':');
+    const structure=runStructure(slice,symbol,timeframe,asOf,snapshotId,2);
+    const zones=runZones(structure,symbol,timeframe);
+    const setups=runSetups(structure,zones);
+    const context=runAnalyticalContext(structure,zones);
+    assert(context.regime.status==='VALID','REGIME_INVALID:'+snapshotId);
+    assert(context.zoneContext.status==='VALID','ZONE_CONTEXT_INVALID:'+snapshotId);
+    assert(context.breakoutQuality.status==='VALID','BREAKOUT_QUALITY_INVALID:'+snapshotId);
+    assert(context.impulse.status==='VALID','BASELINE_IMPULSE_INVALID:'+snapshotId);
+    assert(context.impulse.event.window_end_close_time_ms<=asOf-LAG,'BASELINE_IMPULSE_LOOKAHEAD:'+snapshotId);
+    assert(context.zoneContext.zones.every(z=>z.available_at_ms<=asOf),'ZONE_LOOKAHEAD:'+snapshotId);
+    assert(context.breakoutQuality.breakouts.every(x=>x.breakout_candle_close_time_ms<=asOf-LAG),'BREAKOUT_LOOKAHEAD:'+snapshotId);
+    assert(setups.setup_candidates.every(x=>x.available_at_ms<=asOf),'B7_LOOKAHEAD:'+snapshotId);
+    const inputBase={
+      snapshot_id:snapshotId,symbol,timeframe,analysis_as_of_ms:asOf,
+      setups,regime:context.regime,breakout_quality:context.breakoutQuality,
+      zone_context:context.zoneContext
+    };
+    const future={};
+    for(const horizon of HORIZONS)future[horizon]=rows[endIndex+horizon]?.close??null;
+    const byPolicy={},baselineStates=new Map();
+    for(const policy of POLICIES){
+      const impulse=policy.id==='baseline_3bar'?context.impulse:
+        runImpulseWithPolicy(structure,zones,context.zoneContext,policy.overrides);
+      assert(impulse.status==='VALID','IMPULSE_POLICY_BLOCKED:'+policy.id+':'+snapshotId);
+      assert(impulse.event.window_end_close_time_ms<=asOf-LAG,'IMPULSE_LOOKAHEAD:'+policy.id+':'+snapshotId);
+      const result=analyzeShadow({...inputBase,impulse});
+      assert(result.status==='VALID','SHADOW_BLOCKED:'+policy.id+':'+snapshotId);
+      byPolicy[policy.id]={result,impulse};
+      if(policy.id==='baseline_3bar')for(const d of result.decisions)baselineStates.set(d.setup_id,d.shadow_state);
+    }
+    for(const policy of POLICIES){
+      const {result,impulse}=byPolicy[policy.id];
+      const targets=[local[policy.id],globalAcc[policy.id]];
+      for(const acc of targets){
+        acc.snapshot_count++;
+        updateCount(acc.impulse_classifications,impulse.event.classification);
+        updateCount(acc.impulse_directions,impulse.event.direction);
+      }
+      for(const decision of result.decisions){
+        const returns={};
+        for(const horizon of HORIZONS){
+          returns[horizon]=directionalForwardReturn(decision.direction,end.close,future[horizon],context.zoneContext.atr);
+        }
+        for(const acc of targets)recordDecision(acc,decision,impulse.event.classification,returns);
+        if(policy.id!=='baseline_3bar'){
+          const from=baselineStates.get(decision.setup_id)||'NOT_PRESENT';
+          updateCount(local[policy.id].state_transitions_from_baseline,from+' -> '+decision.shadow_state);
+          updateCount(globalAcc[policy.id].state_transitions_from_baseline,from+' -> '+decision.shadow_state);
+        }
+      }
+    }
+  }
+  return {
+    symbol,timeframe,dataset_integrity:loaded.integrity,
+    method:{lookback_bars:WINDOW_BARS,stride_bars:1,sampling_mode:'every_closed_candle',
+      sampled_snapshots:indices.length,cutoff_rule:'same closed-candle cutoff across all impulse policy variants',
+      outcome_rule:'future close at 5/10/20 bars only labels direction-adjusted return in pre-cutoff ATR units'},
+    policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
+  };
+}
+async function main(){
+  validatePolicies();
+  const dataDir=process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data';
+  const metadataPath=path.join(dataDir,'metadata.json');
+  assert(fs.existsSync(metadataPath),'RECENT_DATA_METADATA_MISSING');
+  const metadata=JSON.parse(fs.readFileSync(metadataPath,'utf8'));
+  const globalAcc=Object.fromEntries(POLICIES.map(p=>[p.id,createAccumulator(p)]));
+  const output={
+    report_version:'shadow-impulse-policy-sensitivity-v1',
+    generated_at:new Date().toISOString(),
+    dataset:{source:metadata.source,base_url:metadata.base_url,market_type:metadata.market_type,
+      captured_at:metadata.captured_at,checksum:metadata.checksum,metadata_file:metadataPath},
+    scope:'Research-only sensitivity analysis of Market Impulse Event policy. No production parameter changes.',
+    method:{lookback_bars:WINDOW_BARS,sampling:'every closed candle',policies:POLICIES,
+      horizons_bars:HORIZONS,production_baseline:IMPULSE_POLICY},
+    series:{},
+    limitations:[
+      'The replay uses Binance USD-M futures archives, not the live provider currently configured in the app.',
+      'B1 is a synthetic VALID wrapper after CSV integrity checks; live provider timestamp quality is not replayed.',
+      'Fixed 500ms research finality lag is applied to archived closed candles.',
+      'Snapshots are dense but overlapping; candidate appearances are not independent observations.',
+      'Forward close returns are descriptive labels, not trade PnL. No entries, exits, fees, funding, slippage, leverage or drawdown are modeled.',
+      'Policy variants are sensitivity probes, not optimized or production-approved parameters.',
+      'A higher impulse confirmation rate is not itself evidence of better decisions.'
+    ]
+  };
+  for(const symbol of Object.keys(FILES)){
+    output.series[symbol]={};
+    for(const timeframe of ['1h','4h','1d']){
+      output.series[symbol][timeframe]=await replaySeries(symbol,timeframe,FILES[symbol][timeframe],globalAcc);
+    }
+  }
+  output.summary={
+    series_count:Object.values(output.series).reduce((n,x)=>n+Object.keys(x).length,0),
+    sampled_snapshots:globalAcc.baseline_3bar.snapshot_count,
+    policy_comparison:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(globalAcc[p.id])]))
+  };
+  fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
+  process.stdout.write(JSON.stringify(Object.fromEntries(POLICIES.map(p=>{
+    const x=output.summary.policy_comparison[p.id];
+    return [p.id,{snapshots:x.snapshot_count,candidates:x.candidate_count,shadow_states:x.shadow_states,
+      impulse_classifications:x.impulse_classifications,impulse_alignments:x.impulse_alignments,
+      transitions:x.state_transitions_from_baseline}];
+  })),null,2)+'\n');
+}
+if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
+module.exports={POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,validatePolicies,summarizeOutcomeGroups};
