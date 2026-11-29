@@ -1784,3 +1784,24 @@ Build a research-only Directional Probability Engine and test whether it can for
 3. Inspect the sealed prediction files and model hashes before interpreting holdout metrics.
 4. Review whether calibration is stable and whether the model beats both baselines. If not, report failure honestly; do not tune against July–December.
 5. Only after the report is reviewed, propose any follow-up experiment. Keep BTC-only first; cross-asset validation is a separate next gate.
+
+
+### First real historical result (2026-11-29)
+
+Successful GitHub Actions run #11:
+https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46233210562
+
+Artifact: `directional-blind-test-2024-46233210562`.
+
+Official Binance USD-M archives: 45 checksum-verified monthly ZIPs; continuous 1H/4H/1D series = 10,992 / 2,748 / 458 candles. Tests 4/4 PASS. Replay and artifact upload PASS.
+
+Holdout Jul-Dec 2024:
+| Horizon | Model accuracy / balanced | Majority baseline | EMA50/EMA200 baseline |
+|---|---:|---:|---:|
+| 5 bars | 39.82% / 38.70% | 33.48% / 33.33% | 26.70% / 27.43% |
+| 10 bars | 32.58% / 28.55% | 40.72% / 33.33% | 35.75% / 32.84% |
+| 20 bars | 43.18% / 31.90% | 46.82% / 33.33% | 40.91% / 33.26% |
+
+Interpretation: no consistent directional edge. H5 is weakly better than the two simple baselines on this small sample; H10 is worse than both; H20 loses to majority baseline and has lower balanced accuracy than both baselines. UP bias is pronounced (111/221, 150/221, 165/220 UP predictions respectively); H20 never predicts NEUTRAL. Temperature calibration hits upper bound 3.0 at H5/H10. Do not promote or deploy.
+
+The Jul-Dec 2024 holdout has been observed. Never retune this version against it. Next valid iteration needs a new untouched holdout period (2025) or a separately pre-registered walk-forward experiment. This is classification, not PnL evidence.
