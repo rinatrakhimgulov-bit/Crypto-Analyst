@@ -35,3 +35,11 @@ The Shadow Decision Engine accepts an optional second-argument threshold overrid
 - This archive ends in 2025 and cannot establish performance in 2026 conditions.
 - The threshold grid is a sensitivity analysis, not optimization. Do not select a policy for production solely because it creates a preferred classification distribution or higher historical returns.
 - No threshold is promoted into the production LONG/SHORT/WAIT path by this work.
+
+
+## Observed results (candidate head d815a822)
+- 780 sampled snapshots across six BTC/ETH timeframe series produced 2,288 B7 candidate appearances (2,230 confirmed, 58 pending).
+- Baseline 0.35/0.75 ATR states: CONFLICT 928, UNCONFIRMED 966, WATCH 333, ALIGNED 3, PENDING 58.
+- Moving VERY_NEAR to 0.20 changed 32 candidate states; moving it to 0.50 changed 41. Changing only the NEAR boundary from 0.50 to 0.75 or 1.00 did not change aggregate shadow-state counts in this sample, although zone-state labels changed.
+- Baseline forward returns by zone state were inconsistent across horizons and series; aggregate medians do not establish a directional edge.
+- No threshold change is justified. Keep 0.35/0.75 as an unpromoted baseline. Investigate the rarity of ALIGNED classifications separately, without weakening admission rules by guesswork.
