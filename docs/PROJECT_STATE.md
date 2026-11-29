@@ -1010,3 +1010,6 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Exposes aggregate diagnostics in the advanced analytics panel and retains the result in the B2 analysis object captured by the journal.
 - Existing production LONG/SHORT/WAIT logic is unchanged. No probability, profitability or execution behavior is added.
 - Candidate branch: `feature/shadow-decision-layer-2026-11-29`, based on PR #37 head. Pending CI and owner browser acceptance; not merged or deployed.
+
+
+**CI update 2026-11-29:** exact PR head `1c65b1834e13e75e8bc9fda8552588a46aa492dc`; GitHub Actions run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) SUCCESS. Shadow engine unit tests 7/7 PASS; inline HTML parsing and integration assertions PASS; existing Market Regime, B2-D, B2-E, breakout-quality and impulse suites PASS. Browser/mobile owner acceptance is still pending.
