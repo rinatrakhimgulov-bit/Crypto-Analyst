@@ -1800,3 +1800,15 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, Chromium/mobile SUCCESS; 220 synthetic closed candles through real embedded B1 validation, no mobile overflow, no page errors.
 - Historical replay conclusion remains negative: 68 ALIGNED appearances had negative median directional close returns; Entry Readiness produced 38,027 WAIT / 12 INVALIDATED / 0 MANUAL_REVIEW. See `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
 - External reviewer is still pending. Do not mark PR ready, merge or deploy without explicit user approval.
+
+
+## R2 final validation checkpoint — 2026-11-29
+
+- Current draft PR #67: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/67
+- Latest code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`. A later documentation-only commit updates the PR head to `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`; no code or tests changed after the validated code/test commit.
+- Exact code/test-head workflows: R2 Causal Evidence `46236757240` SUCCESS (21/21 contract tests, 5/5 parity/integration tests); Analytical Engine Integration Candidate `46236757191` SUCCESS; Chromium/mobile integration `46236757161` SUCCESS; dense recent replay + Entry Readiness replay `46236757168` SUCCESS, artifact `15299757879`.
+- Browser verification: 220 closed synthetic fixture candles passed the real embedded B1 contract/validator; R2 VALID/COMPLETE; Entry Readiness VALID; 390px mobile viewport had no horizontal overflow; zero page errors. The blocked-packet diagnostic rendering test confirms the UI displays block reasons and does not falsely claim modules/conflicts were evaluated.
+- Replay: 7,650 Shadow snapshots / 38,371 candidate appearances / 68 ALIGNED. ALIGNED median directional close returns at 5/10/20 bars: -0.26132/-0.78831/-0.81799 ATR; positive rates 38.24%/35.29%/44.12%. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0. All 68 ALIGNED appearances lacked a usable non-stale opposing zone.
+- Interpretation: these are descriptive, overlapping candidate appearances on recent windows already used by PR #60/#62. Historical B1 uses a synthetic VALID wrapper over Binance USD-M archive data, not the live Bybit feed. This is reproducibility/regression evidence, not an independent holdout, trade simulation or PnL result. No thresholds or production decisions were promoted.
+- R2 is strictly diagnostic: a blocked R2 packet must not gate a valid core B2 result, suppress the chart or change BasicAnalyticsEngine LONG/SHORT/WAIT. No directional score or probability is computed.
+- PR #67 remains Draft/Open, stacked on `feature/entry-readiness-engine-2026-11-29`; not merged. Main, GitHub Pages and deployment remain untouched. Do not merge/deploy without explicit user approval.
