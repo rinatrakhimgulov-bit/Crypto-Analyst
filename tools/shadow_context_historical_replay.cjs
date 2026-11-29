@@ -55,6 +55,9 @@ function directionalForwardReturn(direction, startClose, futureClose, atr) {
 function buildEventRecord(decision, candidate, endIndex, end, asOf, atr, futureByHorizon) {
   if (!decision || decision.setup_status !== 'CONFIRMED' || !candidate ||
       typeof decision.setup_id !== 'string' || !decision.setup_id) return null;
+  assert(candidate.setup_id === decision.setup_id, 'EVENT_SETUP_ID_MISMATCH');
+  assert(Number.isSafeInteger(decision.available_at_ms) && decision.available_at_ms <= asOf,
+    'EVENT_LOOKAHEAD:' + decision.setup_id);
   const evidence = candidate.evidence && typeof candidate.evidence === 'object' ? candidate.evidence : {};
   const lifecycleId = typeof evidence.lifecycle_id === 'string' && evidence.lifecycle_id
     ? evidence.lifecycle_id : decision.setup_id;
@@ -109,12 +112,12 @@ function summarizeEventRecords(events) {
   };
   for (const event of events) {
     for (const horizon of HORIZONS) {
-      addOutcome(groups.shadow_state, event.shadow_state, horizon, event.outcomes[horizon]);
-      addOutcome(groups.regime_alignment, event.regime_alignment, horizon, event.outcomes[horizon]);
-      addOutcome(groups.impulse_alignment, event.impulse_alignment, horizon, event.outcomes[horizon]);
-      addOutcome(groups.setup_type, event.setup_type, horizon, event.outcomes[horizon]);
-      addOutcome(groups.direction, event.direction, horizon, event.outcomes[horizon]);
-      addOutcome(groups.reason_signature, event.reason_signature, horizon, event.outcomes[horizon]);
+      addOutcome(groups, 'shadow_state', event.shadow_state, horizon, event.outcomes[horizon]);
+      addOutcome(groups, 'regime_alignment', event.regime_alignment, horizon, event.outcomes[horizon]);
+      addOutcome(groups, 'impulse_alignment', event.impulse_alignment, horizon, event.outcomes[horizon]);
+      addOutcome(groups, 'setup_type', event.setup_type, horizon, event.outcomes[horizon]);
+      addOutcome(groups, 'direction', event.direction, horizon, event.outcomes[horizon]);
+      addOutcome(groups, 'reason_signature', event.reason_signature, horizon, event.outcomes[horizon]);
     }
   }
   const nonOverlapping = {};
@@ -387,8 +390,59 @@ async function main(){
       aggregateOutcomes[policy.id][dimension]=summarizeOutcomeGroups(groups);
     }
   }
+  const eventLevelByPolicy = {};
+  for (const policy of POLICIES) {
+    const merged = {
+      by_setup_id: { event_count: 0, shadow_states: {}, setup_types: {}, directions: {}, non_overlapping_event_count_by_horizon: { 5: 0, 10: 0, 20: 0 }, forward_return_samples: { shadow_state: {}, regime_alignment: {}, impulse_alignment: {}, setup_type: {}, direction: {}, reason_signature: {} } },
+      by_lifecycle_episode: { event_count: 0, shadow_states: {}, setup_types: {}, directions: {}, non_overlapping_event_count_by_horizon: { 5: 0, 10: 0, 20: 0 }, forward_return_samples: { shadow_state: {}, regime_alignment: {}, impulse_alignment: {}, setup_type: {}, direction: {}, reason_signature: {} } },
+      unique_setup_event_count: 0,
+      unique_lifecycle_episode_count: 0,
+      ambiguous_lifecycle_episode_count: 0
+    };
+    for (const series of all) {
+      const eventLevel = series.policies[policy.id].event_level;
+      merged.unique_setup_event_count += eventLevel.unique_setup_event_count;
+      merged.unique_lifecycle_episode_count += eventLevel.unique_lifecycle_episode_count;
+      merged.ambiguous_lifecycle_episode_count += eventLevel.ambiguous_lifecycle_episode_count;
+      for (const type of ['by_setup_id', 'by_lifecycle_episode']) {
+        const source = eventLevel[type];
+        const target = merged[type];
+        target.event_count += source.event_count;
+        for (const field of ['shadow_states', 'setup_types', 'directions']) {
+          for (const [key, value] of Object.entries(source[field])) target[field][key] = (target[field][key] || 0) + value;
+        }
+        for (const horizon of HORIZONS) {
+          target.non_overlapping_event_count_by_horizon[horizon] += source.non_overlapping_event_count_by_horizon[horizon];
+        }
+        for (const [dimension, groups] of Object.entries(source.forward_return_samples)) {
+          for (const [groupKey, horizons] of Object.entries(groups)) {
+            target.forward_return_samples[dimension][groupKey] ||= {};
+            for (const [horizon, values] of Object.entries(horizons)) {
+              target.forward_return_samples[dimension][groupKey][horizon] ||= [];
+              target.forward_return_samples[dimension][groupKey][horizon].push(...values);
+            }
+          }
+        }
+      }
+    }
+    for (const type of ['by_setup_id', 'by_lifecycle_episode']) {
+      const target = merged[type];
+      const samples = target.forward_return_samples;
+      target.forward_outcomes_by_shadow_state = summarizeOutcomeGroups(samples.shadow_state);
+      target.forward_outcomes_by_regime_alignment = summarizeOutcomeGroups(samples.regime_alignment);
+      target.forward_outcomes_by_impulse_alignment = summarizeOutcomeGroups(samples.impulse_alignment);
+      target.forward_outcomes_by_setup_type = summarizeOutcomeGroups(samples.setup_type);
+      target.forward_outcomes_by_direction = summarizeOutcomeGroups(samples.direction);
+      target.forward_outcomes_by_reason_signature = summarizeOutcomeGroups(samples.reason_signature);
+    }
+    eventLevelByPolicy[policy.id] = merged;
+  }
   for(const series of all){
-    for(const policy of POLICIES) delete series.policies[policy.id].forward_return_samples;
+    for(const policy of POLICIES) {
+      delete series.policies[policy.id].forward_return_samples;
+      delete series.policies[policy.id].event_level.by_setup_id.forward_return_samples;
+      delete series.policies[policy.id].event_level.by_lifecycle_episode.forward_return_samples;
+    }
   }
   output.summary={
     series_count:all.length,
@@ -412,7 +466,8 @@ async function main(){
       }
       return acc;
     },{regime_alignments:{},impulse_alignments:{},alignment_pairs:{},setup_types:{},directions:{},reason_codes:{}}),
-    forward_outcomes_by_policy:aggregateOutcomes
+    forward_outcomes_by_policy:aggregateOutcomes,
+    event_level_by_policy:eventLevelByPolicy
   };
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
   process.stdout.write(JSON.stringify(output.summary,null,2)+'\n');
