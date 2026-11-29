@@ -85,6 +85,7 @@ function createSummary() {
     aligned_pivot_availability: {},
     aligned_nearest_pivot_distance_atr: [],
     aligned_nearest_pivot_age_bars: [],
+    aligned_pivot_forward_eligibility: {},
     aligned_pivot_reference_count: 0,
     aligned_pivot_reference_structural_rr: [],
     aligned_pivot_reference_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []])),
@@ -149,9 +150,14 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
       summary.aligned_nearest_pivot_distance_atr.push(distanceAtr);
       summary.aligned_nearest_pivot_age_bars.push(ageBars);
       increment(summary.aligned_pivot_availability, 'CONFIRMED_OPPOSING_SWING_AVAILABLE');
+      const currentCandle = rows[endIndex];
+      const alreadyTouched = assessment.direction === 'LONG'
+        ? currentCandle.high >= pivot.price : currentCandle.low <= pivot.price;
+      increment(summary.aligned_pivot_forward_eligibility,
+        alreadyTouched ? 'ALREADY_TOUCHED_IN_SIGNAL_CANDLE' : 'UNTOUCHED_AHEAD_OF_SIGNAL_CANDLE');
       const riskDistance = assessment.risk_distance_price;
       const roomDistance = assessment.direction === 'LONG' ? pivot.price - current : current - pivot.price;
-      if (Number.isFinite(riskDistance) && riskDistance > 0 && roomDistance > 0) {
+      if (!alreadyTouched && Number.isFinite(riskDistance) && riskDistance > 0 && roomDistance > 0) {
         summary.aligned_pivot_reference_count++;
         summary.aligned_pivot_reference_structural_rr.push(roomDistance / riskDistance);
         for (const horizon of HORIZONS) {
@@ -272,6 +278,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_pivot_availability: summary.aligned_pivot_availability,
       aligned_nearest_pivot_distance_atr: summarizeValues(summary.aligned_nearest_pivot_distance_atr),
       aligned_nearest_pivot_age_bars: summarizeValues(summary.aligned_nearest_pivot_age_bars),
+      aligned_pivot_forward_eligibility: summary.aligned_pivot_forward_eligibility,
       aligned_pivot_reference_count: summary.aligned_pivot_reference_count,
       aligned_pivot_reference_structural_rr: summarizeValues(summary.aligned_pivot_reference_structural_rr),
       aligned_pivot_reference_forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [
@@ -367,6 +374,7 @@ async function main() {
       mergeCounts(report.summary.aligned_zone_availability, result.summary.aligned_zone_availability);
       mergeCounts(report.summary.aligned_zone_diagnostics, result.summary.aligned_zone_diagnostics);
       mergeCounts(report.summary.aligned_pivot_availability, result.summary.aligned_pivot_availability);
+      mergeCounts(report.summary.aligned_pivot_forward_eligibility, result.summary.aligned_pivot_forward_eligibility);
       for (const horizon of HORIZONS) {
         mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
         mergeCounts(report.summary.aligned_pivot_first_touch_outcomes[horizon],
