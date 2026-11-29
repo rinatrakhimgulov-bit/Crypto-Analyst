@@ -47,6 +47,23 @@
     list.push(item);
   }
 
+  // Admission is based on when evidence became knowable, not when the market event occurred.
+  // Validate every nested availability timestamp before any scoring or rendering.
+  function findFutureAvailability(value, cutoff, path = 'packet', seen = new WeakSet()) {
+    if (!value || typeof value !== 'object') return null;
+    if (seen.has(value)) return null;
+    seen.add(value);
+    for (const [key, child] of Object.entries(value)) {
+      if ((key === 'available_at_ms' || key.endsWith('_available_at_ms')) && child != null) {
+        if (!Number.isSafeInteger(child)) return { code: 'AVAILABILITY_TIMESTAMP_INVALID', path: path + '.' + key };
+        if (child > cutoff) return { code: 'FUTURE_EVIDENCE_AFTER_CUTOFF', path: path + '.' + key };
+      }
+      const nested = findFutureAvailability(child, cutoff, path + '.' + key, seen);
+      if (nested) return nested;
+    }
+    return null;
+  }
+
   function structureView(structure) {
     if (!isObject(structure) || structure.status !== 'VALID') {
       return { available: false, state: 'UNKNOWN', events: [], note: 'STRUCTURE_UNAVAILABLE' };
@@ -249,6 +266,31 @@
       }
     }
 
+    // A VALID packet cannot smuggle post-cutoff evidence into an otherwise valid snapshot.
+    for (const key of ['structure', 'regime', 'impulse', 'setups', 'shadow_decision', 'zone_context', 'breakout_quality', 'trendlines', 'mtf']) {
+      const packet = input[key];
+      if (!isObject(packet) || packet.status !== 'VALID') continue;
+      const causalError = findFutureAvailability(packet, meta.analysis_as_of_ms, key);
+      if (causalError) return blocked(causalError.code, meta, { path: causalError.path });
+    }
+
+    // Shadow is a per-setup overlay. Reject orphaned, duplicated or mismatched confirmations.
+    if (isObject(input.shadow_decision) && input.shadow_decision.status === 'VALID') {
+      const candidates = isObject(input.setups) && input.setups.status === 'VALID' &&
+        Array.isArray(input.setups.setup_candidates) ? input.setups.setup_candidates : [];
+      const byId = new Map(candidates.filter(c => isObject(c) && typeof c.setup_id === 'string')
+        .map(c => [c.setup_id, c]));
+      const seenShadowIds = new Set();
+      for (const decision of input.shadow_decision.decisions || []) {
+        const candidate = decision && byId.get(decision.setup_id);
+        if (!isObject(decision) || !candidate || seenShadowIds.has(decision.setup_id) ||
+            decision.direction !== candidate.direction || decision.setup_status !== candidate.status) {
+          return blocked('TV_SHADOW_SETUP_BINDING_INVALID', meta, { setup_id: decision && decision.setup_id || null });
+        }
+        seenShadowIds.add(decision.setup_id);
+      }
+    }
+
     const longSide = scoreDirection(input, 'LONG');
     const shortSide = scoreDirection(input, 'SHORT');
     const uncertainty = [];
@@ -276,14 +318,35 @@
       decisionReason = 'NO_CLEAR_CONFLUENCE';
     }
 
-    const invalidation = visionDecision === 'WAIT' ? null : pickInvalidation(input, visionDecision);
+    // Select the scenario first; never borrow an invalidation from another setup.
+    const selectedSetup = visionDecision === 'WAIT' ? null : (() => {
+      const candidates = input.setups && Array.isArray(input.setups.setup_candidates)
+        ? input.setups.setup_candidates.filter(c => isObject(c) && c.direction === visionDecision &&
+            c.status === 'CONFIRMED' && Number.isSafeInteger(c.available_at_ms) &&
+            c.available_at_ms <= meta.analysis_as_of_ms)
+        : [];
+      const matched = input.shadow_decision && Array.isArray(input.shadow_decision.decisions)
+        ? candidates.filter(c => input.shadow_decision.decisions.some(d => d &&
+            d.setup_id === c.setup_id && d.direction === c.direction &&
+            d.setup_status === c.status && d.shadow_state !== 'CONFLICT'))
+        : candidates;
+      if (!matched.length) return null;
+      matched.sort((a, b) => b.available_at_ms - a.available_at_ms ||
+        String(a.setup_id).localeCompare(String(b.setup_id)));
+      return matched[0];
+    })();
+    const invalidation = visionDecision === 'WAIT' || !selectedSetup ? null :
+      (Number.isFinite(selectedSetup.invalidation_level)
+        ? { source: 'B7_SETUP', level: selectedSetup.invalidation_level, setup_id: selectedSetup.setup_id }
+        : null);
 
     const entryConditions = [];
     if (visionDecision === 'WAIT') {
       entryConditions.push('Ожидание согласованности структуры, режима и подтверждённого B7-сценария');
     } else {
       entryConditions.push('Только закрытые свечи и VALID B1');
-      entryConditions.push('Подтверждённый сценарий B7 в направлении ' + visionDecision);
+      if (selectedSetup) entryConditions.push('Подтверждённый сценарий B7: ' + selectedSetup.setup_id);
+      else entryConditions.push('Нет однозначного подтверждённого сценария B7');
       entryConditions.push('Решение RESEARCH_ONLY — не автоисполнение');
     }
 
@@ -320,8 +383,9 @@
       analysis_as_of_ms: meta.analysis_as_of_ms,
       decision_authority: 'RESEARCH_ONLY',
       production_basic_decision_unchanged: true,
-      vision_decision: visionDecision,
-      decision_reason: decisionReason,
+      vision_decision: selectedSetup || visionDecision === 'WAIT' ? visionDecision : 'WAIT',
+      decision_reason: selectedSetup || visionDecision === 'WAIT' ? decisionReason : 'CONFIRMED_SETUP_NOT_SELECTED',
+      selected_setup_id: selectedSetup ? selectedSetup.setup_id : null,
       market_regime: isObject(input.regime) && input.regime.status === 'VALID' ? {
         regime: input.regime.regime || null,
         directional_bias: input.regime.directional_bias || null
@@ -356,7 +420,8 @@
         'MTF confluence optional until provider-time calibration',
         'Historical edge must be validated separately with costs',
         'Does not modify production LONG/SHORT/WAIT from BasicAnalyticsEngine',
-        'Shadow is scored as dependent overlay on B7, not an independent second confirmation'
+        'Shadow is scored as dependent overlay on the matching B7 setup, not an independent second confirmation',
+      'All nested evidence availability timestamps must be at or before analysis_as_of_ms'
       ]
     });
   }
