@@ -11,9 +11,11 @@ on:
       - 'tools/shadow_context_replay_base.cjs'
       - 'CryptoAnalyst_StageA_S6_updated.html'
       - '.github/workflows/r3-directional-assessment.yml'
+      - 'docs/specs/R3_DIRECTIONAL_ASSESSMENT_HISTORICAL_REPLAY_V2_SPEC_2026-11-29.md'
   push:
     branches:
       - 'research/r3-directional-assessment-2026-11-29'
+      - 'research/r3-directional-historical-replay-2026-11-29'
 
 permissions:
   contents: read
