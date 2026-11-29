@@ -12,6 +12,11 @@ assert.ok(report.summary.reason_codes && Object.keys(report.summary.reason_codes
 assert.ok(report.summary.aligned_wait_reasons && typeof report.summary.aligned_wait_reasons === 'object');
 assert.ok(report.summary.aligned_zone_availability && typeof report.summary.aligned_zone_availability === 'object');
 assert.ok(report.summary.aligned_pivot_availability && typeof report.summary.aligned_pivot_availability === 'object');
+assert.ok(report.summary.aligned_pivot_reference_count >= 0);
+for (const horizon of ['5', '10', '20']) {
+  assert.equal(Object.values(report.summary.aligned_pivot_first_touch_outcomes[horizon]).reduce((a, b) => a + b, 0),
+    report.summary.aligned_pivot_reference_count);
+}
 assert.deepEqual(report.method.forward_horizons_bars, [5, 10, 20]);
 assert.ok(report.summary.snapshots >= 100);
 assert.ok(report.summary.candidate_appearances >= report.summary.manual_review_count);
@@ -27,6 +32,8 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
     assert.equal(series.method.sampling_mode, 'every_closed_candle');
     assert.ok(series.dataset_integrity.rows > 200);
     assert.ok(series.summary.statuses && Object.keys(series.summary.statuses).length > 0);
+    assert.ok(series.summary.aligned_pivot_reference_count >= 0);
+    assert.ok(series.summary.aligned_pivot_first_touch_outcomes);
     for (const horizon of ['5', '10', '20']) {
       assert.ok(series.summary.first_touch_outcomes[horizon]);
     }
