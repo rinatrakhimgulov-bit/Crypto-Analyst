@@ -2,7 +2,7 @@
 
 Date: 2026-11-29  
 PR: #96  
-Workflow: Basic Baseline Causal Historical Replay, run 46273237499  
+Workflow: Basic Baseline Causal Historical Replay, run 46275502826  
 Status: corrected rolling-window replay, report validation and artifact upload SUCCESS.
 
 ## Executive result
