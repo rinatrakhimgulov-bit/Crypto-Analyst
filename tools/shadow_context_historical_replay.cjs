@@ -205,9 +205,7 @@ async function replaySeries(symbol,timeframe,file) {
   }
   return {
     symbol,timeframe,dataset_integrity:loaded.integrity,
-    method:{provider_id:DENSE_MODE?'binance-um-archive':'bybit-v5-rest-archive',
-      venue:DENSE_MODE?'binance':'bybit',
-      lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
+    method:{lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
       sampled_snapshots:validSnapshots,cutoff_rule:'only closed candles at or before analysis_as_of; fixed 500ms research lag',
       outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation'},
     confirmed_setup_appearances:confirmedSetups,pending_setup_appearances:pendingSetups,
@@ -221,13 +219,13 @@ async function main(){
     generated_at:new Date().toISOString(),
     dataset:DENSE_MODE?{source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',checksum:'SHA-256 per ZIP archive',venue:'Binance USDⓈ-M perpetual futures',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
-    scope:DENSE_MODE?'Research-only dense causal replay of recent Binance USD-M perpetual futures candles, sampled on every closed candle to evaluate short-window impulse alignment. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
+    scope:DENSE_MODE?'Research-only dense causal replay of recent Bybit futures candles, sampled every closed bar to evaluate short-window impulse alignment. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
     policies:POLICIES, horizons_bars:HORIZONS, series:{},
     limitations:[
-      ...(DENSE_MODE?['Recent data is fetched from the official Binance USD-M public archive at workflow runtime; each ZIP is SHA-256 verified and exact retrieval windows are recorded in the metadata artifact.']:['Historical archive ends 2025-12-05 and contains no 2026 data.']),
+      ...(DENSE_MODE?['Recent data is fetched from the public Bybit V5 endpoint at workflow runtime; the report metadata records exact retrieval windows.']:['Historical archive ends 2025-12-05 and contains no 2026 data.']),
       'B1 quality is a synthetic VALID wrapper after structural CSV integrity checks; the live B1 validator and historical provider timestamps are not replayed.',
       'Candle finality uses a fixed 500ms time-derived research lag.',
-      DENSE_MODE?'Every available closed candle in the recent replay window is sampled after a 260-bar warmup; the finite recent window is not a multi-year regime study.':'Snapshots are sampled approximately every 14 calendar days; short-lived setups between snapshots may be missed.',
+      'Snapshots are sampled approximately every 14 calendar days; short-lived setups between snapshots may be missed.',
       'Snapshots and setup appearances overlap and are not independent observations.',
       'Future candles are used only for retrospective outcome labels and never for setup or context construction.',
       'Directional close returns are descriptive, not trade PnL. No entries, exits, fees, funding, slippage, expectancy, drawdown or position sizing are modeled.',
