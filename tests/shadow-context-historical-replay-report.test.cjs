@@ -4,11 +4,9 @@ const fs=require('node:fs');
 const path='shadow_context_historical_replay_report.json';
 assert.ok(fs.existsSync(path),'historical replay report missing');
 const report=JSON.parse(fs.readFileSync(path,'utf8'));
-assert.equal(report.engine_versions.shadow_decision, '1.2.0-shadow-context-event-bound');
-assert.equal(report.engine_versions.shadow_policy, 'shadow-decision-context-policy-v2-event-bound');
 if(report.report_version==='shadow-context-historical-replay-v1'){
   assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
-}else if(report.report_version==='shadow-context-dense-recent-replay-v1'){
+}else if(report.report_version==='shadow-context-dense-event-replay-v3'){
   const source=report.dataset.source||report.dataset.provider;
   assert.ok(typeof source==='string'&&/Bybit|Binance/i.test(source),'unknown dense replay data source');
   assert.ok(report.dataset.category==='linear'||report.dataset.market_type==='linear_perpetual'||
@@ -30,7 +28,7 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
   for(const timeframe of ['1h','4h','1d']){
     const series=report.series[symbol][timeframe];
     assert.ok(series.method.sampled_snapshots>0,symbol+':'+timeframe+' has no snapshots');
-    if(report.report_version==='shadow-context-dense-recent-replay-v1'){
+    if(report.report_version==='shadow-context-dense-event-replay-v3'){
       assert.equal(series.method.sampling_mode,'every_closed_candle',
         symbol+':'+timeframe+' dense replay sampling mode mismatch');
       assert.equal(series.method.stride_bars,1,
@@ -74,4 +72,38 @@ for(const dimension of Object.keys(baselineOutcomes)){
   }
 }
 assert.ok(report.summary.baseline_diagnostics.reason_codes,'reason-code diagnostics missing');
+if(report.report_version==='shadow-context-dense-event-replay-v3'){
+  for(const symbol of Object.keys(report.series)){
+    for(const timeframe of ['1h','4h','1d']){
+      const method=report.series[symbol][timeframe].method;
+      assert.equal(method.shadow_engine_version,'1.2.0-shadow-context-event-bound');
+      assert.equal(method.shadow_policy_version,'shadow-decision-context-policy-v2-event-bound');
+    }
+  }
+  assert.ok(report.summary.event_level_by_policy,'event-level aggregate missing');
+  const eventBaseline=report.summary.event_level_by_policy.baseline_035_075;
+  assert.ok(eventBaseline,'baseline event-level aggregate missing');
+  assert.ok(eventBaseline.unique_setup_event_count>0,'no unique setup events');
+  assert.ok(eventBaseline.unique_lifecycle_episode_count>0,'no unique lifecycle episodes');
+  assert.ok(eventBaseline.unique_lifecycle_episode_count<=eventBaseline.unique_setup_event_count,
+    'lifecycle episode count cannot exceed unique setup event count');
+  assert.ok(eventBaseline.by_lifecycle_episode.forward_outcomes_by_shadow_state,
+    'lifecycle-first shadow outcomes missing');
+  for(const horizon of ['5','10','20']){
+    assert.ok(eventBaseline.by_lifecycle_episode.non_overlapping_event_count_by_horizon[horizon]>=0);
+    assert.ok(eventBaseline.by_lifecycle_episode.non_overlapping_event_count_by_horizon[horizon]<=
+      eventBaseline.unique_lifecycle_episode_count,'non-overlapping event count exceeds lifecycle count');
+  }
+  for(const symbol of ['BTCUSDT','ETHUSDT']){
+    for(const timeframe of ['1h','4h','1d']){
+      const eventLevel=report.series[symbol][timeframe].policies.baseline_035_075.event_level;
+      assert.ok(eventLevel,'series event-level output missing');
+      assert.ok(eventLevel.unique_lifecycle_episode_count<=eventLevel.unique_setup_event_count);
+      assert.ok(eventLevel.ambiguous_lifecycle_episode_count>=0);
+      assert.ok(eventLevel.by_lifecycle_episode.event_count===eventLevel.unique_lifecycle_episode_count);
+      assert.ok(!Object.prototype.hasOwnProperty.call(eventLevel.by_lifecycle_episode,'forward_return_samples'),
+        'raw event samples must not be stored in the final report');
+    }
+  }
+}
 process.stdout.write('PASS shadow historical replay report validation\n');
