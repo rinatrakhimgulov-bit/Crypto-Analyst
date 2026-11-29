@@ -1051,3 +1051,5 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 - Eight threshold variants compare candidate-state transitions and descriptive forward close returns at 5/10/20 bars, normalized by pre-cutoff ATR.
 - Research helper intentionally uses Market Regime v1 available in this candidate base; Market Regime v2 is not imported.
 - Historical replay, exact-head CI, and report generation are pending. No production decision-path change or parameter promotion.
+
+- The historical replay workflow definition is also present on the PR #54 base branch so pull-request validation can execute against this candidate.
