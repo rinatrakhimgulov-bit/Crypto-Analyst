@@ -134,12 +134,79 @@ function run() {
     const b=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(JSON.stringify(a),JSON.stringify(b));
   });
+  test('independent contacts count episodes, not consecutive candles',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    for(const i of [21,22]){rows[i].low=115;rows[i].high=118;rows[i].open=117;rows[i].close=117.5;}
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.equal(line.independent_touch_count,3);
+    assert.equal(line.events.filter(x=>x.type==='THIRD_TOUCH_CONFIRMED').length,1);
+    const third=line.events.find(x=>x.type==='THIRD_TOUCH_CONFIRMED');
+    assert.equal(third.available_at_ms,31*HOUR+1000);
+  });
+  test('close-through and reclaim are separate causal events',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[20].open=115;rows[20].high=116;rows[20].low=109;rows[20].close=110;
+    rows[21].open=118;rows[21].high=124;rows[21].low=117;rows[21].close=122;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.ok(line.events.some(x=>x.type==='CLOSE_THROUGH'));
+    assert.ok(line.events.some(x=>x.type==='RECLAIM'));
+    const br=line.events.find(x=>x.type==='CLOSE_THROUGH');
+    const rc=line.events.find(x=>x.type==='RECLAIM');
+    assert.ok(rc.available_at_ms>br.available_at_ms);
+  });
+  test('line expires at its configured lifetime boundary',()=>{
+    const f=fixture();
+    const p={...policy,max_line_lifetime_bars:20};
+    const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.equal(line.state,'EXPIRED');
+    assert.ok(line.events.some(x=>x.type==='EXPIRED' && x.available_at_ms===36*HOUR+1000));
+  });
+  test('near-line approach is not mislabeled as a wick touch',()=>{
+    const f=fixture();
+    const c=f.snapshot.candles_by_timeframe['1h'][20];
+    c.low=117;c.high=119;c.open=118;c.close=118.5;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.ok(line.events.some(x=>x.type==='NEAR_LINE'));
+    assert.equal(line.events.some(x=>x.type==='WICK_TOUCH' && x.candle_time_ms===20*HOUR),false);
+  });
+  test('future B2B pivots are ignored until their availability cutoff',()=>{
+    const f=fixture(30);
+    const future={pivot_id:'L40',type:'SWING_LOW',price:140,source_time_ms:40*HOUR,
+      confirmed_at_ms:42*HOUR,available_at_ms:42*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'};
+    f.b2b.sequence_history.push(future);
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.equal(r.diagnostics.pivot_count,2);
+    assert.equal(r.lines.some(x=>x.anchor_pivot_ids.includes('L40')),false);
+  });
+  test('ambiguous raw pivots are retained as evidence but excluded from lines',()=>{
+    const f=fixture();
+    const p={pivot_id:'AMB25',type:'SWING_LOW',price:128,source_time_ms:25*HOUR,
+      confirmed_at_ms:27*HOUR,available_at_ms:27*HOUR+1000,sequence_status:'AMBIGUOUS_FOR_SEQUENCE'};
+    f.b2a.pivots.push(p);f.b2b.raw_pivots.push(p);
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.equal(r.diagnostics.pivot_count,2);
+    assert.equal(r.lines.some(x=>x.anchor_pivot_ids.includes('AMB25')),false);
+  });
+  test('mismatched B2A snapshot fails closed',()=>{
+    const f=fixture();f.b2a.snapshot_id='other';
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'BLOCKED');
+    assert.equal(r.lines.length,0);
+  });
   test('input is not mutated and output is immutable',()=>{
     const f=fixture(); const before=JSON.stringify(f);
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/9 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/15 PASS\n');
 }
 run();
