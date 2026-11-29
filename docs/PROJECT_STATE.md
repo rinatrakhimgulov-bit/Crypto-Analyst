@@ -1234,3 +1234,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Browser used 220 synthetic closed candles through the real B1 Data Contract and Quality Validator; R2 returned `VALID / COMPLETE`, Entry Readiness `VALID`, zero candidates/assessments, chart projection and zone drawing passed, 390px mobile viewport had no horizontal overflow and zero page errors.
 - This is integration/rendering verification, not live-feed validation, directional accuracy or profitability evidence. Dense historical replay remains a separate running workflow.
 - All changes remain in a draft PR stacked on an unmerged feature branch. `main`, GitHub Pages and deployment were not changed.
+## R2 second-pass audit — 2026-11-29
+
+- Current draft PR #67 remains stacked on `feature/entry-readiness-engine-2026-11-29`, not main.
+- Contract hardening: non-empty engine/policy versions for VALID modules; one-to-one candidate coverage for Shadow and Entry Readiness; strict candidate direction/status binding.
+- R2 is non-gating: a blocked evidence packet cannot block otherwise valid core B2 analysis or chart display. UI shows blocked reasons and does not imply unassessed modules/conflicts are clear.
+- Code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 21/21, parity/integration 5/5, analytical regression 19/19, Chromium/mobile SUCCESS.
+- BasicAnalyticsEngine function body is byte-for-byte unchanged vs PR base.
+- Replay evidence remains negative for predictive selection; see `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
+- Internal audit file: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent reviewer has not yet reviewed PR #67. Do not merge/deploy.
