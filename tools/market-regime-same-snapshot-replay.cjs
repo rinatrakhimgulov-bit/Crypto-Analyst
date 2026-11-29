@@ -125,13 +125,27 @@ function evaluateAt(rows, index, symbol, timeframe) {
     'MARKET_REGIME_CANDLE_COUNT_MISMATCH:' + snapshotId);
 
   const baseline = classifyBaseline(rows, index);
+  const productionDecision = baseline.production_decision;
+  const regimeDecision = decisionFromBias(regime.directional_bias);
+  const confirmedDecision = productionDecision !== 'WAIT' && regimeDecision === productionDecision
+    ? productionDecision : 'WAIT';
+  const regimeOnlyDecision = productionDecision === 'WAIT' && regimeDecision !== 'WAIT'
+    ? regimeDecision : 'WAIT';
+  const baselineOnlyDecision = productionDecision !== 'WAIT' && regimeDecision === 'WAIT'
+    ? productionDecision : 'WAIT';
+  const conflictDecision = productionDecision !== 'WAIT' && regimeDecision !== 'WAIT' &&
+    productionDecision !== regimeDecision ? regimeDecision : 'WAIT';
   return {
     index, candle_open_time_ms: candle.open_time_ms, analysis_as_of_ms: asOf,
     snapshot_id: snapshotId, analysis_window_closed_bars: windowRows.length,
     close: baseline.close, atr14: baseline.atr14,
-    production_decision: baseline.production_decision,
+    production_decision: productionDecision,
     production_reason: baseline.production_reason,
-    regime_decision: decisionFromBias(regime.directional_bias),
+    regime_decision: regimeDecision,
+    confirmed_decision: confirmedDecision,
+    regime_only_decision: regimeOnlyDecision,
+    baseline_only_decision: baselineOnlyDecision,
+    conflict_decision: conflictDecision,
     regime_status: regime.status, regime_label: regime.regime,
     regime_bias: regime.directional_bias,
     regime_alignment: regime.evidence_alignment,
@@ -141,7 +155,8 @@ function evaluateAt(rows, index, symbol, timeframe) {
 }
 function sameDecisionContext(a, b) {
   const keys = ['snapshot_id','analysis_as_of_ms','analysis_window_closed_bars','close','atr14',
-    'production_decision','regime_decision','regime_status','regime_label',
+    'production_decision','regime_decision','confirmed_decision','regime_only_decision',
+    'baseline_only_decision','conflict_decision','regime_status','regime_label',
     'regime_bias','regime_alignment','structure_state'];
   return keys.every(key => a[key] === b[key]);
 }
@@ -229,6 +244,18 @@ async function replaySeries(symbol, timeframe, file) {
 
   const baselineMetrics = summarizeStrategy(predictions, rows, 'production_decision');
   const regimeMetrics = summarizeStrategy(predictions, rows, 'regime_decision');
+  const conditionalMetrics = {
+    confirmed: summarizeStrategy(predictions, rows, 'confirmed_decision'),
+    regime_only: summarizeStrategy(predictions, rows, 'regime_only_decision'),
+    baseline_only: summarizeStrategy(predictions, rows, 'baseline_only_decision')
+  };
+  const groupDistribution = {
+    confirmed: predictions.filter(p => p.confirmed_decision !== 'WAIT').length,
+    regime_only: predictions.filter(p => p.regime_only_decision !== 'WAIT').length,
+    baseline_only: predictions.filter(p => p.baseline_only_decision !== 'WAIT').length,
+    conflict: predictions.filter(p => p.conflict_decision !== 'WAIT').length,
+    both_wait: predictions.filter(p => p.production_decision === 'WAIT' && p.regime_decision === 'WAIT').length
+  };
   const distribution = {
     regimes: countBy(predictions, 'regime_label'),
     directional_bias: countBy(predictions, 'regime_bias'),
@@ -253,8 +280,10 @@ async function replaySeries(symbol, timeframe, file) {
     production_decision_distribution: countBy(predictions, 'production_decision'),
     regime_distribution: distribution,
     agreement: agreementMatrix(predictions),
+    group_distribution: groupDistribution,
     baseline_metrics: baselineMetrics,
-    regime_metrics: regimeMetrics
+    regime_metrics: regimeMetrics,
+    conditional_metrics: conditionalMetrics
   };
 }
 async function main() {
@@ -303,9 +332,13 @@ async function main() {
     regime_decisions: {},
     regime_labels: {},
     agreement_matrix: { LONG: { LONG: 0, SHORT: 0, WAIT: 0 },
-      SHORT: { LONG: 0, SHORT: 0, WAIT: 0 }, WAIT: { LONG: 0, SHORT: 0, WAIT: 0 } }
+      SHORT: { LONG: 0, SHORT: 0, WAIT: 0 }, WAIT: { LONG: 0, SHORT: 0, WAIT: 0 } },
+    conditional_snapshot_counts: { confirmed: 0, regime_only: 0, baseline_only: 0, conflict: 0, both_wait: 0 }
   };
   for (const item of seriesList) {
+    for (const [group, count] of Object.entries(item.group_distribution)) {
+      report.aggregate.conditional_snapshot_counts[group] += count;
+    }
     for (const [decision, count] of Object.entries(item.production_decision_distribution)) {
       report.aggregate.production_decisions[decision] = (report.aggregate.production_decisions[decision] || 0) + count;
     }
