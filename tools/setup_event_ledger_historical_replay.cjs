@@ -64,7 +64,11 @@ function summarizeLedger(ledger) {
     outcome_inferred_from_absence_count: events.filter(event => event.outcome_inferred_from_absence).length,
     events_with_repeated_appearances: events.filter(event => event.appearance_count > 1).length,
     events_ever_aligned: events.filter(event => event.observations.some(o => o.shadow_state === 'ALIGNED')).length,
-    events_ever_invalidated: events.filter(event => event.observations.some(o => o.entry_readiness_status === 'INVALIDATED')).length,
+    events_ever_invalidated: events.filter(event => event.invalidation_observed_once).length,
+    events_with_invalidation_reversion: events.filter(event => event.invalidation_reversion_count > 0).length,
+    total_invalidation_reversions: events.reduce((sum, event) => sum + event.invalidation_reversion_count, 0),
+    post_invalidation_nonterminal_observations: events.reduce((sum, event) =>
+      sum + event.post_invalidation_nonterminal_observation_count, 0),
     events_ever_manual_review: events.filter(event => event.observations.some(o => o.entry_readiness_status === 'MANUAL_REVIEW')).length,
     transition_counts: transitionCounts,
     age_bars_at_last_observation: {
