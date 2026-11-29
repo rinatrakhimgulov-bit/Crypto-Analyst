@@ -34,7 +34,7 @@ jobs:
         run: node tests/shadow-context-historical-replay.test.cjs
       - name: Shadow engine regression
         run: node tests/shadow-decision-engine.test.cjs
-      - name: Fetch recent closed BTC and ETH USD-M perpetual candles
+      - name: Download and SHA-256 verify recent BTC and ETH USD-M archive candles
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/fetch_binance_um_recent_history.cjs
