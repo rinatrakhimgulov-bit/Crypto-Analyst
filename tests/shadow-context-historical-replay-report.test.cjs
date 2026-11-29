@@ -6,7 +6,7 @@ assert.ok(fs.existsSync(path),'historical replay report missing');
 const report=JSON.parse(fs.readFileSync(path,'utf8'));
 if(report.report_version==='shadow-context-historical-replay-v1'){
   assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
-}else if(report.report_version==='shadow-context-dense-event-replay-v2'){
+}else if(report.report_version==='shadow-context-dense-event-replay-v3'){
   const source=report.dataset.source||report.dataset.provider;
   assert.ok(typeof source==='string'&&/Bybit|Binance/i.test(source),'unknown dense replay data source');
   assert.ok(report.dataset.category==='linear'||report.dataset.market_type==='linear_perpetual'||
@@ -28,7 +28,7 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
   for(const timeframe of ['1h','4h','1d']){
     const series=report.series[symbol][timeframe];
     assert.ok(series.method.sampled_snapshots>0,symbol+':'+timeframe+' has no snapshots');
-    if(report.report_version==='shadow-context-dense-event-replay-v2'){
+    if(report.report_version==='shadow-context-dense-event-replay-v3'){
       assert.equal(series.method.sampling_mode,'every_closed_candle',
         symbol+':'+timeframe+' dense replay sampling mode mismatch');
       assert.equal(series.method.stride_bars,1,
@@ -72,7 +72,14 @@ for(const dimension of Object.keys(baselineOutcomes)){
   }
 }
 assert.ok(report.summary.baseline_diagnostics.reason_codes,'reason-code diagnostics missing');
-if(report.report_version==='shadow-context-dense-event-replay-v2'){
+if(report.report_version==='shadow-context-dense-event-replay-v3'){
+  for(const symbol of Object.keys(report.series)){
+    for(const timeframe of ['1h','4h','1d']){
+      const method=report.series[symbol][timeframe].method;
+      assert.equal(method.shadow_engine_version,'1.2.0-shadow-context-event-bound');
+      assert.equal(method.shadow_policy_version,'shadow-decision-context-policy-v2-event-bound');
+    }
+  }
   assert.ok(report.summary.event_level_by_policy,'event-level aggregate missing');
   const eventBaseline=report.summary.event_level_by_policy.baseline_035_075;
   assert.ok(eventBaseline,'baseline event-level aggregate missing');

@@ -8459,16 +8459,17 @@
     });
     
 
-    // Embedded research engine: src/analysis/shadow-decision-engine.js
-        (function attachShadowDecisionEngine(root, factory) {
+        // Embedded research engine: src/analysis/shadow-decision-engine.js
+    // BEGIN EMBEDDED SHADOW DECISION ENGINE
+    (function attachShadowDecisionEngine(root, factory) {
       const api = factory();
       if (typeof module === 'object' && module.exports) module.exports = api;
       if (root) root.ShadowDecisionEngine = api;
     })(typeof globalThis !== 'undefined' ? globalThis : this, function createShadowDecisionEngine() {
       'use strict';
     
-      const ENGINE_VERSION = '1.1.0-shadow-context';
-      const POLICY_VERSION = 'shadow-decision-context-policy-v1';
+      const ENGINE_VERSION = '1.2.0-shadow-context-event-bound';
+      const POLICY_VERSION = 'shadow-decision-context-policy-v2-event-bound';
       const DIRECTIONS = new Set(['LONG', 'SHORT']);
       const RETEST_SUPPORT = new Set(['RETEST_SUCCESSFUL']);
       const RETEST_CONFLICT = new Set(['RETEST_FAILED']);
@@ -8517,30 +8518,82 @@
         if (distance <= thresholds.near_atr) return { state: 'NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NEAR' };
         return { state: 'CLEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NOT_NEAR' };
       }
-      function latestRelevantBreakout(quality, direction, cutoff) {
-        if (!quality || quality.status !== 'VALID' || !Array.isArray(quality.breakouts)) return null;
-        const expected = direction === 'LONG' ? 'BULLISH' : 'BEARISH';
-        return quality.breakouts.filter(item => isObject(item) && item.direction === expected &&
-          Number.isSafeInteger(item.breakout_candle_close_time_ms) &&
-          item.breakout_candle_close_time_ms <= cutoff)
-          .sort((a, b) => b.breakout_candle_close_time_ms - a.breakout_candle_close_time_ms)[0] || null;
-      }
-      function breakoutAssessment(quality, direction, cutoff) {
-        const item = latestRelevantBreakout(quality, direction, cutoff);
-        if (!item) return { state: quality && quality.status === 'VALID' ? 'NO_MATCHING_BREAKOUT' : 'UNAVAILABLE',
-          quality_status: null, retest_status: null, event_id: null, reason: 'NO_DIRECTIONAL_BREAKOUT_EVIDENCE' };
+      // Bind breakout context by B7 event identity; direction-only matching is not valid evidence.
+      function breakoutAssessment(quality, candidate, cutoff) {
+        const evidence = isObject(candidate.evidence) ? candidate.evidence : {};
+        const candidateEventId = typeof evidence.breakout_event_id === 'string' && evidence.breakout_event_id
+          ? evidence.breakout_event_id : null;
+        if (!candidateEventId) {
+          const requiredForSetup = ['BREAKOUT_RETEST', 'FALSE_BREAKOUT_RECLAIM'].includes(candidate.setup_type);
+          return {
+            state: quality && quality.status === 'VALID' ? 'NO_MATCHING_BREAKOUT' : 'UNAVAILABLE',
+            quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
+            event_id: null, candidate_event_id: null,
+            binding_status: requiredForSetup ? 'MISSING_REQUIRED_EVENT_ID' : 'NO_CANDIDATE_EVENT_ID',
+            reason: requiredForSetup ? 'BREAKOUT_SETUP_MISSING_EVENT_ID' : 'CANDIDATE_HAS_NO_BREAKOUT_EVENT_ID'
+          };
+        }
+        if (!quality || quality.status !== 'VALID' || !Array.isArray(quality.breakouts)) return {
+          state: 'UNAVAILABLE', quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
+          event_id: null, candidate_event_id: candidateEventId, binding_status: 'QUALITY_UNAVAILABLE',
+          reason: 'BREAKOUT_QUALITY_UNAVAILABLE'
+        };
+        const matches = quality.breakouts.filter(item => isObject(item) &&
+          item.breakout_event_id === candidateEventId);
+        if (matches.length > 1) return {
+          state: 'CONFLICT', quality_status: null, retest_status: 'AMBIGUOUS_EVENT_ID',
+          retest_assessment: 'CONFLICTS', event_id: null, candidate_event_id: candidateEventId,
+          binding_status: 'DUPLICATE_EVENT_ID', reason: 'CANDIDATE_BREAKOUT_EVENT_ID_NOT_UNIQUE'
+        };
+        if (!matches.length) return {
+          state: 'NO_MATCHING_BREAKOUT', quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
+          event_id: null, candidate_event_id: candidateEventId, binding_status: 'MISSING',
+          reason: 'CANDIDATE_BREAKOUT_EVENT_NOT_FOUND'
+        };
+        const item = matches.find(value => Number.isSafeInteger(value.breakout_candle_close_time_ms) &&
+          value.breakout_candle_close_time_ms <= cutoff);
+        if (!item) return {
+          state: 'NO_MATCHING_BREAKOUT', quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
+          event_id: null, candidate_event_id: candidateEventId, binding_status: 'AFTER_CUTOFF',
+          reason: 'CANDIDATE_BREAKOUT_EVENT_AFTER_CUTOFF'
+        };
+    
+        const candidateBias = candidate.direction === 'LONG' ? 'BULLISH'
+          : candidate.direction === 'SHORT' ? 'BEARISH' : null;
+        const isFalseReclaim = candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM';
+        let directionValid = Boolean(candidateBias);
+        if (isFalseReclaim) {
+          directionValid = directionValid &&
+            evidence.original_breakout_direction === item.direction &&
+            candidateBias !== item.direction;
+        } else {
+          directionValid = directionValid && candidateBias === item.direction;
+        }
+        if (!directionValid) return {
+          state: 'CONFLICT', quality_status: item.quality_status || 'UNKNOWN',
+          retest_status: item.retest_status || 'UNKNOWN', retest_assessment: 'CONFLICTS',
+          event_id: item.breakout_event_id, candidate_event_id: candidateEventId,
+          binding_status: 'DIRECTION_MISMATCH', reason: 'CANDIDATE_BREAKOUT_DIRECTION_MISMATCH'
+        };
+    
         let state = 'MIXED';
         if (item.quality_status === 'STRONG_EVIDENCE') state = 'STRONG';
         else if (item.quality_status === 'WEAK_EVIDENCE') state = 'WEAK';
         else if (item.quality_status === 'PARTIAL_EVIDENCE') state = 'INSUFFICIENT';
         let retest = 'UNKNOWN';
-        if (RETEST_SUPPORT.has(item.retest_status)) retest = 'SUPPORTS';
+        if (isFalseReclaim && RETEST_CONFLICT.has(item.retest_status)) retest = 'SUPPORTS';
+        else if (isFalseReclaim && RETEST_SUPPORT.has(item.retest_status)) retest = 'CONFLICTS';
+        else if (RETEST_SUPPORT.has(item.retest_status)) retest = 'SUPPORTS';
         else if (RETEST_CONFLICT.has(item.retest_status)) retest = 'CONFLICTS';
         else if (RETEST_WAIT.has(item.retest_status)) retest = 'WAITING';
         else if (RETEST_NEUTRAL.has(item.retest_status)) retest = 'EXPIRED';
-        return { state, quality_status: item.quality_status || 'UNKNOWN',
+        return {
+          state, quality_status: item.quality_status || 'UNKNOWN',
           retest_status: item.retest_status || 'UNKNOWN', retest_assessment: retest,
-          event_id: item.breakout_event_id || null, reason: 'LATEST_SAME_DIRECTION_BREAKOUT' };
+          event_id: item.breakout_event_id, candidate_event_id: candidateEventId,
+          binding_status: 'EXACT_MATCH',
+          reason: isFalseReclaim ? 'EXACT_ORIGINAL_BREAKOUT_EVENT_FOR_FALSE_RECLAIM' : 'EXACT_CANDIDATE_BREAKOUT_EVENT'
+        };
       }
       function analyze(input, options = {}) {
         if (!isObject(input)) return blocked('SHADOW_INPUT_MISSING');
@@ -8591,18 +8644,31 @@
           const impulseAlignment = !impulseRelevant || impulseEvent.direction === 'NEUTRAL' ? 'NO_CONFIRMATION' :
             impulseEvent.direction === expectedBias ? 'SUPPORTS' : 'CONFLICTS';
           const zone = zoneAssessment(input.zone_context, candidate.direction, thresholds);
-          const breakout = breakoutAssessment(input.breakout_quality, candidate.direction, meta.analysis_as_of_ms);
+          const breakout = breakoutAssessment(input.breakout_quality, candidate, meta.analysis_as_of_ms);
+          const bindingStatus = breakout.binding_status || 'NOT_REPORTED';
+          const bindingConflict = ['DIRECTION_MISMATCH', 'DUPLICATE_EVENT_ID'].includes(bindingStatus);
+          const bindingUnavailable = ['MISSING', 'MISSING_REQUIRED_EVENT_ID', 'AFTER_CUTOFF', 'QUALITY_UNAVAILABLE'].includes(bindingStatus);
           const reasons = [];
           let shadowState = 'UNCONFIRMED';
           if (candidate.status !== 'CONFIRMED') {
             shadowState = 'PENDING'; reasons.push('B7_SETUP_NOT_CONFIRMED');
           } else if (regimeAlignment === 'CONFLICT' || impulseAlignment === 'CONFLICTS' ||
-              zone.state === 'VERY_NEAR' || breakout.retest_assessment === 'CONFLICTS') {
+              zone.state === 'VERY_NEAR' || breakout.retest_assessment === 'CONFLICTS' || bindingConflict) {
             shadowState = 'CONFLICT';
             if (regimeAlignment === 'CONFLICT') reasons.push('REGIME_OPPOSES_SETUP');
             if (impulseAlignment === 'CONFLICTS') reasons.push('IMPULSE_OPPOSES_SETUP');
             if (zone.state === 'VERY_NEAR') reasons.push('OPPOSING_ZONE_VERY_NEAR');
-            if (breakout.retest_assessment === 'CONFLICTS') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_FAILED');
+            if (breakout.retest_assessment === 'CONFLICTS') reasons.push(
+              candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM'
+                ? 'FALSE_BREAKOUT_RECLAIM_EVENT_EVIDENCE_CONFLICTS'
+                : 'CANDIDATE_BREAKOUT_EVENT_EVIDENCE_CONFLICTS'
+            );
+          } else if (bindingUnavailable) {
+            shadowState = 'WATCH';
+            if (bindingStatus === 'MISSING') reasons.push('CANDIDATE_BREAKOUT_EVENT_MISSING');
+            else if (bindingStatus === 'MISSING_REQUIRED_EVENT_ID') reasons.push('CANDIDATE_BREAKOUT_EVENT_ID_MISSING');
+            else if (bindingStatus === 'AFTER_CUTOFF') reasons.push('CANDIDATE_BREAKOUT_EVENT_AFTER_CUTOFF');
+            else reasons.push('BREAKOUT_QUALITY_UNAVAILABLE_FOR_CANDIDATE_EVENT');
           } else if (regimeAlignment === 'ALIGNED' && impulseAlignment === 'SUPPORTS' &&
               zone.state !== 'NEAR' && breakout.retest_assessment !== 'WAITING') {
             shadowState = 'ALIGNED'; reasons.push('REGIME_AND_IMPULSE_SUPPORT_SETUP');
@@ -8615,7 +8681,11 @@
           if (zone.state === 'VERY_NEAR' && !reasons.includes('OPPOSING_ZONE_VERY_NEAR')) reasons.push('OPPOSING_ZONE_VERY_NEAR');
           if (breakout.state === 'STRONG') reasons.push('SAME_DIRECTION_BREAKOUT_STRONG_EVIDENCE');
           if (breakout.state === 'WEAK') reasons.push('SAME_DIRECTION_BREAKOUT_WEAK_EVIDENCE');
-          if (breakout.retest_assessment === 'SUPPORTS') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_SUCCESSFUL');
+          if (breakout.retest_assessment === 'SUPPORTS') reasons.push(
+            candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM'
+              ? 'FALSE_BREAKOUT_RECLAIM_CONFIRMED_BY_FAILED_RETEST'
+              : 'SAME_DIRECTION_BREAKOUT_RETEST_SUCCESSFUL'
+          );
           if (breakout.retest_assessment === 'WAITING') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_PENDING');
           if (breakout.retest_assessment === 'EXPIRED') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_EXPIRED');
           decisions.push({
@@ -8654,6 +8724,7 @@
       }
       return Object.freeze({ ENGINE_VERSION, POLICY_VERSION, analyze });
     });
+    // END EMBEDDED SHADOW DECISION ENGINE
 
     const MARKET_REGIME_POLICY = Object.freeze({
       version: 'market-regime-policy-v1',

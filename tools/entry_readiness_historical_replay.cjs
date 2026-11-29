@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
+const { analyze: analyzeShadow, ENGINE_VERSION: SHADOW_ENGINE_VERSION, POLICY_VERSION: SHADOW_POLICY_VERSION } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
 const {
   loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext,
@@ -635,7 +635,8 @@ async function main() {
     scope: 'Research-only causal Entry Readiness Engine replay on Binance USD-M BTC/ETH futures, every closed candle × 1H/4H/1D. Not a strategy backtest.',
     engine_versions: {
       entry_readiness: '1.0.0-entry-readiness',
-      shadow_decision: '1.1.0-shadow-context',
+      shadow_decision: SHADOW_ENGINE_VERSION,
+      shadow_policy: SHADOW_POLICY_VERSION,
       b7: '1.0.0-b7'
     },
     method: {
