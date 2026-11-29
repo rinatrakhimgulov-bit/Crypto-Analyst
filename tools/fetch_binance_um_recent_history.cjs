@@ -88,7 +88,8 @@ function archivePlan(series,now){
   for(let d=shiftMonth(startDate,0);d<currentMonth;d=shiftMonth(d,1))months.push(new Date(d));
   const days=[];
   const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
-  for(let t=currentMonth.getTime();t<today;t+=86400000)days.push(new Date(t));
+  const latestPublishedDay=today-86400000;
+  for(let t=currentMonth.getTime();t<latestPublishedDay;t+=86400000)days.push(new Date(t));
   return {total,startMs,months,days};
 }
 async function fetchSeries(series,now){
