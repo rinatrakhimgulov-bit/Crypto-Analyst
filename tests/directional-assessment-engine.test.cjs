@@ -152,7 +152,8 @@ run('stale breakout is neutral rather than persistent directional evidence', () 
   input.regime.directional_bias = 'NEUTRAL';
   input.impulse.event.direction = 'NEUTRAL';
   input.impulse.event.classification = 'NO_IMPULSE';
-  const last = input.snapshot.candles_by_timeframe['1h'][4];
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
   input.breakout_quality.breakouts = [{
     direction: 'BEARISH',
     breakout_candle_close_time_ms: last.close_time_ms - 21 * STEP,
