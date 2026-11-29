@@ -6,7 +6,7 @@ const {
 } = require('../tools/basic_baseline_historical_replay.cjs');
 
 const step = 3600000;
-function trendRows(count = 300) {
+function trendRows(count = 500) {
   return Array.from({ length: count }, (_, i) => {
     const close = 100 + i * 0.5;
     const open = close - 0.1;
@@ -53,8 +53,10 @@ assert.equal(replay.snapshot_count, rows.length - SCORE_WARMUP_BARS + 1);
 assert.equal(replay.baseline_parity_mismatches, 0);
 assert.equal(replay.prefix_violations, 0);
 assert.equal(replay.max_input_bars, WINDOW_BARS);
-assert.equal(replay.production_ema200_available_count, 0);
-assert.equal(replay.baselines.ema200['10'].n > 0, true);
+assert.equal(replay.production_ema200_available_count, replay.snapshot_count);
+assert.equal(replay.audit_ema200_available_count, replay.snapshot_count);
+assert.equal(replay.baselines.ema200_production_window['10'].n > 0, true);
+assert.equal(replay.baselines.ema200_full_history['10'].n > 0, true);
 assert.equal(replay.signal_episodes.total, 1);
 assert.equal(replay.signal_episodes.long, 1);
 assert.equal(replay.signal_appearances, replay.snapshot_count);
