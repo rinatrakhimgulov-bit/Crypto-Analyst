@@ -117,6 +117,10 @@
           !Number.isSafeInteger(p.confirmed_at_ms) || p.source_time_ms > p.confirmed_at_ms ||
           p.confirmed_at_ms > p.available_at_ms || !Number.isFinite(p.price) ||
           (p.type !== 'SWING_HIGH' && p.type !== 'SWING_LOW')) return blocked('INVALID','B2A_PIVOT_PROVENANCE_INVALID',meta);
+      const sourceIndex=candleIndex.get(p.source_time_ms);
+      if (sourceIndex===undefined) return blocked('INVALID','B2A_PIVOT_SOURCE_CANDLE_MISSING',meta);
+      const sourceCandle=candles[sourceIndex];
+      if (sourceCandle[p.type==='SWING_HIGH'?'high':'low']!==p.price) return blocked('INVALID','B2A_PIVOT_PRICE_MISMATCH',meta);
       sourcePivots.set(p.pivot_id,p);
     }
     const rawIds = new Set();
