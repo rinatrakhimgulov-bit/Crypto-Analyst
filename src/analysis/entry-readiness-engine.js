@@ -65,6 +65,7 @@
     }
     return null;
   }
+  // v1 intentionally requires B2-D zone context; B2-A swing fallback is measured separately in research.
   function opposingZone(zoneContext, direction) {
     const selection = zoneContext && zoneContext.active_zone_selection;
     if (!isObject(selection)) return null;
