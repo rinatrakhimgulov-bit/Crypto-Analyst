@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ui/full-dashboard-rebuild-2026-11-29
+      - ui/tradingview-workspace-2026-11-29
     paths:
       - 'CryptoAnalyst_StageA_S6_updated.html'
       - '.github/workflows/deploy-preview-pages.yml'
