@@ -1,1 +1,358 @@
-PLACEHOLDER
+(function attachTechnicalVisionEngine(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.TechnicalVisionEngine = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createTechnicalVisionEngine() {
+  'use strict';
+
+  const ENGINE_VERSION = '1.0.0-technical-vision';
+  const POLICY_VERSION = 'technical-vision-policy-v1';
+  const TIMEFRAMES = new Set(['1h', '4h', '1d']);
+
+  function freezeDeep(value) {
+    if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+    Object.freeze(value);
+    for (const key of Object.keys(value)) freezeDeep(value[key]);
+    return value;
+  }
+  function isObject(value) {
+    return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  }
+  function blocked(code, meta = {}, details = null) {
+    return freezeDeep({
+      engine_version: ENGINE_VERSION,
+      policy_version: POLICY_VERSION,
+      status: 'BLOCKED',
+      admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
+      snapshot_id: meta.snapshot_id || null,
+      symbol: meta.symbol || null,
+      timeframe: meta.timeframe || null,
+      analysis_as_of_ms: meta.analysis_as_of_ms ?? null,
+      vision_decision: 'WAIT',
+      decision_authority: 'RESEARCH_ONLY',
+      production_basic_decision_unchanged: true,
+      summary: { headline: 'Техническое зрение недоступно', detail: code },
+      details
+    });
+  }
+  function sameScope(result, meta) {
+    return isObject(result) && result.status === 'VALID' &&
+      result.snapshot_id === meta.snapshot_id &&
+      result.symbol === meta.symbol &&
+      result.timeframe === meta.timeframe &&
+      result.analysis_as_of_ms === meta.analysis_as_of_ms;
+  }
+  function pushUnique(list, item) {
+    if (!item || list.includes(item)) return;
+    list.push(item);
+  }
+
+  function structureView(structure) {
+    if (!isObject(structure) || structure.status !== 'VALID') {
+      return { available: false, state: 'UNKNOWN', events: [], note: 'STRUCTURE_UNAVAILABLE' };
+    }
+    const events = Array.isArray(structure.events) ? structure.events.slice(-8).map(e => ({
+      type: e.event_type || e.type || 'UNKNOWN',
+      direction: e.direction || null,
+      available_at_ms: e.available_at_ms ?? null
+    })) : [];
+    return {
+      available: true,
+      state: structure.structure_state || structure.market_structure || 'UNKNOWN',
+      bias: structure.directional_bias || structure.structure_bias || null,
+      events,
+      note: 'B2-C structure packet'
+    };
+  }
+
+  function zonesView(zoneContext) {
+    if (!isObject(zoneContext) || zoneContext.status !== 'VALID') {
+      return { available: false, nearest_support: null, nearest_resistance: null };
+    }
+    const sel = zoneContext.active_zone_selection || {};
+    const mapZone = (z) => {
+      if (!isObject(z)) return null;
+      return {
+        zone_id: z.zone_id || null,
+        lower_bound: z.lower_bound ?? null,
+        upper_bound: z.upper_bound ?? null,
+        distance_atr: z.distance_atr ?? null,
+        role: z.role || null
+      };
+    };
+    return {
+      available: true,
+      nearest_support: mapZone(sel.nearest_support),
+      nearest_resistance: mapZone(sel.nearest_resistance)
+    };
+  }
+
+  function trendlinesView(trendlines) {
+    if (!isObject(trendlines) || trendlines.status !== 'VALID') {
+      return { available: false, rays: [], note: 'B2-H_UNAVAILABLE_OR_BLOCKED' };
+    }
+    const rays = Array.isArray(trendlines.rays) ? trendlines.rays :
+      (Array.isArray(trendlines.trendlines) ? trendlines.trendlines : []);
+    return {
+      available: true,
+      ray_count: rays.length,
+      confirmed_touch_count: rays.filter(r => r && (r.status === 'CONFIRMED' || r.touch_count >= 3)).length,
+      broken_count: rays.filter(r => r && (r.broken === true || r.status === 'BROKEN')).length,
+      note: 'B2-H causal trendline rays'
+    };
+  }
+
+  function mtfView(mtf) {
+    if (!isObject(mtf) || mtf.status !== 'VALID') {
+      return { available: false, alignment: 'UNKNOWN', note: 'MTF_NOT_PROVIDED' };
+    }
+    return {
+      available: true,
+      alignment: mtf.alignment || mtf.confluence_state || 'UNKNOWN',
+      bias: mtf.directional_bias || null,
+      note: 'B2-F packet when admitted'
+    };
+  }
+
+  function scoreDirection(input, direction) {
+    const args = [];
+    const against = [];
+    const expectedBias = direction === 'LONG' ? 'BULLISH' : 'BEARISH';
+    let score = 0;
+
+    const regime = input.regime;
+    if (isObject(regime) && regime.status === 'VALID') {
+      const bias = regime.directional_bias;
+      if (bias === expectedBias) { score += 2; args.push('REGIME_' + bias); }
+      else if (bias && bias !== 'NEUTRAL' && bias !== expectedBias) { score -= 2; against.push('REGIME_OPPOSES'); }
+      else { against.push('REGIME_NEUTRAL'); }
+    } else against.push('REGIME_UNAVAILABLE');
+
+    const impulse = input.impulse;
+    if (isObject(impulse) && impulse.status === 'VALID' && isObject(impulse.event)) {
+      const d = impulse.event.direction;
+      const cls = impulse.event.classification || '';
+      if (!['NO_IMPULSE', 'DIRECTIONAL_MOVE_UNCONFIRMED'].includes(cls)) {
+        if (d === expectedBias) { score += 1; args.push('IMPULSE_' + d); }
+        else if (d && d !== 'NEUTRAL') { score -= 1; against.push('IMPULSE_OPPOSES'); }
+      } else against.push('IMPULSE_UNCONFIRMED');
+    } else against.push('IMPULSE_UNAVAILABLE');
+
+    const structure = input.structure;
+    if (isObject(structure) && structure.status === 'VALID') {
+      const st = String(structure.structure_state || '').toUpperCase();
+      if (direction === 'LONG' && (st.includes('UP') || st.includes('BULL'))) {
+        score += 1; args.push('STRUCTURE_BULLISH_STATE');
+      } else if (direction === 'SHORT' && (st.includes('DOWN') || st.includes('BEAR'))) {
+        score += 1; args.push('STRUCTURE_BEARISH_STATE');
+      }
+    }
+
+    const setups = input.setups;
+    let confirmedAligned = 0;
+    let confirmedConflict = 0;
+    if (isObject(setups) && setups.status === 'VALID' && Array.isArray(setups.setup_candidates)) {
+      for (const c of setups.setup_candidates) {
+        if (!isObject(c) || c.direction !== direction) continue;
+        if (c.status === 'CONFIRMED') {
+          score += 2; args.push('B7_CONFIRMED_' + (c.setup_type || 'SETUP'));
+          confirmedAligned += 1;
+        } else if (c.status === 'PENDING') {
+          args.push('B7_PENDING_' + (c.setup_type || 'SETUP'));
+        }
+      }
+    }
+
+    const shadow = input.shadow_decision;
+    if (isObject(shadow) && shadow.status === 'VALID' && Array.isArray(shadow.decisions)) {
+      for (const d of shadow.decisions) {
+        if (!isObject(d) || d.direction !== direction) continue;
+        if (d.shadow_state === 'ALIGNED') { score += 2; args.push('SHADOW_ALIGNED'); }
+        else if (d.shadow_state === 'WATCH') { score += 1; args.push('SHADOW_WATCH'); }
+        else if (d.shadow_state === 'CONFLICT') { score -= 2; against.push('SHADOW_CONFLICT'); confirmedConflict += 1; }
+        else if (d.shadow_state === 'PENDING') { against.push('SHADOW_PENDING'); }
+      }
+    }
+
+    const bq = input.breakout_quality;
+    if (isObject(bq) && bq.status === 'VALID' && Array.isArray(bq.breakouts)) {
+      const dir = direction === 'LONG' ? 'BULLISH' : 'BEARISH';
+      const latest = bq.breakouts.filter(x => isObject(x) && x.direction === dir)
+        .sort((a, b) => (b.breakout_candle_close_time_ms || 0) - (a.breakout_candle_close_time_ms || 0))[0];
+      if (latest) {
+        if (latest.retest_status === 'RETEST_SUCCESSFUL') { score += 1; args.push('RETEST_SUCCESS'); }
+        if (latest.retest_status === 'RETEST_FAILED') { score -= 1; against.push('RETEST_FAILED'); }
+        if (latest.quality_status === 'STRONG_EVIDENCE') { score += 1; args.push('BREAKOUT_STRONG'); }
+      }
+    }
+
+    return { score, args, against, confirmedAligned, confirmedConflict };
+  }
+
+  function pickInvalidation(input, direction) {
+    const levels = [];
+    if (isObject(input.setups) && Array.isArray(input.setups.setup_candidates)) {
+      for (const c of input.setups.setup_candidates) {
+        if (isObject(c) && c.direction === direction && Number.isFinite(c.invalidation_level)) {
+          levels.push({ source: 'B7_SETUP', level: c.invalidation_level, setup_id: c.setup_id });
+        }
+      }
+    }
+    if (isObject(input.shadow_decision) && Array.isArray(input.shadow_decision.decisions)) {
+      for (const d of input.shadow_decision.decisions) {
+        if (isObject(d) && d.direction === direction && Number.isFinite(d.invalidation_level)) {
+          levels.push({ source: 'SHADOW', level: d.invalidation_level, setup_id: d.setup_id });
+        }
+      }
+    }
+    if (!levels.length) return null;
+    levels.sort((a, b) => direction === 'LONG' ? a.level - b.level : b.level - a.level);
+    return levels[0];
+  }
+
+  function analyze(input) {
+    if (!isObject(input)) return blocked('TV_INPUT_MISSING');
+    const meta = {
+      snapshot_id: input.snapshot_id,
+      symbol: input.symbol,
+      timeframe: input.timeframe,
+      analysis_as_of_ms: input.analysis_as_of_ms
+    };
+    if (typeof meta.snapshot_id !== 'string' || !meta.snapshot_id ||
+        typeof meta.symbol !== 'string' || !meta.symbol ||
+        !TIMEFRAMES.has(meta.timeframe) ||
+        !Number.isSafeInteger(meta.analysis_as_of_ms) || meta.analysis_as_of_ms <= 0) {
+      return blocked('TV_SCOPE_INVALID', meta);
+    }
+
+    const required = ['structure'];
+    for (const key of required) {
+      const packet = input[key];
+      if (packet == null) return blocked('TV_STRUCTURE_REQUIRED', meta);
+      if (!isObject(packet)) return blocked('TV_STRUCTURE_NOT_OBJECT', meta);
+      if (packet.status !== 'VALID') return blocked('TV_STRUCTURE_NOT_VALID', meta);
+      if (!sameScope(packet, meta)) return blocked('TV_STRUCTURE_SCOPE_MISMATCH', meta);
+    }
+
+    for (const key of ['regime', 'impulse', 'setups', 'shadow_decision', 'zone_context', 'breakout_quality', 'trendlines', 'mtf']) {
+      const packet = input[key];
+      if (packet == null) continue;
+      if (!isObject(packet)) return blocked('TV_PACKET_NOT_OBJECT_' + key.toUpperCase(), meta);
+      if (packet.status === 'VALID' && !sameScope(packet, meta)) {
+        return blocked('TV_PACKET_SCOPE_MISMATCH_' + key.toUpperCase(), meta);
+      }
+    }
+
+    const longSide = scoreDirection(input, 'LONG');
+    const shortSide = scoreDirection(input, 'SHORT');
+    const uncertainty = [];
+    if (longSide.against.includes('REGIME_UNAVAILABLE')) pushUnique(uncertainty, 'REGIME_UNAVAILABLE');
+    if (shortSide.against.includes('IMPULSE_UNAVAILABLE')) pushUnique(uncertainty, 'IMPULSE_PARTIAL');
+    if (!input.mtf || input.mtf.status !== 'VALID') pushUnique(uncertainty, 'MTF_NOT_CALIBRATED');
+    if (!input.trendlines || input.trendlines.status !== 'VALID') pushUnique(uncertainty, 'TRENDLINES_PARTIAL');
+
+    let visionDecision = 'WAIT';
+    let decisionReason = 'INSUFFICIENT_CONFLUENCE';
+    const minScore = 4;
+    const conflictPenalty = longSide.confirmedConflict + shortSide.confirmedConflict;
+
+    if (conflictPenalty > 0 || longSide.against.includes('SHADOW_CONFLICT') || shortSide.against.includes('SHADOW_CONFLICT')) {
+      visionDecision = 'WAIT';
+      decisionReason = 'CONFLICTING_EVIDENCE';
+    } else if (longSide.score >= minScore && longSide.score >= shortSide.score + 2 && longSide.confirmedAligned >= 1) {
+      visionDecision = 'LONG';
+      decisionReason = 'CONFLUENT_LONG_EVIDENCE';
+    } else if (shortSide.score >= minScore && shortSide.score >= longSide.score + 2 && shortSide.confirmedAligned >= 1) {
+      visionDecision = 'SHORT';
+      decisionReason = 'CONFLUENT_SHORT_EVIDENCE';
+    } else {
+      visionDecision = 'WAIT';
+      decisionReason = 'NO_CLEAR_CONFLUENCE';
+    }
+
+    const invalidation = visionDecision === 'WAIT' ? null : pickInvalidation(input, visionDecision);
+
+    const entryConditions = [];
+    if (visionDecision === 'WAIT') {
+      entryConditions.push('Ожидание согласованности структуры, режима и подтверждённого B7-сценария');
+    } else {
+      entryConditions.push('Только закрытые свечи и VALID B1');
+      entryConditions.push('Подтверждённый сценарий B7 в направлении ' + visionDecision);
+      entryConditions.push('Решение RESEARCH_ONLY — не автоисполнение');
+    }
+
+    const targets = [];
+    const zones = zonesView(input.zone_context);
+    if (visionDecision === 'LONG' && zones.nearest_resistance) {
+      targets.push({ kind: 'NEAREST_RESISTANCE', ...zones.nearest_resistance });
+    }
+    if (visionDecision === 'SHORT' && zones.nearest_support) {
+      targets.push({ kind: 'NEAREST_SUPPORT', ...zones.nearest_support });
+    }
+
+    let rr = null;
+    if (invalidation && targets.length && Number.isFinite(targets[0].lower_bound)) {
+      rr = { note: 'DIAGNOSTIC_ONLY', invalidation: invalidation.level, target_zone: targets[0] };
+    }
+
+    const headline = visionDecision === 'WAIT'
+      ? 'WAIT · недостаточно согласованных подтверждений'
+      : (visionDecision + ' · исследовательская confluence, не сигнал исполнения');
+
+    return freezeDeep({
+      engine_version: ENGINE_VERSION,
+      policy_version: POLICY_VERSION,
+      status: 'VALID',
+      admission: {
+        status: 'ADMITTED',
+        snapshot_id: meta.snapshot_id,
+        policy: POLICY_VERSION
+      },
+      snapshot_id: meta.snapshot_id,
+      symbol: meta.symbol,
+      timeframe: meta.timeframe,
+      analysis_as_of_ms: meta.analysis_as_of_ms,
+      decision_authority: 'RESEARCH_ONLY',
+      production_basic_decision_unchanged: true,
+      vision_decision: visionDecision,
+      decision_reason: decisionReason,
+      market_regime: isObject(input.regime) && input.regime.status === 'VALID' ? {
+        regime: input.regime.regime || null,
+        directional_bias: input.regime.directional_bias || null
+      } : null,
+      structure: structureView(input.structure),
+      zones,
+      trendlines: trendlinesView(input.trendlines),
+      mtf: mtfView(input.mtf),
+      impulse: isObject(input.impulse) && input.impulse.status === 'VALID' && input.impulse.event ? {
+        classification: input.impulse.event.classification || null,
+        direction: input.impulse.event.direction || null
+      } : null,
+      active_breakouts_retests: isObject(input.breakout_quality) && input.breakout_quality.status === 'VALID'
+        ? { count: Array.isArray(input.breakout_quality.breakouts) ? input.breakout_quality.breakouts.length : 0 }
+        : { count: 0 },
+      arguments_long: longSide.args,
+      arguments_short: shortSide.args,
+      factors_against_long: longSide.against,
+      factors_against_short: shortSide.against,
+      uncertainty_factors: uncertainty,
+      scores: { long: longSide.score, short: shortSide.score, min_score_for_direction: minScore },
+      entry_conditions: entryConditions,
+      invalidation,
+      potential_targets: targets,
+      risk_reward_diagnostic: rr,
+      summary: {
+        headline,
+        detail: 'Единое техническое зрение объединяет B2/B7/regime/impulse/shadow/B2-H без подмены BasicAnalyticsEngine.'
+      },
+      limitations: [
+        'RESEARCH_ONLY: не доказательство прибыльности',
+        'MTF confluence optional until provider-time calibration',
+        'Historical edge must be validated separately with costs',
+        'Does not modify production LONG/SHORT/WAIT from BasicAnalyticsEngine'
+      ]
+    });
+  }
+
+  return Object.freeze({ ENGINE_VERSION, POLICY_VERSION, analyze });
+});
