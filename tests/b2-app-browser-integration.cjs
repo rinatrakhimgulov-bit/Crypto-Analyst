@@ -405,6 +405,52 @@ async function main() {
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }
+    const toolbarChecks = await page.evaluate(() => {
+      const chart = window.__CryptoAnalystTestHooks.chart;
+      const before = chart.visibleCount;
+      document.querySelector('[data-ca-chart-action="zoom-in"]').click();
+      const zoomIn = chart.visibleCount;
+      document.querySelector('[data-ca-chart-action="zoom-out"]').click();
+      const zoomOut = chart.visibleCount;
+      chart.visibleCount = 45;
+      chart.offsetFromEnd = 5;
+      document.querySelector('[data-ca-chart-action="fit"]').click();
+      const fit = { visibleCount: chart.visibleCount, offsetFromEnd: chart.offsetFromEnd };
+      const details = document.querySelector('.chart-layer-details');
+      details.open = false;
+      document.querySelector('[data-ca-chart-action="layers"]').click();
+      const layersOpened = details.open;
+      document.querySelector('[data-ca-chart-action="cursor"]').click();
+      const cursorActive = document.querySelector('[data-ca-chart-action="cursor"]').classList.contains('active');
+      return { before, zoomIn, zoomOut, fit, layersOpened, cursorActive };
+    });
+    if (!(toolbarChecks.zoomIn < toolbarChecks.before) ||
+        !(toolbarChecks.zoomOut > toolbarChecks.zoomIn) ||
+        toolbarChecks.fit.visibleCount !== 80 || toolbarChecks.fit.offsetFromEnd !== 0 ||
+        !toolbarChecks.layersOpened || !toolbarChecks.cursorActive) {
+      throw new Error('Chart toolbar action assertions failed: ' + JSON.stringify(toolbarChecks));
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(100);
+    const landscapeLayout = await page.evaluate(() => {
+      const chart = document.getElementById('chartCanvas');
+      return {
+        chartWidth: chart?.getBoundingClientRect().width ?? 0,
+        chartHeight: chart?.getBoundingClientRect().height ?? 0,
+        viewportWidth: window.innerWidth,
+        noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
+      };
+    });
+    if (landscapeLayout.chartWidth < 700 || landscapeLayout.chartHeight < 220 ||
+        !landscapeLayout.noHorizontalOverflow) {
+      throw new Error('Landscape chart layout assertions failed: ' + JSON.stringify(landscapeLayout));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(100);
+    const portraitAfterLandscape = await page.locator('#chartCanvas').boundingBox();
+    if (!portraitAfterLandscape || portraitAfterLandscape.width < 300 || portraitAfterLandscape.height < 440) {
+      throw new Error('Chart did not recover after landscape rotation: ' + JSON.stringify(portraitAfterLandscape));
+    }
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
     console.log(JSON.stringify({ b2: result, mobileLayout: layout, pageErrors }, null, 2));
   } finally {
