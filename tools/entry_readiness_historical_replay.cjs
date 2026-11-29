@@ -11,6 +11,7 @@ const {
 
 const WINDOW_BARS = 260;
 const HORIZONS = [5, 10, 20];
+const STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = 'entry_readiness_historical_replay_report.json';
 
@@ -215,7 +216,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     summary.snapshots++;
     for (const assessment of entry.assessments) {
       recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext,
-        structure.a, require('../src/analysis/b2-causal-swing-engine.js') && ({ '1h': 3600000, '4h': 14400000, '1d': 86400000 })[timeframe]);
+        structure.a, STEP_MS[timeframe]);
     }
   }
   return {
