@@ -11,6 +11,7 @@ const {
 
 const WINDOW_BARS = 260;
 const HORIZONS = [5, 10, 20];
+const ROLLING_LOOKBACKS = [20, 50, 100];
 const FRESHNESS_THRESHOLDS = [20, 40, 60, 100, 150, 180];
 const STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
@@ -47,6 +48,18 @@ function firstTouch(candles, startIndex, horizon, direction, invalidation, oppos
     if (opposingZoneTouched) return targetLabel;
   }
   return 'NEITHER_WITHIN_HORIZON';
+}
+function findRollingExtreme(rows, endIndex, lookback, direction) {
+  if (!['LONG', 'SHORT'].includes(direction) || endIndex - lookback < 0) return null;
+  let selected = null;
+  for (let i = endIndex - lookback; i < endIndex; i++) {
+    const price = direction === 'LONG' ? rows[i].high : rows[i].low;
+    if (!Number.isFinite(price)) continue;
+    if (!selected || (direction === 'LONG' ? price > selected.price : price < selected.price)) {
+      selected = { price, index: i, age_bars: endIndex - i };
+    }
+  }
+  return selected;
 }
 function latestClosedIndex(rows, analysisAsOfMs) {
   let low = 0, high = rows.length - 1, best = -1;
@@ -130,6 +143,13 @@ function createSummary() {
     aligned_pivot_reference_count: 0,
     aligned_pivot_reference_structural_rr: [],
     higher_timeframe_zone_diagnostics: {},
+    rolling_extreme_diagnostics: Object.fromEntries(ROLLING_LOOKBACKS.map(n => [n, {
+      aligned_candidate_appearances: 0, no_history: 0, no_positive_room: 0,
+      already_touched_signal_candle: 0, no_structural_risk: 0, eligible_count: 0,
+      age_bars: [], room_distance_atr: [], structural_reward_risk: [],
+      forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [h, []])),
+      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}]))
+    }])) ,
     aligned_pivot_reference_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []])),
     aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
     setup_types: {},
@@ -210,6 +230,38 @@ function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, 
     });
   }
 }
+function recordRollingExtreme(summary, assessment, rows, endIndex, atr) {
+  for (const lookback of ROLLING_LOOKBACKS) {
+    const diag = summary.rolling_extreme_diagnostics[lookback];
+    diag.aligned_candidate_appearances++;
+    const extreme = findRollingExtreme(rows, endIndex, lookback, assessment.direction);
+    if (!extreme) { diag.no_history++; continue; }
+    const current = rows[endIndex];
+    const roomDistance = assessment.direction === 'LONG'
+      ? extreme.price - current.close : current.close - extreme.price;
+    if (!(roomDistance > 0)) { diag.no_positive_room++; continue; }
+    const alreadyTouched = assessment.direction === 'LONG'
+      ? current.high >= extreme.price : current.low <= extreme.price;
+    if (alreadyTouched) { diag.already_touched_signal_candle++; continue; }
+    const riskDistance = assessment.risk_distance_price;
+    if (!(Number.isFinite(riskDistance) && riskDistance > 0)) {
+      diag.no_structural_risk++;
+      continue;
+    }
+    diag.eligible_count++;
+    diag.age_bars.push(extreme.age_bars);
+    diag.room_distance_atr.push(roomDistance / atr);
+    diag.structural_reward_risk.push(roomDistance / riskDistance);
+    for (const horizon of HORIZONS) {
+      const future = rows[endIndex + horizon];
+      const ret = directionalReturn(assessment.direction, current.close, future && future.close, atr);
+      if (Number.isFinite(ret)) diag.forward_returns_atr[horizon].push(ret);
+      increment(diag.first_touch_outcomes[horizon],
+        firstTouch(rows, endIndex, horizon, assessment.direction,
+          assessment.structural_invalidation_level, extreme.price, 'ROLLING_EXTREME_FIRST'));
+    }
+  }
+}
 function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext, b2a, step) {
   summary.candidate_appearances++;
   increment(summary.statuses, assessment.status);
@@ -223,6 +275,7 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
     }
   }
   if (assessment.shadow_state === 'ALIGNED') {
+    recordRollingExtreme(summary, assessment, rows, endIndex, atr);
     const role = assessment.direction === 'LONG' ? 'RESISTANCE' : 'SUPPORT';
     const price = assessment.current_close;
     increment(summary.aligned_directions, assessment.direction);
@@ -517,6 +570,19 @@ async function replaySeries(symbol, timeframe, file, metadata) {
         h, summarizeValues(summary.aligned_pivot_reference_forward_returns[h])
       ])),
       aligned_pivot_first_touch_outcomes: summary.aligned_pivot_first_touch_outcomes,
+      rolling_extreme_diagnostics: Object.fromEntries(Object.entries(summary.rolling_extreme_diagnostics).map(([lookback, diag]) => [lookback, {
+        aligned_candidate_appearances: diag.aligned_candidate_appearances,
+        no_history: diag.no_history,
+        no_positive_room: diag.no_positive_room,
+        already_touched_signal_candle: diag.already_touched_signal_candle,
+        no_structural_risk: diag.no_structural_risk,
+        eligible_count: diag.eligible_count,
+        age_bars: summarizeValues(diag.age_bars),
+        room_distance_atr: summarizeValues(diag.room_distance_atr),
+        structural_reward_risk: summarizeValues(diag.structural_reward_risk),
+        forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [h, summarizeValues(diag.forward_returns_atr[h])])),
+        first_touch_outcomes: diag.first_touch_outcomes
+      }])),
       higher_timeframe_zone_diagnostics: Object.fromEntries(Object.entries(summary.higher_timeframe_zone_diagnostics).map(([tf, diag]) => [tf, {
         aligned_candidate_appearances: diag.aligned_candidate_appearances,
         opposing_zone_available: diag.opposing_zone_available,
@@ -652,4 +718,4 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = { firstTouch, directionalReturn, median, latestClosedIndex, nearestOpposingZone, HORIZONS, WINDOW_BARS };
+module.exports = { firstTouch, directionalReturn, median, latestClosedIndex, nearestOpposingZone, findRollingExtreme, HORIZONS, WINDOW_BARS, ROLLING_LOOKBACKS };
