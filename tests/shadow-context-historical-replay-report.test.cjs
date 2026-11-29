@@ -22,6 +22,10 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
   }
 }
 assert.ok(report.summary.baseline.candidate_count>=report.summary.baseline.confirmed_count);
+assert.ok(report.summary.baseline_diagnostics,'baseline alignment diagnostics missing');
+for(const key of ['regime_alignments','impulse_alignments','alignment_pairs','setup_types','directions','reason_codes']){
+  assert.ok(report.summary.baseline_diagnostics[key]&&Object.keys(report.summary.baseline_diagnostics[key]).length>0,'missing '+key);
+}
 assert.equal(report.summary.threshold_variants.length,8);
 assert.ok(report.summary.forward_outcomes_by_policy,'aggregate forward outcomes missing');
 const baselineOutcomes=report.summary.forward_outcomes_by_policy.baseline_035_075;
