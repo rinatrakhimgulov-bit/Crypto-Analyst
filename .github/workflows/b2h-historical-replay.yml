@@ -1,0 +1,34 @@
+name: B2-H historical BTC ETH replay
+
+on:
+  push:
+    branches:
+      - feature/b2h-trendline-ray-engine-2026-11-29
+  pull_request:
+    branches:
+      - feature/ta2-tabbed-workspace-2026-11-29
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  b2h-historical-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Replay B2-H on historical BTC and ETH perpetual candles
+        run: node tools/b2h_historical_replay.cjs
+      - name: Upload B2-H historical replay report
+        uses: actions/upload-artifact@v4
+        with:
+          name: b2h-historical-replay-report
+          path: b2h_historical_replay_report.json
+          if-no-files-found: error
+          retention-days: 30
