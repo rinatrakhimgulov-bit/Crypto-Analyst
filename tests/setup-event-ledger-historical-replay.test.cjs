@@ -33,7 +33,9 @@ test('validates cross-snapshot setup event ledger historical replay report', () 
       assert.equal(series.ledger.outcome_status, 'NOT_EVALUATED');
       assert.equal(series.ledger.diagnostics.independence_claim, 'NONE');
       assert.equal(series.ledger.outcome_inferred_from_absence_count, 0);
-      assert.deepEqual(series.ledger.source_mode_counts, { SYNTHETIC_REPLAY: series.ledger.diagnostics.event_count });
+      assert.ok(Object.keys(series.ledger.source_mode_counts).every(mode => mode === 'SYNTHETIC_REPLAY'));
+      assert.equal(Object.values(series.ledger.source_mode_counts).reduce((a, b) => a + b, 0),
+        series.ledger.diagnostics.event_count);
       assert.equal(
         series.ledger.diagnostics.collapsed_repeated_appearances,
         series.ledger.diagnostics.appearance_count - series.ledger.diagnostics.event_count
