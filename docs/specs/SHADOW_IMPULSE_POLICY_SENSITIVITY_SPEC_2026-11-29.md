@@ -50,3 +50,19 @@ Exact numeric overrides are embedded in the replay script and copied into the re
 - A higher impulse-confirmation rate is not a quality improvement by itself.
 - The grid is not optimization. Do not choose thresholds from positive-return rate or classification volume alone.
 - Production baseline remains unchanged until separate calibration, out-of-sample validation and user acceptance.
+
+
+## Observed result and decision — 2026-11-29
+
+Exact-head CI passed on `de778848b1abb6d7b78416f0204621b58631e979` (impulse sensitivity run `46226520149`, artifact `15296455773`).
+
+- Baseline 3-bar: SUPPORTS 110 / CONFLICTS 112 / NO_CONFIRMATION 12,479; final ALIGNED 25.
+- Strict 3-bar: SUPPORTS 57 / CONFLICTS 57; final ALIGNED 8.
+- Balanced 3-bar: SUPPORTS 1,196 / CONFLICTS 1,095; final ALIGNED 243, but ALIGNED median direction-adjusted close return was -0.461 / -0.623 / -0.817 ATR at 5/10/20 bars.
+- Lenient 3-bar: SUPPORTS 1,727 / CONFLICTS 1,623; final ALIGNED 359, with negative ALIGNED median outcomes at all three horizons.
+- Baseline 5-bar: SUPPORTS 82 / CONFLICTS 105; final ALIGNED 27; outcomes mixed and underpowered.
+- Balanced and lenient 5-bar variants increased classifications but did not establish improved outcome behavior.
+
+The baseline 3-bar state counts match the previous dense replay after fixing the breakout-quality context window to 260 bars for every variant. That parity correction is required for valid comparison.
+
+**Decision:** retain the baseline impulse policy. Do not promote strict, balanced, lenient or 5-bar variants. Increased SUPPORTS / ALIGNED frequency alone is not improvement; the relaxed variants' additional ALIGNED appearances had poor descriptive forward outcomes. Strict and baseline 5-bar samples are too small to establish an advantage.
