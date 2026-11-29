@@ -268,22 +268,42 @@ async function main() {
       throw new Error('B2 browser integration assertions failed: ' + JSON.stringify(result));
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    const layout = await page.evaluate(() => {
+    await page.locator('#structureTabBtn').click();
+    const structureLayout = await page.evaluate(() => {
       const card = document.getElementById('b2StructureCard');
-      const setupCard = document.getElementById('b7SetupCard');
-      const chart = document.getElementById('chartCanvas');
+      const dataCard = document.getElementById('connStatus')?.closest('.card');
       return {
         cardVisible: Boolean(card && card.getBoundingClientRect().height > 0),
-        setupCardVisible: Boolean(setupCard && setupCard.getBoundingClientRect().height > 0),
+        dataCardVisible: Boolean(dataCard && dataCard.getBoundingClientRect().height > 0),
         cardWidth: card?.getBoundingClientRect().width ?? 0,
+        viewportWidth: window.innerWidth,
+        noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
+      };
+    });
+    await page.locator('#scenariosTabBtn').click();
+    const scenariosLayout = await page.evaluate(() => {
+      const setupCard = document.getElementById('b7SetupCard');
+      const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
+      return {
+        setupCardVisible: Boolean(setupCard && setupCard.getBoundingClientRect().height > 0),
+        decisionCardVisible: Boolean(decisionCard && decisionCard.getBoundingClientRect().height > 0)
+      };
+    });
+    await page.locator('#analysisTabBtn').click();
+    const layout = await page.evaluate(() => {
+      const chart = document.getElementById('chartCanvas');
+      return {
         chartWidth: chart?.getBoundingClientRect().width ?? 0,
         chartHeight: chart?.getBoundingClientRect().height ?? 0,
         viewportWidth: window.innerWidth,
         noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
       };
     });
-    if (!layout.cardVisible || !layout.setupCardVisible || layout.cardWidth < 250 || layout.chartWidth < 250 || !layout.noHorizontalOverflow || layout.chartHeight < 440) {
-      throw new Error('B2/B3 mobile layout assertions failed: ' + JSON.stringify(layout));
+    if (!structureLayout.cardVisible || !structureLayout.dataCardVisible ||
+        structureLayout.cardWidth < 250 || !structureLayout.noHorizontalOverflow ||
+        !scenariosLayout.setupCardVisible || !scenariosLayout.decisionCardVisible ||
+        layout.chartWidth < 300 || !layout.noHorizontalOverflow || layout.chartHeight < 440) {
+      throw new Error('Tabbed mobile layout assertions failed: ' + JSON.stringify({ structureLayout, scenariosLayout, layout }));
     }
     const displayChecks = await page.evaluate(async () => {
       const chart = window.__CryptoAnalystTestHooks.chart;
