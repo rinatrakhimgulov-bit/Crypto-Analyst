@@ -7290,12 +7290,12 @@
       if (result.snapshot_id !== snapshot.snapshot_id || result.symbol !== snapshot.canonical_symbol ||
           result.timeframe !== timeframe || result.analysis_as_of_ms !== asOf) return blocked('B2_SWING_SCOPE_MISMATCH', meta);
     }
-    if (!Array.isArray(b2b.pivots) || !Array.isArray(b2a.pivots)) return blocked('SWING_PIVOTS_MISSING', meta);
+    if (!Array.isArray(b2b.sequence) || !Array.isArray(b2a.pivots)) return blocked('SWING_PIVOTS_MISSING', meta);
     const candles = snapshot.candles_by_timeframe && snapshot.candles_by_timeframe[timeframe];
     if (!Array.isArray(candles)) return blocked('CLOSED_CANDLES_MISSING', meta);
 
     const step = TIMEFRAME_MS[timeframe];
-    const availablePivots = b2b.pivots.filter(p => isObject(p) &&
+    const availablePivots = b2b.sequence.filter(p => isObject(p) &&
       (p.type === 'SWING_HIGH' || p.type === 'SWING_LOW') &&
       Number.isFinite(p.price) && p.price > 0 &&
       Number.isSafeInteger(p.source_time_ms) && Number.isSafeInteger(p.available_at_ms) &&
