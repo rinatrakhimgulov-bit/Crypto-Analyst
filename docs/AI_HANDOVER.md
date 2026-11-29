@@ -1812,3 +1812,14 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Interpretation: these are descriptive, overlapping candidate appearances on recent windows already used by PR #60/#62. Historical B1 uses a synthetic VALID wrapper over Binance USD-M archive data, not the live Bybit feed. This is reproducibility/regression evidence, not an independent holdout, trade simulation or PnL result. No thresholds or production decisions were promoted.
 - R2 is strictly diagnostic: a blocked R2 packet must not gate a valid core B2 result, suppress the chart or change BasicAnalyticsEngine LONG/SHORT/WAIT. No directional score or probability is computed.
 - PR #67 remains Draft/Open, stacked on `feature/entry-readiness-engine-2026-11-29`; not merged. Main, GitHub Pages and deployment remain untouched. Do not merge/deploy without explicit user approval.
+
+
+## R3 Directional Assessment research result — 2026-11-29
+
+- PR #70: `https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/70`, draft/open, base is PR #67 research branch `integration/r2-causal-evidence-pipeline-2026-11-29`; head branch `research/r3-directional-assessment-2026-11-29`.
+- R3 computes UP/DOWN/NO_CLEAR_EDGE from Market Regime trend/structure, Market Impulse and breakout/retest evidence. It is uncalibrated and read-only. No probability, entry, SL, TP, or production signal.
+- Browser/mobile test verifies embedded integration and 390px viewport. R3 workflow #73 passed: unit tests, parity, 120-day Bybit archive replay, report validation. R2 contract, analytical regression and Chromium/mobile also passed.
+- Replay: 7,440 snapshots, 0 blocked, 6.08% directional coverage. UP 143, DOWN 309, NO_CLEAR_EDGE 6,988. R3 directional positive rates at 5/10/20 bars: 43.81% / 43.02% / 48.66%; median ATR-normalized returns: -0.1465 / -0.3157 / -0.0658.
+- 428/452 calls (94.69%) exactly matched Market Regime; zero directional conflicts. Same-timestamp outcomes were identical to regime-only. Only 24 calls occurred while regime was neutral; results inconsistent. No incremental edge demonstrated.
+- Decision: R3 v1 NOT PROMOTABLE. Do not merge PR #70 or connect it to production LONG/SHORT/WAIT. Do not tune its thresholds on the same archive. Next validation must use an unused holdout or prospective shadow-evaluation data.
+- Full audit: `docs/audits/R3_DIRECTIONAL_ASSESSMENT_REPLAY_2026-11-29.md`.
