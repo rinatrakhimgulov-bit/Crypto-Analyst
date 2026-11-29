@@ -8,6 +8,8 @@ on:
       - 'tools/shadow_context_historical_replay.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
       - 'tools/entry_readiness_historical_replay.cjs'
+      - 'tools/setup_event_ledger_historical_replay.cjs'
+      - 'tests/setup-event-ledger-historical-replay.test.cjs'
       - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-context-historical-replay-report.test.cjs'
       - 'tests/entry-readiness-historical-replay.test.cjs'
@@ -32,6 +34,7 @@ jobs:
           node --check tools/fetch_binance_um_recent_history.cjs
           node --check tools/shadow_context_historical_replay.cjs
           node --check tools/entry_readiness_historical_replay.cjs
+          node --check tools/setup_event_ledger_historical_replay.cjs
       - name: Test Binance kline ingestion helpers
         run: node tests/fetch-binance-um-recent-history.test.cjs
       - name: Test historical replay helper functions
@@ -57,6 +60,12 @@ jobs:
         run: node tools/entry_readiness_historical_replay.cjs
       - name: Validate Entry Readiness replay report
         run: node tests/entry-readiness-historical-replay-report.test.cjs
+      - name: Replay cross-snapshot setup event ledger on every closed candle
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/setup_event_ledger_historical_replay.cjs
+      - name: Validate setup event ledger replay report
+        run: node tests/setup-event-ledger-historical-replay.test.cjs
       - name: Upload dense replay report and source metadata
         uses: actions/upload-artifact@v4
         with:
@@ -64,6 +73,7 @@ jobs:
           path: |
             shadow_context_historical_replay_report.json
             entry_readiness_historical_replay_report.json
+            setup_event_ledger_historical_replay_report.json
             shadow_recent_data/metadata.json
           if-no-files-found: error
           retention-days: 30
