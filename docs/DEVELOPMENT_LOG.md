@@ -1416,3 +1416,10 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - B2 app integration `46245433566`: SUCCESS (source/inline parity, 182 B2-A…G deterministic tests, Chromium browser/mobile).
 - Analytical regression `46245433502`, R2 causal evidence `46245433562`, and R2 browser/mobile `46245433501`: SUCCESS.
 - TA-1 remains draft until the owner checks the chart in iPhone Safari. The current code changes only chart presentation; analysis and decision logic remain unchanged.
+
+
+## 2026-11-29 — TA-1 documentation-head CI
+
+- Documentation-only follow-up after TA-1 code/test checkpoint passed on branch head `1a04d29fa3e08066718b44b6b123b65db159c547`.
+- B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, and R2 browser/mobile `46245542159` all SUCCESS.
+- Manual iPhone Safari visual acceptance remains the only outstanding TA-1 check.
