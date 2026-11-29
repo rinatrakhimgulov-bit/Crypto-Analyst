@@ -15,6 +15,16 @@ assert.ok(report.summary.aligned_zone_diagnostics && typeof report.summary.align
 assert.ok(report.summary.aligned_zone_pipeline && typeof report.summary.aligned_zone_pipeline === 'object');
 assert.ok(report.summary.aligned_stale_opposing_zone_diagnostics_by_series &&
   typeof report.summary.aligned_stale_opposing_zone_diagnostics_by_series === 'object');
+assert.ok(report.summary.freshness_sensitivity_by_series &&
+  typeof report.summary.freshness_sensitivity_by_series === 'object');
+for (const series of Object.values(report.summary.freshness_sensitivity_by_series)) {
+  assert.deepEqual(Object.keys(series).sort(), ['100', '150', '180', '20', '40', '60']);
+  for (const threshold of Object.keys(series)) {
+    assert.equal(series[threshold].candidate_count >= series[threshold].selected_zone_count, true);
+    assert.equal(series[threshold].selected_zone_count >= series[threshold].valid_target_count, true);
+    assert.equal(series[threshold].valid_target_count >= 0, true);
+  }
+}
 assert.ok(report.summary.aligned_directions && typeof report.summary.aligned_directions === 'object');
 assert.ok(report.summary.aligned_selected_zone_availability && typeof report.summary.aligned_selected_zone_availability === 'object');
 assert.ok(report.summary.aligned_pivot_availability && typeof report.summary.aligned_pivot_availability === 'object');
