@@ -55,6 +55,7 @@ function createAccumulator(policy) {
   return {
     policy: { ...policy }, candidate_count: 0, confirmed_count: 0, pending_count: 0,
     shadow_states: {}, zone_states: {}, retest_assessments: {},
+    regime_alignments: {}, impulse_alignments: {}, alignment_pairs: {}, setup_types: {}, directions: {}, reason_codes: {},
     by_zone_state: {},
     candidate_states: {}
   };
@@ -80,7 +81,10 @@ function finishAccumulator(acc) {
     policy: acc.policy, candidate_count: acc.candidate_count,
     confirmed_count: acc.confirmed_count, pending_count: acc.pending_count,
     shadow_states: acc.shadow_states, zone_states: acc.zone_states,
-    retest_assessments: acc.retest_assessments, forward_outcomes_by_zone_state: outcomes,
+    retest_assessments: acc.retest_assessments,
+    regime_alignments: acc.regime_alignments, impulse_alignments: acc.impulse_alignments,
+    alignment_pairs: acc.alignment_pairs, setup_types: acc.setup_types, directions: acc.directions,
+    reason_codes: acc.reason_codes, forward_outcomes_by_zone_state: outcomes,
     forward_return_samples_by_zone_state: acc.by_zone_state,
     candidate_states: acc.candidate_states
   };
@@ -135,6 +139,12 @@ async function replaySeries(symbol,timeframe,file) {
         updateCount(acc.shadow_states,decision.shadow_state);
         updateCount(acc.zone_states,decision.zone_context.state);
         updateCount(acc.retest_assessments,decision.breakout_context.retest_assessment);
+        updateCount(acc.regime_alignments,decision.regime_alignment);
+        updateCount(acc.impulse_alignments,decision.impulse_alignment);
+        updateCount(acc.alignment_pairs,decision.regime_alignment+' / '+decision.impulse_alignment);
+        updateCount(acc.setup_types,decision.setup_type);
+        updateCount(acc.directions,decision.direction);
+        for(const reason of decision.reason_codes) updateCount(acc.reason_codes,reason);
         const key=decision.setup_id;
         const fullKey=snapshotId+'|'+key;
         acc.candidate_states[fullKey]=decision.shadow_state;
@@ -249,6 +259,13 @@ async function main(){
       candidate_count:all.reduce((n,x)=>n+x.policies[p.id].candidate_count,0),
       shadow_states:all.reduce((acc,x)=>{for(const [k,v] of Object.entries(x.policies[p.id].shadow_states))acc[k]=(acc[k]||0)+v;return acc;},{})
     })),
+    baseline_diagnostics:all.reduce((acc,x)=>{
+      const p=x.policies.baseline_035_075;
+      for(const key of ['regime_alignments','impulse_alignments','alignment_pairs','setup_types','directions','reason_codes']){
+        for(const [k,v] of Object.entries(p[key])) acc[key][k]=(acc[key][k]||0)+v;
+      }
+      return acc;
+    },{regime_alignments:{},impulse_alignments:{},alignment_pairs:{},setup_types:{},directions:{},reason_codes:{}}),
     forward_outcomes_by_policy:aggregateOutcomes
   };
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
