@@ -129,8 +129,6 @@
     }
 
     const events = new Map();
-    const shadowByPacket = new Map();
-    const entryByPacket = new Map();
     let appearanceCount = 0;
     let transitionCount = 0;
 
@@ -145,13 +143,16 @@
         }
         shadowMap.set(item.setup_id, item);
       }
-      shadowByPacket.set(packet.snapshot_id, shadowMap);
-
-      const entryMap = new Map();
+      const shadowModuleState = packet.module_statuses.shadow_decision &&
+        packet.module_statuses.shadow_decision.state || 'UNAVAILABLE';
       const entry = packet.entry_readiness;
       const entryState = packet.module_statuses.entry_readiness &&
-        packet.module_statuses.entry_readiness.state;
+        packet.module_statuses.entry_readiness.state || 'UNAVAILABLE';
       if (entryState === 'VALID') {
+        if (!isObject(entry) || !Array.isArray(entry.assessments)) {
+          return blocked('ENTRY_READINESS_PACKET_INVALID', { snapshot_id: packet.snapshot_id });
+        }
+        const entryMap = new Map();
         if (!isObject(entry) || !Array.isArray(entry.assessments)) {
           return blocked('ENTRY_READINESS_PACKET_INVALID', { snapshot_id: packet.snapshot_id });
         }
@@ -185,7 +186,8 @@
         if (shadow && shadow.direction !== candidate.direction) {
           return blocked('SHADOW_DIRECTION_BINDING_INVALID', { snapshot_id: packet.snapshot_id, setup_id: candidate.setup_id });
         }
-        const entryAssessment = entryMap.get(candidate.setup_id);
+        const entryAssessment = entryState === 'VALID'
+          ? packet._ledger_entry_map.get(candidate.setup_id) : null;
         if (entryAssessment && entryAssessment.direction !== candidate.direction) {
           return blocked('ENTRY_DIRECTION_BINDING_INVALID', { snapshot_id: packet.snapshot_id, setup_id: candidate.setup_id });
         }
@@ -214,7 +216,7 @@
             appearance_count: 0,
             candidate_status: null,
             shadow_state: null,
-            entry_readiness_status: entryState === 'VALID' ? 'NOT_ASSESSED' : 'UNAVAILABLE',
+            entry_readiness_status: null,
             invalidation_level: Number.isFinite(candidate.invalidation_level) ? candidate.invalidation_level : null,
             transitions: [],
             observations: []
@@ -238,19 +240,21 @@
         event.appearance_count++;
         transitionCount += appendTransition(event, 'candidate_status', candidate.status, packet.analysis_as_of_ms, packet.snapshot_id);
         transitionCount += appendTransition(event, 'shadow_state',
-          shadow ? shadow.shadow_state : 'UNAVAILABLE', packet.analysis_as_of_ms, packet.snapshot_id);
-        transitionCount += appendTransition(event, 'entry_readiness_status',
-          entryAssessment ? entryAssessment.status : (entryState === 'VALID' ? 'NOT_ASSESSED' : 'UNAVAILABLE'),
+          shadow ? shadow.shadow_state : (shadowModuleState === 'VALID' ? 'NO_DECISION' : shadowModuleState),
           packet.analysis_as_of_ms, packet.snapshot_id);
+        const entryStatus = entryAssessment ? entryAssessment.status :
+          (entryState === 'VALID' ? 'NOT_ASSESSED' : entryState);
+        transitionCount += appendTransition(event, 'entry_readiness_status',
+          entryStatus, packet.analysis_as_of_ms, packet.snapshot_id);
 
         event.observations.push({
           snapshot_id: packet.snapshot_id,
           analysis_as_of_ms: packet.analysis_as_of_ms,
           available_at_ms: candidate.available_at_ms,
           candidate_status: candidate.status,
-          shadow_state: shadow ? shadow.shadow_state : 'UNAVAILABLE',
-          entry_readiness_status: entryAssessment ? entryAssessment.status :
-            (entryState === 'VALID' ? 'NOT_ASSESSED' : 'UNAVAILABLE'),
+          shadow_state: shadow ? shadow.shadow_state :
+            (shadowModuleState === 'VALID' ? 'NO_DECISION' : shadowModuleState),
+          entry_readiness_status: entryStatus,
           invalidation_level: Number.isFinite(candidate.invalidation_level) ? candidate.invalidation_level : null,
           reason_codes: {
             candidate: Array.isArray(candidate.reason_codes) ? candidate.reason_codes.slice() : [],
