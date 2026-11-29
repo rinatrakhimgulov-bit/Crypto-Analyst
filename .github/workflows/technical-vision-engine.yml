@@ -14,6 +14,8 @@ on:
     paths:
       - 'src/analysis/technical-vision-engine.js'
       - 'tests/technical-vision-engine.test.cjs'
+      - 'tests/technical-vision-html-integration.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
       - '.github/workflows/technical-vision-engine.yml'
   workflow_dispatch:
 
