@@ -9183,6 +9183,10 @@
           return { state: 'BLOCKED', reason: first && first.code ? first.code : 'MODULE_' + result.status };
         }
         if (result.status !== 'VALID') return { state: 'FATAL', reason: 'MODULE_STATUS_NOT_VALID' };
+        if (typeof result.engine_version !== 'string' || !result.engine_version.trim() ||
+            typeof result.policy_version !== 'string' || !result.policy_version.trim()) {
+          return { state: 'FATAL', reason: 'MODULE_VERSION_IDENTITY_INVALID' };
+        }
         if (result.snapshot_id !== meta.snapshot_id || result.symbol !== meta.symbol ||
             result.timeframe !== meta.timeframe || result.analysis_as_of_ms !== meta.analysis_as_of_ms ||
             !isObject(result.admission) || result.admission.status !== 'ADMITTED' ||
