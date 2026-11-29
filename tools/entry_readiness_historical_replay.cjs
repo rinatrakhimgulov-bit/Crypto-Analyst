@@ -145,7 +145,7 @@ function createSummary() {
     manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
   };
 }
-function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, atr, meta) {
+function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, atr, meta, rows, endIndex) {
   if (!summary.higher_timeframe_zone_diagnostics[timeframe]) {
     summary.higher_timeframe_zone_diagnostics[timeframe] = {
       aligned_candidate_appearances: 0,
@@ -155,6 +155,7 @@ function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, 
       inactive_due_to_distance_count: 0,
       room_distance_atr: [],
       structural_reward_risk: [],
+      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
       examples: []
     };
   }
@@ -178,6 +179,14 @@ function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, 
       roomDistance > 0) {
     const ratio = roomDistance / assessment.risk_distance_price;
     diag.structural_reward_risk.push(ratio);
+    const firstTouchResults = {};
+    for (const horizon of HORIZONS) {
+      const outcome = firstTouch(rows, endIndex, horizon, assessment.direction,
+        assessment.structural_invalidation_level,
+        assessment.direction === 'LONG' ? zone.lower_bound : zone.upper_bound);
+      increment(diag.first_touch_outcomes[horizon], outcome);
+      firstTouchResults[horizon] = outcome;
+    }
     diag.examples.push({
       snapshot_id: meta.snapshot_id,
       analysis_as_of_ms: meta.analysis_as_of_ms,
@@ -195,7 +204,8 @@ function recordHigherTimeframeZone(summary, timeframe, assessment, zoneContext, 
       room_distance_atr: Number((roomDistance / atr).toFixed(5)),
       structural_invalidation_level: assessment.structural_invalidation_level,
       risk_distance_price: assessment.risk_distance_price,
-      structural_reward_risk: Number(ratio.toFixed(5))
+      structural_reward_risk: Number(ratio.toFixed(5)),
+      first_touch_outcomes: firstTouchResults
     });
   }
 }
@@ -434,10 +444,10 @@ async function replaySeries(symbol, timeframe, file, metadata) {
           const htfContext = htfContexts.get(higherTf);
           if (!htfContext) {
             recordHigherTimeframeZone(summary, higherTf, assessment, null, context.zoneContext.atr,
-              { snapshot_id: snapshotId, analysis_as_of_ms: asOf });
+              { snapshot_id: snapshotId, analysis_as_of_ms: asOf }, rows, endIndex);
           } else {
             recordHigherTimeframeZone(summary, higherTf, assessment, htfContext, context.zoneContext.atr,
-              { snapshot_id: snapshotId, analysis_as_of_ms: asOf });
+              { snapshot_id: snapshotId, analysis_as_of_ms: asOf }, rows, endIndex);
           }
         }
       }
@@ -505,6 +515,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
         inactive_due_to_distance_count: diag.inactive_due_to_distance_count,
         room_distance_atr: summarizeValues(diag.room_distance_atr),
         structural_reward_risk: summarizeValues(diag.structural_reward_risk),
+        first_touch_outcomes: diag.first_touch_outcomes,
         examples: diag.examples
       }])),
       setup_types: summary.setup_types,
