@@ -147,3 +147,77 @@ run('does not let unavailable optional context masquerade as evidence',()=>{
   const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
   assert.equal(d.zone_context.state,'UNAVAILABLE'); assert.equal(d.breakout_context.state,'UNAVAILABLE');
 });
+
+run('false-breakout reclaim binds the exact original bullish event, not a newer bearish event',()=>{
+  const x=input();
+  x.regime.regime='DOWNTREND'; x.regime.directional_bias='BEARISH';
+  x.impulse.event={classification:'BEARISH_IMPULSE',direction:'BEARISH'};
+  const candidate=x.setups.setup_candidates.find(c=>c.setup_id==='setup-short');
+  candidate.evidence={breakout_event_id:'bull-failed',original_breakout_direction:'BULLISH'};
+  x.breakout_quality.breakouts=[
+    {breakout_event_id:'bull-failed',direction:'BULLISH',breakout_candle_close_time_ms:97000,
+      quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_FAILED'},
+    {breakout_event_id:'unrelated-bear',direction:'BEARISH',breakout_candle_close_time_ms:99000,
+      quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}
+  ];
+  const d=analyze(x).decisions.find(c=>c.setup_id==='setup-short');
+  assert.equal(d.breakout_context.event_id,'bull-failed');
+  assert.equal(d.breakout_context.binding_status,'BOUND');
+  assert.equal(d.breakout_context.relationship,'OPPOSITE_DIRECTION_FALSE_BREAKOUT');
+  assert.equal(d.breakout_context.retest_assessment,'SUPPORTS');
+  assert.equal(d.shadow_state,'ALIGNED');
+  assert.ok(d.reason_codes.includes('FALSE_BREAKOUT_ORIGINAL_EVENT_FAILED_SUPPORTS_RECLAIM'));
+});
+run('false-breakout reclaim without original event id cannot borrow a directional breakout',()=>{
+  const x=input();
+  x.regime.regime='DOWNTREND'; x.regime.directional_bias='BEARISH';
+  x.impulse.event={classification:'BEARISH_IMPULSE',direction:'BEARISH'};
+  x.breakout_quality.breakouts=[{breakout_event_id:'unrelated',direction:'BEARISH',breakout_candle_close_time_ms:99000,
+    quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}];
+  const d=analyze(x).decisions.find(c=>c.setup_id==='setup-short');
+  assert.equal(d.breakout_context.binding_status,'MISSING_ID');
+  assert.equal(d.breakout_context.event_id,null);
+  assert.notEqual(d.shadow_state,'ALIGNED');
+  assert.ok(d.reason_codes.includes('FALSE_BREAKOUT_ORIGINAL_EVENT_NOT_BOUND'));
+});
+run('false-breakout reclaim blocks a referenced event that is not yet available',()=>{
+  const x=input();
+  x.regime.regime='DOWNTREND'; x.regime.directional_bias='BEARISH';
+  x.impulse.event={classification:'BEARISH_IMPULSE',direction:'BEARISH'};
+  const candidate=x.setups.setup_candidates.find(c=>c.setup_id==='setup-short');
+  candidate.evidence={breakout_event_id:'future-event',original_breakout_direction:'BULLISH'};
+  x.breakout_quality.breakouts=[{breakout_event_id:'future-event',direction:'BULLISH',breakout_candle_close_time_ms:100001,
+    quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_FAILED'}];
+  const d=analyze(x).decisions.find(c=>c.setup_id==='setup-short');
+  assert.equal(d.breakout_context.binding_status,'FUTURE');
+  assert.notEqual(d.shadow_state,'ALIGNED');
+});
+run('false-breakout reclaim conflicts when the exact original breakout actually held',()=>{
+  const x=input();
+  x.regime.regime='DOWNTREND'; x.regime.directional_bias='BEARISH';
+  x.impulse.event={classification:'BEARISH_IMPULSE',direction:'BEARISH'};
+  const candidate=x.setups.setup_candidates.find(c=>c.setup_id==='setup-short');
+  candidate.evidence={breakout_event_id:'bull-held',original_breakout_direction:'BULLISH'};
+  x.breakout_quality.breakouts=[{breakout_event_id:'bull-held',direction:'BULLISH',breakout_candle_close_time_ms:97000,
+    quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}];
+  const d=analyze(x).decisions.find(c=>c.setup_id==='setup-short');
+  assert.equal(d.breakout_context.event_id,'bull-held');
+  assert.equal(d.breakout_context.retest_assessment,'CONFLICTS');
+  assert.equal(d.shadow_state,'CONFLICT');
+  assert.ok(d.reason_codes.includes('FALSE_BREAKOUT_ORIGINAL_EVENT_HELD'));
+});
+run('ordinary breakout setup also prefers its exact B7 event identity over a newer event',()=>{
+  const x=input();
+  const candidate=x.setups.setup_candidates.find(c=>c.setup_id==='setup-long');
+  candidate.evidence={breakout_event_id:'long-original'};
+  x.breakout_quality.breakouts=[
+    {breakout_event_id:'long-original',direction:'BULLISH',breakout_candle_close_time_ms:97000,
+      quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
+    {breakout_event_id:'long-newer',direction:'BULLISH',breakout_candle_close_time_ms:99000,
+      quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_EXPIRED'}
+  ];
+  const d=analyze(x).decisions.find(c=>c.setup_id==='setup-long');
+  assert.equal(d.breakout_context.event_id,'long-original');
+  assert.equal(d.breakout_context.binding_status,'BOUND');
+  assert.equal(d.breakout_context.state,'STRONG');
+});
