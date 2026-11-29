@@ -122,6 +122,11 @@ async function main() {
         result.entryReadinessModuleState !== 'VALID' ||
         !result.causalPanelStatus.includes('COMPLETE') ||
         !result.causalPanelText.includes('Entry Readiness') ||
+        !result.causalPanelText.includes('Кандидаты: 0') ||
+        !result.causalPanelText.includes('ручная проверка: 0') ||
+        !result.causalPanelText.includes('ожидание: 0') ||
+        !result.causalPanelText.includes('инвалидировано: 0') ||
+        !result.causalPanelText.includes('не торговая команда') ||
         result.panelStatus !== 'VALID · 1H' ||
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
