@@ -98,29 +98,34 @@ function archivePlan(series,now){
 }
 async function fetchSeries(series,now){
   const plan=archivePlan(series,now);
+  const tasks=[
+    ...plan.months.map(date=>{
+      const ym=monthKey(date),filename=series.symbol+'-'+series.interval+'-'+ym+'.zip';
+      return {package:'monthly',period:ym,relative:'monthly/klines/'+series.symbol+'/'+series.interval+'/'+filename};
+    }),
+    ...plan.days.map(date=>{
+      const day=ymd(date),filename=series.symbol+'-'+series.interval+'-'+day+'.zip';
+      return {package:'daily',period:day,relative:'daily/klines/'+series.symbol+'/'+series.interval+'/'+filename};
+    })
+  ];
   const rows=[],archives=[],missingArchives=[];
-  for(const date of plan.months){
-    const ym=monthKey(date);
-    const filename=series.symbol+'-'+series.interval+'-'+ym+'.zip';
-    const relative='monthly/klines/'+series.symbol+'/'+series.interval+'/'+filename;
-    const archive=await fetchVerifiedZip(relative);
-    rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
-    archives.push({package:'monthly',period:ym,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
-  }
-  for(const date of plan.days){
-    const day=ymd(date);
-    const filename=series.symbol+'-'+series.interval+'-'+day+'.zip';
-    const relative='daily/klines/'+series.symbol+'/'+series.interval+'/'+filename;
-    try {
-      const archive=await fetchVerifiedZip(relative);
-      rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
-      archives.push({package:'daily',period:day,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
-    } catch(error) {
-      if(String(error&&error.message).includes('HTTP_404')) {
-        missingArchives.push({package:'daily',period:day,relative_path:relative,reason:'NOT_PUBLISHED_OR_UNAVAILABLE'});
-        continue;
+  const concurrency=8;
+  for(let offset=0;offset<tasks.length;offset+=concurrency){
+    const batch=tasks.slice(offset,offset+concurrency);
+    const results=await Promise.all(batch.map(async task=>{
+      try{return {task,archive:await fetchVerifiedZip(task.relative)};}
+      catch(error){
+        if(task.package==='daily'&&String(error&&error.message).includes('HTTP_404')){
+          return {task,missing:{package:'daily',period:task.period,relative_path:task.relative,reason:'NOT_PUBLISHED_OR_UNAVAILABLE'}};
+        }
+        throw error;
       }
-      throw error;
+    }));
+    for(const result of results){
+      if(result.missing){missingArchives.push(result.missing);continue;}
+      const {task,archive}=result;
+      rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
+      archives.push({package:task.package,period:task.period,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
     }
   }
   rows.sort((a,b)=>a.open_time_ms-b.open_time_ms);
