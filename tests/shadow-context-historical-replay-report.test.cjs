@@ -1,0 +1,26 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path='shadow_context_historical_replay_report.json';
+assert.ok(fs.existsSync(path),'historical replay report missing');
+const report=JSON.parse(fs.readFileSync(path,'utf8'));
+assert.equal(report.report_version,'shadow-context-historical-replay-v1');
+assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
+assert.equal(report.summary.series_count,6);
+assert.ok(report.summary.sampled_snapshots>=100,'sample coverage unexpectedly low');
+assert.equal(report.policies.length,8);
+for(const symbol of ['BTCUSDT','ETHUSDT']){
+  for(const timeframe of ['1h','4h','1d']){
+    const series=report.series[symbol][timeframe];
+    assert.ok(series.method.sampled_snapshots>0,symbol+':'+timeframe+' has no snapshots');
+    assert.ok(series.dataset_integrity.rows>200);
+    const base=series.policies.baseline_035_075;
+    assert.ok(base,'baseline policy missing');
+    assert.ok(base.candidate_count>=base.confirmed_count);
+    assert.ok(base.candidate_state_keys>=base.candidate_count/2);
+    assert.ok(base.shadow_states&&typeof base.shadow_states==='object');
+  }
+}
+assert.ok(report.summary.baseline.candidate_count>=report.summary.baseline.confirmed_count);
+assert.equal(report.summary.threshold_variants.length,8);
+process.stdout.write('PASS shadow historical replay report validation\n');
