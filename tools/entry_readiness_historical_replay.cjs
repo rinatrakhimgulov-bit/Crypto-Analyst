@@ -81,6 +81,7 @@ function createSummary() {
     aligned_wait_reasons: {},
     aligned_zone_availability: {},
     aligned_zone_diagnostics: {},
+    aligned_zone_pipeline: {},
     aligned_directions: {},
     aligned_selected_zone_availability: {},
     aligned_nearest_opposing_distance_atr: [],
@@ -126,6 +127,25 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
       (assessment.direction === 'LONG' ? zoneContext.active_zone_selection.nearest_resistance
         : zoneContext.active_zone_selection.nearest_support);
     increment(summary.aligned_selected_zone_availability, selected ? 'SELECTED_OPPOSING_ZONE_PRESENT' : 'SELECTED_OPPOSING_ZONE_MISSING');
+    const roleZones = (zoneContext.zones || []).filter(zone => zone.role === role);
+    const sideZones = roleZones.filter(zone => role === 'RESISTANCE'
+      ? zone.lower_bound >= price : zone.upper_bound <= price);
+    const nonStaleZones = sideZones.filter(zone => zone.freshness_status !== 'STALE');
+    const activeZones = nonStaleZones.filter(zone => zone.is_active === true);
+    const pipelineState = !roleZones.length ? 'NO_ZONE_FOR_OPPOSING_ROLE'
+      : !sideZones.length ? 'NO_ZONE_ON_OPPOSING_SIDE'
+      : !nonStaleZones.length ? 'OPPOSING_ZONES_ALL_STALE'
+      : !activeZones.length ? 'OPPOSING_ZONES_OUTSIDE_ACTIVE_DISTANCE'
+      : !selected ? 'ACTIVE_OPPOSING_ZONE_NOT_SELECTED'
+      : 'ACTIVE_OPPOSING_ZONE_SELECTED';
+    increment(summary.aligned_zone_pipeline, pipelineState);
+    if (activeZones.length && !selected) {
+      for (const zone of activeZones) {
+        increment(summary.aligned_zone_pipeline, 'UNSELECTED_ACTIVE_ZONE|' +
+          (Number.isFinite(zone.distance_atr) ? (zone.distance_atr <= 1 ? 'LE_1_ATR'
+            : zone.distance_atr <= 3 ? '1_TO_3_ATR' : zone.distance_atr <= 5 ? '3_TO_5_ATR' : 'GT_5_ATR') : 'DISTANCE_UNKNOWN'));
+      }
+    }
     for (const zone of zoneContext.zones || []) {
       const key = [zone.role, zone.relative_position, zone.freshness_status,
         zone.is_active ? 'ACTIVE' : 'INACTIVE'].join('|');
@@ -281,6 +301,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_wait_reasons: summary.aligned_wait_reasons,
       aligned_zone_availability: summary.aligned_zone_availability,
       aligned_zone_diagnostics: summary.aligned_zone_diagnostics,
+      aligned_zone_pipeline: summary.aligned_zone_pipeline,
       aligned_directions: summary.aligned_directions,
       aligned_selected_zone_availability: summary.aligned_selected_zone_availability,
       aligned_nearest_opposing_distance_atr: summarizeValues(summary.aligned_nearest_opposing_distance_atr),
@@ -350,7 +371,7 @@ async function main() {
     series: {},
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
-      aligned_zone_diagnostics: {}, aligned_directions: {}, aligned_selected_zone_availability: {},
+      aligned_zone_diagnostics: {}, aligned_zone_pipeline: {}, aligned_directions: {}, aligned_selected_zone_availability: {},
       aligned_pivot_availability: {}, aligned_pivot_forward_eligibility: {},
       aligned_pivot_reference_structural_rr: [],
       aligned_pivot_reference_forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [h, { n: 0, median: null, positive_rate: null }])),
@@ -388,6 +409,7 @@ async function main() {
       mergeCounts(report.summary.aligned_wait_reasons, result.summary.aligned_wait_reasons);
       mergeCounts(report.summary.aligned_zone_availability, result.summary.aligned_zone_availability);
       mergeCounts(report.summary.aligned_zone_diagnostics, result.summary.aligned_zone_diagnostics);
+      mergeCounts(report.summary.aligned_zone_pipeline, result.summary.aligned_zone_pipeline);
       mergeCounts(report.summary.aligned_directions, result.summary.aligned_directions);
       mergeCounts(report.summary.aligned_selected_zone_availability, result.summary.aligned_selected_zone_availability);
       mergeCounts(report.summary.aligned_pivot_availability, result.summary.aligned_pivot_availability);
