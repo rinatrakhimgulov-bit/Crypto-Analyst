@@ -9573,11 +9573,10 @@
         }
       });
       return {
-        status: causalEvidence.status === 'BLOCKED' ? 'BLOCKED' : 'VALID',
-        stage: causalEvidence.status === 'BLOCKED' ? 'CAUSAL_EVIDENCE' : null,
-        reasons: causalEvidence.status === 'BLOCKED'
-          ? causalEvidence.admission.reasons.map(item => item.code)
-          : [],
+        // R2 is diagnostic-only: its rejection must never gate the valid B2 analysis or chart.
+        status: 'VALID',
+        stage: null,
+        reasons: [],
         timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e,
         projection, setups, regime, zoneContext, breakoutQuality, impulse, shadowDecision,
         entryReadiness, causalEvidence,
@@ -11660,6 +11659,10 @@
       const pipelineText = pipeline
         ? pipeline.status + ' · ' + pipeline.completeness
         : 'Не собран';
+      const pipelineReasons = pipeline && pipeline.status === 'BLOCKED' && pipeline.admission &&
+        Array.isArray(pipeline.admission.reasons)
+        ? pipeline.admission.reasons.map(item => item.code)
+        : [];
       const provenance = pipeline && pipeline.provenance
         ? pipeline.provenance.provider_id + ' / ' + pipeline.provenance.venue + ' / ' + pipeline.snapshot_id
         : 'Нет подтверждённого B1 provenance';
@@ -11668,6 +11671,7 @@
         ? 'status-ok' : 'status-warn');
       renderKvRows(list, [
         { k: 'Целостность причинного конвейера', v: pipelineText, cls: pipeline && pipeline.completeness === 'COMPLETE' ? '' : 'status-warn' },
+        { k: 'Причины блокировки конвейера', v: pipelineReasons.length ? pipelineReasons.join(', ') : '—', cls: pipelineReasons.length ? 'status-warn' : '' },
         { k: 'B1 / происхождение данных', v: provenance },
         { k: 'Модули без допуска', v: unavailableModules.length ? unavailableModules.join(', ') : 'Все подключённые модули VALID' },
         { k: 'Противоречия аналитики', v: conflicts.length ? conflicts.join(', ') : 'Явных противоречий нет', cls: conflicts.length ? 'status-warn' : '' },
