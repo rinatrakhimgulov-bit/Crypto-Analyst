@@ -7,6 +7,7 @@ const report = JSON.parse(fs.readFileSync(path, 'utf8'));
 assert.equal(report.schema_version, '1.0.0-basic-baseline-historical-replay');
 assert.equal(report.replay_classification, 'DEVELOPMENT_REPLAY_NOT_BLIND_HOLDOUT');
 assert.equal(report.protocol.rolling_input_window_bars, 260);
+assert.equal(report.protocol.target_window_start_approx_utc, '2023-10-01');
 assert.equal(report.protocol.finality_safety_lag_ms, 500);
 assert.equal(report.protocol.historical_b1_quality_wrapper, 'SYNTHETIC_VALID_AFTER_ARCHIVE_INTEGRITY_CHECKS');
 assert.equal(report.protocol.no_execution_or_pnl_simulation, true);
@@ -29,6 +30,12 @@ for (const result of report.results) {
   assert.ok(result.baselines.ema200['10']);
 }
 assert.ok(report.source.manifest_sha256);
+assert.equal(report.source.series.length, 6);
+for (const series of report.source.series) {
+  assert.ok(series.analysis_start);
+  assert.ok(series.target_bars > 1000);
+  assert.ok(series.archive_count > 0);
+}
 assert.ok(report.code.html_sha256);
 assert.ok(report.code.audit_module_sha256);
 process.stdout.write('PASS historical baseline report schema, data scope, parity and causal assertions\n');
