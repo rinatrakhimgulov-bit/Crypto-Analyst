@@ -172,11 +172,12 @@
         if (!atr || Math.abs(slope)/atr > policy.max_slope_atr_per_bar) { rejected.push('SLOPE_OR_ATR'); continue; }
         const available=Math.max(a.available_at_ms,b.available_at_ms);
         candidates.push({
-          line_id: lineId(type,a,b,policy.version), type: type === 'SWING_LOW' ? 'RISING_SUPPORT' : 'FALLING_RESISTANCE',
+          line_id: lineId(type,a,b,policy.version), equation_version:'PRICE_PER_CANDLE_INDEX_V1', geometry_kind:'RAY',
+          type: type === 'SWING_LOW' ? 'RISING_SUPPORT' : 'FALLING_RESISTANCE',
           anchor_pivot_ids:[a.pivot_id,b.pivot_id], anchor_source_times_ms:[a.source_time_ms,b.source_time_ms],
           anchor_available_times_ms:[a.available_at_ms,b.available_at_ms],
           anchor_index_1:ai, anchor_index_2:bi, anchor_price_1:a.price, anchor_price_2:b.price,
-          slope_per_bar:slope, available_at_ms:available, input_snapshot_id:snapshot.snapshot_id,
+          slope_per_bar:slope, slope_atr_per_bar:slope/atr, atr_at_second_anchor:atr,\n          ray_origin_index:bi, visible_from_available_at_ms:available, available_at_ms:available, input_snapshot_id:snapshot.snapshot_id,
           symbol:snapshot.canonical_symbol,timeframe:tf,policy_version:policy.version
         });
       }
@@ -250,7 +251,7 @@
         events.push({type:'EXPIRED',available_at_ms:expiryTime,reason:'MAX_LINE_LIFETIME'});
         lastEventAt=expiryTime;
       }
-      return {...line,state,independent_touch_count:touches,last_event_available_at_ms:lastEventAt,events};
+      return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,last_event_available_at_ms:lastEventAt,events};
     });
     return freezeDeep({
       engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
