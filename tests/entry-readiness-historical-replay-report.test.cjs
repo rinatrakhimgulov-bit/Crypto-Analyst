@@ -63,6 +63,16 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
     assert.equal(freshness['20'].candidate_count +
       Object.values(series.summary.freshness_sensitivity_exclusions || {}).reduce((a, b) => a + b, 0),
       series.summary.shadow_states.ALIGNED || 0);
+    const rolling = series.summary.rolling_extreme_diagnostics;
+    assert.deepEqual(Object.keys(rolling).sort(), ['100', '20', '50']);
+    for (const diag of Object.values(rolling)) {
+      assert.equal(diag.no_history + diag.no_positive_room + diag.already_touched_signal_candle +
+        diag.no_structural_risk + diag.eligible_count, diag.aligned_candidate_appearances);
+      assert.equal(diag.structural_reward_risk.n, diag.eligible_count);
+      for (const horizon of ['5', '10', '20']) {
+        assert.equal(Object.values(diag.first_touch_outcomes[horizon]).reduce((a, b) => a + b, 0), diag.eligible_count);
+      }
+    }
     const htf = series.summary.higher_timeframe_zone_diagnostics;
     if (timeframe === '1h') assert.deepEqual(Object.keys(htf).sort(), ['1d', '4h']);
     if (timeframe === '4h') assert.deepEqual(Object.keys(htf), ['1d']);
