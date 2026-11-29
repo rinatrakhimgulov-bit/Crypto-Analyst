@@ -72,6 +72,11 @@
     };
     const matches = quality.breakouts.filter(item => isObject(item) &&
       item.breakout_event_id === candidateEventId);
+    if (matches.length > 1) return {
+      state: 'CONFLICT', quality_status: null, retest_status: 'AMBIGUOUS_EVENT_ID',
+      retest_assessment: 'CONFLICTS', event_id: null, candidate_event_id: candidateEventId,
+      binding_status: 'DUPLICATE_EVENT_ID', reason: 'CANDIDATE_BREAKOUT_EVENT_ID_NOT_UNIQUE'
+    };
     if (!matches.length) return {
       state: 'NO_MATCHING_BREAKOUT', quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
       event_id: null, candidate_event_id: candidateEventId, binding_status: 'MISSING',
@@ -85,14 +90,16 @@
       reason: 'CANDIDATE_BREAKOUT_EVENT_AFTER_CUTOFF'
     };
 
-    const candidateBias = candidate.direction === 'LONG' ? 'BULLISH' : 'BEARISH';
+    const candidateBias = candidate.direction === 'LONG' ? 'BULLISH'
+      : candidate.direction === 'SHORT' ? 'BEARISH' : null;
     const isFalseReclaim = candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM';
-    let directionValid;
+    let directionValid = Boolean(candidateBias);
     if (isFalseReclaim) {
-      directionValid = evidence.original_breakout_direction === item.direction &&
+      directionValid = directionValid &&
+        evidence.original_breakout_direction === item.direction &&
         candidateBias !== item.direction;
     } else {
-      directionValid = candidateBias === item.direction;
+      directionValid = directionValid && candidateBias === item.direction;
     }
     if (!directionValid) return {
       state: 'CONFLICT', quality_status: item.quality_status || 'UNKNOWN',
