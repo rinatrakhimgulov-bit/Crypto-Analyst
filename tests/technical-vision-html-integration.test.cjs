@@ -37,7 +37,7 @@ test('Technical Vision card and renderer are connected to the render lifecycle',
   const b2RendererStart = html.indexOf('function renderB2Panel(result)');
   const b7RendererStart = html.indexOf('function renderB7Panel(result)', b2RendererStart);
   assert.ok(b2RendererStart >= 0 && b7RendererStart > b2RendererStart);
-  assert.match(html.slice(b2RendererStart, b7RendererStart), /renderTechnicalVisionPanel\\(result\\)/);
+  assert.match(html.slice(b2RendererStart, b7RendererStart), /renderTechnicalVisionPanel\(result\)/);
   assert.match(html, /resetTechnicalVisionPanel\(message\)/);
   assert.match(html, /TechnicalVisionEngine, renderTechnicalVisionPanel/);
 });
