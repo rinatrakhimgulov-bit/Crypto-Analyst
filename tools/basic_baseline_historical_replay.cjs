@@ -214,7 +214,9 @@ function replaySeries(rows, seriesMeta, engine) {
   const mismatchExamples = [];
   const signalExamples = [];
 
-  for (let index = SCORE_WARMUP_BARS - 1; index < rows.length; index++) {
+  const scoreEndExclusive = SCORE_WARMUP_BARS + seriesMeta.target_bars;
+  assert(rows.length >= scoreEndExclusive + Math.max(...HORIZONS), 'FORWARD_LABEL_BUFFER_TOO_SHORT');
+  for (let index = SCORE_WARMUP_BARS; index < scoreEndExclusive; index++) {
     const start = Math.max(0, index - WINDOW_BARS + 1);
     const prefix = rows.slice(start, index + 1);
     const cutoff = rows[index].close_time_ms + 500;
@@ -314,11 +316,12 @@ function replaySeries(rows, seriesMeta, engine) {
     }
   }
 
-  const snapshotCount = rows.length - SCORE_WARMUP_BARS + 1;
+  const snapshotCount = seriesMeta.target_bars;
   return {
     symbol, timeframe,
     data_start: new Date(rows[0].open_time_ms).toISOString(),
-    analysis_start: new Date(rows[SCORE_WARMUP_BARS - 1].open_time_ms).toISOString(),
+    analysis_start: new Date(rows[SCORE_WARMUP_BARS].open_time_ms).toISOString(),
+    analysis_end: new Date(rows[SCORE_WARMUP_BARS + seriesMeta.target_bars - 1].close_time_ms).toISOString(),
     data_end: new Date(rows[rows.length - 1].close_time_ms).toISOString(),
     input_window_bars: WINDOW_BARS,
     snapshot_count: snapshotCount,
@@ -367,6 +370,7 @@ function main() {
     const filename = meta.symbol + '_' + ({ '1h': '60', '4h': '240', '1d': 'D' })[meta.timeframe] + '.csv';
     const rows = readSeriesCsv(path.join(DATA_DIR, filename), config.step_ms);
     assert(rows.length === meta.rows, 'METADATA_ROW_COUNT_MISMATCH ' + filename);
+    assert(rows.length === meta.warmup_bars + meta.target_bars + meta.buffer_bars, 'METADATA_WINDOW_COUNT_MISMATCH ' + filename);
     const result = replaySeries(rows, meta, engine);
     results.push(result);
     totalSnapshots += result.snapshot_count;
@@ -399,6 +403,7 @@ function main() {
         warmup_bars: x.warmup_bars, target_bars: x.target_bars, buffer_bars: x.buffer_bars,
         start: x.start,
         analysis_start: (results.find(r => r.symbol === x.symbol && r.timeframe === x.timeframe) || {}).analysis_start || null,
+        analysis_end: (results.find(r => r.symbol === x.symbol && r.timeframe === x.timeframe) || {}).analysis_end || null,
         end: x.end, archive_count: x.archive_count,
         missing_archive_count: (x.missing_archives || []).length
       }))
@@ -416,7 +421,7 @@ function main() {
       production_main_chart_request_limit: 400,
       ema200_comparators: ['production 400-candle EMA200', 'causal full-history EMA200'],
       target_window_start_approx_utc: '2023-10-01',
-      target_window_end: 'latest published closed archive at capture time',
+      target_window_end: 'latest published closed archive minus 20 bars reserved for forward labels',
       finality_safety_lag_ms: 500,
       horizons_bars: HORIZONS,
       decision_inputs_are_closed_candles_only: true,
