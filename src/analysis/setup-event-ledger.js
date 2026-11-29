@@ -207,6 +207,7 @@
             provider_id: packet.provenance.provider_id,
             venue: packet.provenance.venue,
             data_provenance: {
+              source_mode: packet.provenance.source_mode || 'LIVE_ORIGIN_UNDECLARED',
               contract_version: packet.provenance.contract_version || null,
               provider_symbol: packet.provenance.provider_symbol || null,
               quality_validator_version: packet.provenance.quality_validator_version || null,
@@ -270,6 +271,7 @@
               ? entryAssessment.reason_codes.slice() : []
           },
           data_provenance: {
+            source_mode: packet.provenance.source_mode || 'LIVE_ORIGIN_UNDECLARED',
             contract_version: packet.provenance.contract_version || null,
             provider_symbol: packet.provenance.provider_symbol || null,
             quality_validator_version: packet.provenance.quality_validator_version || null,
