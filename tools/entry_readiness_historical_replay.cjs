@@ -351,7 +351,7 @@ async function main() {
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
       aligned_zone_diagnostics: {}, aligned_directions: {}, aligned_selected_zone_availability: {},
-      aligned_pivot_availability: {}, manual_review_count: 0,
+      aligned_pivot_availability: {}, aligned_pivot_forward_eligibility: {}, manual_review_count: 0,
       aligned_pivot_reference_count: 0,
       aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
       first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
