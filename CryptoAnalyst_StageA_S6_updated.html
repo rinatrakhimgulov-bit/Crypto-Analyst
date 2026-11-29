@@ -14673,6 +14673,20 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   if (chartTitle) chartTitle.textContent = 'Технический график';
   const chartHint = document.getElementById('chartHint');
   if (chartHint) chartHint.textContent = 'Свечи, структура и уровни рынка · Перетаскивание для прокрутки · Масштабирование жестом';
+
+  // Build the overview's actual two-column workspace from existing live nodes.
+  // Keep the nodes themselves so their IDs, listeners and data bindings survive.
+  const chartPanel = document.getElementById('analysisTabContent');
+  const insightRail = document.createElement('aside');
+  insightRail.className = 'side-stack ca-insight-rail';
+  insightRail.setAttribute('aria-label','Панель рыночной аналитики');
+  const moveExistingCard = (node) => { if (node) insightRail.appendChild(node); };
+  moveExistingCard(document.getElementById('decisionBadge')?.closest('.card'));
+  moveExistingCard(document.getElementById('connStatus')?.closest('.card'));
+  moveExistingCard(document.getElementById('b2StructureCard'));
+  moveExistingCard(document.getElementById('advancedAnalyticsCard'));
+  if (chartPanel && insightRail.children.length) chartPanel.appendChild(insightRail);
+
   const title = document.createElement('div');
   title.className = 'ca-section-kicker';
   title.textContent = 'MARKET WORKSPACE';
