@@ -112,7 +112,9 @@
     const parity = expectedDecision === actualDecision;
     if (!parity) reasonCodes.push('BASELINE_DECISION_PARITY_MISMATCH');
     const snapshot = dataset && dataset.canonicalSnapshot;
+    const qualityReport = dataset && dataset.qualityReport || {};
     const timeframe = dataset && ({ '60': '1h', '240': '4h', D: '1d' })[dataset.interval] || null;
+    const lastIndex = candles.length - 1;
     const result = {
       engine_version: VERSION,
       authority: 'DIAGNOSTIC_ONLY',
@@ -122,6 +124,21 @@
       snapshot_id: snapshot && snapshot.snapshot_id || null,
       symbol: dataset && dataset.symbol || snapshot && snapshot.canonical_symbol || null,
       timeframe,
+      analysis_as_of_ms: snapshot && Number.isSafeInteger(snapshot.analysis_as_of_ms) ? snapshot.analysis_as_of_ms : null,
+      data_quality_status: qualityGate.status || qualityReport.status || 'UNAVAILABLE',
+      quality_gate_blocked: qualityGate.blocked === true,
+      inputs: {
+        last_closed_price: finite(metrics.lastClosedPrice) ? metrics.lastClosedPrice : null,
+        ema20: finite(metrics.lastEma20) ? metrics.lastEma20 : null,
+        previous_ema20: finite(ema20[lastIndex - 1]) ? ema20[lastIndex - 1] : null,
+        ema50: finite(metrics.lastEma50) ? metrics.lastEma50 : null,
+        ema200: finite(metrics.lastEma200) ? metrics.lastEma200 : null,
+        atr14: finite(metrics.lastAtr) ? metrics.lastAtr : null,
+        volume_ratio: finite(metrics.volRatio) ? metrics.volRatio : null,
+        volume_baseline_count: finite(metrics.volBaselineCount) ? metrics.volBaselineCount : null,
+        volume_confirmation_threshold: threshold,
+        last_closed_candle_open_time_ms: Number.isSafeInteger(metrics.lastClosedTs) ? metrics.lastClosedTs : null
+      },
       actual_decision: actualDecision,
       reconstructed_baseline_decision: expectedDecision,
       parity_status: parity ? 'MATCH' : 'MISMATCH',
