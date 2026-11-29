@@ -13,9 +13,9 @@ const SERIES=[
   {symbol:'BTCUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:27712},
   {symbol:'BTCUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:6913},
   {symbol:'BTCUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:1135},
-  {symbol:'ETHUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:27564},
-  {symbol:'ETHUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:6891},
-  {symbol:'ETHUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:1148}
+  {symbol:'ETHUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:27712},
+  {symbol:'ETHUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:6913},
+  {symbol:'ETHUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:1135}
 ];
 function assert(condition,message){if(!condition)throw new Error(message);}
 function ymd(date){return date.toISOString().slice(0,10);}
