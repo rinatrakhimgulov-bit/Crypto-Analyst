@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {sampleEndIndices,directionalReturn,RECENT_DAYS,WINDOW_BARS,STRIDE,HORIZONS}=require('../tools/shadow_context_dense_recent_replay.cjs');
+const rows=Array.from({length:263},(_,i)=>({open_time_ms:i*3600000,close_time_ms:(i+1)*3600000}));
+assert.deepEqual(sampleEndIndices(rows,'1h'),[259,260,261,262]);
+assert.deepEqual(sampleEndIndices(rows,'4h'),[259,260,261,262]);
+assert.deepEqual(sampleEndIndices(rows,'1d'),[259,260,261,262]);
+assert.equal(directionalReturn('LONG',100,105,10),0.5);
+assert.equal(directionalReturn('SHORT',100,95,10),0.5);
+assert.equal(directionalReturn('SHORT',100,105,10),-0.5);
+assert.equal(directionalReturn('LONG',100,105,0),null);
+assert.equal(RECENT_DAYS,90);
+assert.equal(WINDOW_BARS,260);
+assert.deepEqual(STRIDE,{'1h':1,'4h':1,'1d':1});
+assert.deepEqual(HORIZONS,[5,10,20]);
+process.stdout.write('PASS dense recent replay helper tests 12/12\n');
