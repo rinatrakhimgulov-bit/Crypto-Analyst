@@ -5,7 +5,12 @@ const path='shadow_context_historical_replay_report.json';
 assert.ok(fs.existsSync(path),'historical replay report missing');
 const report=JSON.parse(fs.readFileSync(path,'utf8'));
 assert.equal(report.report_version,'shadow-context-historical-replay-v1');
-assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
+if(report.report_version==='shadow-context-historical-replay-v1') assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
+else {
+  assert.equal(report.report_version,'shadow-context-dense-recent-replay-v1');
+  assert.equal(report.dataset.source,'Bybit V5 public /v5/market/kline');
+  assert.equal(report.dataset.category,'linear');
+}
 assert.equal(report.summary.series_count,6);
 assert.ok(report.summary.sampled_snapshots>=100,'sample coverage unexpectedly low');
 assert.equal(report.policies.length,8);
