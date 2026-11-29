@@ -344,11 +344,11 @@ async function replaySeries(symbol,timeframe,file) {
 
 async function main(){
   const output={
-    report_version:DENSE_MODE?'shadow-context-dense-recent-replay-v1':'shadow-context-historical-replay-v1',
+    report_version:DENSE_MODE?'shadow-context-dense-event-replay-v2':'shadow-context-historical-replay-v1',
     generated_at:new Date().toISOString(),
     dataset:DENSE_MODE?{source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',checksum:'SHA-256 per ZIP archive',venue:'Binance USDⓈ-M perpetual futures',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
-    scope:DENSE_MODE?'Research-only dense causal replay of recent Binance USD-M perpetual futures candles, sampled on every closed candle to evaluate short-window impulse alignment. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
+    scope:DENSE_MODE?'Research-only dense causal replay of recent Binance USD-M perpetual futures candles, with per-appearance and first-confirmed lifecycle-deduplicated outcomes. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
     policies:POLICIES, horizons_bars:HORIZONS, series:{},
     limitations:[
       ...(DENSE_MODE?['Recent data is fetched from the official Binance USD-M public archive at workflow runtime; each ZIP is SHA-256 verified and exact retrieval windows are recorded in the metadata artifact.']:['Historical archive ends 2025-12-05 and contains no 2026 data.']),
@@ -434,6 +434,7 @@ async function main(){
       target.forward_outcomes_by_setup_type = summarizeOutcomeGroups(samples.setup_type);
       target.forward_outcomes_by_direction = summarizeOutcomeGroups(samples.direction);
       target.forward_outcomes_by_reason_signature = summarizeOutcomeGroups(samples.reason_signature);
+      delete target.forward_return_samples;
     }
     eventLevelByPolicy[policy.id] = merged;
   }
