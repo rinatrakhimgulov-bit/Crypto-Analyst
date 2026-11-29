@@ -167,10 +167,10 @@ async function main() {
   const currentYear = today.getUTCFullYear();
   const previousMonthDate = new Date(Date.UTC(currentYear, currentMonth - 1, 1));
   previousMonthDate.setUTCDate(0);
-  const lastCompleteDay = new Date(Date.UTC(currentYear, currentMonth - 1, today.getUTCDate() - 1));
+  const lastPublishedArchiveDay = new Date(Date.UTC(currentYear, currentMonth - 1, today.getUTCDate() - 2));
   const months = monthRange(2025, 12, previousMonthDate.getUTCFullYear(), previousMonthDate.getUTCMonth() + 1);
   const dailyDates = [];
-  for (let day = 1; day <= lastCompleteDay.getUTCDate(); day++) {
+  for (let day = 1; day <= lastPublishedArchiveDay.getUTCDate(); day++) {
     dailyDates.push(utcDateString(new Date(Date.UTC(currentYear, currentMonth - 1, day))));
   }
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'binance-usdm-'));
@@ -182,6 +182,7 @@ async function main() {
     finality_safety_lag_ms: FINALITY_LAG_MS,
     coverage_start: START_DATE,
     coverage_end: null,
+    archive_publication_safety_lag_days: 2,
     series: {},
     metadata: {}
   };
