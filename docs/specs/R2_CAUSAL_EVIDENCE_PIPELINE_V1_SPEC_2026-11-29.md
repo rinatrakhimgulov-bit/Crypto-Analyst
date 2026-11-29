@@ -53,7 +53,11 @@ A missing module is UNAVAILABLE. A module that explicitly fails is BLOCKED. A va
 
 ## Application wiring
 
-The standalone adapter is embedded byte-for-byte in the single-file application and called after the existing B2/B7/Regime/Impulse/Shadow calculations. The read-only panel displays pipeline completeness, B1 provenance, modules without admission and explicit conflicts. The current HTML branch does not yet invoke Entry Readiness, so that module is intentionally reported as UNAVAILABLE rather than fabricated or silently treated as valid.
+The standalone adapter is embedded byte-for-byte in the single-file application and called after the existing B2/B7/Regime/Impulse/Shadow calculations. The read-only panel displays pipeline completeness, B1 provenance, module availability and explicit conflicts.
+
+The Entry Readiness engine is separately embedded from its standalone source and invoked only when B7 setup candidates and Shadow decisions are both VALID. It receives the exact same snapshot/cutoff and only a VALID zone context; when zone context is unavailable it can return WAIT assessments rather than inventing a target. MANUAL_REVIEW remains a research status, not an executable instruction. Entry Readiness does not feed back into directional evidence or the production BasicAnalyticsEngine.
+
+The B1 adapter is aligned to the actual v1.1.0 schema: compact provider symbol (for example BTCUSDT) is distinct from canonical symbol (BTC/USDT), provider metadata includes host/time_source and no market_type member, and volume_quote may be null.
 
 The adapter does not invoke the individual B2/B7/Regime/Impulse engines itself; it validates and assembles their already-computed outputs.
 
