@@ -37,10 +37,12 @@ function runHCorrect(rows,symbol,tf,strength,policy,id){
   return {structure:s,result:h,asOf};
 }
 function summarize(result,rows){
-  const lines=result.lines;
-  const events=lines.flatMap(x=>x.events);
-  const states=countBy(lines,'state');
-  const types=countBy(lines,'type');
+  const selected=result.lines;
+  const candidates=result.candidate_lines;
+  const events=candidates.flatMap(x=>x.events||[]);
+  const states=countBy(candidates,'state');
+  const types=countBy(selected,'type');
+  const candidateTypes=countBy(candidates,'type');
   const wickTouches=events.filter(x=>x.type==='WICK_TOUCH').length;
   const contacts=events.filter(x=>x.type==='LINE_CONTACT').length;
   const near=events.filter(x=>x.type==='NEAR_LINE').length;
@@ -50,33 +52,24 @@ function summarize(result,rows){
   const reclaims=events.filter(x=>x.type==='RECLAIM').length;
   const third=events.filter(x=>x.type==='THIRD_TOUCH_CONFIRMED').length;
   const expires=events.filter(x=>x.type==='EXPIRED').length;
-  const linesWithBreak=lines.filter(x=>x.events.some(e=>e.type==='CLOSE_THROUGH')).length;
-  const lifecycleAges=lines.map(x=>{
-    let terminalAt=result.analysis_as_of_ms;
-    if(x.state==='EXPIRED'){
-      const expiry=x.events.find(e=>e.type==='EXPIRED');
-      if(expiry) terminalAt=expiry.available_at_ms;
-    }else if(x.state==='BROKEN'){
-      const invalidation=x.events.find(e=>e.type==='INVALIDATED');
-      if(invalidation) terminalAt=invalidation.available_at_ms;
-    }else if(x.state==='BROKEN_AGAIN'){
-      const invalidations=x.events.filter(e=>e.type==='INVALIDATED');
-      if(invalidations.length) terminalAt=invalidations[invalidations.length-1].available_at_ms;
-    }
-    return Number.isFinite(terminalAt)?(terminalAt-x.available_at_ms)/STEP[x.timeframe]:null;
+  const linesWithBreak=candidates.filter(x=>(x.events||[]).some(e=>e.type==='CLOSE_THROUGH')).length;
+  const lineAges=candidates.map(x=>{
+    const endEvent=(x.events||[]).filter(e=>['CLOSE_THROUGH','EXPIRED'].includes(e.type)).slice(-1)[0];
+    return endEvent && Number.isFinite(endEvent.available_at_ms)
+      ? (endEvent.available_at_ms-x.available_at_ms)/STEP[x.timeframe] : null;
   }).filter(Number.isFinite);
   return {
     candle_count:rows.length,pivot_count:result.diagnostics.pivot_count,
-    candidate_count:result.diagnostics.candidate_count,selected_line_count:lines.length,
-    line_types:types,line_states:states,
+    candidate_count:result.diagnostics.candidate_count,selected_line_count:selected.length,
+    selected_line_types:types,candidate_line_types:candidateTypes,candidate_line_states:states,
     wick_touch_events:wickTouches,line_contact_events:contacts,near_line_events:near,
-    close_hold_events:holds,close_through_events:breaks,lines_with_close_through:linesWithBreak,
+    close_hold_events:holds,close_through_events:breaks,candidate_lines_with_close_through:linesWithBreak,
     invalidation_events:invalidations,reclaim_events:reclaims,third_touch_confirmed_events:third,
     expiry_events:expires,
-    lines_per_1000_candles:Number((lines.length/rows.length*1000).toFixed(4)),
-    contact_events_per_line:lines.length?Number(((wickTouches+contacts)/lines.length).toFixed(4)):null,
-    break_share_of_selected_lines:Number((linesWithBreak/Math.max(1,lines.length)).toFixed(4)),
-    median_observed_lifecycle_age_bars:median(lifecycleAges),
+    selected_lines_per_1000_candles:Number((selected.length/rows.length*1000).toFixed(4)),
+    contact_events_per_candidate:candidates.length?Number(((wickTouches+contacts)/candidates.length).toFixed(4)):null,
+    close_through_share_of_candidates:Number((linesWithBreak/Math.max(1,candidates.length)).toFixed(4)),
+    median_terminal_lifetime_bars:median(lineAges),
     rejection_reasons:result.diagnostics.rejections
   };
 }
