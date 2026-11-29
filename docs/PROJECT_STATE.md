@@ -1253,3 +1253,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Dense replay + Entry Readiness replay: `46236757168` SUCCESS, artifact `15299757879`.
 - Replay results remain negative for the 68 ALIGNED subset; no predictive edge or PnL demonstrated. Entry Readiness yielded 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW across 38,039 candidate appearances.
 - R2 is read-only and cannot block valid core B2 output. No production LONG/SHORT/WAIT changes. PR #67 is draft/unmerged and stacked on the Entry Readiness feature branch. Main and Pages untouched.
+
+
+## 2026-11-29 — TA-0 technical chart-reading audit
+
+- Product priority reset: technical reading of the chart is the main development objective; historical research and own strategy development follow from reliable technical evidence.
+- Audited active candidate branch PR #67 (`integration/r2-causal-evidence-pipeline-2026-11-29`), not only `main`. The candidate contains B2-A…G, B7, local Market Journal and automatic observation capture. These changes remain in an unmerged dependency chain and must not be described as deployed in `main`.
+- Reuse existing B2 structure engines. The main missing capabilities are trendlines/rays/channels, graphical formation recognition, Volume Profile/VWAP and trade-level order-flow data. B2-F MTF remains disconnected pending live provider-time calibration.
+- TA-0 findings: `docs/audits/TA_0_TECHNICAL_CHART_AUDIT_2026-11-29.md`.
+- Next design increment: B2-H Trendline/Ray/Channel Geometry Engine, consuming existing causal B2 pivots rather than duplicating swing detection. Spec: `docs/specs/B2H_TRENDLINE_CHANNEL_ENGINE_SPEC_2026-11-29.md`.
+- Before new overlays, correct the visual distinction between source/anchor time and object availability time for pivots and structure events. The projection contains both; the current renderer still positions these annotations by anchor time and lacks a user-visible confirmation-time detail.
+- No changes to LONG/SHORT/WAIT, B1/B2/B7 algorithms or production deployment in this documentation checkpoint.
