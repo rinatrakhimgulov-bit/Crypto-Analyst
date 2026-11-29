@@ -25,7 +25,8 @@ The Shadow Decision Engine accepts an optional second-argument threshold overrid
 - Zone and breakout evidence must be available no later than the analysis cutoff.
 - B7 candidates must be available no later than the cutoff.
 - The future close is used only after classification to calculate direction-adjusted close return in pre-cutoff ATR units at 5/10/20 bars.
-- Outcomes are grouped by zone state and reported as sample count, median directional return and positive-return rate.
+- Outcomes are grouped by zone state, Shadow state, regime alignment, impulse alignment, combined alignment pair and retest assessment; each group reports sample count, median directional return and positive-return rate.
+- Candidate diagnostics count regime/impulse alignment pairs and reason codes, allowing investigation of why ALIGNED is rare without changing admission policy.
 - Candidate state transitions relative to baseline are reported for every threshold variant.
 
 ## Interpretation limits
@@ -43,3 +44,7 @@ The Shadow Decision Engine accepts an optional second-argument threshold overrid
 - Moving VERY_NEAR to 0.20 changed 32 candidate states; moving it to 0.50 changed 41. Changing only the NEAR boundary from 0.50 to 0.75 or 1.00 did not change aggregate shadow-state counts in this sample, although zone-state labels changed.
 - Baseline forward returns by zone state were inconsistent across horizons and series; aggregate medians do not establish a directional edge.
 - No threshold change is justified. Keep 0.35/0.75 as an unpromoted baseline. Investigate the rarity of ALIGNED classifications separately, without weakening admission rules by guesswork.
+
+
+## Diagnostic extension
+The replay report also pools outcome summaries by Shadow state and by upstream alignment dimensions. These are descriptive diagnostics on overlapping candidate appearances. They must not be read as independent observations or trade-level expectancy. A very small group (especially ALIGNED) is underpowered and must be reported with its sample count.
