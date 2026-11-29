@@ -159,10 +159,11 @@ function makeSamples(data, packs, horizon, options = {}) {
     h4Index = findClosedIndex(data.fourHour, cutoff, Math.max(0, h4Index));
     d1Index = findClosedIndex(data.oneDay, cutoff, Math.max(0, d1Index));
     if (h4Index < 200 || d1Index < 50) continue;
+    const future = data.oneHour[i + horizon];
+    if (future.close_time_ms > end) continue;
     const features = featureAt(data, packs, i, h4Index, d1Index);
     if (!features) continue;
     const atr = packs.oneHour.atr[i];
-    const future = data.oneHour[i + horizon];
     const normalizedReturn = ((future.close - candle.close) / atr);
     const label = normalizedReturn > neutralBand ? 2 :
       normalizedReturn < -neutralBand ? 0 : 1;
