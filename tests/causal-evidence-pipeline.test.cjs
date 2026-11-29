@@ -300,6 +300,16 @@ test('does not mutate the supplied snapshot, quality report or engine results', 
   assert.equal(Object.isFrozen(result.zones.active_zone_selection), true);
 });
 
+test('rejects VALID module results without non-empty engine and policy versions', () => {
+  const input = fixture();
+  const regime = validModule(input, 'regime', { regime: 'UPTREND', directional_bias: 'BULLISH' });
+  delete regime.engine_version;
+  regime.policy_version = '   ';
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'MODULE_VERSION_IDENTITY_INVALID');
+});
+
 test('keeps blocked optional modules distinct from absent modules', () => {
   const input = fixture();
   input.engine_results.zones = {
