@@ -171,7 +171,7 @@ function run() {
   test('near-line approach is not mislabeled as a wick touch',()=>{
     const f=fixture();
     const c=f.snapshot.candles_by_timeframe['1h'][20];
-    c.low=117;c.high=119;c.open=118;c.close=118.5;
+    c.low=120;c.high=122;c.open=121;c.close=121.5;
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
     assert.ok(line.events.some(x=>x.type==='NEAR_LINE'));
@@ -189,7 +189,7 @@ function run() {
   });
   test('ambiguous raw pivots are retained as evidence but excluded from lines',()=>{
     const f=fixture();
-    const p={pivot_id:'AMB25',type:'SWING_LOW',price:128,source_time_ms:25*HOUR,
+    const p={pivot_id:'AMB25',type:'SWING_LOW',price:119.8,source_time_ms:25*HOUR,
       confirmed_at_ms:27*HOUR,available_at_ms:27*HOUR+1000,sequence_status:'AMBIGUOUS_FOR_SEQUENCE'};
     f.b2a.pivots.push(p);f.b2b.raw_pivots.push(p);
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
