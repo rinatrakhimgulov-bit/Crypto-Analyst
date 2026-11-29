@@ -335,6 +335,12 @@
         }
         seenShadowIds.add(decision.setup_id);
       }
+      if (seenShadowIds.size !== candidates.length) {
+        return blocked('TV_SHADOW_SETUP_COVERAGE_INVALID', meta, {
+          shadow_decisions: seenShadowIds.size,
+          b7_candidates: candidates.length
+        });
+      }
     }
 
     const longSide = scoreDirection(input, 'LONG');
