@@ -24,6 +24,8 @@ for (const horizon of ['5', '10', '20']) {
 }
 assert.ok(report.summary.technical_vision.unique_setup_keys_count <=
   report.summary.technical_vision.selected_setup_appearances);
+assert.equal(report.summary.technical_vision.unique_setup_keys.length,
+  report.summary.technical_vision.unique_setup_keys_count);
 assert.equal(Object.values(report.summary.technical_vision.entry_readiness_status_counts)
   .reduce((a, b) => a + b, 0), report.summary.technical_vision.selected_setup_appearances);
 assert.ok(Array.isArray(report.summary.technical_vision.signal_examples));
@@ -33,6 +35,7 @@ for (const example of report.summary.technical_vision.signal_examples) {
   assert.ok(example.snapshot_id && example.setup_id);
   assert.ok(['LONG', 'SHORT'].includes(example.direction));
   assert.ok(['MANUAL_REVIEW', 'WAIT', 'INVALIDATED', 'NO_MATCH'].includes(example.entry_readiness_status));
+  assert.equal(typeof example.is_first_setup_appearance, 'boolean');
 }
 for (const horizon of ['5', '10', '20']) {
   const outcome = report.summary.technical_vision.outcomes_by_horizon[horizon];
