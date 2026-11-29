@@ -1,6 +1,7 @@
 name: Directional 2024 Blind Historical Test
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - research/directional-blind-test-2024-11-29
