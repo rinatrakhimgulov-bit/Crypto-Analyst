@@ -73,6 +73,7 @@ jobs:
       - name: R3 report, identity and prediction-seal validation
         run: node tests/market-regime-same-snapshot-replay-report.test.cjs
       - name: Upload R2 and R3 reports and sealed predictions
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: analytical-validation-r1-r2-r3
@@ -81,5 +82,5 @@ jobs:
             basic_baseline_causal_predictions_v2/*.json
             market_regime_same_snapshot_replay_report.json
             market_regime_same_snapshot_predictions/*.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
