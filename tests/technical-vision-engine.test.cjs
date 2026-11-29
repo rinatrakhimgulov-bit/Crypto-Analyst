@@ -141,6 +141,56 @@ function run() {
     assert.strictEqual(r.status, 'BLOCKED');
   });
 
+  test('blocks future nested structure evidence', () => {
+    const meta = baseMeta();
+    const structure = validStructure(meta);
+    structure.events.push({ event_type: 'BREAK_OF_STRUCTURE', available_at_ms: meta.analysis_as_of_ms + 1 });
+    const r = TechnicalVisionEngine.analyze({ ...meta, structure });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'FUTURE_EVIDENCE_AFTER_CUTOFF');
+  });
+
+  test('blocks future B7 setup availability', () => {
+    const meta = baseMeta();
+    const setups = validSetups(meta, 'LONG');
+    setups.setup_candidates[0].available_at_ms = meta.analysis_as_of_ms + 10;
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), setups
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'FUTURE_EVIDENCE_AFTER_CUTOFF');
+  });
+
+  test('blocks Shadow confirmation attached to a foreign setup_id', () => {
+    const meta = baseMeta();
+    const shadow = validShadow(meta, 'LONG', 'ALIGNED');
+    shadow.decisions[0].setup_id = 'foreign-setup';
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), setups: validSetups(meta, 'LONG'),
+      shadow_decision: shadow
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'TV_SHADOW_SETUP_BINDING_INVALID');
+  });
+
+  test('selects one latest confirmed B7 scenario and its own invalidation', () => {
+    const meta = baseMeta();
+    const setups = validSetups(meta, 'LONG');
+    setups.setup_candidates.push({
+      setup_id: 's2', setup_type: 'FALSE_BREAKOUT_RECLAIM', direction: 'LONG',
+      status: 'CONFIRMED', available_at_ms: meta.analysis_as_of_ms - 100,
+      invalidation_level: 90
+    });
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta, 'UPTREND'),
+      regime: validRegime(meta, 'BULLISH'), impulse: validImpulse(meta, 'BULLISH'),
+      setups, shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
+    });
+    assert.strictEqual(r.vision_decision, 'LONG');
+    assert.strictEqual(r.selected_setup_id, 's2');
+    assert.deepStrictEqual(r.invalidation, { source: 'B7_SETUP', level: 90, setup_id: 's2' });
+  });
+
   console.log('technical-vision-engine tests:', passed, '/', passed);
 }
 
