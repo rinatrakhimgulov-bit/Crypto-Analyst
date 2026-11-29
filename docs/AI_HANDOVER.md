@@ -1830,3 +1830,12 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Two R4 support files were accidentally created on main due omitted branch parameters, then immediately deleted. Current main tree has neither file; main HTML blob remains `6b5521195454bc3d3be3e18cc7f4fb10682ee48b`.
 - Main ref is now `fd4cdb62976f0d97ec72d3710ebc09528acad970`; add/delete commits remain in history. Do not claim main commit history was untouched.
 - No Pages build/deployment triggered; latest Pages run remains `46137924957` from 2026-11-28.
+
+
+## R4 historical policy sensitivity outcome (2026-11-29)
+
+- Workflow `46238134412` SUCCESS; artifact `15300539443`; report `docs/audits/R4_ENTRY_LIFECYCLE_GUARD_SENSITIVITY_2026-11-29.md`.
+- Latch policy would keep 8 unique events INVALIDATED_LATCHED after the stateless engine later returned them to WAIT; 655 post-invalidation nonterminal observations were recorded.
+- Snapshot-local stale counts at age limits 5/10/20/50/100/150/180/240 bars: 471/462/427/406/372/313/281/61 unique events. Latch mode: 463/454/419/398/364/305/273/60 stale plus 8 latched.
+- These are counts at last observation only; no forward outcome or PnL quality. No threshold or mode promoted.
+- Next: build event-level outcome evaluation on unique setup IDs, with first-touch/MAE/MFE and chronological no-lookahead rules, before selecting any age threshold or production invalidation semantics.
