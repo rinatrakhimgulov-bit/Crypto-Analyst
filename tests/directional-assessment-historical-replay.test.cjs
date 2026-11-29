@@ -66,6 +66,8 @@ assert.ok(report.aggregate.directional_coverage >= 0 && report.aggregate.directi
 assert.ok(Number.isFinite(report.aggregate.matched_baseline_call_coverage));
 assert.ok(report.aggregate.matched_baseline_call_coverage >= 0 && report.aggregate.matched_baseline_call_coverage <= 1);
 assert.ok(report.aggregate.regime_only_matched_calls <= report.aggregate.biases.UP + report.aggregate.biases.DOWN);
+assert.equal(report.aggregate.regime_only_matched_calls + report.aggregate.regime_neutral_on_r3_calls,
+  report.aggregate.biases.UP + report.aggregate.biases.DOWN);
 assert.equal(report.aggregate.directional_coverage, Number(((report.aggregate.biases.UP + report.aggregate.biases.DOWN) / report.aggregate.snapshots).toFixed(4)));
 for (const horizon of [5, 10, 20]) {
   assert.ok(Number.isSafeInteger(report.aggregate.r3_directional_outcomes[horizon].n));
