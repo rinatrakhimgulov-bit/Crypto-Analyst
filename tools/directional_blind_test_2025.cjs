@@ -215,7 +215,7 @@ async function main() {
     };
   }
 
-  const reportPath = path.join(OUT_DIR, 'directional_blind_test_2024_report.json');
+  const reportPath = path.join(OUT_DIR, 'directional_blind_test_2025_report.json');
   writeJson(reportPath, report);
   process.stdout.write('REPORT_READY ' + path.resolve(reportPath) + '\n');
   for (const horizon of HORIZONS) {
