@@ -107,7 +107,7 @@ async function main() {
         causalEvidenceCompleteness: analysis.causalEvidence?.completeness || null,
         directionalAssessmentStatus: analysis.directionalAssessment?.status || null,
         directionalAssessmentBias: analysis.directionalAssessment?.bias || null,
-        directionalAssessmentProbability: analysis.directionalAssessment?.probability ?? 'MISSING',
+        directionalAssessmentProbability: analysis.directionalAssessment && Object.prototype.hasOwnProperty.call(analysis.directionalAssessment, 'probability') ? analysis.directionalAssessment.probability : 'MISSING',
         directionalAssessmentAuthority: analysis.directionalAssessment?.decision_authority || null,
         causalDecisionAuthority: analysis.causalEvidence?.decision_authority || null,
         entryReadinessModuleState: analysis.causalEvidence?.module_statuses?.entry_readiness?.state || null,
