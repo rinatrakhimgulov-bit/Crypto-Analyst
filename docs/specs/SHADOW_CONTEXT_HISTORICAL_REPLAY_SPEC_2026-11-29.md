@@ -65,3 +65,8 @@ The separate dense replay uses the official Binance USD-M public archive with SH
 - Final ALIGNED state: 25 appearances. Directional forward close returns in pre-cutoff ATR units: 5 bars n=25, median +0.31379 ATR, positive rate 56%; 10 bars median -0.73138 ATR, positive rate 40%; 20 bars median +0.16145 ATR, positive rate 52%. The sample is inadequate for inference.
 - Baseline zone thresholds remain 0.35/0.75 ATR. No threshold or production decision behavior is promoted.
 - Next experiment should isolate impulse policy sensitivity (window length, displacement, range expansion, volume expansion and directional pressure) while holding the rest of the analysis constant. Compare classification frequency, shadow-state transitions and descriptive forward outcomes. Do not select parameters solely to increase SUPPORTS or ALIGNED counts.
+
+
+### Dense snapshot provenance correction — 2026-11-29
+
+The dense replay now stamps the synthetic B1 snapshot provider metadata as `binance-um-archive` / `binance`. The sparse pinned archive retains `bybit-v5-rest-archive` / `bybit`. The report exposes and validates this distinction. Exact code/test head: `0753a0a3c7b9b7aed207ebd07af8f7941a4263cd`; dense workflow `46226737904`, corrected artifact `15295683510`.
