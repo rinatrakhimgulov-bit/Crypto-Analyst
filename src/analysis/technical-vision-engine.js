@@ -169,33 +169,50 @@
     let confirmedAligned = 0;
     let confirmedConflict = 0;
     let selectedSetupId = null;
+    const shadow = input.shadow_decision;
+    const shadowById = new Map(
+      isObject(shadow) && shadow.status === 'VALID' && Array.isArray(shadow.decisions)
+        ? shadow.decisions.map(d => [d.setup_id, d]) : []
+    );
     if (isObject(setups) && setups.status === 'VALID' && Array.isArray(setups.setup_candidates)) {
-      const directional = setups.setup_candidates.filter(c => isObject(c) && c.direction === direction &&
-        ['CONFIRMED', 'PENDING'].includes(c.status) && Number.isSafeInteger(c.available_at_ms));
+      const directional = setups.setup_candidates.filter(c => {
+        if (!isObject(c) || c.direction !== direction || c.status !== 'CONFIRMED' ||
+            !Number.isSafeInteger(c.available_at_ms)) return false;
+        const overlay = shadowById.get(c.setup_id);
+        return isObject(overlay) && overlay.direction === c.direction &&
+          overlay.setup_status === c.status && overlay.available_at_ms === c.available_at_ms &&
+          overlay.shadow_state === 'ALIGNED';
+      });
       directional.sort((a, b) => b.available_at_ms - a.available_at_ms ||
-        String(a.setup_id || '').localeCompare(String(b.setup_id || '')));
+        String(a.setup_id).localeCompare(String(b.setup_id)));
       const selected = directional[0] || null;
-      if (selected && selected.status === 'CONFIRMED') {
-        // Exactly one B7 scenario contributes to this directional score.
+      if (selected) {
+        // Directional evidence requires one exact, time-matched B7 + ALIGNED Shadow pair.
         score += 2; args.push('B7_CONFIRMED_' + (selected.setup_type || 'SETUP'));
+        score += 1; args.push('SHADOW_ALIGNED');
         confirmedAligned = 1;
         selectedSetupId = selected.setup_id;
-      } else if (selected && selected.status === 'PENDING') {
-        args.push('B7_PENDING_' + (selected.setup_type || 'SETUP'));
+      } else {
+        const pending = setups.setup_candidates.find(c => isObject(c) &&
+          c.direction === direction && c.status === 'PENDING');
+        if (pending) args.push('B7_PENDING_' + (pending.setup_type || 'SETUP'));
+        const conflicting = setups.setup_candidates.find(c => {
+          if (!isObject(c) || c.direction !== direction || c.status !== 'CONFIRMED') return false;
+          const overlay = shadowById.get(c.setup_id);
+          return isObject(overlay) && overlay.direction === c.direction &&
+            overlay.setup_status === c.status && overlay.available_at_ms === c.available_at_ms &&
+            overlay.shadow_state === 'CONFLICT';
+        });
+        if (conflicting) {
+          score -= 2; against.push('SHADOW_CONFLICT'); confirmedConflict = 1;
+        } else if (isObject(shadow) && shadow.status === 'VALID') {
+          against.push('NO_ALIGNED_SETUP_SHADOW_PAIR');
+        } else {
+          against.push('SHADOW_UNAVAILABLE');
+        }
       }
-    }
-
-    const shadow = input.shadow_decision;
-    if (selectedSetupId && isObject(shadow) && shadow.status === 'VALID' && Array.isArray(shadow.decisions)) {
-      const overlay = shadow.decisions.find(d => isObject(d) && d.setup_id === selectedSetupId &&
-        d.direction === direction);
-      if (overlay) {
-        // Shadow refines only the selected B7 setup: never sum unrelated confirmations.
-        if (overlay.shadow_state === 'ALIGNED') { score += 1; args.push('SHADOW_ALIGNED'); }
-        else if (overlay.shadow_state === 'WATCH') { args.push('SHADOW_WATCH'); }
-        else if (overlay.shadow_state === 'CONFLICT') { score -= 2; against.push('SHADOW_CONFLICT'); confirmedConflict = 1; }
-        else if (overlay.shadow_state === 'PENDING') { against.push('SHADOW_PENDING'); }
-      }
+    } else {
+      against.push('B7_SETUPS_UNAVAILABLE');
     }
 
     const bq = input.breakout_quality;
@@ -310,6 +327,8 @@
         const candidate = isObject(decision) ? byId.get(decision.setup_id) : null;
         if (!isObject(decision) || !candidate || seenShadowIds.has(decision.setup_id) ||
             decision.direction !== candidate.direction || decision.setup_status !== candidate.status ||
+            decision.available_at_ms !== candidate.available_at_ms ||
+            !Number.isSafeInteger(decision.available_at_ms) || decision.available_at_ms > meta.analysis_as_of_ms ||
             !['ALIGNED', 'WATCH', 'CONFLICT', 'PENDING', 'UNCONFIRMED'].includes(decision.shadow_state)) {
           return blocked('TV_SHADOW_SETUP_BINDING_INVALID', meta, { setup_id: decision && decision.setup_id || null });
         }
@@ -349,13 +368,15 @@
       const candidates = input.setups && Array.isArray(input.setups.setup_candidates)
         ? input.setups.setup_candidates.filter(c => isObject(c) && c.direction === visionDecision &&
             c.status === 'CONFIRMED' && Number.isSafeInteger(c.available_at_ms) &&
-            c.available_at_ms <= meta.analysis_as_of_ms)
+            c.available_at_ms <= meta.analysis_as_of_ms && Number.isFinite(c.invalidation_level) &&
+            c.invalidation_level > 0)
         : [];
       const matched = input.shadow_decision && Array.isArray(input.shadow_decision.decisions)
         ? candidates.filter(c => input.shadow_decision.decisions.some(d => d &&
             d.setup_id === c.setup_id && d.direction === c.direction &&
-            d.setup_status === c.status && d.shadow_state !== 'CONFLICT'))
-        : candidates;
+            d.setup_status === c.status && d.available_at_ms === c.available_at_ms &&
+            d.shadow_state === 'ALIGNED'))
+        : [];
       if (!matched.length) return null;
       matched.sort((a, b) => b.available_at_ms - a.available_at_ms ||
         String(a.setup_id).localeCompare(String(b.setup_id)));
