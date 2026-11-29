@@ -60,7 +60,11 @@ async function fetchBytes(url){
       const response=await fetch(url,{headers:{'User-Agent':'Crypto-Analyst-Research-Archive/1.0'},signal:AbortSignal.timeout(30000)});
       if(!response.ok)throw new Error('HTTP_'+response.status+' '+url);
       return Buffer.from(await response.arrayBuffer());
-    }catch(error){lastError=error;if(attempt<2)await new Promise(r=>setTimeout(r,300*(attempt+1)));}
+    }catch(error){
+      lastError=error;
+      if(String(error&&error.message).includes('HTTP_404'))break;
+      if(attempt<2)await new Promise(r=>setTimeout(r,300*(attempt+1)));
+    }
   }
   throw lastError;
 }
