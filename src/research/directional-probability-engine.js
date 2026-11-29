@@ -164,9 +164,9 @@ function makeSamples(data, packs, horizon, options = {}) {
     const features = featureAt(data, packs, i, h4Index, d1Index);
     if (!features) continue;
     const atr = packs.oneHour.atr[i];
-    const normalizedReturn = ((future.close - candle.close) / atr);
-    const label = normalizedReturn > neutralBand ? 2 :
-      normalizedReturn < -neutralBand ? 0 : 1;
+    const normalizedReturn = options.includeLabels === false ? null : ((future.close - candle.close) / atr);
+    const label = options.includeLabels === false ? null : (normalizedReturn > neutralBand ? 2 :
+      normalizedReturn < -neutralBand ? 0 : 1);
     rows.push({
       index: i,
       decision_time_ms: cutoff,
