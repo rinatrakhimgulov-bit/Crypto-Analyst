@@ -17,4 +17,7 @@ assert.equal(plan.days.length,27,'do not request the latest unpublished daily ar
 assert.equal(WARMUP_BARS,260);
 assert.equal(BUFFER_BARS['1h'],168);
 assert.equal(SERIES.length,6);
+assert.equal(SERIES.find(x=>x.timeframe==='1h').target_bars,2160);
+assert.equal(SERIES.find(x=>x.timeframe==='4h').target_bars,1080);
+assert.equal(SERIES.find(x=>x.timeframe==='1d').target_bars,365);
 process.stdout.write('PASS Binance archive parsing, finality, gap and plan helpers 9/9\n');

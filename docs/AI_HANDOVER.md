@@ -1624,3 +1624,63 @@ Important deployment fact: GitHub Pages still serves `main`. The current `main` 
 - Exact current integration head: `6284b355b89094816fc198bc9bd1eaed0bf0e47a`. GitHub Actions run 46166985164: SUCCESS.
 - Integration assertions: 4/4 PASS; B2-D existing 21/21; B2-D zone context 15/15; B2-E retest 24/24; B2-E breakout quality 16/16; Market Impulse 16/16. Market Regime test workflow step also passed. Total explicitly logged PASS assertions: 96.
 - Candidate remains Draft and is not deployed to GitHub Pages/main. Historical BTC/ETH prefix replay, threshold sensitivity, iPhone/PC browser acceptance and owner approval remain required before merge or any decision-path integration.
+
+
+## 2026-11-29 — Entry Readiness Engine v1 handover
+
+### Current branch / PR
+- PR #62: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/62
+- Branch: \`feature/entry-readiness-engine-2026-11-29\`
+- Latest branch head after documentation updates: \`9edf8af45abce4734fdf208fd96f51bca66e705c\`
+- Base: PR #60 branch \`feature/shadow-impulse-policy-sensitivity-2026-11-29\`
+- PR is Draft. Not merged, not deployed, no HTML/UI integration.
+
+### Implemented
+- \`src/analysis/entry-readiness-engine.js\` is a research-only module.
+- Inputs: exact B1 snapshot, B7 candidates, Shadow Decision, B2-D zone context.
+- Exact snapshot/symbol/timeframe/cutoff and closed-candle validation.
+- PENDING/non-ALIGNED -> WAIT; current close at/beyond B7 invalidation -> INVALIDATED; missing opposing zone -> WAIT.
+- If structural context is measurable, returns MANUAL_REVIEW with structural risk distance, room to opposing active zone, descriptive ratio, confirmation age and extension.
+- It never emits executable entry price, stop loss, take profit, LONG/SHORT/WAIT production decision or order.
+
+### Dense research results
+- Binance official public USD-M archive, SHA-256 verified; BTC/ETH × 1H/4H/1D.
+- 2,720 every-closed-candle snapshots; 12,369 candidate appearances.
+- Shadow states: UNCONFIRMED 5,196; CONFLICT 4,498; WATCH 2,335; PENDING 315; ALIGNED 25.
+- Entry Readiness: zero MANUAL_REVIEW. Seventeen ALIGNED appearances waited because no non-stale opposing B2-D zone was available; eight were structurally invalidated.
+- All 25 ALIGNED appearances had no non-stale opposing B2-D zone.
+- B2-A pivot diagnostic: 19 had a confirmed opposing pivot; 11 were already touched in the signal candle; 8 remained untouched; only 6 had positive structural room and positive distance to invalidation. All six room/risk ratios were below 1:1 (BTC 1H median 0.350 n=3; BTC 4H 0.159 n=2; BTC 1D 0.117 n=1). Two reached the pivot first within 5 bars; four touched neither boundary within 20 bars.
+- Do not promote swing pivots as substitute targets. The sample is small and candidate appearances overlap.
+
+### Validation
+- Analytical Engine Integration Candidate run \`46228655037\`: SUCCESS.
+- Dense recent replay + Entry Readiness replay/report validation run \`46228655034\`: SUCCESS.
+- Artifact \`15296533952\` contains replay report and archive provenance.
+
+### Next work
+- Investigate higher-timeframe opposing zones and other causal structural references before deciding whether Entry Readiness can be promoted.
+- Do not relax B2-D freshness, Shadow or impulse thresholds to force MANUAL_REVIEW counts.
+- Do not integrate into HTML or production LONG/SHORT/WAIT until a structural reference method is justified by a controlled replay and the owner approves the draft PR.
+
+
+## Entry Readiness follow-up — extended history and target-reference research (2026-11-29)
+
+- Extended Binance USD-M research windows to 1H 90d, 4H 180d, 1D 365d.
+- Dense replay + Entry Readiness + MTF + rolling-extreme report validation: workflow run \`46229675332\` SUCCESS; artifact \`15297248945\`. Analytical integration tests: \`46229675316\` SUCCESS.
+- 7,530 snapshots; 38,039 candidate appearances; 68 ALIGNED appearances; zero MANUAL_REVIEW. Twelve structurally invalidated; 56 ALIGNED candidates waited because no usable same-timeframe opposing zone was available.
+- Same-timeframe zone diagnosis: 30/68 had opposing zones but all stale; 38/68 had no opposing-side zone.
+- MTF: 97 same-cutoff higher-timeframe checks; one fresh 1D support zone for an ETHUSDT 1H SHORT (5 daily bars since last touch, 2.960 ATR room, structural room/risk 2.724). Other 96 checks found no non-stale opposing zone.
+- B2-A pivots: 54/68 had an opposing pivot; 21 already touched on signal candle; 27 had positive room and invalidation distance. All per-series median room/risk ratios <1 (BTC 1H 0.291 n=15; BTC 4H 0.085 n=4; BTC 1D 0.117 n=1; ETH 1H 0.253 n=5; ETH 4H 0.132 n=2).
+- Rolling prior-candle extremes:
+  - 20 bars: 5 eligible references, all room/risk <1; none touched within 20 bars.
+  - 50 bars: 23 eligible; per-series median room/risk 0.093–0.920.
+  - 100 bars: 32 eligible; only BTC 1D median >1 (1.209, n=3), but none of those three targets touched within 20 bars.
+- Decision: no stale-zone, swing-pivot, MTF-zone or rolling-extreme fallback is promoted. Do not weaken freshness filters to force MANUAL_REVIEW.
+- Next: inspect B2-D zone-generation/freshness behavior and consider higher-timeframe structural context only with more evidence. Entry Readiness remains research-only, no HTML/UI, no merge/deployment.
+
+
+## Branch stack reconciliation — 2026-11-29
+
+- PR #60 has been rebased by a merge commit onto the corrected PR #57 head `71e2c607ceae0954bff277e1eca2c1fcde40915a`; dense replay provider provenance and report validation are retained.
+- PR #62 is being reconciled onto the updated PR #60 head. Keep this branch Draft until exact-head workflows pass.
+- Market Scanner remains a separate documentation-only Draft PR #63; no production code or deployment changes.
