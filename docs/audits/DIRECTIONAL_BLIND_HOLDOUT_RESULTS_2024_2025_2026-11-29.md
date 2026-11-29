@@ -50,7 +50,7 @@ Block-bootstrap 95% accuracy intervals (block size 5, 500 iterations):
 - H10: 38.5%–49.1%
 - H20: 41.3%–51.7%
 
-The intervals overlap the majority-class accuracy at H10 and H20. They are not paired significance tests against baselines and do not establish superiority.
+For context, a uniform three-class probability forecast has expected log loss 1.0986 and multiclass Brier score 0.6667. The model's scores are modestly better (log loss 1.089 / 1.034 / 1.002; Brier 0.660 / 0.626 / 0.610), but these are not strong probability scores. The intervals overlap the majority-class accuracy at H10 and H20. They are not paired significance tests against baselines and do not establish superiority.
 
 ## Confirmed weaknesses
 
