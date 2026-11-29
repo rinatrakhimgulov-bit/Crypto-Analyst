@@ -5,7 +5,7 @@ const path = require('node:path');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
 const {
-  loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
+  loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext,
   FILES, LAG
 } = require('./shadow_context_replay_base.cjs');
 
