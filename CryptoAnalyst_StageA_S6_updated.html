@@ -12685,6 +12685,7 @@
           { k: 'Причина', v: reasons, cls: 'status-warn' },
           { k: 'MTF', v: 'Отключён до калибровки' }
         ]);
+        renderTechnicalVisionPanel(result);
         return;
       }
       const p = result.projection;
@@ -12715,6 +12716,7 @@
         { k: 'Время меток', v: 'P — подтверждение pivot · E — доступность события' },
         { k: 'MTF', v: 'Отключён: нужна live-калибровка provider-time spread', cls: 'status-warn' }
       ]);
+      renderTechnicalVisionPanel(result);
     }
 
     function renderB7Panel(result) {
