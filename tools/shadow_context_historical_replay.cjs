@@ -56,27 +56,31 @@ function createAccumulator(policy) {
     policy: { ...policy }, candidate_count: 0, confirmed_count: 0, pending_count: 0,
     shadow_states: {}, zone_states: {}, retest_assessments: {},
     regime_alignments: {}, impulse_alignments: {}, alignment_pairs: {}, setup_types: {}, directions: {}, reason_codes: {},
-    by_zone_state: {},
+    by_zone_state: {}, by_shadow_state: {}, by_regime_alignment: {},
+    by_impulse_alignment: {}, by_alignment_pair: {}, by_retest_assessment: {},
     candidate_states: {}
   };
 }
-function addOutcome(acc, zoneState, horizon, value) {
+function addOutcome(acc, group, key, horizon, value) {
   if (!Number.isFinite(value)) return;
-  acc.by_zone_state[zoneState] ||= {};
-  acc.by_zone_state[zoneState][horizon] ||= [];
-  acc.by_zone_state[zoneState][horizon].push(value);
+  acc[group][key] ||= {};
+  acc[group][key][horizon] ||= [];
+  acc[group][key][horizon].push(value);
 }
-function finishAccumulator(acc) {
-  const outcomes = {};
-  for (const [zoneState, horizons] of Object.entries(acc.by_zone_state)) {
-    outcomes[zoneState] = {};
+function summarizeOutcomeGroups(groups) {
+  const out = {};
+  for (const [key, horizons] of Object.entries(groups)) {
+    out[key] = {};
     for (const [horizon, values] of Object.entries(horizons)) {
-      outcomes[zoneState][horizon] = {
+      out[key][horizon] = {
         n: values.length, median_directional_return_atr: median(values),
         positive_rate: values.length ? Number((values.filter(x=>x>0).length/values.length).toFixed(4)) : null
       };
     }
   }
+  return out;
+}
+function finishAccumulator(acc) {
   return {
     policy: acc.policy, candidate_count: acc.candidate_count,
     confirmed_count: acc.confirmed_count, pending_count: acc.pending_count,
@@ -84,8 +88,18 @@ function finishAccumulator(acc) {
     retest_assessments: acc.retest_assessments,
     regime_alignments: acc.regime_alignments, impulse_alignments: acc.impulse_alignments,
     alignment_pairs: acc.alignment_pairs, setup_types: acc.setup_types, directions: acc.directions,
-    reason_codes: acc.reason_codes, forward_outcomes_by_zone_state: outcomes,
-    forward_return_samples_by_zone_state: acc.by_zone_state,
+    reason_codes: acc.reason_codes,
+    forward_outcomes_by_zone_state: summarizeOutcomeGroups(acc.by_zone_state),
+    forward_outcomes_by_shadow_state: summarizeOutcomeGroups(acc.by_shadow_state),
+    forward_outcomes_by_regime_alignment: summarizeOutcomeGroups(acc.by_regime_alignment),
+    forward_outcomes_by_impulse_alignment: summarizeOutcomeGroups(acc.by_impulse_alignment),
+    forward_outcomes_by_alignment_pair: summarizeOutcomeGroups(acc.by_alignment_pair),
+    forward_outcomes_by_retest_assessment: summarizeOutcomeGroups(acc.by_retest_assessment),
+    forward_return_samples: {
+      zone_state: acc.by_zone_state, shadow_state: acc.by_shadow_state,
+      regime_alignment: acc.by_regime_alignment, impulse_alignment: acc.by_impulse_alignment,
+      alignment_pair: acc.by_alignment_pair, retest_assessment: acc.by_retest_assessment
+    },
     candidate_states: acc.candidate_states
   };
 }
@@ -153,7 +167,13 @@ async function replaySeries(symbol,timeframe,file) {
           if(policy.id==='baseline_035_075') confirmedSetups++;
           for(const horizon of HORIZONS){
             const ret=directionalForwardReturn(decision.direction,end.close,futureByHorizon[horizon],context.zoneContext.atr);
-            addOutcome(acc,decision.zone_context.state,horizon,ret);
+            const pair=decision.regime_alignment+' / '+decision.impulse_alignment;
+            addOutcome(acc,'by_zone_state',decision.zone_context.state,horizon,ret);
+            addOutcome(acc,'by_shadow_state',decision.shadow_state,horizon,ret);
+            addOutcome(acc,'by_regime_alignment',decision.regime_alignment,horizon,ret);
+            addOutcome(acc,'by_impulse_alignment',decision.impulse_alignment,horizon,ret);
+            addOutcome(acc,'by_alignment_pair',pair,horizon,ret);
+            addOutcome(acc,'by_retest_assessment',decision.breakout_context.retest_assessment||'UNKNOWN',horizon,ret);
           }
         } else if(decision.setup_status==='PENDING'){
           acc.pending_count++;
@@ -221,28 +241,25 @@ async function main(){
   for(const policy of POLICIES){
     const merged={};
     for(const series of all){
-      const source=series.policies[policy.id].forward_return_samples_by_zone_state;
-      for(const [zoneState,horizons] of Object.entries(source)){
-        merged[zoneState] ||= {};
-        for(const [horizon,values] of Object.entries(horizons)){
-          merged[zoneState][horizon] ||= [];
-          merged[zoneState][horizon].push(...values);
+      const samples=series.policies[policy.id].forward_return_samples;
+      for(const [dimension,groups] of Object.entries(samples)){
+        merged[dimension] ||= {};
+        for(const [groupKey,horizons] of Object.entries(groups)){
+          merged[dimension][groupKey] ||= {};
+          for(const [horizon,values] of Object.entries(horizons)){
+            merged[dimension][groupKey][horizon] ||= [];
+            merged[dimension][groupKey][horizon].push(...values);
+          }
         }
       }
     }
     aggregateOutcomes[policy.id]={};
-    for(const [zoneState,horizons] of Object.entries(merged)){
-      aggregateOutcomes[policy.id][zoneState]={};
-      for(const [horizon,values] of Object.entries(horizons)){
-        aggregateOutcomes[policy.id][zoneState][horizon]={
-          n:values.length,median_directional_return_atr:median(values),
-          positive_rate:values.length?Number((values.filter(x=>x>0).length/values.length).toFixed(4)):null
-        };
-      }
+    for(const [dimension,groups] of Object.entries(merged)){
+      aggregateOutcomes[policy.id][dimension]=summarizeOutcomeGroups(groups);
     }
   }
   for(const series of all){
-    for(const policy of POLICIES) delete series.policies[policy.id].forward_return_samples_by_zone_state;
+    for(const policy of POLICIES) delete series.policies[policy.id].forward_return_samples;
   }
   output.summary={
     series_count:all.length,
