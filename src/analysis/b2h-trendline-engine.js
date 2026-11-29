@@ -139,7 +139,7 @@
       let touches=0, inEpisode=false, lastTouch=-Infinity, state='ACTIVE';
       const events=[];
       for(let i=line.anchor_index_2+1;i<candles.length;i++){
-        const c=candles[i], candleAvailable=c.close_time_ms+(snapshot.finality_safety_lag_ms||0);
+        const c=candles[i], candleAvailable=c.close_time_ms+policy.finality_safety_lag_ms;
         if(candleAvailable>asOf || candleAvailable<line.available_at_ms) continue;
         const atr=atrAt(candles,i,policy.atr_period); if(!atr) continue;
         const y=linePrice(line,i), tolerance=atr*policy.touch_tolerance_atr, buffer=atr*policy.break_buffer_atr;
