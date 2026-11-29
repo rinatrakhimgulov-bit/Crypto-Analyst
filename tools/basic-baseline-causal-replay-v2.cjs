@@ -348,6 +348,7 @@ async function replaySeries(symbol, timeframe, file) {
   fs.writeFileSync(predictionFile, predictionBytes);
   const predictionSeal = { prediction_file: predictionFile, prediction_count: predictions.length,
     predictions_sha256: sha256(predictionBytes), future_labels_joined: false,
+    analysis_window_closed_bars: ANALYSIS_WINDOW_CLOSED_BARS,
     sampling: 'every closed candle in evaluation window' };
   const strategies = {};
   const raw = {};
