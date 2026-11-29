@@ -4,7 +4,19 @@ const fs = require('node:fs');
 const file = 'entry_readiness_historical_replay_report.json';
 assert.ok(fs.existsSync(file), 'Entry Readiness replay report missing');
 const report = JSON.parse(fs.readFileSync(file, 'utf8'));
-assert.equal(report.report_version, 'entry-readiness-dense-replay-v1');
+assert.equal(report.report_version, 'entry-readiness-dense-replay-v2-technical-vision');
+assert.equal(report.engine_versions.technical_vision, '1.0.1-technical-vision');
+assert.ok(report.summary.technical_vision && typeof report.summary.technical_vision === 'object');
+assert.equal(Object.values(report.summary.technical_vision.status_counts).reduce((a, b) => a + b, 0),
+  report.summary.snapshots);
+assert.ok(report.summary.technical_vision.decisions && typeof report.summary.technical_vision.decisions === 'object');
+assert.ok(report.summary.technical_vision.outcomes_by_horizon);
+for (const horizon of ['5', '10', '20']) {
+  const outcome = report.summary.technical_vision.outcomes_by_horizon[horizon];
+  assert.ok(outcome && outcome.n >= 0);
+  assert.ok(outcome.positive_rate === null ||
+    (outcome.positive_rate >= 0 && outcome.positive_rate <= 1));
+}
 assert.ok(/Binance official public USD-M futures archive/.test(report.dataset.source));
 assert.equal(report.dataset.series_count, 6);
 assert.equal(report.method.sampling_mode, 'every_closed_candle');
@@ -61,6 +73,11 @@ for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
     assert.equal(series.method.sampling_mode, 'every_closed_candle');
     assert.ok(series.dataset_integrity.rows > 200);
     assert.ok(series.summary.statuses && Object.keys(series.summary.statuses).length > 0);
+    assert.ok(series.summary.technical_vision);
+    assert.equal(Object.values(series.summary.technical_vision.status_counts).reduce((a, b) => a + b, 0),
+      series.method.sampled_snapshots);
+    assert.ok(series.summary.technical_vision.decisions);
+    assert.ok(series.summary.technical_vision.outcomes_by_horizon);
     assert.ok(series.summary.aligned_pivot_reference_count >= 0);
     assert.ok(series.summary.aligned_pivot_first_touch_outcomes);
     const freshness = series.summary.freshness_sensitivity;
@@ -106,6 +123,9 @@ for (const limitation of [
   /not an entry signal/i, /not a guaranteed stop loss/i,
   /not a take-profit order/i, /not a strategy PnL/i,
   /does not rerun the B2-D zone state machine/i,
-  /not independent observations/i
+  /not independent observations/i,
+  /Technical Vision decisions are research-only/i,
+  /Technical Vision candidate appearances overlap/i,
+  /Technical Vision forward returns are close-to-close/i
 ]) assert.ok(report.limitations.some(x => limitation.test(x)), 'missing limitation: ' + limitation);
 process.stdout.write('PASS Entry Readiness dense replay report validation\n');
