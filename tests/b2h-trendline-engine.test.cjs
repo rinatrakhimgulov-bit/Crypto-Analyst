@@ -1,0 +1,101 @@
+'use strict';
+const assert = require('node:assert/strict');
+const B2H = require('../src/analysis/b2h-trendline-engine.js');
+
+const HOUR = 3600000;
+const policy = {
+  version: 'b2h-causal-lines-v1',
+  b1_contract_version: 'b1-v1',
+  b1_validator_version: 'b1-validator-v1',
+  b1_quality_policy_version: 'b1-quality-v1',
+  b2b_engine_version: '2.2.0-b2b',
+  b2b_policy_version: 'b2b-swing-sequence-v3',
+  atr_period: 3,
+  max_pivots_per_side: 12,
+  min_anchor_separation_bars: 4,
+  max_anchor_age_bars: 40,
+  max_active_lines_per_side: 8,
+  min_touch_episode_bars: 3,
+  max_line_lifetime_bars: 45,
+  finality_safety_lag_ms: 1000,
+  max_slope_atr_per_bar: 2,
+  touch_tolerance_atr: 0.35,
+  break_buffer_atr: 0.25
+};
+
+function fixture(asOfIndex = 59) {
+  const count = 60;
+  const candles = [];
+  for (let i=0;i<count;i++) {
+    let low=128, close=130, high=132;
+    // Two rising swing-low anchors, followed by three later contacts with
+    // the projected support ray. The contacts are deliberately not pivots.
+    if (i===5) { low=100; close=102; high=103; }
+    if (i===15) { low=110; close=112; high=113; }
+    if (i===20) { low=114.8; close=116.2; high=117.2; }
+    if (i===25) { low=119.8; close=121.2; high=122.2; }
+    if (i===30) { low=124.8; close=126.2; high=127.2; }
+    candles.push({
+      open_time_ms:i*HOUR, close_time_ms:(i+1)*HOUR,
+      open:close-0.2, high, low, close,
+      closed_state:'CONFIRMED', canonical_symbol:'BTCUSDT',
+      market_type:'linear', timeframe:'1h'
+    });
+  }
+  const asOf=(asOfIndex+1)*HOUR+1000;
+  const pivots=[
+    {pivot_id:'L5',type:'SWING_LOW',price:100,source_time_ms:5*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
+    {pivot_id:'L15',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+  ].filter(p=>p.available_at_ms<=asOf);
+  const snapshot={
+    snapshot_id:'fixture-btc-1h',canonical_symbol:'BTCUSDT',market_type:'linear',
+    contract_version:'b1-v1',analysis_as_of_ms:asOf,provider_server_time_ms:asOf,
+    provider_metadata:{time_source:'provider'},
+    candles_by_timeframe:{'1h':candles.slice(0,asOfIndex+1)}
+  };
+  const quality={status:'VALID',snapshot_id:snapshot.snapshot_id,validator_version:'b1-validator-v1',
+    policy_version:'b1-quality-v1',checked_at_ms:asOf};
+  const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
+    analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
+    sequence_history:pivots};
+  return {snapshot,quality,b2b,asOf};
+}
+
+function run() {
+  let passed=0;
+  const test=(name,fn)=>{fn();passed++;process.stdout.write('PASS '+name+'\n');};
+  test('valid causal rising support candidate',()=>{
+    const f=fixture(); const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.ok(r.lines.some(x=>x.type==='RISING_SUPPORT' && x.anchor_pivot_ids.join(',')==='L5,L15'));
+  });
+  test('line availability is the later anchor availability',()=>{
+    const f=fixture(); const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.equal(line.available_at_ms,17*HOUR+1000);
+  });
+  test('no line before second anchor is available',()=>{
+    const f=fixture(15);
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.lines.length,0);
+  });
+  test('mismatched B2B snapshot fails closed',()=>{
+    const f=fixture(); f.b2b.snapshot_id='other';
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'BLOCKED');
+    assert.equal(r.lines.length,0);
+  });
+  test('forming or not-yet-final candle data fails closed',()=>{
+    const f=fixture(); f.snapshot.candles_by_timeframe['1h'][59].closed_state='FORMING';
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+  });
+  test('input is not mutated and output is immutable',()=>{
+    const f=fixture(); const before=JSON.stringify(f);
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(JSON.stringify(f),before);
+    assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
+  });
+  process.stdout.write('B2-H tests: '+passed+'/6 PASS\n');
+}
+run();
