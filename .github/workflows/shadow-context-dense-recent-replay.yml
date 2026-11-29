@@ -6,8 +6,8 @@ on:
       - 'src/analysis/**'
       - 'tools/shadow_context_replay_base.cjs'
       - 'tools/shadow_context_historical_replay.cjs'
-      - 'tools/fetch_bybit_recent_klines.cjs'
-      - 'tests/fetch-bybit-recent-klines.test.cjs'
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-context-historical-replay-report.test.cjs'
       - '.github/workflows/shadow-context-dense-recent-replay.yml'
   workflow_dispatch:
@@ -26,18 +26,18 @@ jobs:
           node-version: '20'
       - name: Check replay and ingestion syntax
         run: |
-          node --check tools/fetch_bybit_recent_klines.cjs
+          node --check tools/fetch_binance_um_recent_history.cjs
           node --check tools/shadow_context_historical_replay.cjs
-      - name: Test Bybit kline ingestion helpers
-        run: node tests/fetch-bybit-recent-klines.test.cjs
+      - name: Test Binance kline ingestion helpers
+        run: node tests/fetch-binance-um-recent-history.test.cjs
       - name: Test historical replay helper functions
         run: node tests/shadow-context-historical-replay.test.cjs
       - name: Shadow engine regression
         run: node tests/shadow-decision-engine.test.cjs
-      - name: Fetch recent closed BTC and ETH linear perpetual candles
+      - name: Fetch recent closed BTC and ETH USD-M perpetual candles
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
-        run: node tools/fetch_bybit_recent_klines.cjs
+        run: node tools/fetch_binance_um_recent_history.cjs
       - name: Dense replay every closed candle on 1H, 4H and 1D
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
