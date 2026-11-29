@@ -223,9 +223,11 @@
       side.forEach(x=>{x.selection_status='SELECTED';});
     }
     const evaluatedCandidates=rankedCandidates.map(line=>{
-      let touches=0, inTouchEpisode=false, lastTouch=-Infinity, inNearEpisode=false;
-      let state='ACTIVE', brokenAt=null, lastEventAt=null;
+      let touches=2+line.inter_anchor_touch_episodes, postAnchorTouches=0;
+      let inTouchEpisode=false, lastTouch=line.anchor_index_2, inNearEpisode=false;
+      let state=touches>=3?'THIRD_TOUCH_CONFIRMED':'ACTIVE', brokenAt=null, lastEventAt=line.available_at_ms;
       const events=[];
+      if(state==='THIRD_TOUCH_CONFIRMED') events.push({type:'THIRD_TOUCH_CONFIRMED',candle_time_ms:line.anchor_source_times_ms[1],available_at_ms:line.available_at_ms,independent_touch_count:touches,confirmation_basis:'TWO_ANCHORS_PLUS_INTER_ANCHOR_CONTACTS'});
       const lastIndex=Math.min(candles.length-1,line.anchor_index_2+policy.max_line_lifetime_bars);
       for(let i=line.anchor_index_2+1;i<=lastIndex;i++){
         const c=candles[i], candleAvailable=c.close_time_ms+policy.finality_safety_lag_ms;
@@ -248,7 +250,7 @@
         const closeHold=line.type==='RISING_SUPPORT' ? c.close>=y : c.close<=y;
         const reclaim=line.type==='RISING_SUPPORT' ? c.close>y+buffer : c.close<y-buffer;
         if(intersects && !inTouchEpisode && i-lastTouch>=policy.min_touch_episode_bars){
-          touches++; lastTouch=i;
+          touches++; postAnchorTouches++; lastTouch=i;
           events.push({type:wickOnly?'WICK_TOUCH':'LINE_CONTACT',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
             distance_price:0,distance_atr:0,line_price:y});
           lastEventAt=candleAvailable;
@@ -285,7 +287,7 @@
         events.push({type:'EXPIRED',available_at_ms:expiryTime,reason:'MAX_LINE_LIFETIME'});
         lastEventAt=expiryTime;
       }
-      return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,last_event_available_at_ms:lastEventAt,events};
+      return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,post_anchor_touch_count:postAnchorTouches,last_event_available_at_ms:lastEventAt,events};
     });
     const lines=evaluatedCandidates.filter(x=>x.selection_status==='SELECTED');
     return freezeDeep({
