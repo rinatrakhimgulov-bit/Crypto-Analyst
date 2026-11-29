@@ -260,6 +260,7 @@
     if (shadow && !Array.isArray(shadow.decisions)) return blocked('SHADOW_DECISION_COLLECTION_INVALID', meta);
     const shadowDecisions = shadow ? shadow.decisions : [];
     const shadowIds = new Set();
+    const breakoutBindingCounts = {};
     for (const item of shadowDecisions) {
       const candidate = item && setupById.get(item.setup_id);
       if (!isObject(item) || typeof item.setup_id !== 'string' || shadowIds.has(item.setup_id) ||
@@ -267,6 +268,25 @@
           !SHADOW_STATES.has(item.shadow_state)) {
         return blocked('SHADOW_SETUP_BINDING_INVALID', meta);
       }
+      const evidence = isObject(candidate.evidence) ? candidate.evidence : {};
+      const expectedBreakoutEventId = typeof evidence.breakout_event_id === 'string' && evidence.breakout_event_id
+        ? evidence.breakout_event_id : null;
+      const breakoutContext = isObject(item.breakout_context) ? item.breakout_context : null;
+      const bindingStatus = breakoutContext && typeof breakoutContext.binding_status === 'string'
+        ? breakoutContext.binding_status : 'NOT_REPORTED';
+      if (expectedBreakoutEventId && (!breakoutContext ||
+          breakoutContext.candidate_event_id !== expectedBreakoutEventId)) {
+        return blocked('SHADOW_BREAKOUT_CANDIDATE_EVENT_BINDING_INVALID', meta);
+      }
+      if (!expectedBreakoutEventId && breakoutContext &&
+          bindingStatus !== 'NO_CANDIDATE_EVENT_ID') {
+        return blocked('SHADOW_BREAKOUT_UNEXPECTED_EVENT_BINDING', meta);
+      }
+      if (bindingStatus === 'EXACT_MATCH' &&
+          (!expectedBreakoutEventId || breakoutContext.event_id !== expectedBreakoutEventId)) {
+        return blocked('SHADOW_BREAKOUT_EXACT_EVENT_ID_MISMATCH', meta);
+      }
+      breakoutBindingCounts[bindingStatus] = (breakoutBindingCounts[bindingStatus] || 0) + 1;
       shadowIds.add(item.setup_id);
     }
 
@@ -374,6 +394,9 @@
         setup_id: item.setup_id,
         direction: item.direction,
         shadow_state: item.shadow_state,
+        breakout_binding_status: item.breakout_context && item.breakout_context.binding_status || 'NOT_REPORTED',
+        breakout_event_id: item.breakout_context && item.breakout_context.event_id || null,
+        candidate_breakout_event_id: item.breakout_context && item.breakout_context.candidate_event_id || null,
         reason_codes: Array.isArray(item.reason_codes) ? item.reason_codes.slice() : []
       })),
       entry_readiness: entry ? {
@@ -395,6 +418,7 @@
         candidate_appearance_count: candidateSummary.candidates.length,
         unique_setup_id_count_within_snapshot: setupIds.size,
         event_identity_scope: 'WITHIN_SNAPSHOT_ONLY',
+        breakout_binding_status_counts: breakoutBindingCounts,
         directional_score_computed: false,
         probability_computed: false,
         production_decision_changed: false
