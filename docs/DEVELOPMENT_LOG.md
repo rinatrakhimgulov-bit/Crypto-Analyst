@@ -1391,3 +1391,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Identified missing chart-reading capabilities: trendlines/rays/channels, graphical formations, Volume Profile/VWAP and order-flow data.
 - Identified a UI causality gap: pivot/event projections preserve availability timestamps, but chart annotations are positioned using source anchors without an explicit visible confirmation point/detail.
 - Added TA-0 audit and B2-H design specification. No source logic or LONG/SHORT/WAIT behavior changed in this checkpoint.
+
+
+## 2026-11-29 — TA-1 causal chart annotations
+
+- Added a causal time-to-chart coordinate helper that maps availability timestamps into the candle interval that contains them.
+- Confirmed swing pivots and structure events retain their source anchors while displaying separate P/E confirmation markers and a subtle connector to the availability point.
+- Confirmed support/resistance zones now begin at their exact availability position; retest lifecycle marks use their availability position rather than the next candle after it.
+- Extended browser integration assertions to check zone start and pivot/event confirmation x-coordinates. CI workflow branch filters now include the TA candidate branches.
+- Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`. Exact-head CI and owner iPhone Safari verification remain pending.
