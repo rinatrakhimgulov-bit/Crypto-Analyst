@@ -1344,3 +1344,9 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Embedded R2 source is synchronized byte-for-byte with the standalone module. The exact-source parity test now checks both R2 and Entry Readiness.
 - Embedded the existing Entry Readiness engine and wired it into `runB2Analysis()` only when B7 and Shadow are VALID. The result remains separate, read-only and uncalibrated; `MANUAL_REVIEW` is not a trade command and never changes production LONG/SHORT/WAIT.
 - Latest exact-head CI after this change is pending. Earlier browser run `46235443240` passed before Entry Readiness was embedded; it is not evidence for the newest head.
+
+
+- R2 verification on exact head `b45f20fbb4afba437563945dff0373d9376fa3e5`: Causal Evidence contract + embedded parity + integration SUCCESS (`46235780233`); full analytical regression including Entry Readiness tests SUCCESS (`46235780262`). Browser/mobile Chromium run is pending at log update (`46235780187`). Dense historical replay and Entry Readiness replay are also pending (`46235780213`).
+- Browser result on prior code head `fc894fe5f945315aa5274767c763558831169592` passed: B1 VALID, 220 closed candles, causal packet VALID/COMPLETE, Entry Readiness VALID with zero candidates in this synthetic fixture, chart projection/zone rendering correct, 390px mobile viewport no horizontal overflow, zero page errors. This fixture validates wiring, not trading edge or candidate quality.
+- Setup identity metric is explicitly scoped WITHIN_SNAPSHOT_ONLY. Cross-snapshot event deduplication remains future work; no global event independence is claimed.
+- Main branch, GitHub Pages, and production LONG/SHORT/WAIT conditions remain unchanged. PR #67 remains draft/unmerged/undeployed.
