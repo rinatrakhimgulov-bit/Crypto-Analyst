@@ -1432,3 +1432,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Clean chart now starts with S/R, pivots, events, retests and EMA hidden; volume remains visible. Detailed layer toggles are collapsed by default.
 - First browser run on the initial TA-2 head failed because a legacy test asserted that B2 and B7 cards were simultaneously visible. The test was revised to navigate each tab and verify panel placement and chart canvas recovery. The corrected head has passed syntax checks; CI result is pending.
 - No analysis logic or journal data schema was changed.
+
+
+## 2026-11-29 — TA-2 tabbed workspace implementation
+
+- Draft PR #84 created on top of TA-1.
+- Added Chart / Structure / Scenarios / Journal navigation. The default chart is full-width; technical analysis panels are separated from the chart view; existing journal is retained.
+- Added browser checks for tabs, panel ownership, one-visible-panel behavior and chart resize after tab return.
+- First CI surfaced stale mobile layout assumptions, followed by a zone instrumentation issue caused by measuring S/R zones while Clean mode hid them. Updated the instrumentation to temporarily use Structure mode and restore the original mode. Exact-head browser CI is pending.
+- No analytical engine or journal behavior changed.
