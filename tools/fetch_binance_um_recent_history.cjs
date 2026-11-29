@@ -93,7 +93,7 @@ function archivePlan(series,now){
 }
 async function fetchSeries(series,now){
   const plan=archivePlan(series,now);
-  const rows=[],archives=[];
+  const rows=[],archives=[],missingArchives=[];
   for(const date of plan.months){
     const ym=monthKey(date);
     const filename=series.symbol+'-'+series.interval+'-'+ym+'.zip';
@@ -106,9 +106,17 @@ async function fetchSeries(series,now){
     const day=ymd(date);
     const filename=series.symbol+'-'+series.interval+'-'+day+'.zip';
     const relative='daily/klines/'+series.symbol+'/'+series.interval+'/'+filename;
-    const archive=await fetchVerifiedZip(relative);
-    rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
-    archives.push({package:'daily',period:day,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
+    try {
+      const archive=await fetchVerifiedZip(relative);
+      rows.push(...parseArchiveCsv(archive.csv,series.step_ms,now.getTime()));
+      archives.push({package:'daily',period:day,url:archive.url,sha256:archive.sha256,bytes:archive.bytes});
+    } catch(error) {
+      if(String(error&&error.message).includes('HTTP_404')) {
+        missingArchives.push({package:'daily',period:day,relative_path:relative,reason:'NOT_PUBLISHED_OR_UNAVAILABLE'});
+        continue;
+      }
+      throw error;
+    }
   }
   rows.sort((a,b)=>a.open_time_ms-b.open_time_ms);
   const expected=WARMUP_BARS+series.target_bars+BUFFER_BARS[series.timeframe];
@@ -120,14 +128,14 @@ async function fetchSeries(series,now){
     warmup_bars:WARMUP_BARS,target_bars:series.target_bars,buffer_bars:BUFFER_BARS[series.timeframe],
     rows:selected.length,start:new Date(selected[0].open_time_ms).toISOString(),
     end:new Date(selected[selected.length-1].close_time_ms).toISOString(),
-    archive_count:archives.length,archives};
+    archive_count:archives.length,archives,missing_archives:missingArchives};
 }
 async function main(){
   fs.mkdirSync(OUT_DIR,{recursive:true});
   const now=new Date();
   const metadata={source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',
     market_type:'USD-M perpetual futures',checksum:'SHA-256 per ZIP archive',warmup_bars:WARMUP_BARS,
-    captured_at:now.toISOString(),series:[]};
+    captured_at:now.toISOString(),series:[],missing_archives:[]};
   for(const series of SERIES){
     const result=await fetchSeries(series,now);
     metadata.series.push(result);
