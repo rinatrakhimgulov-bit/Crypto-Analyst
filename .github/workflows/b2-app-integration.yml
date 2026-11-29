@@ -45,3 +45,62 @@ jobs:
         run: node tests/b2g-chart-projection-engine.test.cjs
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs
+
+  analytical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout analytical candidate
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: R1 baseline diagnostic contract
+        run: node tests/basic-decision-audit.test.cjs
+      - name: R1 production engine parity and HTML integration
+        run: node tests/basic-decision-audit-integration.test.cjs
+      - name: R2 causal replay unit tests
+        run: node tests/basic-baseline-causal-replay-v2.test.cjs
+      - name: R2 six-series rolling-window replay
+        run: node tools/basic-baseline-causal-replay-v2.cjs
+      - name: R2 report, prefix and prediction-seal validation
+        run: node tests/basic-baseline-causal-replay-v2-report.test.cjs
+      - name: R3 same-snapshot Market Regime unit tests
+        run: node tests/market-regime-same-snapshot-replay.test.cjs
+      - name: R3 six-series Market Regime replay
+        run: node tools/market-regime-same-snapshot-replay.cjs
+      - name: R3 report, identity and prediction-seal validation
+        run: node tests/market-regime-same-snapshot-replay-report.test.cjs
+      - name: Blinded RANGE review workbench unit tests
+        run: node tests/range-manual-review-pack.test.cjs
+      - name: Generate blinded RANGE chart-review workbench
+        run: node tools/range-manual-review-pack.cjs
+      - name: Upload blinded RANGE chart-review workbench
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: range-manual-review-workbench
+          path: range_manual_review_workbench.html
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload separate RANGE review answer key
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: range-manual-review-answer-key
+          path: range_manual_review_answer_key.csv
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload R2 and R3 reports and sealed predictions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analytical-validation-r1-r2-r3
+          path: |
+            basic_baseline_causal_replay_v2_report.json
+            basic_baseline_causal_predictions_v2/*.json
+            market_regime_same_snapshot_replay_report.json
+            market_regime_same_snapshot_predictions/*.json
+          if-no-files-found: warn
+          retention-days: 30
