@@ -278,7 +278,7 @@ function run() {
     assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_PRICE_MISMATCH');
   });
   test('B2A pivot source candle must exist in the admitted snapshot',()=>{
-    const f=fixture();f.b2a.pivots[0].source_time_ms=100*HOUR;
+    const f=fixture();f.b2a.pivots[0].source_time_ms=10*HOUR+1000;f.b2a.pivots[0].confirmed_at_ms=11*HOUR;f.b2a.pivots[0].available_at_ms=11*HOUR+1000;
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'INVALID');
     assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_SOURCE_CANDLE_MISSING');
