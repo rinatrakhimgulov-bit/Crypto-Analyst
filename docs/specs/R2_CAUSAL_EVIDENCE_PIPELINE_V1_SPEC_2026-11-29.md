@@ -33,12 +33,15 @@ The initial adapter accepts these read-only module outputs under one exact snaps
 - Shadow Decision;
 - Entry Readiness.
 
-A missing module is UNAVAILABLE. A module that explicitly fails is BLOCKED. A valid result must be admitted and bound to the exact snapshot. A scope mismatch or future availability timestamp blocks the entire evidence packet.
+A missing module is UNAVAILABLE. A module that explicitly fails is BLOCKED. A valid result must be admitted, bound to the exact snapshot and carry non-empty `engine_version` and `policy_version` fields. A scope mismatch or future availability timestamp blocks the entire evidence packet.
 
 ## Candidate identity and causality
 
 - Setup IDs must be unique within one snapshot.
 - Shadow decisions and Entry Readiness assessments must refer to existing setup IDs.
+- A VALID Shadow result must contain exactly one decision per setup candidate; setup ID, direction and setup status must match.
+- A VALID Entry Readiness result must contain exactly one assessment per setup candidate; setup ID and direction must match.
+- Duplicate, missing or mismatched candidate records block the evidence packet.
 - Every nested available_at_ms must be at or before the snapshot cutoff.
 - Candidate appearances and unique setup IDs are reported separately, with the identity scope explicitly labelled WITHIN_SNAPSHOT_ONLY.
 - Duplicate setup IDs inside one snapshot are blocked.
@@ -50,6 +53,7 @@ A missing module is UNAVAILABLE. A module that explicitly fails is BLOCKED. A va
 - VALID + PARTIAL: B1 is valid but one or more optional modules are unavailable or blocked.
 - BLOCKED: canonical data, B1 provenance, scope binding, candidate identity or causality is invalid.
 - decision_authority = READ_ONLY_NO_SIGNAL in all cases.
+- A BLOCKED R2 packet is diagnostic only: it must not change a valid core B2 result, suppress the chart or alter BasicAnalyticsEngine LONG/SHORT/WAIT.
 - No directional score, probability or production decision is computed.
 
 ## Application wiring
@@ -80,3 +84,6 @@ This version does not:
 6. No signal, score or probability is emitted.
 7. The embedded module is byte-for-byte identical to the standalone source.
 8. The legacy BasicAnalyticsEngine decision conditions remain untouched.
+9. VALID module results require non-empty engine and policy versions.
+10. Shadow and Entry Readiness records cover every setup candidate exactly once with matching identity and direction.
+11. A blocked R2 packet cannot gate an otherwise valid core B2 result or chart.
