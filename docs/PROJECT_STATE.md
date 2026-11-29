@@ -1110,3 +1110,8 @@ The first dense replay artifact had stale descriptive metadata: its JSON scope n
 - Corrected artifact: `15295618221`; initial artifact `15296241877` is superseded.
 - The 2,840 snapshot / 12,701 candidate summary is unchanged. Only 25 cases reached final ALIGNED; forward close outcomes are mixed and do not demonstrate an edge.
 - PR #57 remains Draft, based on the Shadow Context branch. No merge to `main`, deployment or production decision-path change.
+
+
+## Dense replay provider provenance correction — 2026-11-29
+
+Dense replay snapshots now carry the actual archive source identity `binance-um-archive` / `binance`; sparse historical snapshots retain `bybit-v5-rest-archive` / `bybit`. The report exposes these fields and CI validates the mapping. Exact code/test head `0753a0a3c7b9b7aed207ebd07af8f7941a4263cd`; dense run `46226737904` SUCCESS; corrected artifact `15295683510`. No production decision logic, merge or deployment changed.
