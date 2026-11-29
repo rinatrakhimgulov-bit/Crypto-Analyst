@@ -11656,6 +11656,12 @@
       const conflicts = pipeline && pipeline.directional_evidence && Array.isArray(pipeline.directional_evidence.conflicts)
         ? pipeline.directional_evidence.conflicts.map(item => item.code)
         : [];
+      const moduleStatusText = pipeline && pipeline.status === 'BLOCKED'
+        ? 'Не оценено: конвейер заблокирован'
+        : (unavailableModules.length ? unavailableModules.join(', ') : 'Все подключённые модули VALID');
+      const conflictsText = pipeline && pipeline.status === 'BLOCKED'
+        ? 'Не оценено: конвейер заблокирован'
+        : (conflicts.length ? conflicts.join(', ') : 'Явных противоречий нет');
       const pipelineText = pipeline
         ? pipeline.status + ' · ' + pipeline.completeness
         : 'Не собран';
@@ -11673,8 +11679,8 @@
         { k: 'Целостность причинного конвейера', v: pipelineText, cls: pipeline && pipeline.completeness === 'COMPLETE' ? '' : 'status-warn' },
         { k: 'Причины блокировки конвейера', v: pipelineReasons.length ? pipelineReasons.join(', ') : '—', cls: pipelineReasons.length ? 'status-warn' : '' },
         { k: 'B1 / происхождение данных', v: provenance },
-        { k: 'Модули без допуска', v: unavailableModules.length ? unavailableModules.join(', ') : 'Все подключённые модули VALID' },
-        { k: 'Противоречия аналитики', v: conflicts.length ? conflicts.join(', ') : 'Явных противоречий нет', cls: conflicts.length ? 'status-warn' : '' },
+        { k: 'Модули без допуска', v: moduleStatusText, cls: pipeline && pipeline.status === 'BLOCKED' ? 'status-warn' : '' },
+        { k: 'Противоречия аналитики', v: conflictsText, cls: pipeline && pipeline.status === 'BLOCKED' || conflicts.length ? 'status-warn' : '' },
         { k: 'Режим рынка', v: regimeText, cls: regime && regime.regime === 'UNKNOWN' ? 'status-warn' : '' },
         { k: 'Ближайшая поддержка', v: nearestSupport },
         { k: 'Ближайшее сопротивление', v: nearestResistance },
