@@ -54,6 +54,13 @@ const REGIME_POLICY = {
   range_max_mid_slow_spread_atr: 0.60,
   impulse_min_move_atr: 2.5, impulse_min_range_expansion: 1.25
 };
+const LOCAL_RANGE_POLICY = {
+  ...REGIME_POLICY,
+  version: 'market-regime-policy-v2-local-consolidation',
+  range_detection_mode: 'LOCAL_CONSOLIDATION_V2',
+  range_max_ema50_slope_atr: 0.30,
+  range_max_fast_mid_spread_atr: 0.50
+};
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -123,6 +130,15 @@ function evaluateAt(rows, index, symbol, timeframe) {
     'MARKET_REGIME_SNAPSHOT_IDENTITY_MISMATCH:' + snapshotId);
   assert(regime.diagnostics.candle_count === windowRows.length,
     'MARKET_REGIME_CANDLE_COUNT_MISMATCH:' + snapshotId);
+  const regimeV2 = analyzeRegime({
+    policy: LOCAL_RANGE_POLICY, snapshot, quality_report: quality,
+    structure_result: c, analysis_as_of_ms: asOf, timeframe
+  });
+  assert(regimeV2.status === 'VALID', 'Market Regime V2 blocked at ' + snapshotId + ': ' + JSON.stringify(regimeV2.admission.reasons));
+  assert(regimeV2.snapshot_id === snapshotId && regimeV2.analysis_as_of_ms === asOf,
+    'MARKET_REGIME_V2_SNAPSHOT_IDENTITY_MISMATCH:' + snapshotId);
+  assert(regimeV2.diagnostics.candle_count === windowRows.length,
+    'MARKET_REGIME_V2_CANDLE_COUNT_MISMATCH:' + snapshotId);
 
   const baseline = classifyBaseline(rows, index);
   const productionDecision = baseline.production_decision;
@@ -135,6 +151,15 @@ function evaluateAt(rows, index, symbol, timeframe) {
     ? productionDecision : 'WAIT';
   const conflictDecision = productionDecision !== 'WAIT' && regimeDecision !== 'WAIT' &&
     productionDecision !== regimeDecision ? regimeDecision : 'WAIT';
+  const regimeV2Decision = decisionFromBias(regimeV2.directional_bias);
+  const v2ConfirmedDecision = productionDecision !== 'WAIT' && regimeV2Decision === productionDecision
+    ? productionDecision : 'WAIT';
+  const v2RegimeOnlyDecision = productionDecision === 'WAIT' && regimeV2Decision !== 'WAIT'
+    ? regimeV2Decision : 'WAIT';
+  const v2BaselineOnlyDecision = productionDecision !== 'WAIT' && regimeV2Decision === 'WAIT'
+    ? productionDecision : 'WAIT';
+  const v2ConflictDecision = productionDecision !== 'WAIT' && regimeV2Decision !== 'WAIT' &&
+    productionDecision !== regimeV2Decision ? regimeV2Decision : 'WAIT';
   return {
     index, candle_open_time_ms: candle.open_time_ms, analysis_as_of_ms: asOf,
     snapshot_id: snapshotId, analysis_window_closed_bars: windowRows.length,
@@ -149,15 +174,26 @@ function evaluateAt(rows, index, symbol, timeframe) {
     regime_status: regime.status, regime_label: regime.regime,
     regime_bias: regime.directional_bias,
     regime_alignment: regime.evidence_alignment,
-    structure_state: regime.structure_state,
-    regime_reasons: regime.reasons
+    regime_reasons: regime.reasons,
+    regime_v2_decision: regimeV2Decision,
+    v2_confirmed_decision: v2ConfirmedDecision,
+    v2_regime_only_decision: v2RegimeOnlyDecision,
+    v2_baseline_only_decision: v2BaselineOnlyDecision,
+    v2_conflict_decision: v2ConflictDecision,
+    regime_v2_status: regimeV2.status, regime_v2_label: regimeV2.regime,
+    regime_v2_bias: regimeV2.directional_bias,
+    regime_v2_alignment: regimeV2.evidence_alignment,
+    structure_state: regime.structure_state
   };
 }
 function sameDecisionContext(a, b) {
   const keys = ['snapshot_id','analysis_as_of_ms','analysis_window_closed_bars','close','atr14',
     'production_decision','regime_decision','confirmed_decision','regime_only_decision',
     'baseline_only_decision','conflict_decision','regime_status','regime_label',
-    'regime_bias','regime_alignment','structure_state'];
+    'regime_bias','regime_alignment','regime_v2_decision','v2_confirmed_decision',
+    'v2_regime_only_decision','v2_baseline_only_decision','v2_conflict_decision',
+    'regime_v2_status','regime_v2_label','regime_v2_bias','regime_v2_alignment',
+    'structure_state'];
   return keys.every(key => a[key] === b[key]);
 }
 function agreementMatrix(predictions) {
@@ -235,7 +271,8 @@ async function replaySeries(symbol, timeframe, file) {
     },
     policy_versions: {
       b2a: POLICY_A.version, b2b: POLICY_B.version,
-      b2c: POLICY_C.version, market_regime: REGIME_POLICY.version
+      b2c: POLICY_C.version, market_regime: REGIME_POLICY.version,
+      market_regime_local_range: LOCAL_RANGE_POLICY.version
     },
     predictions
   };
@@ -249,6 +286,19 @@ async function replaySeries(symbol, timeframe, file) {
     regime_only: summarizeStrategy(predictions, rows, 'regime_only_decision'),
     baseline_only: summarizeStrategy(predictions, rows, 'baseline_only_decision')
   };
+  const regimeV2Metrics = summarizeStrategy(predictions, rows, 'regime_v2_decision');
+  const v2ConditionalMetrics = {
+    confirmed: summarizeStrategy(predictions, rows, 'v2_confirmed_decision'),
+    regime_only: summarizeStrategy(predictions, rows, 'v2_regime_only_decision'),
+    baseline_only: summarizeStrategy(predictions, rows, 'v2_baseline_only_decision')
+  };
+  const v2GroupDistribution = {
+    confirmed: predictions.filter(p => p.v2_confirmed_decision !== 'WAIT').length,
+    regime_only: predictions.filter(p => p.v2_regime_only_decision !== 'WAIT').length,
+    baseline_only: predictions.filter(p => p.v2_baseline_only_decision !== 'WAIT').length,
+    conflict: predictions.filter(p => p.v2_conflict_decision !== 'WAIT').length,
+    both_wait: predictions.filter(p => p.production_decision === 'WAIT' && p.regime_v2_decision === 'WAIT').length
+  };
   const groupDistribution = {
     confirmed: predictions.filter(p => p.confirmed_decision !== 'WAIT').length,
     regime_only: predictions.filter(p => p.regime_only_decision !== 'WAIT').length,
@@ -261,6 +311,11 @@ async function replaySeries(symbol, timeframe, file) {
     directional_bias: countBy(predictions, 'regime_bias'),
     structure_states: countBy(predictions, 'structure_state'),
     decisions: countBy(predictions, 'regime_decision')
+  };
+  const v2Distribution = {
+    regimes: countBy(predictions, 'regime_v2_label'),
+    directional_bias: countBy(predictions, 'regime_v2_bias'),
+    decisions: countBy(predictions, 'regime_v2_decision')
   };
   return {
     symbol, timeframe,
@@ -279,11 +334,16 @@ async function replaySeries(symbol, timeframe, file) {
     prefix_invariance_checks: prefixChecks,
     production_decision_distribution: countBy(predictions, 'production_decision'),
     regime_distribution: distribution,
+    regime_v2_distribution: v2Distribution,
     agreement: agreementMatrix(predictions),
+    agreement_v2: agreementMatrixFor(predictions, 'production_decision', 'regime_v2_decision'),
     group_distribution: groupDistribution,
+    v2_group_distribution: v2GroupDistribution,
     baseline_metrics: baselineMetrics,
     regime_metrics: regimeMetrics,
-    conditional_metrics: conditionalMetrics
+    regime_v2_metrics: regimeV2Metrics,
+    conditional_metrics: conditionalMetrics,
+    v2_conditional_metrics: v2ConditionalMetrics
   };
 }
 async function main() {
@@ -300,7 +360,14 @@ async function main() {
     methodology: {
       snapshot_scope: 'same symbol, timeframe, closed-candle cutoff, 399-candle rolling input window and B1 finality lag for both engines',
       production_baseline: 'frozen BasicAnalyticsEngine EMA20/EMA50/volume decision, reconstructed by the R2 replay helper',
-      regime_pipeline: 'B2A causal pivots -> B2B swing sequence -> B2C structure state -> MarketRegimeEngine v1',
+      regime_pipeline: 'B2A causal pivots -> B2B swing sequence -> B2C structure state -> MarketRegimeEngine v1 legacy policy and v2 local-consolidation policy',
+      policy_variants: {
+        legacy: REGIME_POLICY.version,
+        local_consolidation: LOCAL_RANGE_POLICY.version,
+        local_range_mode: LOCAL_RANGE_POLICY.range_detection_mode,
+        local_range_max_ema50_slope_atr: LOCAL_RANGE_POLICY.range_max_ema50_slope_atr,
+        local_range_max_fast_mid_spread_atr: LOCAL_RANGE_POLICY.range_max_fast_mid_spread_atr
+      },
       regime_to_decision_mapping: { BULLISH: 'LONG', BEARISH: 'SHORT', NEUTRAL: 'WAIT', NONE: 'WAIT' },
       finality_safety_lag_ms: LAG_MS,
       horizons_bars: [5,10,20],
@@ -331,9 +398,14 @@ async function main() {
     production_decisions: {},
     regime_decisions: {},
     regime_labels: {},
+    regime_v2_decisions: {},
+    regime_v2_labels: {},
     agreement_matrix: { LONG: { LONG: 0, SHORT: 0, WAIT: 0 },
       SHORT: { LONG: 0, SHORT: 0, WAIT: 0 }, WAIT: { LONG: 0, SHORT: 0, WAIT: 0 } },
-    conditional_snapshot_counts: { confirmed: 0, regime_only: 0, baseline_only: 0, conflict: 0, both_wait: 0 }
+    agreement_matrix_v2: { LONG: { LONG: 0, SHORT: 0, WAIT: 0 },
+      SHORT: { LONG: 0, SHORT: 0, WAIT: 0 }, WAIT: { LONG: 0, SHORT: 0, WAIT: 0 } },
+    conditional_snapshot_counts: { confirmed: 0, regime_only: 0, baseline_only: 0, conflict: 0, both_wait: 0 },
+    v2_conditional_snapshot_counts: { confirmed: 0, regime_only: 0, baseline_only: 0, conflict: 0, both_wait: 0 }
   };
   for (const item of seriesList) {
     for (const [group, count] of Object.entries(item.group_distribution)) {
@@ -348,10 +420,24 @@ async function main() {
     for (const [regime, count] of Object.entries(item.regime_distribution.regimes)) {
       report.aggregate.regime_labels[regime] = (report.aggregate.regime_labels[regime] || 0) + count;
     }
+    for (const [decision, count] of Object.entries(item.regime_v2_distribution.decisions)) {
+      report.aggregate.regime_v2_decisions[decision] = (report.aggregate.regime_v2_decisions[decision] || 0) + count;
+    }
+    for (const [regime, count] of Object.entries(item.regime_v2_distribution.regimes)) {
+      report.aggregate.regime_v2_labels[regime] = (report.aggregate.regime_v2_labels[regime] || 0) + count;
+    }
     for (const [baseline, row] of Object.entries(item.agreement.matrix)) {
       for (const [regime, count] of Object.entries(row)) {
         report.aggregate.agreement_matrix[baseline][regime] += count;
       }
+    }
+    for (const [baseline, row] of Object.entries(item.agreement_v2.matrix)) {
+      for (const [regime, count] of Object.entries(row)) {
+        report.aggregate.agreement_matrix_v2[baseline][regime] += count;
+      }
+    }
+    for (const [group, count] of Object.entries(item.v2_group_distribution)) {
+      report.aggregate.v2_conditional_snapshot_counts[group] += count;
     }
   }
   const bothDirectional = report.aggregate.agreement_matrix.LONG.LONG +
@@ -365,6 +451,15 @@ async function main() {
     conflicts: bothDirectional - agreed,
     agreement_rate: bothDirectional ? Number((agreed / bothDirectional).toFixed(4)) : null
   };
+  const v2Matrix = report.aggregate.agreement_matrix_v2;
+  const bothDirectionalV2 = v2Matrix.LONG.LONG + v2Matrix.LONG.SHORT +
+    v2Matrix.SHORT.LONG + v2Matrix.SHORT.SHORT;
+  const agreedV2 = v2Matrix.LONG.LONG + v2Matrix.SHORT.SHORT;
+  report.aggregate.directional_agreement_v2 = {
+    both_directional: bothDirectionalV2, agreements: agreedV2,
+    conflicts: bothDirectionalV2 - agreedV2,
+    agreement_rate: bothDirectionalV2 ? Number((agreedV2 / bothDirectionalV2).toFixed(4)) : null
+  };
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
   process.stdout.write('Market Regime same-snapshot replay written: ' + REPORT_PATH + '\n');
 }
@@ -374,5 +469,5 @@ if (require.main === module) main().catch(error => {
 });
 module.exports = {
   makeSnapshot, evaluateAt, decisionFromBias, agreementMatrix, prefixCheck,
-  POLICY_A, POLICY_B, POLICY_C, REGIME_POLICY
+  POLICY_A, POLICY_B, POLICY_C, REGIME_POLICY, LOCAL_RANGE_POLICY
 };
