@@ -8,8 +8,9 @@ assert.equal(report.report_version,'shadow-context-historical-replay-v1');
 if(report.report_version==='shadow-context-historical-replay-v1') assert.equal(report.dataset.commit,'9ca04178df06ce649f00779a49e11094fe5b1c70');
 else {
   assert.equal(report.report_version,'shadow-context-dense-recent-replay-v1');
-  assert.equal(report.dataset.source,'Binance USD-M Futures public REST API');
-  assert.equal(report.dataset.endpoint,'/fapi/v1/klines');
+  assert.equal(report.dataset.source,'Binance official public USD-M futures archive');
+  assert.equal(report.dataset.base_url,'https://data.binance.vision/data/futures/um');
+  assert.equal(report.dataset.checksum,'SHA-256 per ZIP archive');
 }
 assert.equal(report.summary.series_count,6);
 assert.ok(report.summary.sampled_snapshots>=100,'sample coverage unexpectedly low');
