@@ -288,6 +288,13 @@ function replaySeries(rows, seriesMeta, engine) {
       }
       const close = analysis.metrics.lastClosedPrice;
       const ema50 = analysis.metrics.lastEma50;
+      if (Number.isFinite(ema50)) {
+        const direction50 = close > ema50 ? 'LONG' : close < ema50 ? 'SHORT' : 'WAIT';
+        if (direction50 !== 'WAIT') {
+          const outcome = measureOutcome(rows, index, horizon, direction50, atr);
+          if (outcome) ema50Baseline[horizon].push(outcome);
+        }
+      }
       const productionEma200 = analysis.metrics.lastEma200;
       if (Number.isFinite(productionEma200)) {
         const direction200 = close > productionEma200 ? 'LONG' : close < productionEma200 ? 'SHORT' : 'WAIT';
