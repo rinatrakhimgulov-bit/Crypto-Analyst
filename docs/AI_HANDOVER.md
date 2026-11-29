@@ -1791,3 +1791,12 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - Entry Readiness 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0. All 68 ALIGNED appearances lacked usable non-stale opposing zones.
 - Treat this as a reproducibility/regression run on the same recent windows already used in PR #60/#62, not an independent holdout. B1 replay wrapper remains synthetic; Binance archive is not live Bybit; no PnL evidence.
 - No thresholds promoted. Continue with event identity across snapshots and MTF common-cutoff research only after R2 review. Do not merge/deploy without user approval.
+## R2 second-pass audit checkpoint (2026-11-29)
+
+- Internal second-pass audit: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. This is not an external review.
+- Hardening added after review: VALID modules require non-empty engine/policy versions; Shadow and Entry Readiness must cover every setup candidate exactly once; candidate IDs/directions/statuses must match.
+- R2 rejection is diagnostic only. `runB2Analysis()` keeps a valid core B2 result VALID; the advanced panel shows R2 block reasons and avoids false “all modules VALID” / “no conflicts” claims when evidence was not assessed.
+- Verified `BasicAnalyticsEngine` object body matches the PR base byte-for-byte.
+- Code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, Chromium/mobile SUCCESS; 220 synthetic closed candles through real embedded B1 validation, no mobile overflow, no page errors.
+- Historical replay conclusion remains negative: 68 ALIGNED appearances had negative median directional close returns; Entry Readiness produced 38,027 WAIT / 12 INVALIDATED / 0 MANUAL_REVIEW. See `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`.
+- External reviewer is still pending. Do not mark PR ready, merge or deploy without explicit user approval.
