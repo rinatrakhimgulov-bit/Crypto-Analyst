@@ -1,5 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { analyze } = require('../src/analysis/shadow-decision-engine.js');
 const scope = { snapshot_id:'snap-1', symbol:'BTCUSDT', timeframe:'1h', analysis_as_of_ms:100000 };
 function admitted(extra={}) {
@@ -184,4 +186,26 @@ run('does not let unavailable optional context masquerade as evidence',()=>{
   const x=input(); x.zone_context.status='BLOCKED'; x.breakout_quality.status='BLOCKED';
   const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
   assert.equal(d.zone_context.state,'UNAVAILABLE'); assert.equal(d.breakout_context.state,'UNAVAILABLE');
+});
+run('duplicate exact breakout event IDs are rejected as ambiguous',()=>{
+  const x=input(); x.breakout_quality.breakouts=[
+    {breakout_event_id:'bo-long',direction:'BULLISH',breakout_candle_close_time_ms:98000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
+    {breakout_event_id:'bo-long',direction:'BULLISH',breakout_candle_close_time_ms:98500,quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_EXPIRED'}
+  ];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.breakout_context.binding_status,'DUPLICATE_EVENT_ID');
+  assert.equal(d.breakout_context.retest_assessment,'CONFLICTS');
+  assert.equal(d.shadow_state,'CONFLICT');
+});
+run('embedded Shadow Decision Engine exactly matches standalone source',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','CryptoAnalyst_StageA_S6_updated.html'),'utf8').replace(/\r\n/g,'\n');
+  const standalone=fs.readFileSync(path.join(__dirname,'..','src/analysis/shadow-decision-engine.js'),'utf8').replace(/\r\n/g,'\n').trim();
+  const begin='    // BEGIN EMBEDDED SHADOW DECISION ENGINE\n';
+  const end='    // END EMBEDDED SHADOW DECISION ENGINE';
+  const start=html.indexOf(begin);
+  const finish=html.indexOf(end,start+begin.length);
+  assert.ok(start>=0&&finish>start,'embedded Shadow Decision Engine markers missing');
+  const embedded=html.slice(start+begin.length,finish).split('\n')
+    .map(line=>line.startsWith('    ')?line.slice(4):line).join('\n').trim();
+  assert.equal(embedded,standalone,'embedded Shadow Decision Engine differs from standalone source');
 });
