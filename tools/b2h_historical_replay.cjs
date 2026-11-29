@@ -92,9 +92,9 @@ function compareGeometry(a,b){
 }
 function runRollingReplay(rows,symbol,tf){
   const windowBars=260;
-  const strideBars={'1h':96,'4h':24,'1d':4}[tf];
+  const strideBars=1; // every closed candle: measure confirmation and selection lag without coarse sampling
   const step=STEP[tf];
-  const seen=new Map(),eventSeen=new Set(),candidateIds=new Set();
+  const seen=new Map(),eventSeen=new Set(),candidateIds=new Set(),candidateSeen=new Map();
   const sensitivity={
     conservative:{ids:new Set(),breaks:new Set()},
     permissive:{ids:new Set(),breaks:new Set()},
@@ -109,7 +109,12 @@ function runRollingReplay(rows,symbol,tf){
     samples++;
     totalSelected+=run.result.lines.length;
     totalCandidates+=run.result.diagnostics.candidate_count;
-    for(const c of run.result.candidate_lines) candidateIds.add(c.line_id);
+    for(const c of run.result.candidate_lines){
+      candidateIds.add(c.line_id);
+      let rec=candidateSeen.get(c.line_id);
+      if(!rec){rec={available_at_ms:c.available_at_ms,first_candidate_as_of_ms:run.asOf,first_selected_as_of_ms:c.selection_status==='SELECTED'?run.asOf:null};candidateSeen.set(c.line_id,rec);}
+      else if(c.selection_status==='SELECTED' && rec.first_selected_as_of_ms===null) rec.first_selected_as_of_ms=run.asOf;
+    }
     for(const line of run.result.lines){
       let rec=seen.get(line.line_id);
       if(!rec){
@@ -152,20 +157,25 @@ function runRollingReplay(rows,symbol,tf){
   const breakCount=lines.filter(x=>x.events.has('CLOSE_THROUGH')).length;
   const reclaimCount=lines.filter(x=>x.events.has('RECLAIM')).length;
   const expiryCount=lines.filter(x=>x.events.has('EXPIRED')).length;
-  const detectionLag=lines.map(x=>(x.first_observed_as_of_ms-x.available_at_ms)/step);
-  const observedLife=lines.map(x=>(x.last_observed_as_of_ms-x.available_at_ms)/step);
+  const candidateDetectionLag=[...candidateSeen.values()].map(x=>(x.first_candidate_as_of_ms-x.available_at_ms)/step);
+  const selectedDetectionLag=lines.map(x=>(x.first_observed_as_of_ms-x.available_at_ms)/step);
+  const selectionDelay=[...candidateSeen.values()].filter(x=>x.first_selected_as_of_ms!==null).map(x=>(x.first_selected_as_of_ms-x.first_candidate_as_of_ms)/step);
+  const selectedVisibilitySpan=lines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
   return {
     window_bars:windowBars,stride_bars:strideBars,snapshot_count:samples,
     average_selected_lines_per_snapshot:samples?Number((totalSelected/samples).toFixed(4)):0,
     average_candidate_pairs_per_snapshot:samples?Number((totalCandidates/samples).toFixed(4)):0,
     unique_candidate_pairs:candidateIds.size,unique_selected_lines:lines.length,
+    candidate_selection_rate:Number((lines.length/Math.max(1,candidateIds.size)).toFixed(4)),
     unique_lines_per_1000_historical_candles:Number((lines.length/rows.length*1000).toFixed(4)),
     unique_line_types:typeCounts,last_observed_states:stateCounts,
     lines_with_any_contact:touchCount,lines_with_third_contact:thirdCount,
     lines_with_close_through:breakCount,lines_with_reclaim:reclaimCount,lines_expired:expiryCount,
     close_through_share:Number((breakCount/Math.max(1,lines.length)).toFixed(4)),
-    median_first_detection_lag_bars:median(detectionLag),
-    median_observed_lifetime_bars:median(observedLife),
+    median_candidate_detection_lag_bars:median(candidateDetectionLag),
+    median_selected_detection_lag_bars:median(selectedDetectionLag),
+    median_candidate_to_selection_delay_bars:median(selectionDelay),
+    median_selected_visibility_span_bars:median(selectedVisibilitySpan),
     sensitivity:{
       conservative:{unique_lines:sensitivity.conservative.ids.size,lines_with_close_through:sensitivity.conservative.breaks.size},
       permissive:{unique_lines:sensitivity.permissive.ids.size,lines_with_close_through:sensitivity.permissive.breaks.size},
