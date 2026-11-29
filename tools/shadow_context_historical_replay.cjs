@@ -215,7 +215,7 @@ async function main(){
   const output={
     report_version:DENSE_MODE?'shadow-context-dense-recent-replay-v1':'shadow-context-historical-replay-v1',
     generated_at:new Date().toISOString(),
-    dataset:DENSE_MODE?{source:'Binance USD-M Futures public REST API',endpoint:'/fapi/v1/klines',venue:'Binance USDⓈ-M perpetual futures',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
+    dataset:DENSE_MODE?{source:'Binance official public USD-M futures archive',base_url:'https://data.binance.vision/data/futures/um',checksum:'SHA-256 per ZIP archive',venue:'Binance USDⓈ-M perpetual futures',metadata_file:require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data','metadata.json')}:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
       venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
     scope:DENSE_MODE?'Research-only dense causal replay of recent Bybit futures candles, sampled every closed bar to evaluate short-window impulse alignment. Not a strategy backtest.':'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
     policies:POLICIES, horizons_bars:HORIZONS, series:{},
