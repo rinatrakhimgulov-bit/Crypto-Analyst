@@ -164,6 +164,24 @@ function run() {
     assert.equal(r.lines.some(x=>x.anchor_pivot_ids.join(',')==='H5,H15'),false);
     assert.ok(r.diagnostics.rejections.INTER_ANCHOR_CLOSE_VIOLATION>=1);
   });
+  test('configured inter-anchor contact requirement rejects untested two-point lines',()=>{
+    const f=fixture();
+    const p={...policy,min_inter_anchor_touch_episodes:1};
+    const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.equal(r.lines.some(x=>x.anchor_pivot_ids.join(',')==='L5,L15'),false);
+    assert.ok(r.diagnostics.rejections.INTER_ANCHOR_TOUCHES_INSUFFICIENT>=1);
+  });
+  test('consecutive inter-anchor contacts count as one independent episode',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    for(const i of [10,11,12]){rows[i].low=104;rows[i].high=107;rows[i].open=106;rows[i].close=106.5;}
+    const p={...policy,min_inter_anchor_touch_episodes:1};
+    const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
+    assert.ok(line);
+    assert.equal(line.inter_anchor_touch_episodes,1);
+  });
   test('independent contacts count episodes, not consecutive candles',()=>{
     const f=fixture();
     const rows=f.snapshot.candles_by_timeframe['1h'];
@@ -240,6 +258,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/18 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/20 PASS\n');
 }
 run();
