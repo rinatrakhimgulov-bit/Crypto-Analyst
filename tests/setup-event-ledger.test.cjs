@@ -301,6 +301,32 @@ test('deduplicates repeated appearances into one stable setup event and tracks s
   assert.equal(result.decision_authority, 'READ_ONLY_NO_SIGNAL');
 });
 
+test('records invalidation as an observed event even if a later stateless assessment returns WAIT', () => {
+  const first = packet({
+    snapshotId: 'snapshot-invalidated',
+    asOf: 1200,
+    candidates: [candidate({ status: 'CONFIRMED', invalidation_level: 98 })],
+    shadow: [shadow({ shadow_state: 'ALIGNED' })],
+    entryState: 'VALID',
+    entry: entry('INVALIDATED')
+  });
+  const later = packet({
+    snapshotId: 'snapshot-after-invalidation',
+    asOf: 2400,
+    candidates: [candidate({ status: 'CONFIRMED', invalidation_level: 98 })],
+    shadow: [shadow({ shadow_state: 'ALIGNED' })],
+    entryState: 'VALID',
+    entry: entry('WAIT')
+  });
+  const result = analyze({ evidence_packets: [first, later] });
+  const event = result.events[0];
+  assert.equal(event.entry_readiness_status, 'WAIT');
+  assert.equal(event.invalidation_observed_once, true);
+  assert.equal(event.first_invalidated_at_ms, 1200);
+  assert.equal(event.invalidation_reversion_count, 1);
+  assert.equal(event.post_invalidation_nonterminal_observation_count, 1);
+});
+
 test('absence from a later snapshot does not imply expiry, invalidation or outcome', () => {
   const first = packet({
     snapshotId: 'snapshot-1',
