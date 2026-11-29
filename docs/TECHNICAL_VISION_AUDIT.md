@@ -36,3 +36,21 @@ No single packet answered: structure + zones + arguments long/short + invalidati
 ## Historical validation
 
 Prefix replay with costs remains a **separate research run**. CI unit PASS is not profitability.
+
+
+## Stage 1 implementation update
+
+Implemented on the PR head branch:
+
+- Recursive admission check for every nested `available_at_ms` and `*_available_at_ms` field in VALID packets. Any malformed timestamp or timestamp later than `analysis_as_of_ms` blocks the Technical Vision result.
+- B7 setup candidate validation: required identity, direction, status and availability; duplicate `setup_id` values are rejected.
+- Shadow decisions are bound to an existing B7 `setup_id`; duplicate, orphaned, direction/status-mismatched or invalid-state overlays are rejected.
+- Directional scoring uses one latest available B7 candidate and only its matching Shadow overlay. Shadow is not counted as an independent setup confirmation.
+- The selected scenario's own B7 invalidation is used. If a valid selected scenario cannot be established, the final result is WAIT rather than borrowing a level from another setup.
+- Technical Vision remains `RESEARCH_ONLY`; BasicAnalytics production decision is unchanged.
+
+Verification:
+- `node --check src/analysis/technical-vision-engine.js`: PASS
+- `node tests/technical-vision-engine.test.cjs`: 10/10 PASS on GitHub Actions run [46254184608](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46254184608)
+- Analytical Engine Integration Candidate workflow: PASS on the same head commit.
+- Historical BTC/ETH replay, browser UI integration and trading-edge validation are not claimed complete.
