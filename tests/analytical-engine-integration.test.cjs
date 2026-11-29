@@ -20,7 +20,10 @@ const requiredSymbols = [
   'B2DZoneContextEngine.analyze',
   'B2EBreakoutQualityEngine.analyze',
   'MarketImpulseEventEngine.analyze',
-  'renderAdvancedAnalyticsPanel(b2Result)'
+  'ShadowDecisionEngine.analyze',
+  'renderAdvancedAnalyticsPanel(b2Result)',
+  'shadowDecision,',
+  'Shadow Decision Layer'
 ];
 for (const symbol of requiredSymbols) assert.ok(html.includes(symbol), 'missing integration symbol: ' + symbol);
 
