@@ -39,3 +39,5 @@ jobs:
         run: node tests/b2e-breakout-quality-engine.test.cjs
       - name: Market impulse and selloff tests
         run: node tests/market-impulse-event-engine.test.cjs
+      - name: Entry Readiness Engine tests
+        run: node tests/entry-readiness-engine.test.cjs
