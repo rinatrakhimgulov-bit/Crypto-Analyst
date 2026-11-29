@@ -18,7 +18,7 @@ Official Binance USD-M BTCUSDT monthly klines, SHA-256 verified from archive che
 - Blind holdout: 2025-04-01 through 2025-12-31.
 
 ## Frozen rules
-The feature list, label threshold (±0.5 ATR), horizons (5/10/20 1H bars), optimizer, hyperparameters and sampling cadence remain unchanged from v0.1. Training/calibration/holdout boundaries are fixed before the holdout is opened. Holdout predictions and model artefacts must be persisted and SHA-256 sealed before future holdout closes are joined to create labels.
+The feature list, label threshold (±0.5 ATR), horizons (5/10/20 1H bars), optimizer, hyperparameters and sampling cadence remain unchanged from v0.1. Training/calibration/holdout boundaries are fixed before the holdout is opened. Holdout feature rows are generated with `includeLabels: false` and asserted to contain no forward-return label. Predictions and model artefacts plus the source manifest hash are persisted and SHA-256 sealed before future holdout closes are joined to create labels.
 
 The only metadata correction relative to the 2024 report is that temperature calibration is marked `CALIBRATION_OPTIMUM_AT_SEARCH_BOUNDARY` when the selected temperature is the minimum or maximum of the fixed search grid. A boundary optimum is not described as successful calibration. This status correction does not change the selected temperature or model predictions.
 
