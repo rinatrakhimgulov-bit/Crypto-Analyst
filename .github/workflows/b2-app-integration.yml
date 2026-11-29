@@ -22,6 +22,7 @@ on:
       - feature/b4-live-data-hardening-2026-11-28
       - integration/r2-causal-evidence-pipeline-2026-11-29
       - feature/technical-chart-reading-ta0-2026-11-29
+      - feature/ta2-tabbed-workspace-2026-11-29
   workflow_dispatch:
 
 permissions:
