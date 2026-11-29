@@ -252,12 +252,31 @@ function run() {
     assert.equal(r.status,'BLOCKED');
     assert.equal(r.lines.length,0);
   });
+  test('candidate cap and ranking are deterministic',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    const pivots=[];
+    for(let n=0;n<12;n++){
+      const i=4+n*4,price=100+n*2,c=rows[i];
+      c.low=price;c.open=price+1;c.close=price+2;c.high=price+4;
+      pivots.push({pivot_id:'CAP'+n,type:'SWING_LOW',price,source_time_ms:i*HOUR,
+        confirmed_at_ms:(i+2)*HOUR,available_at_ms:(i+2)*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'});
+    }
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.slice();
+    const p={...policy,max_pivots_per_side:12,max_active_lines_per_side:3,min_anchor_separation_bars:4};
+    const a=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const b=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(a.status,'VALID');
+    assert.equal(a.lines.length,3);
+    assert.equal(JSON.stringify(a.lines.map(x=>x.line_id)),JSON.stringify(b.lines.map(x=>x.line_id)));
+    assert.ok(a.candidate_lines.length>=a.lines.length);
+  });
   test('input is not mutated and output is immutable',()=>{
     const f=fixture(); const before=JSON.stringify(f);
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/20 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/21 PASS\n');
 }
 run();
