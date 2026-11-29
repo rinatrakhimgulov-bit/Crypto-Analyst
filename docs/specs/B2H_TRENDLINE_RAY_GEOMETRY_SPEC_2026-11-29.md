@@ -45,7 +45,7 @@ Each candidate is a ray, not an infinite line:
 
 Candidates are rejected when an intervening candle closes beyond the ray by the configured ATR break buffer. The engine records intervening touch candles and independent touch episodes. Consecutive candles in one contact cluster count as one episode, not multiple independent confirmations. The minimum episode requirement is configurable.
 
-Candidate ranking prioritizes independent intervening touch episodes, then touch count, normalized clearance and recency. A deterministic per-side cap limits selected lines. Candidate generation and selected-line visibility are kept distinct.
+Candidate ranking prioritizes independent intervening touch episodes, then touch count, normalized clearance and recency. A deterministic per-side cap limits selected lines. All accepted candidates receive lifecycle evaluation before display selection. Candidate generation, candidate lifecycle, and selected-line visibility are kept distinct.
 
 ## Lifecycle evidence
 
@@ -59,13 +59,13 @@ After the second anchor becomes available, closed candles can produce:
 - `THIRD_TOUCH_CONFIRMED`: third independent contact episode;
 - `EXPIRED`: configured maximum ray lifetime elapsed.
 
-These are descriptive chart events, not standalone trade signals. A reclaimed ray can be broken again; that transition is retained as a separate event/state.
+These are descriptive chart events, not standalone trade signals. A reclaimed ray can be broken again; that transition is retained as a separate event/state. Under the current baseline policy, at least one independent inter-anchor contact episode is required, so two anchors plus that episode produce THIRD_TOUCH_CONFIRMED at the ray's availability time; later post-anchor contacts are counted separately.
 
 ## Validation
 
-The standalone contract suite currently contains 30 deterministic fixture tests. It covers both ray directions, exact geometry and ATR normalization, anchor availability, prefix causality, deterministic ranking/caps, inter-anchor violations and touch episodes, contact/wick/near semantics, close-through/reclaim, expiry, B1/B2 identity/provenance, future cutoffs, candle gaps and immutability.
+The standalone contract suite currently contains 33 deterministic fixture tests. It covers both ray directions, exact geometry and ATR normalization, anchor availability, prefix causality, deterministic ranking/caps, inter-anchor violations and touch episodes, contact/wick/near semantics, close-through/reclaim, expiry, B1/B2 identity/provenance, future cutoffs, candle gaps and immutability.
 
-Historical research is configured to replay BTCUSDT and ETHUSDT on 1h, 4h and 1d data, compare pivot strengths and three geometry policy variants, run a 260-candle rolling window at every closed candle, measure candidate/selection lag and line lifecycle, test 25/50/75% prefix invariance, and vary the minimum independent inter-anchor touch requirement (0/1/2).
+Historical research is configured to replay BTCUSDT and ETHUSDT on 1h, 4h and 1d data, compare pivot strengths and three geometry policy variants, run a 260-candle rolling window at every closed candle, evaluate lifecycle for selected and unselected candidates, measure candidate/selection lag and line lifecycle, test full-output 25/50/75% prefix invariance with future B2B sequence records injected, and vary pivot strength, geometry policy, minimum independent inter-anchor touch requirement (0/1/2), and display cap (2/4/8 per side).
 
 ## Historical-data limitations
 
@@ -80,4 +80,4 @@ No parameter may be promoted from descriptive replay alone. Any later strategy e
 3. Historical integrity checks pass for every pinned data file.
 4. Results are reviewed for line frequency, independent contacts, invalidations, expiry, candidate/selection delay and policy sensitivity. Excessive line density or sparse/noisy contact evidence is a reason to revise or reject the policy.
 5. The module remains diagnostic until separate holdout evaluation.
-6. Only after these gates may the module be embedded into the single-file app. No production merge or deployment is implied by this draft PR.
+6. The module is already embedded in the single-file app behind a diagnostic chart layer. Only after these gates and explicit owner review may PR #85 be merged. No production promotion or connection to LONG/SHORT/WAIT is implied.
