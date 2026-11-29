@@ -59,12 +59,16 @@
     const evidence = isObject(candidate.evidence) ? candidate.evidence : {};
     const candidateEventId = typeof evidence.breakout_event_id === 'string' && evidence.breakout_event_id
       ? evidence.breakout_event_id : null;
-    if (!candidateEventId) return {
-      state: quality && quality.status === 'VALID' ? 'NO_MATCHING_BREAKOUT' : 'UNAVAILABLE',
-      quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
-      event_id: null, candidate_event_id: null, binding_status: 'NO_CANDIDATE_EVENT_ID',
-      reason: 'CANDIDATE_HAS_NO_BREAKOUT_EVENT_ID'
-    };
+    if (!candidateEventId) {
+      const requiredForSetup = ['BREAKOUT_RETEST', 'FALSE_BREAKOUT_RECLAIM'].includes(candidate.setup_type);
+      return {
+        state: quality && quality.status === 'VALID' ? 'NO_MATCHING_BREAKOUT' : 'UNAVAILABLE',
+        quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
+        event_id: null, candidate_event_id: null,
+        binding_status: requiredForSetup ? 'MISSING_REQUIRED_EVENT_ID' : 'NO_CANDIDATE_EVENT_ID',
+        reason: requiredForSetup ? 'BREAKOUT_SETUP_MISSING_EVENT_ID' : 'CANDIDATE_HAS_NO_BREAKOUT_EVENT_ID'
+      };
+    }
     if (!quality || quality.status !== 'VALID' || !Array.isArray(quality.breakouts)) return {
       state: 'UNAVAILABLE', quality_status: null, retest_status: null, retest_assessment: 'UNKNOWN',
       event_id: null, candidate_event_id: candidateEventId, binding_status: 'QUALITY_UNAVAILABLE',
@@ -179,7 +183,7 @@
       const breakout = breakoutAssessment(input.breakout_quality, candidate, meta.analysis_as_of_ms);
       const bindingStatus = breakout.binding_status || 'NOT_REPORTED';
       const bindingConflict = ['DIRECTION_MISMATCH', 'DUPLICATE_EVENT_ID'].includes(bindingStatus);
-      const bindingUnavailable = ['MISSING', 'AFTER_CUTOFF', 'QUALITY_UNAVAILABLE'].includes(bindingStatus);
+      const bindingUnavailable = ['MISSING', 'MISSING_REQUIRED_EVENT_ID', 'AFTER_CUTOFF', 'QUALITY_UNAVAILABLE'].includes(bindingStatus);
       const reasons = [];
       let shadowState = 'UNCONFIRMED';
       if (candidate.status !== 'CONFIRMED') {
@@ -198,6 +202,7 @@
       } else if (bindingUnavailable) {
         shadowState = 'WATCH';
         if (bindingStatus === 'MISSING') reasons.push('CANDIDATE_BREAKOUT_EVENT_MISSING');
+        else if (bindingStatus === 'MISSING_REQUIRED_EVENT_ID') reasons.push('CANDIDATE_BREAKOUT_EVENT_ID_MISSING');
         else if (bindingStatus === 'AFTER_CUTOFF') reasons.push('CANDIDATE_BREAKOUT_EVENT_AFTER_CUTOFF');
         else reasons.push('BREAKOUT_QUALITY_UNAVAILABLE_FOR_CANDIDATE_EVENT');
       } else if (regimeAlignment === 'ALIGNED' && impulseAlignment === 'SUPPORTS' &&
