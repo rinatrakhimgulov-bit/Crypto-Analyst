@@ -29,7 +29,7 @@
 
   function validatePolicy(p) {
     if (!isObject(p) || typeof p.version !== 'string' || !p.version.trim()) return 'POLICY_VERSION_INVALID';
-    for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2a_engine_version','b2a_policy_version','b2b_engine_version','b2b_policy_version','b2h_engine_version']) {
+    for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2a_engine_version','b2a_policy_version','b2b_engine_version','b2b_policy_version','b2h_engine_version','b2h_policy_version']) {
       if (typeof p[key] !== 'string' || !p[key].trim()) return 'POLICY_BINDING_MISSING_' + key.toUpperCase();
     }
     const ints = ['atr_period','min_boundary_pivot_separation_bars','max_boundary_pivot_separation_bars','max_channel_age_bars','max_active_channels_per_side','max_channel_lifetime_bars'];
@@ -60,8 +60,8 @@
   function channelId(baseLine, a, b, policyVersion) {
     return ['B2HCH', policyVersion, baseLine.line_id, a.pivot_id, b.pivot_id].join(':');
   }
-  function event(type, candle, availableAt, extra = {}) {
-    return Object.freeze({ type, candle_time_ms: candle.close_time_ms, available_at_ms: candle.close_time_ms, source_time_ms: candle.open_time_ms, line_available_at_ms: availableAt, ...extra });
+  function event(type, candle, availableAt, lag, extra = {}) {
+    return Object.freeze({ type, candle_time_ms: candle.close_time_ms, available_at_ms: candle.close_time_ms + lag, source_time_ms: candle.open_time_ms, channel_available_at_ms: availableAt, ...extra });
   }
 
   function analyze({ policy, snapshot, quality_report, b2a_result, b2b_result, b2h_result, timeframe, analysis_as_of_ms }) {
@@ -76,7 +76,7 @@
     if (snapshot.contract_version !== policy.b1_contract_version || snapshot.market_type !== 'linear_perpetual') return blocked('B1_SNAPSHOT_CONTRACT_MISMATCH', meta);
     if (b2a_result.status !== 'VALID' || b2a_result.snapshot_id !== snapshot.snapshot_id || b2a_result.engine_version !== policy.b2a_engine_version || b2a_result.policy_version !== policy.b2a_policy_version) return blocked('B2A_IDENTITY_MISMATCH', meta);
     if (b2b_result.status !== 'VALID' || b2b_result.snapshot_id !== snapshot.snapshot_id || b2b_result.engine_version !== policy.b2b_engine_version || b2b_result.policy_version !== policy.b2b_policy_version) return blocked('B2B_IDENTITY_MISMATCH', meta);
-    if (b2h_result.status !== 'VALID' || b2h_result.snapshot_id !== snapshot.snapshot_id || b2h_result.engine_version !== policy.b2h_engine_version || b2h_result.symbol !== snapshot.canonical_symbol || b2h_result.timeframe !== timeframe || b2h_result.analysis_as_of_ms !== asOf) return blocked('B2H_IDENTITY_MISMATCH', meta);
+    if (b2h_result.status !== 'VALID' || b2h_result.snapshot_id !== snapshot.snapshot_id || b2h_result.engine_version !== policy.b2h_engine_version || b2h_result.policy_version !== policy.b2h_policy_version || b2h_result.symbol !== snapshot.canonical_symbol || b2h_result.timeframe !== timeframe || b2h_result.analysis_as_of_ms !== asOf) return blocked('B2H_IDENTITY_MISMATCH', meta);
     if (b2h_result.admission?.b2b_engine_version !== b2b_result.engine_version || b2h_result.admission?.b2b_policy_version !== b2b_result.policy_version) return blocked('B2H_UPSTREAM_BINDING_MISMATCH', meta);
 
     const candles = snapshot.candles_by_timeframe?.[timeframe];
@@ -107,13 +107,13 @@
       pivots.push({ ...p, index: idx });
     }
 
-    const baseLines = b2h_result.lines.filter(line => USABLE_RAY_STATES.has(line.state) && (line.type === 'RISING_SUPPORT' || line.type === 'FALLING_RESISTANCE'));
+    const baseLines = b2h_result.lines.filter(line => line.type === 'RISING_SUPPORT' || line.type === 'FALLING_RESISTANCE');
     const candidates = [], rejected = [];
     for (const base of baseLines) {
       const rising = base.type === 'RISING_SUPPORT';
       const oppositeType = rising ? 'SWING_HIGH' : 'SWING_LOW';
       const baseStart = base.anchor_index_1;
-      const opposite = pivots.filter(p => p.type === oppositeType && p.index >= baseStart && p.index <= candles.length - 1 && p.available_at_ms >= base.anchor_available_times_ms[0]);
+      const opposite = pivots.filter(p => p.type === oppositeType && p.index >= baseStart && p.index <= candles.length - 1 && candles.length - 1 - p.index <= policy.max_channel_age_bars && p.available_at_ms >= base.anchor_available_times_ms[0]);
       for (let i = 0; i < opposite.length; i++) for (let j = i + 1; j < opposite.length; j++) {
         const a = opposite[i], b = opposite[j], separation = b.index - a.index;
         if (separation < policy.min_boundary_pivot_separation_bars || separation > policy.max_boundary_pivot_separation_bars) continue;
@@ -132,6 +132,9 @@
         if (Math.abs(offsetA - width) > atrA * policy.boundary_touch_tolerance_atr || Math.abs(offsetB - width) > atrB * policy.boundary_touch_tolerance_atr) { rejected.push('BOUNDARY_TOUCH_TOLERANCE_FAILED'); continue; }
         const available = Math.max(base.available_at_ms, a.available_at_ms, b.available_at_ms);
         if (available > asOf) continue;
+        const baseTerminal = (base.events || []).filter(e => e.type === 'CLOSE_THROUGH' || e.type === 'EXPIRED').sort((x,y)=>x.available_at_ms-y.available_at_ms)[0] || null;
+        if (baseTerminal && baseTerminal.available_at_ms <= available) { rejected.push('BASE_RAY_TERMINAL_BEFORE_CHANNEL_AVAILABLE'); continue; }
+        const baseExpiryAt = baseTerminal?.type === 'EXPIRED' ? baseTerminal.available_at_ms : null;
         const availableIndex = candles.findIndex(c => c.close_time_ms + policy.finality_safety_lag_ms >= available);
         if (availableIndex < 0) continue;
         const upperOffset = rising ? width : 0;
@@ -156,7 +159,7 @@
           slope_per_bar:base.slope_per_bar, lower_intercept:linePrice(base,0)+lowerOffset, upper_intercept:linePrice(base,0)+upperOffset,
           width_price:widthPrice, width_atr:Number(widthAtr.toFixed(6)), boundary_fit_spread_atr:Number(spreadAtr.toFixed(6)),
           boundary_pivot_separation_bars:separation, interior_fit_ratio:Number((insideBars/Math.max(1,insideBars+outsideCloses)).toFixed(6)),
-          available_at_ms:available, visible_from_available_at_ms:available, available_index:availableIndex,
+          available_at_ms:available, visible_from_available_at_ms:available, available_index:availableIndex, base_expiry_at_ms:baseExpiryAt,
           input_snapshot_id:snapshot.snapshot_id, symbol:snapshot.canonical_symbol,timeframe,policy_version:policy.version,
           state:'ACTIVE', events:[]
         });
@@ -165,7 +168,8 @@
     candidates.sort((a,b)=>a.boundary_fit_spread_atr-b.boundary_fit_spread_atr || b.boundary_pivot_separation_bars-a.boundary_pivot_separation_bars || b.available_at_ms-a.available_at_ms || a.channel_id.localeCompare(b.channel_id));
     const evaluated = candidates.map(candidate => {
       const events = [], expiryIndex = candidate.available_index + policy.max_channel_lifetime_bars;
-      const expiryTime = candles[expiryIndex]?.close_time_ms + policy.finality_safety_lag_ms || null;
+      const ownExpiryTime = candles[expiryIndex] ? candles[expiryIndex].close_time_ms + policy.finality_safety_lag_ms : null;
+      const expiryTime = candidate.base_expiry_at_ms && ownExpiryTime ? Math.min(candidate.base_expiry_at_ms,ownExpiryTime) : candidate.base_expiry_at_ms || ownExpiryTime;
       let state = 'ACTIVE', firstBreak = null, lastTouchUpper = -Infinity, lastTouchLower = -Infinity;
       const rising = candidate.orientation === 'RISING';
       for (let i = candidate.available_index; i < candles.length; i++) {
@@ -174,22 +178,22 @@
         const buffer = atr * policy.break_buffer_atr, tolerance = atr * policy.boundary_touch_tolerance_atr;
         const upperTouch = c.high >= upper - tolerance && c.low <= upper + tolerance;
         const lowerTouch = c.low <= lower + tolerance && c.high >= lower - tolerance;
-        if (upperTouch && i-lastTouchUpper >= policy.min_boundary_pivot_separation_bars) { events.push(event('UPPER_BOUNDARY_TOUCH',c,candidate.available_at_ms)); lastTouchUpper=i; }
-        if (lowerTouch && i-lastTouchLower >= policy.min_boundary_pivot_separation_bars) { events.push(event('LOWER_BOUNDARY_TOUCH',c,candidate.available_at_ms)); lastTouchLower=i; }
+        if (upperTouch && i-lastTouchUpper >= policy.min_boundary_pivot_separation_bars) { events.push(event('UPPER_BOUNDARY_TOUCH',c,candidate.available_at_ms,policy.finality_safety_lag_ms)); lastTouchUpper=i; }
+        if (lowerTouch && i-lastTouchLower >= policy.min_boundary_pivot_separation_bars) { events.push(event('LOWER_BOUNDARY_TOUCH',c,candidate.available_at_ms,policy.finality_safety_lag_ms)); lastTouchLower=i; }
         const above = c.close > upper + buffer, below = c.close < lower - buffer;
         if (state === 'ACTIVE' && (above || below)) {
           state = above?'BROKEN_UP':'BROKEN_DOWN'; firstBreak=i;
-          events.push(event(above?'CHANNEL_BREAKOUT_UP':'CHANNEL_BREAKDOWN',c,candidate.available_at_ms,{boundary_price:above?upper:lower,close:c.close}));
-          events.push(event('CHANNEL_INVALIDATED',c,candidate.available_at_ms,{direction:state}));
+          events.push(event(above?'CHANNEL_BREAKOUT_UP':'CHANNEL_BREAKDOWN',c,candidate.available_at_ms,policy.finality_safety_lag_ms,{boundary_price:above?upper:lower,close:c.close}));
+          events.push(event('CHANNEL_INVALIDATED',c,candidate.available_at_ms,policy.finality_safety_lag_ms,{direction:state}));
         } else if ((state === 'BROKEN_UP' || state === 'BROKEN_DOWN') && c.close <= upper-buffer && c.close >= lower+buffer) {
-          state='RECLAIMED';events.push(event('CHANNEL_RECLAIM',c,candidate.available_at_ms,{previous_state:state}));
+          const previousState=state;state='RECLAIMED';events.push(event('CHANNEL_RECLAIM',c,candidate.available_at_ms,policy.finality_safety_lag_ms,{previous_state:previousState}));
         } else if (state === 'RECLAIMED' && (above || below)) {
-          state=above?'BROKEN_AGAIN_UP':'BROKEN_AGAIN_DOWN';events.push(event('CHANNEL_BROKEN_AGAIN',c,candidate.available_at_ms,{direction:state}));
+          state=above?'BROKEN_AGAIN_UP':'BROKEN_AGAIN_DOWN';events.push(event('CHANNEL_BROKEN_AGAIN',c,candidate.available_at_ms,policy.finality_safety_lag_ms,{direction:state}));
         } else if (state === 'ACTIVE' && (upperTouch || lowerTouch) && c.close >= lower-buffer && c.close <= upper+buffer) {
-          events.push(event('CHANNEL_HOLD',c,candidate.available_at_ms));
+          events.push(event('CHANNEL_HOLD',c,candidate.available_at_ms,policy.finality_safety_lag_ms));
         }
         if (expiryTime && c.close_time_ms + policy.finality_safety_lag_ms >= expiryTime && state === 'ACTIVE') {
-          state='EXPIRED';events.push(event('CHANNEL_EXPIRED',c,candidate.available_at_ms));break;
+          state='EXPIRED';events.push(event('CHANNEL_EXPIRED',c,candidate.available_at_ms,policy.finality_safety_lag_ms));break;
         }
       }
       return { ...candidate, state, first_break_index:firstBreak, events };
