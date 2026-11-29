@@ -112,6 +112,7 @@ async function main() {
       if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
+        const originalStrokeRect = ctx.strokeRect.bind(ctx);
         const originalDisplayMode = chart.displayMode;
         chart.setDisplayMode('structure');
         const metrics = chart.getPlotMetrics();
@@ -126,15 +127,23 @@ async function main() {
           zoneDraw.expectedXs.push(Math.max(metrics.padLeft,
             metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX));
         }
-        ctx.fillRect = function(x, y, w, height) {
-          if (String(this.fillStyle).includes('0.055')) {
+        const recordZoneX = x => {
+          if (!zoneDraw.xs.some(existing => Math.abs(existing - x) <= 0.75)) {
             zoneDraw.count++;
             zoneDraw.xs.push(x);
           }
+        };
+        ctx.fillRect = function(x, y, w, height) {
+          if (String(this.fillStyle).includes('0.055')) recordZoneX(x);
           return originalFillRect(x, y, w, height);
+        };
+        ctx.strokeRect = function(x, y, w, height) {
+          if (String(this.strokeStyle).includes('0.24')) recordZoneX(x);
+          return originalStrokeRect(x, y, w, height);
         };
         try { chart.render(); } finally {
           ctx.fillRect = originalFillRect;
+          ctx.strokeRect = originalStrokeRect;
           chart.setDisplayMode(originalDisplayMode);
         }
       }
