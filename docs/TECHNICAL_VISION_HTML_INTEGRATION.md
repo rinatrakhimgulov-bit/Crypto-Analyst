@@ -21,7 +21,7 @@
 
 ## Verification
 
-- Technical Vision engine unit tests: 17/17 PASS.
+- Technical Vision engine unit tests: 18/18 PASS.
 - HTML integration tests: 5/5 PASS, including inline JavaScript syntax parsing and a static isolation check.
 - Analytical Engine Integration Candidate: PASS.
 - R2 Causal Evidence Pipeline: PASS.
