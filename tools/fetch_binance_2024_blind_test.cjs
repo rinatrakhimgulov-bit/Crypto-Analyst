@@ -147,13 +147,15 @@ async function main() {
       rows.sort((a, b) => a.open_time_ms - b.open_time_ms);
       validateSeries(rows, timeframe.stepMs, symbol, timeframe.key);
       const file = symbol + '_' + timeframe.key + '.json';
-      fs.writeFileSync(path.join(OUT_DIR, file), JSON.stringify(rows));
+      const normalizedJson = JSON.stringify(rows);
+      fs.writeFileSync(path.join(OUT_DIR, file), normalizedJson);
       manifest.series[symbol + '_' + timeframe.key] = {
         file,
         candle_count: rows.length,
         first_open_time_ms: rows[0].open_time_ms,
         last_close_time_ms: rows[rows.length - 1].close_time_ms,
         step_ms: timeframe.stepMs,
+        normalized_sha256: sha256(Buffer.from(normalizedJson, 'utf8')),
         archives
       };
       manifest.archives.push(...archives);
