@@ -1780,7 +1780,7 @@ Build a research-only Directional Probability Engine and test whether it can for
 
 ### Next actions
 1. Inspect and run the dedicated GitHub Actions workflow; correct any runtime/test/data-download failures.
-2. Verify all 90 Binance monthly ZIP archives and full continuity of the 1H/4H/1D series.
+2. Verify all 45 Binance monthly ZIP archives and full continuity of the 1H/4H/1D series.
 3. Inspect the sealed prediction files and model hashes before interpreting holdout metrics.
 4. Review whether calibration is stable and whether the model beats both baselines. If not, report failure honestly; do not tune against July–December.
 5. Only after the report is reviewed, propose any follow-up experiment. Keep BTC-only first; cross-asset validation is a separate next gate.
