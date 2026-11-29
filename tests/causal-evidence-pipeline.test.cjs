@@ -228,6 +228,47 @@ test('keeps Entry Readiness manual review separate from directional evidence and
   assert.equal(result.diagnostics.probability_computed, false);
 });
 
+test('rejects shadow decisions whose direction or setup status differs from the candidate', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [
+      { setup_id: 'setup-1', direction: 'LONG', status: 'CONFIRMED', available_at_ms: CUTOFF }
+    ]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-1', direction: 'SHORT', setup_status: 'CONFIRMED', shadow_state: 'ALIGNED'
+    }]
+  });
+  assert.equal(analyze(input).admission.reasons[0].code, 'SHADOW_SETUP_BINDING_INVALID');
+});
+
+test('rejects entry assessments with a mismatched direction or duplicate setup ID', () => {
+  const input = fixture();
+  validModule(input, 'setups', {
+    setup_candidates: [
+      { setup_id: 'setup-1', direction: 'LONG', status: 'CONFIRMED', available_at_ms: CUTOFF }
+    ]
+  });
+  validModule(input, 'shadow_decision', {
+    decisions: [{
+      setup_id: 'setup-1', direction: 'LONG', setup_status: 'CONFIRMED', shadow_state: 'ALIGNED'
+    }]
+  });
+  validModule(input, 'entry_readiness', {
+    assessments: [
+      { setup_id: 'setup-1', direction: 'SHORT', status: 'WAIT' }
+    ]
+  });
+  assert.equal(analyze(input).admission.reasons[0].code, 'ENTRY_SETUP_BINDING_INVALID');
+
+  input.engine_results.entry_readiness.assessments = [
+    { setup_id: 'setup-1', direction: 'LONG', status: 'WAIT' },
+    { setup_id: 'setup-1', direction: 'LONG', status: 'MANUAL_REVIEW' }
+  ];
+  assert.equal(analyze(input).admission.reasons[0].code, 'ENTRY_SETUP_BINDING_INVALID');
+});
+
 test('reports direct directional conflicts without inventing a score or trade signal', () => {
   const input = fixture();
   validModule(input, 'regime', { regime: 'UPTREND', directional_bias: 'BULLISH' });
