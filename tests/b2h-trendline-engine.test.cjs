@@ -373,6 +373,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/32 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/33 PASS\n');
 }
 run();
