@@ -11,6 +11,7 @@ This is research-only. No policy variant is selected for production.
 - Symbols: BTCUSDT and ETHUSDT.
 - Timeframes: 1H, 4H and 1D.
 - 260 closed-candle lookback per snapshot; sample every closed candle.
+- The B2-E breakout-quality context window is also fixed at 260 bars for every policy, so the impulse variant is the only changing analytical input.
 - Same B7 setup candidates, Market Regime v1, B2-D zone context and B2-E breakout quality are held constant across all variants.
 - Only the Market Impulse Event policy changes.
 - Shadow Decision Engine is run with the default zone thresholds (0.35 / 0.75 ATR).
