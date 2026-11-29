@@ -1,0 +1,46 @@
+name: R3 Directional Assessment Research
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/directional-assessment-engine.js'
+      - 'tests/directional-assessment-engine.test.cjs'
+      - 'tests/directional-assessment-parity.test.cjs'
+      - 'tools/directional-assessment-historical-replay.cjs'
+      - 'tests/directional-assessment-historical-replay.test.cjs'
+      - 'tools/shadow_context_replay_base.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - '.github/workflows/r3-directional-assessment.yml'
+  push:
+    branches:
+      - 'research/r3-directional-assessment-2026-11-29'
+
+permissions:
+  contents: read
+
+jobs:
+  directional-assessment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check src/analysis/directional-assessment-engine.js
+      - name: Deterministic directional assessment tests
+        run: node --test tests/directional-assessment-engine.test.cjs
+      - name: Embedded source parity and application integration
+        run: node --test tests/directional-assessment-parity.test.cjs
+      - name: Run causal historical directional replay
+        run: node tools/directional-assessment-historical-replay.cjs
+      - name: Validate R3 historical replay report
+        run: node tests/directional-assessment-historical-replay.test.cjs
+      - name: Upload R3 historical replay report
+        uses: actions/upload-artifact@v4
+        with:
+          name: r3-directional-assessment-historical-replay
+          path: directional_assessment_historical_replay_report.json
+          if-no-files-found: error
+          retention-days: 30
