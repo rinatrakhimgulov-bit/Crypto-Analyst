@@ -673,7 +673,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       sampled_snapshots: summary.snapshots,
       forward_horizons_bars: HORIZONS,
       cutoff_rule: 'only closed candles at or before the snapshot cutoff; fixed 500ms finality lag',
-      outcome_rule: 'future OHLC is used only after each snapshot to label close returns and first-touch ordering'
+      outcome_rule: 'future OHLC is used only after each snapshot to label close returns and first-touch ordering; never enters B2/B7/Shadow/Technical Vision construction'
     },
     summary: {
       technical_vision: summarizeTechnicalVision(summary.technical_vision),
@@ -779,7 +779,7 @@ async function main() {
       captured_at: metadata.captured_at,
       series_count: metadata.series.length
     },
-    scope: 'Research-only causal Entry Readiness Engine replay on Binance USD-M BTC/ETH futures, every closed candle × 1H/4H/1D. Not a strategy backtest.',
+    scope: 'Research-only causal Entry Readiness and Technical Vision replay on Binance USD-M BTC/ETH futures, every closed candle × 1H/4H/1D. Not a strategy backtest.',
     engine_versions: {
       entry_readiness: '1.0.0-entry-readiness',
       shadow_decision: '1.1.0-shadow-context',
@@ -832,6 +832,7 @@ async function main() {
       'B2-H was conditionally evaluated only when at least one B7 candidate had a matching Shadow ALIGNED decision; rays are context-only and do not alter direction.',
       'Technical Vision candidate appearances overlap across adjacent snapshots and are not independent trades.',
       'Unique Technical Vision setup outcomes use only the first chronological appearance of each setup_id; raw appearance outcomes are retained separately.',
+      'MTF evidence is omitted until provider-time spread is calibrated; Technical Vision reports MTF_NOT_CALIBRATED as uncertainty.',
       'Technical Vision forward returns are close-to-close labels normalized by pre-cutoff ATR; fees, slippage, funding, latency and executable fills are not modeled.'
     ]
   };
