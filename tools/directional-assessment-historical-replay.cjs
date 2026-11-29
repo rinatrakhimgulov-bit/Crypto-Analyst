@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEvidence } = require('../src/analysis/causal-evidence-pipeline.js');
 const { analyze: analyzeDirectional, POLICY_VERSION: DIRECTIONAL_POLICY_VERSION } =
@@ -12,9 +13,11 @@ const {
 } = require('./shadow_context_replay_base.cjs');
 
 const WINDOW_BARS = 260;
-const EVALUATION_WINDOW_DAYS = 120;
+const EVALUATION_WINDOW_DAYS = Object.freeze({ '1h': 120, '4h': 240, '1d': 365 });
+const STRIDE_BARS = 21;
 const HORIZONS = [5, 10, 20];
 const REPORT_PATH = 'directional_assessment_historical_replay_report.json';
+const PREDICTION_DIR = 'directional_assessment_predictions';
 const PROVIDER = {
   provider_id: 'bybit-v5-rest-archive',
   venue: 'bybit',
@@ -24,6 +27,12 @@ const PROVIDER = {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+function sha256(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+function writeJson(file, value) {
+  fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\\n');
 }
 
 function canonicalSymbol(providerSymbol) {
@@ -211,12 +220,13 @@ function forwardReturn(direction, currentClose, futureClose, atr) {
 async function replaySeries(providerSymbol, timeframe, file) {
   const loaded = await loadRows(file, timeframe);
   const rows = loaded.rows;
-  const evaluationStartMs = rows[rows.length - 1].close_time_ms - EVALUATION_WINDOW_DAYS * 86400000;
-  const firstEvaluationIndex = Math.max(WINDOW_BARS - 1,
-    rows.findIndex(row => row.open_time_ms >= evaluationStartMs));
+  const evaluationStartMs = rows[rows.length - 1].close_time_ms - EVALUATION_WINDOW_DAYS[timeframe] * 86400000;
+  const foundStartIndex = rows.findIndex(row => row.open_time_ms >= evaluationStartMs);
+  const firstEvaluationIndex = Math.max(WINDOW_BARS - 1, foundStartIndex < 0 ? rows.length - 1 : foundStartIndex);
   const metrics = createMetrics();
   const blockedReasons = {};
-  for (let endIndex = firstEvaluationIndex; endIndex < rows.length; endIndex++) {
+  const predictions = [];
+  for (let endIndex = firstEvaluationIndex; endIndex < rows.length - Math.max(...HORIZONS); endIndex += STRIDE_BARS) {
     const slice = rows.slice(endIndex - WINDOW_BARS + 1, endIndex + 1);
     const last = slice[slice.length - 1];
     const asOf = last.close_time_ms + LAG;
@@ -286,17 +296,58 @@ async function replaySeries(providerSymbol, timeframe, file) {
     });
     assert(result.status === 'VALID',
       'R3_BLOCKED:' + snapshotId + ':' + JSON.stringify(result.admission?.reasons || []));
-    metrics.snapshots++;
-    metrics.biases[result.bias] = (metrics.biases[result.bias] || 0) + 1;
-    if (result.bias === 'UP' || result.bias === 'DOWN') metrics.coverage_calls++;
-
     const regimeBias = regime.directional_bias === 'BULLISH' ? 'UP'
       : regime.directional_bias === 'BEARISH' ? 'DOWN' : 'NO_CLEAR_EDGE';
     const atr = contextSource.zoneContext.atr;
-    if (result.bias === 'UP' || result.bias === 'DOWN') {
-      if (regimeBias === 'UP' || regimeBias === 'DOWN') {
+    predictions.push({
+      end_index: endIndex,
+      close_time_ms: last.close_time_ms,
+      analysis_as_of_ms: asOf,
+      snapshot_id: snapshotId,
+      bias: result.bias,
+      regime_bias: regimeBias,
+      atr,
+      close: last.close,
+      completeness: result.completeness,
+      reasons: result.reasons,
+      evidence_domains: result.evidence_domains
+    });
+  }
+
+  fs.mkdirSync(PREDICTION_DIR, { recursive: true });
+  const predictionFile = path.join(PREDICTION_DIR, providerSymbol + '_' + timeframe + '.json');
+  const predictionPayload = {
+    protocol: 'R3_DIRECTIONAL_ASSESSMENT_HISTORICAL_REPLAY_V2',
+    symbol: providerSymbol,
+    timeframe,
+    engine_version: require('../src/analysis/directional-assessment-engine.js').ENGINE_VERSION,
+    policy_version: DIRECTIONAL_POLICY_VERSION,
+    sample_stride_bars: STRIDE_BARS,
+    predictions
+  };
+  writeJson(predictionFile, predictionPayload);
+  const predictionsHash = sha256(fs.readFileSync(predictionFile));
+  const predictionSeal = {
+    protocol: 'R3_DIRECTIONAL_ASSESSMENT_HISTORICAL_REPLAY_V2',
+    symbol: providerSymbol,
+    timeframe,
+    prediction_file: predictionFile,
+    prediction_count: predictions.length,
+    predictions_sha256: predictionsHash,
+    sealed_at: new Date().toISOString(),
+    future_labels_joined: false
+  };
+  const sealFile = path.join(PREDICTION_DIR, providerSymbol + '_' + timeframe + '.seal.json');
+  writeJson(sealFile, predictionSeal);
+
+  for (const prediction of predictions) {
+    metrics.snapshots++;
+    metrics.biases[prediction.bias] = (metrics.biases[prediction.bias] || 0) + 1;
+    if (prediction.bias === 'UP' || prediction.bias === 'DOWN') metrics.coverage_calls++;
+    if (prediction.bias === 'UP' || prediction.bias === 'DOWN') {
+      if (prediction.regime_bias === 'UP' || prediction.regime_bias === 'DOWN') {
         metrics.regime_only_matched_calls++;
-        if (result.bias === regimeBias) metrics.regime_direction_agreement_calls++;
+        if (prediction.bias === prediction.regime_bias) metrics.regime_direction_agreement_calls++;
         else metrics.regime_direction_conflict_calls++;
       } else {
         metrics.regime_neutral_on_r3_calls++;
@@ -304,24 +355,24 @@ async function replaySeries(providerSymbol, timeframe, file) {
       }
     }
     for (const horizon of HORIZONS) {
-      const future = rows[endIndex + horizon];
-      if (!future || !Number.isFinite(atr) || atr <= 0) continue;
-      const r3Return = forwardReturn(result.bias, last.close, future.close, atr);
-      const baselineReturn = forwardReturn(regimeBias, last.close, future.close, atr);
+      const future = rows[prediction.end_index + horizon];
+      if (!future || !Number.isFinite(prediction.atr) || prediction.atr <= 0) continue;
+      const r3Return = forwardReturn(prediction.bias, prediction.close, future.close, prediction.atr);
+      const baselineReturn = forwardReturn(prediction.regime_bias, prediction.close, future.close, prediction.atr);
       if (r3Return !== null) {
         addOutcome(metrics.r3[horizon], r3Return);
-        addOutcome(metrics.by_bias[result.bias][horizon], r3Return);
-        if ((result.bias === 'UP' || result.bias === 'DOWN') &&
-            (regimeBias === 'UP' || regimeBias === 'DOWN')) {
+        addOutcome(metrics.by_bias[prediction.bias][horizon], r3Return);
+        if ((prediction.bias === 'UP' || prediction.bias === 'DOWN') &&
+            (prediction.regime_bias === 'UP' || prediction.regime_bias === 'DOWN')) {
           addOutcome(metrics.r3_matched[horizon], r3Return);
         }
-        if ((result.bias === 'UP' || result.bias === 'DOWN') && regimeBias === 'NO_CLEAR_EDGE') {
+        if ((prediction.bias === 'UP' || prediction.bias === 'DOWN') && prediction.regime_bias === 'NO_CLEAR_EDGE') {
           addOutcome(metrics.r3_regime_neutral[horizon], r3Return);
         }
       }
       if (baselineReturn !== null) {
         addOutcome(metrics.regime_only[horizon], baselineReturn);
-        if (result.bias === 'UP' || result.bias === 'DOWN') {
+        if (prediction.bias === 'UP' || prediction.bias === 'DOWN') {
           addOutcome(metrics.regime_only_matched[horizon], baselineReturn);
         }
       }
@@ -340,10 +391,11 @@ async function replaySeries(providerSymbol, timeframe, file) {
       end: loaded.integrity.end,
       evaluation_start: new Date(rows[firstEvaluationIndex].open_time_ms).toISOString(),
       evaluation_end: new Date(rows[rows.length - 1].close_time_ms).toISOString(),
-      evaluation_window_days: EVALUATION_WINDOW_DAYS,
+      evaluation_window_days: EVALUATION_WINDOW_DAYS[timeframe],
       integrity: loaded.integrity
     },
     metrics: finalizeMetrics(metrics),
+    prediction_seal: { ...predictionSeal, seal_file: sealFile },
     raw_outcomes: {
       r3: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3[h].returns_atr])),
       r3_matched: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3_matched[h].returns_atr])),
@@ -356,14 +408,16 @@ async function replaySeries(providerSymbol, timeframe, file) {
 
 async function main() {
   const report = {
-    report_version: 'r3-directional-assessment-historical-replay-v1',
+    report_version: 'r3-directional-assessment-historical-replay-v2',
     generated_at: new Date().toISOString(),
     engine_version: require('../src/analysis/directional-assessment-engine.js').ENGINE_VERSION,
     policy: buildPolicy(),
     methodology: {
       window_bars: WINDOW_BARS,
-      evaluation_window_days: EVALUATION_WINDOW_DAYS,
-      sample_stride_bars: 1,
+      evaluation_window_days_by_timeframe: EVALUATION_WINDOW_DAYS,
+      sample_stride_bars: STRIDE_BARS,
+      no_shared_horizon_windows: STRIDE_BARS > Math.max(...HORIZONS),
+      predictions_sealed_before_labels: true,
       horizons_bars: HORIZONS,
       features_cutoff: 'Each decision uses only the rolling 260 closed-candle prefix ending at that decision candle.',
       outcome_labels: 'Future close returns after the cutoff, normalized by the pre-cutoff ATR. These are directional observations, not executable trade PnL.',
@@ -371,15 +425,16 @@ async function main() {
       r2: 'The actual R2 causal evidence pipeline is invoked for every snapshot. Historical B1 is reconstructed as a contract-shaped archive adapter; it is not a live B1 provider validation.',
       source: 'Pinned Bybit USDT-M historical archive from the repository/commit recorded in each series.',
       overlap: 'The archive overlaps prior PR #60/#62 research windows. This is descriptive replay, not an independent holdout.',
-      independence: 'Adjacent rolling snapshots overlap heavily and are not independent observations.',
+      independence: 'Forecast outcome windows do not overlap within a series because the stride exceeds the maximum horizon; market-regime dependence remains and episodes are not asserted to be statistically independent.',
       no_tuning: 'No policy thresholds are optimized or changed during this replay.'
     },
     series: {},
+    prediction_seals: [],
     limitations: [
       'Historical archive is pinned to the Bybit USDT-M archive repository and ends 2025-12-05; it is not a live feed.',
       'B1 canonical snapshot and quality report are reconstructed from the archive with a contract-shaped adapter. The live B1 REST validator and provider timestamps are not replayed.',
       'R2 and R3 run at each cutoff; all future candles are used only for outcome labels.',
-      'Adjacent snapshots overlap and must not be treated as independent samples.',
+      'Forecast outcome windows do not overlap within a series, but market regimes and setup lifecycles can remain statistically dependent.',
       'Directional returns are not trade PnL; no fills, fees, funding, spread, slippage, leverage, sizing or drawdown are modeled.',
       'This replay overlaps prior research windows and is not a clean holdout. It cannot support promotion or calibration.'
     ]
@@ -391,6 +446,7 @@ async function main() {
     }
   }
   const all = Object.values(report.series).flatMap(byTf => Object.values(byTf));
+  report.prediction_seals = all.map(series => series.prediction_seal);
   const aggregate = createMetrics();
   for (const series of all) {
     const m = series.metrics;
