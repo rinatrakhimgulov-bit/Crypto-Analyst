@@ -148,6 +148,7 @@
       const entry = packet.entry_readiness;
       const entryState = packet.module_statuses.entry_readiness &&
         packet.module_statuses.entry_readiness.state || 'UNAVAILABLE';
+      const entryMap = new Map();
       if (entryState === 'VALID') {
         if (!isObject(entry) || !Array.isArray(entry.assessments)) {
           return blocked('ENTRY_READINESS_PACKET_INVALID', { snapshot_id: packet.snapshot_id });
@@ -186,8 +187,7 @@
         if (shadow && shadow.direction !== candidate.direction) {
           return blocked('SHADOW_DIRECTION_BINDING_INVALID', { snapshot_id: packet.snapshot_id, setup_id: candidate.setup_id });
         }
-        const entryAssessment = entryState === 'VALID'
-          ? packet._ledger_entry_map.get(candidate.setup_id) : null;
+        const entryAssessment = entryMap.get(candidate.setup_id) || null;
         if (entryAssessment && entryAssessment.direction !== candidate.direction) {
           return blocked('ENTRY_DIRECTION_BINDING_INVALID', { snapshot_id: packet.snapshot_id, setup_id: candidate.setup_id });
         }
