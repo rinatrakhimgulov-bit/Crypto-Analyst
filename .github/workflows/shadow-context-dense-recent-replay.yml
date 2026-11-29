@@ -1,0 +1,52 @@
+name: Shadow Context Dense Recent Replay
+
+on:
+  pull_request:
+    paths:
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tools/shadow_context_dense_recent_replay.cjs'
+      - 'tools/shadow_context_replay_base.cjs'
+      - 'src/analysis/shadow-decision-engine.js'
+      - 'tests/shadow-context-dense-recent-replay.test.cjs'
+      - 'tests/shadow-context-dense-recent-replay-report.test.cjs'
+      - '.github/workflows/shadow-context-dense-recent-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dense-recent-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check fetcher and replay syntax
+        run: |
+          node --check tools/fetch_binance_um_recent_history.cjs
+          node --check tools/shadow_context_dense_recent_replay.cjs
+      - name: Test dense replay helpers
+        run: node tests/shadow-context-dense-recent-replay.test.cjs
+      - name: Fetch and checksum-verify recent Binance USD-M history
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Run dense causal Shadow Context replay
+        run: node tools/shadow_context_dense_recent_replay.cjs
+      - name: Validate dense replay report
+        run: node tests/shadow-context-dense-recent-replay-report.test.cjs
+      - name: Upload dense Shadow Context report
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-context-dense-recent-report
+          path: shadow_context_dense_recent_report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload checksum-verified Binance source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-context-binance-recent-history
+          path: binance_usdm_recent_history.json
+          if-no-files-found: error
+          retention-days: 30
