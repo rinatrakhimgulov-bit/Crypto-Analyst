@@ -58,3 +58,12 @@ The sensitivity diagnostic does not rerun the full Entry Readiness state machine
 6. Keep Entry Readiness separate from directional assessment. A missing opposing zone should block an entry assessment, not erase the directional evidence.
 
 The event-level replay v2 specification is in docs/specs/SHADOW_EVENT_EPISODE_REPLAY_V2_SPEC_2026-11-29.md.
+
+
+## Additional source-level issue found during interpretation
+
+The current Shadow Decision Engine's breakout assessment selects the latest breakout whose direction matches the candidate direction. It does not bind the assessment to the candidate's B7 evidence.breakout_event_id.
+
+This is especially important for FALSE_BREAKOUT_RECLAIM: B7 intentionally sets the candidate direction opposite the original breakout direction and carries the original breakout_event_id/lifecycle_id in evidence. A direction-only lookup can therefore select an unrelated later breakout rather than the breakout lifecycle that produced the candidate.
+
+This may contaminate retest SUPPORTS/CONFLICTS labels and the resulting Shadow state. The event-level replay keeps the existing Shadow implementation frozen so it can describe the current behavior. A separate corrective change should bind Shadow breakout context to the candidate's exact breakout_event_id and invert failed-retest semantics for a reclaim candidate. Do not promote current retest/Shadow labels until that fix is independently tested.
