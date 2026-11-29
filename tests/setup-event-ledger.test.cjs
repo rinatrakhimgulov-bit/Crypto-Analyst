@@ -20,7 +20,14 @@ function packet({
     admission: { status: 'ADMITTED', snapshot_id: snapshotId },
     decision_authority: 'READ_ONLY_NO_SIGNAL',
     completeness: 'COMPLETE',
-    provenance: { provider_id: 'bybit-v5-rest', venue: 'bybit' },
+    provenance: {
+      contract_version: '1.1.0',
+      provider_id: 'bybit-v5-rest',
+      venue: 'bybit',
+      provider_symbol: 'BTCUSDT',
+      quality_validator_version: '1.1.0',
+      quality_policy_version: 'b1-quality-policy-2026-11-27-v1'
+    },
     snapshot_id: snapshotId,
     symbol,
     timeframe,
@@ -114,6 +121,8 @@ test('deduplicates repeated appearances into one stable setup event and tracks s
   assert.equal(result.events[0].candidate_status, 'CONFIRMED');
   assert.equal(result.events[0].shadow_state, 'ALIGNED');
   assert.equal(result.events[0].entry_readiness_status, 'MANUAL_REVIEW');
+  assert.equal(result.events[0].data_provenance.quality_policy_version, 'b1-quality-policy-2026-11-27-v1');
+  assert.equal(result.events[0].observations[0].module_versions.setups.policy_version, 'b7-policy-1');
   assert.equal(result.events[0].presence_in_latest_snapshot, 'OBSERVED_IN_LATEST_SNAPSHOT');
   assert.equal(result.events[0].outcome_status, 'NOT_EVALUATED');
   assert.equal(result.events[0].outcome_inferred_from_absence, false);
