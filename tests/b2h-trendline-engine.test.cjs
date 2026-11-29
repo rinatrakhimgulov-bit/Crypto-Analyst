@@ -60,7 +60,7 @@ function fixture(asOfIndex = 59) {
     policy_version:'b1-quality-v1',checked_at_ms:asOf};
   const b2a={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.0.0-b2a',policy_version:'b2a-causal-swing-v1',
-    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id}};
+    admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id},pivots};
   const b2b={status:'VALID',snapshot_id:snapshot.snapshot_id,symbol:'BTCUSDT',timeframe:'1h',
     analysis_as_of_ms:asOf,engine_version:'2.2.0-b2b',policy_version:'b2b-swing-sequence-v3',
     admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:'b2a-causal-swing-v1'},raw_pivots:pivots,sequence_history:pivots};
