@@ -89,6 +89,9 @@ test('EMA200, swing levels, regime and structure are explicitly not used by lega
   assert.equal(result.legacy_rule.swing_levels_used_as_entry_or_risk_gate, false);
   assert.equal(result.legacy_rule.regime_used_for_direction, false);
   assert.equal(result.legacy_rule.structure_used_for_direction, false);
+  assert.ok(Object.isFrozen(result));
+  assert.ok(Object.isFrozen(result.inputs));
+  assert.ok(Object.isFrozen(result.reason_codes));
 });
 
 test('standalone source is embedded byte-for-byte in the production HTML', () => {
