@@ -80,10 +80,11 @@ function summarize(result,rows){
   };
 }
 function lineGeometry(result){
-  return result.lines.map(x=>({
+  return result.candidate_lines.map(x=>({
     line_id:x.line_id,type:x.type,anchors:x.anchor_pivot_ids,
     source_times:x.anchor_source_times_ms,available_at_ms:x.available_at_ms,
-    slope_per_bar:x.slope_per_bar
+    slope_per_bar:x.slope_per_bar,selection_status:x.selection_status,
+    inter_anchor_touch_episodes:x.inter_anchor_touch_episodes
   })).sort((a,b)=>a.line_id.localeCompare(b.line_id));
 }
 function compareGeometry(a,b){
