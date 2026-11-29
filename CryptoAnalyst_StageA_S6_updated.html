@@ -664,6 +664,7 @@
               <button type="button" class="chart-layer-btn" data-chart-layer="pivots" aria-pressed="false">Экстремумы</button>
               <button type="button" class="chart-layer-btn" data-chart-layer="events" aria-pressed="false">BOS / CHoCH</button>
               <button type="button" class="chart-layer-btn" data-chart-layer="retests" aria-pressed="false">Ретесты</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="trendlines" aria-pressed="false">Линии тренда</button>
               <button type="button" class="chart-layer-btn" data-chart-layer="emas" aria-pressed="false">EMA</button>
               <button type="button" class="chart-layer-btn" data-chart-layer="volume" aria-pressed="true">Объём</button>
             </div>
@@ -10328,10 +10329,11 @@
         this.closedCount = 0;
         this.analysis = null;
         this.marketStructure = null;
+        this.trendlineStructure = null;
         this.marketPrice = null;
         this.displayMode = 'clean';
         this.displayLayers = {
-          zones: false, pivots: false, events: false, retests: false,
+          zones: false, pivots: false, events: false, retests: false, trendlines: false,
           emas: false, volume: true, legacyLevels: false
         };
         this.visibleCount = 80;
@@ -10347,9 +10349,9 @@
 
       setDisplayMode(mode) {
         const presets = {
-          clean: { zones: false, pivots: false, events: false, retests: false, emas: false, volume: true, legacyLevels: false },
-          structure: { zones: true, pivots: true, events: true, retests: true, emas: true, volume: true, legacyLevels: false },
-          full: { zones: true, pivots: true, events: true, retests: true, emas: true, volume: true, legacyLevels: true }
+          clean: { zones: false, pivots: false, events: false, retests: false, trendlines: false, emas: false, volume: true, legacyLevels: false },
+          structure: { zones: true, pivots: true, events: true, retests: true, trendlines: true, emas: true, volume: true, legacyLevels: false },
+          full: { zones: true, pivots: true, events: true, retests: true, trendlines: true, emas: true, volume: true, legacyLevels: true }
         };
         if (!Object.prototype.hasOwnProperty.call(presets, mode)) return false;
         this.displayMode = mode;
@@ -10378,6 +10380,11 @@
 
       setMarketStructure(projection) {
         this.marketStructure = projection && projection.status === 'VALID' ? projection : null;
+        this.render();
+      }
+
+      setTrendlineStructure(result) {
+        this.trendlineStructure = result && result.status === 'VALID' ? result : null;
         this.render();
       }
 
@@ -10701,6 +10708,25 @@
           }
         }
 
+        const b2hLinesForScale = this.displayLayers.trendlines && this.trendlineStructure &&
+          this.trendlineStructure.status === 'VALID' ? this.trendlineStructure.lines || [] : [];
+        for (const line of b2hLinesForScale) {
+          if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > this.trendlineStructure.analysis_as_of_ms ||
+              Number.isSafeInteger(visibleEndCloseMs) && line.available_at_ms > visibleEndCloseMs) continue;
+          const anchor1Global = tsToGlobalIdx.get(line.anchor_source_times_ms && line.anchor_source_times_ms[0]);
+          if (!Number.isInteger(anchor1Global)) continue;
+          const firstIndex = Math.max(startIdx, anchor1Global);
+          const lastIndex = Math.max(firstIndex, endIdx - 1);
+          const firstPrice = line.anchor_price_1 + line.slope_per_bar * (firstIndex - anchor1Global);
+          const lastPrice = line.anchor_price_1 + line.slope_per_bar * (lastIndex - anchor1Global);
+          for (const price of [firstPrice, lastPrice]) {
+            if (Number.isFinite(price) && price >= minP * 0.985 && price <= maxP * 1.015) {
+              minP = Math.min(minP, price);
+              maxP = Math.max(maxP, price);
+            }
+          }
+        }
+
         const span = Math.max(1e-9, maxP - minP);
         minP -= span * 0.06;
         maxP += span * 0.06;
@@ -10807,6 +10833,84 @@
             ctx.fillText((isSupport ? 'S ' : 'R ') + fmtPrice(zone.representative_price), Math.max(padLeft + 3, zoneStartX + 4), Math.max(padTop + 10, yTop + 10));
           }
           ctx.restore();
+        }
+
+        const b2hLines = this.displayLayers.trendlines && this.trendlineStructure &&
+          this.trendlineStructure.status === 'VALID' ? this.trendlineStructure.lines || [] : [];
+        for (const line of b2hLines) {
+          if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > this.trendlineStructure.analysis_as_of_ms ||
+              Number.isSafeInteger(visibleEndCloseMs) && line.available_at_ms > visibleEndCloseMs) continue;
+          const anchor1Global = tsToGlobalIdx.get(line.anchor_source_times_ms && line.anchor_source_times_ms[0]);
+          const anchor2Global = tsToGlobalIdx.get(line.anchor_source_times_ms && line.anchor_source_times_ms[1]);
+          if (!Number.isInteger(anchor1Global)) continue;
+          const color = line.type === 'RISING_SUPPORT' ? '#38bdf8' : '#f59e0b';
+          const priceAtIndex = index => line.anchor_price_1 + line.slope_per_bar * (index - anchor1Global);
+          const availabilityPoint = xForAvailableTime(line.available_at_ms);
+          const visibleStartTime = this.candles[startIdx] && this.candles[startIdx].ts;
+          const startsBeforeWindow = Number.isFinite(visibleStartTime) && line.available_at_ms < visibleStartTime;
+          if (!availabilityPoint && !startsBeforeWindow) continue;
+          let rayStartX = startsBeforeWindow ? padLeft : availabilityPoint.x;
+          if (rayStartX < padLeft) rayStartX = padLeft;
+          if (rayStartX > padLeft + plotW) continue;
+          let rayEndX = padLeft + plotW;
+          const firstBreak = (line.events || []).filter(e => e.type === 'CLOSE_THROUGH')
+            .sort((a,b) => a.available_at_ms-b.available_at_ms)[0];
+          if (firstBreak) {
+            const breakPoint = xForAvailableTime(firstBreak.available_at_ms);
+            if (breakPoint) rayEndX = Math.min(rayEndX, breakPoint.x);
+            else if (firstBreak.available_at_ms <= visibleStartTime) continue;
+          }
+          const startCoord = startIdx + (rayStartX - padLeft) / stepX;
+          const endCoord = startIdx + (rayEndX - padLeft) / stepX;
+          if (rayEndX > rayStartX + 1) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padLeft, padTop, plotW, pricePlotH);
+            ctx.clip();
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = line.state === 'THIRD_TOUCH_CONFIRMED' ? 0.95 : 0.72;
+            ctx.lineWidth = line.state === 'THIRD_TOUCH_CONFIRMED' ? 2 : 1.35;
+            ctx.setLineDash(line.state === 'THIRD_TOUCH_CONFIRMED' ? [] : [5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(rayStartX, yForPrice(priceAtIndex(startCoord)));
+            ctx.lineTo(rayEndX, yForPrice(priceAtIndex(endCoord)));
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (Number.isInteger(anchor1Global) && Number.isInteger(anchor2Global) &&
+              anchor1Global >= startIdx && anchor2Global < endIdx &&
+              line.available_at_ms <= visibleEndCloseMs) {
+            const x1 = padLeft + ((anchor1Global-startIdx)+0.5)*stepX;
+            const x2 = padLeft + ((anchor2Global-startIdx)+0.5)*stepX;
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = 0.55;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2,3]);
+            ctx.beginPath();
+            ctx.moveTo(x1,yForPrice(line.anchor_price_1));
+            ctx.lineTo(x2,yForPrice(line.anchor_price_2));
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = color;
+            ctx.beginPath();ctx.arc(x1,yForPrice(line.anchor_price_1),2.6,0,Math.PI*2);ctx.fill();
+            ctx.beginPath();ctx.arc(x2,yForPrice(line.anchor_price_2),2.6,0,Math.PI*2);ctx.fill();
+            ctx.restore();
+          }
+          if (firstBreak) {
+            const breakPoint=xForAvailableTime(firstBreak.available_at_ms);
+            if (breakPoint && breakPoint.globalIdx>=startIdx && breakPoint.globalIdx<endIdx) {
+              ctx.save();ctx.fillStyle='#fb7185';ctx.beginPath();
+              ctx.arc(breakPoint.x,yForPrice(firstBreak.line_price),3.2,0,Math.PI*2);ctx.fill();
+              ctx.restore();
+            }
+          }
+          if (rayEndX > padLeft + 10) {
+            ctx.save();ctx.fillStyle=color;ctx.font='bold 8px sans-serif';
+            ctx.fillText(line.type==='RISING_SUPPORT'?'SUP':'RES',Math.min(padLeft+plotW-24,rayEndX-24),
+              yForPrice(priceAtIndex(endCoord))-4);
+            ctx.restore();
+          }
         }
 
         const drawLevelLine = (price, color, label) => {
@@ -12327,6 +12431,7 @@
       chart.setData(dataset.allCandles, dataset.closedCandles.length, analysis,
         live ? live.lastPrice : pInfo.currentMarketPrice);
       chart.setMarketStructure(b2Result && b2Result.status === 'VALID' ? b2Result.projection : null);
+      chart.setTrendlineStructure(b2Result && b2Result.status === 'VALID' ? b2Result.trendlines : null);
       // REST refresh replaces the candle array. Replay a newer validated WS
       // kline first (including volume), then apply the newest ticker lastPrice.
       reapplyLiveKlineAfterRest(dataset);
