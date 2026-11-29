@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 
 const report = JSON.parse(fs.readFileSync('market_regime_same_snapshot_replay_report.json', 'utf8'));
 const baselineReport = JSON.parse(fs.readFileSync('basic_baseline_causal_replay_v2_report.json', 'utf8'));
-assert.equal(report.report_version, 'market-regime-same-snapshot-replay-v1');
+assert.equal(report.report_version, 'market-regime-same-snapshot-replay-v2');
 assert.equal(report.dataset.commit, '9ca04178df06ce649f00779a49e11094fe5b1c70');
 assert.equal(report.methodology.snapshot_scope.includes('399-candle'), true);
 assert.equal(report.methodology.finality_safety_lag_ms, 500);
