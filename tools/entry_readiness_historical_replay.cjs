@@ -80,6 +80,9 @@ function createSummary() {
     aligned_wait_reasons: {},
     aligned_zone_availability: {},
     aligned_nearest_opposing_distance_atr: [],
+    aligned_pivot_availability: {},
+    aligned_nearest_pivot_distance_atr: [],
+    aligned_nearest_pivot_age_bars: [],
     setup_types: {},
     directions: {},
     structural_reward_risk_samples: [],
@@ -94,7 +97,7 @@ function createSummary() {
     manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
   };
 }
-function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext) {
+function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext, b2a, step) {
   summary.candidate_appearances++;
   increment(summary.statuses, assessment.status);
   increment(summary.shadow_states, assessment.shadow_state);
@@ -119,6 +122,22 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext)
       summary.aligned_nearest_opposing_distance_atr.push(distance);
       increment(summary.aligned_zone_availability, distance <= 5 ? 'NON_STALE_ZONE_WITHIN_5_ATR'
         : distance <= 10 ? 'NON_STALE_ZONE_5_TO_10_ATR' : 'NON_STALE_ZONE_OVER_10_ATR');
+    }
+    const pivotType = assessment.direction === 'LONG' ? 'SWING_HIGH' : 'SWING_LOW';
+    const current = rows[endIndex].close;
+    const pivots = (b2a && Array.isArray(b2a.pivots) ? b2a.pivots : []).filter(p =>
+      p.type === pivotType && Number.isFinite(p.price) && Number.isSafeInteger(p.available_at_ms) &&
+      p.available_at_ms <= rows[endIndex].close_time_ms + LAG &&
+      (pivotType === 'SWING_HIGH' ? p.price > current : p.price < current));
+    pivots.sort((a, b) => Math.abs(a.price - current) - Math.abs(b.price - current));
+    if (!pivots.length) increment(summary.aligned_pivot_availability, 'NO_CONFIRMED_OPPOSING_SWING');
+    else {
+      const pivot = pivots[0];
+      const distanceAtr = Math.abs(pivot.price - current) / atr;
+      const ageBars = Math.max(0, Math.floor((rows[endIndex].open_time_ms - pivot.source_time_ms) / step));
+      summary.aligned_nearest_pivot_distance_atr.push(distanceAtr);
+      summary.aligned_nearest_pivot_age_bars.push(ageBars);
+      increment(summary.aligned_pivot_availability, 'CONFIRMED_OPPOSING_SWING_AVAILABLE');
     }
   }
   if (assessment.status !== 'MANUAL_REVIEW') return;
@@ -195,7 +214,8 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     assert(entry.assessments.every(x => x.available_at_ms <= asOf), 'ENTRY_LOOKAHEAD:' + snapshotId);
     summary.snapshots++;
     for (const assessment of entry.assessments) {
-      recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext);
+      recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext,
+        structure.a, require('../src/analysis/b2-causal-swing-engine.js') && ({ '1h': 3600000, '4h': 14400000, '1d': 86400000 })[timeframe]);
     }
   }
   return {
@@ -223,6 +243,9 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_wait_reasons: summary.aligned_wait_reasons,
       aligned_zone_availability: summary.aligned_zone_availability,
       aligned_nearest_opposing_distance_atr: summarizeValues(summary.aligned_nearest_opposing_distance_atr),
+      aligned_pivot_availability: summary.aligned_pivot_availability,
+      aligned_nearest_pivot_distance_atr: summarizeValues(summary.aligned_nearest_pivot_distance_atr),
+      aligned_nearest_pivot_age_bars: summarizeValues(summary.aligned_nearest_pivot_age_bars),
       setup_types: summary.setup_types,
       directions: summary.directions,
       manual_review_count: summary.manual_review_count,
@@ -279,7 +302,7 @@ async function main() {
     series: {},
     summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
-      manual_review_count: 0,
+      aligned_pivot_availability: {}, manual_review_count: 0,
       first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
     limitations: [
       'Binance USD-M archive is not the application live Bybit feed; source checksums are recorded in metadata.',
@@ -307,6 +330,7 @@ async function main() {
       mergeCounts(report.summary.reason_codes, result.summary.reason_codes);
       mergeCounts(report.summary.aligned_wait_reasons, result.summary.aligned_wait_reasons);
       mergeCounts(report.summary.aligned_zone_availability, result.summary.aligned_zone_availability);
+      mergeCounts(report.summary.aligned_pivot_availability, result.summary.aligned_pivot_availability);
       for (const horizon of HORIZONS) {
         mergeCounts(report.summary.first_touch_outcomes[horizon], result.summary.first_touch_outcomes[horizon]);
       }
