@@ -1,0 +1,271 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { analyze } = require('../src/analysis/setup-event-ledger.js');
+
+function packet({
+  snapshotId,
+  asOf,
+  candidates = [],
+  shadow = [],
+  shadowState = 'VALID',
+  entry = null,
+  entryState = 'UNAVAILABLE',
+  symbol = 'BTC/USDT',
+  timeframe = '1h'
+}) {
+  return {
+    status: 'VALID',
+    admission: { status: 'ADMITTED', snapshot_id: snapshotId },
+    decision_authority: 'READ_ONLY_NO_SIGNAL',
+    completeness: 'COMPLETE',
+    snapshot_id: snapshotId,
+    symbol,
+    timeframe,
+    analysis_as_of_ms: asOf,
+    module_statuses: {
+      setups: { state: 'VALID', engine_version: 'b7-1', policy_version: 'b7-policy-1' },
+      shadow_decision: { state: shadowState, engine_version: shadowState === 'VALID' ? 'shadow-1' : null },
+      entry_readiness: { state: entryState, engine_version: entryState === 'VALID' ? 'entry-1' : null }
+    },
+    directional_evidence: { setup_candidates: candidates },
+    shadow_decisions: shadow,
+    entry_readiness: entry
+  };
+}
+
+function candidate(overrides = {}) {
+  return {
+    setup_id: 'B7:BREAKOUT_RETEST:B2E:B2C:BULLISH_BREAK:1000:pivot-1:zone-1',
+    setup_type: 'BREAKOUT_RETEST',
+    direction: 'LONG',
+    status: 'PENDING',
+    available_at_ms: 1100,
+    invalidation_level: null,
+    breakout_event_id: 'B2C:BULLISH_BREAK:1000:pivot-1',
+    lifecycle_id: 'B2E:B2C:BULLISH_BREAK:1000:pivot-1:zone-1',
+    zone_id: 'zone-1',
+    reason_codes: ['B2E_RETEST_PENDING'],
+    ...overrides
+  };
+}
+
+function shadow(overrides = {}) {
+  return {
+    setup_id: candidate().setup_id,
+    direction: 'LONG',
+    shadow_state: 'UNCONFIRMED',
+    reason_codes: ['SHADOW_NOT_ALIGNED'],
+    ...overrides
+  };
+}
+
+function entry(status = 'WAIT', overrides = {}) {
+  return {
+    assessment_count: 1,
+    manual_review_count: status === 'MANUAL_REVIEW' ? 1 : 0,
+    wait_count: status === 'WAIT' ? 1 : 0,
+    invalidated_count: status === 'INVALIDATED' ? 1 : 0,
+    assessments: [{
+      setup_id: candidate().setup_id,
+      direction: 'LONG',
+      status,
+      reason_codes: ['ENTRY_TEST'],
+      ...overrides
+    }]
+  };
+}
+
+test('deduplicates repeated appearances into one stable setup event and tracks state transitions', () => {
+  const first = packet({
+    snapshotId: 'snapshot-1',
+    asOf: 1200,
+    candidates: [candidate()],
+    shadow: [shadow()],
+    entryState: 'UNAVAILABLE'
+  });
+  const second = packet({
+    snapshotId: 'snapshot-2',
+    asOf: 2400,
+    candidates: [candidate({
+      status: 'CONFIRMED',
+      available_at_ms: 2300,
+      invalidation_level: 98,
+      reason_codes: ['B2E_RETEST_SUCCESSFUL']
+    })],
+    shadow: [shadow({ shadow_state: 'ALIGNED', reason_codes: ['SHADOW_ALIGNED'] })],
+    entryState: 'VALID',
+    entry: entry('MANUAL_REVIEW')
+  });
+
+  const result = analyze({ evidence_packets: [second, first] });
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.identity_scope, 'CROSS_SNAPSHOT_BY_SYMBOL_TIMEFRAME_SETUP_ID');
+  assert.equal(result.events.length, 1);
+  assert.equal(result.diagnostics.appearance_count, 2);
+  assert.equal(result.diagnostics.collapsed_repeated_appearances, 1);
+  assert.equal(result.events[0].appearance_count, 2);
+  assert.equal(result.events[0].first_seen_at_ms, 1200);
+  assert.equal(result.events[0].last_seen_at_ms, 2400);
+  assert.equal(result.events[0].first_available_at_ms, 1100);
+  assert.equal(result.events[0].last_available_at_ms, 2300);
+  assert.equal(result.events[0].candidate_status, 'CONFIRMED');
+  assert.equal(result.events[0].shadow_state, 'ALIGNED');
+  assert.equal(result.events[0].entry_readiness_status, 'MANUAL_REVIEW');
+  assert.equal(result.events[0].presence_in_latest_snapshot, 'OBSERVED_IN_LATEST_SNAPSHOT');
+  assert.equal(result.events[0].outcome_status, 'NOT_EVALUATED');
+  assert.equal(result.events[0].outcome_inferred_from_absence, false);
+  assert.equal(result.diagnostics.production_decision_changed, false);
+  assert.equal(result.diagnostics.probability_computed, false);
+  assert.equal(result.decision_authority, 'READ_ONLY_NO_SIGNAL');
+});
+
+test('absence from a later snapshot does not imply expiry, invalidation or outcome', () => {
+  const first = packet({
+    snapshotId: 'snapshot-1',
+    asOf: 1200,
+    candidates: [candidate()],
+    shadow: [shadow()]
+  });
+  const later = packet({
+    snapshotId: 'snapshot-2',
+    asOf: 2400,
+    candidates: [],
+    shadow: [],
+    entryState: 'UNAVAILABLE'
+  });
+  const result = analyze({ evidence_packets: [first, later] });
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].presence_in_latest_snapshot, 'NOT_OBSERVED_IN_LATEST_SNAPSHOT');
+  assert.equal(result.events[0].outcome_status, 'NOT_EVALUATED');
+  assert.equal(result.events[0].outcome_inferred_from_absence, false);
+});
+
+test('keeps same setup IDs separate across symbols and timeframes', () => {
+  const id = candidate().setup_id;
+  const packets = [
+    packet({ snapshotId: 'btc-1h', asOf: 1200, candidates: [candidate()], shadow: [shadow()] }),
+    packet({ snapshotId: 'eth-1h', asOf: 1200, symbol: 'ETH/USDT', candidates: [candidate()], shadow: [shadow()] }),
+    packet({ snapshotId: 'btc-4h', asOf: 1200, timeframe: '4h', candidates: [candidate()], shadow: [shadow()] })
+  ];
+  const result = analyze({ evidence_packets: packets });
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.events.length, 3);
+  assert.equal(new Set(result.events.map(x => x.event_key)).size, 3);
+});
+
+test('blocks a stable setup ID whose direction or lifecycle identity changes', () => {
+  const first = packet({ snapshotId: 'snapshot-1', asOf: 1200, candidates: [candidate()], shadow: [shadow()] });
+  const changedDirection = packet({
+    snapshotId: 'snapshot-2',
+    asOf: 2400,
+    candidates: [candidate({ direction: 'SHORT' })],
+    shadow: [shadow({ direction: 'SHORT' })]
+  });
+  assert.equal(analyze({ evidence_packets: [first, changedDirection] }).admission.reasons[0].code,
+    'STABLE_SETUP_IDENTITY_MUTATED');
+
+  const changedLifecycle = packet({
+    snapshotId: 'snapshot-3',
+    asOf: 3600,
+    candidates: [candidate({ lifecycle_id: 'different-lifecycle' })],
+    shadow: [shadow()]
+  });
+  assert.equal(analyze({ evidence_packets: [first, changedLifecycle] }).admission.reasons[0].code,
+    'STABLE_SETUP_IDENTITY_MUTATED');
+});
+
+test('blocks future-available candidates and duplicate candidate IDs in one packet', () => {
+  const future = packet({
+    snapshotId: 'snapshot-future',
+    asOf: 1200,
+    candidates: [candidate({ available_at_ms: 1201 })],
+    shadow: [shadow()]
+  });
+  assert.equal(analyze({ evidence_packets: [future] }).admission.reasons[0].code,
+    'SETUP_CANDIDATE_INVALID_OR_NON_CAUSAL');
+
+  const duplicate = packet({
+    snapshotId: 'snapshot-duplicate',
+    asOf: 1200,
+    candidates: [candidate(), candidate()],
+    shadow: [shadow()]
+  });
+  assert.equal(analyze({ evidence_packets: [duplicate] }).admission.reasons[0].code,
+    'SETUP_CANDIDATE_INVALID_OR_NON_CAUSAL');
+});
+
+test('blocks duplicate snapshots and repeated cutoffs within the same stream', () => {
+  const first = packet({ snapshotId: 'snapshot-1', asOf: 1200, candidates: [], shadow: [] });
+  assert.equal(analyze({ evidence_packets: [first, first] }).admission.reasons[0].code,
+    'DUPLICATE_SNAPSHOT_ID');
+
+  const sameCutoff = packet({ snapshotId: 'snapshot-2', asOf: 1200, candidates: [], shadow: [] });
+  assert.equal(analyze({ evidence_packets: [first, sameCutoff] }).admission.reasons[0].code,
+    'NON_MONOTONIC_STREAM_CUTOFF');
+});
+
+test('preserves blocked and unavailable module states separately', () => {
+  const blockedPacket = packet({
+    snapshotId: 'snapshot-blocked',
+    asOf: 1200,
+    candidates: [candidate()],
+    shadow: [],
+    shadowState: 'BLOCKED',
+    entryState: 'BLOCKED'
+  });
+  const result = analyze({ evidence_packets: [blockedPacket] });
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.events[0].shadow_state, 'BLOCKED');
+  assert.equal(result.events[0].entry_readiness_status, 'BLOCKED');
+});
+
+test('rejects orphan shadow and entry assessments', () => {
+  const orphanShadow = packet({
+    snapshotId: 'snapshot-shadow-orphan',
+    asOf: 1200,
+    candidates: [],
+    shadow: [shadow()]
+  });
+  assert.equal(analyze({ evidence_packets: [orphanShadow] }).admission.reasons[0].code,
+    'ORPHAN_SHADOW_DECISION');
+
+  const orphanEntry = packet({
+    snapshotId: 'snapshot-entry-orphan',
+    asOf: 1200,
+    candidates: [],
+    shadow: [],
+    entryState: 'VALID',
+    entry: entry('WAIT')
+  });
+  assert.equal(analyze({ evidence_packets: [orphanEntry] }).admission.reasons[0].code,
+    'ORPHAN_ENTRY_ASSESSMENT');
+});
+
+test('does not mutate evidence packets and freezes the result', () => {
+  const input = {
+    evidence_packets: [
+      packet({ snapshotId: 'snapshot-1', asOf: 1200, candidates: [candidate()], shadow: [shadow()] }),
+      packet({ snapshotId: 'snapshot-2', asOf: 2400, candidates: [candidate({ status: 'CONFIRMED' })], shadow: [shadow({ shadow_state: 'ALIGNED' })] })
+    ]
+  };
+  const before = JSON.stringify(input);
+  const result = analyze(input);
+  assert.equal(JSON.stringify(input), before);
+  assert.equal(Object.isFrozen(result), true);
+  assert.equal(Object.isFrozen(result.events), true);
+  assert.equal(Object.isFrozen(result.events[0].observations), true);
+});
+
+test('does not claim statistical independence or compute probabilities', () => {
+  const result = analyze({
+    evidence_packets: [
+      packet({ snapshotId: 'snapshot-1', asOf: 1200, candidates: [candidate()], shadow: [shadow()] }),
+      packet({ snapshotId: 'snapshot-2', asOf: 2400, candidates: [candidate({ status: 'CONFIRMED' })], shadow: [shadow({ shadow_state: 'ALIGNED' })] })
+    ]
+  });
+  assert.equal(result.diagnostics.independence_claim, 'NONE');
+  assert.equal(result.diagnostics.directional_score_computed, false);
+  assert.equal(result.diagnostics.probability_computed, false);
+});
