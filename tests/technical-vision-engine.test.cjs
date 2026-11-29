@@ -297,6 +297,24 @@ function run() {
     assert.strictEqual(r.trendlines.broken_count, 1);
   });
 
+  test('blocks future B2-H ray events even when the line itself is available', () => {
+    const meta = baseMeta();
+    const trendlines = {
+      status: 'VALID', snapshot_id: meta.snapshot_id, symbol: meta.symbol,
+      timeframe: meta.timeframe, analysis_as_of_ms: meta.analysis_as_of_ms,
+      lines: [{
+        line_id: 'ray-future-event', state: 'ACTIVE',
+        available_at_ms: meta.analysis_as_of_ms - 100,
+        events: [{ type: 'THIRD_TOUCH_CONFIRMED', available_at_ms: meta.analysis_as_of_ms + 1 }]
+      }]
+    };
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), trendlines
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'FUTURE_EVIDENCE_AFTER_CUTOFF');
+  });
+
   console.log('technical-vision-engine tests:', passed, '/', passed);
 }
 
