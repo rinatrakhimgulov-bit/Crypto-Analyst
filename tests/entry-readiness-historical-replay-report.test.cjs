@@ -18,11 +18,11 @@ assert.ok(report.summary.technical_vision.outcomes_by_horizon);
 assert.ok(report.summary.technical_vision.unique_setup_outcomes_by_horizon);
 for (const horizon of ['5', '10', '20']) {
   const uniqueOutcome = report.summary.technical_vision.unique_setup_outcomes_by_horizon[horizon];
-  assert.ok(uniqueOutcome.n <= report.summary.technical_vision.unique_setup_ids_count);
+  assert.ok(uniqueOutcome.n <= report.summary.technical_vision.unique_setup_keys_count);
   assert.ok(uniqueOutcome.positive_rate === null ||
     (uniqueOutcome.positive_rate >= 0 && uniqueOutcome.positive_rate <= 1));
 }
-assert.ok(report.summary.technical_vision.unique_setup_ids_count <=
+assert.ok(report.summary.technical_vision.unique_setup_keys_count <=
   report.summary.technical_vision.selected_setup_appearances);
 assert.equal(Object.values(report.summary.technical_vision.entry_readiness_status_counts)
   .reduce((a, b) => a + b, 0), report.summary.technical_vision.selected_setup_appearances);
