@@ -190,6 +190,10 @@
         result.admission.snapshot_id !== meta.snapshot_id) {
       return { state: 'FATAL', reason: 'MODULE_ADMISSION_OR_SCOPE_INVALID' };
     }
+    if (typeof result.engine_version !== 'string' || !result.engine_version.trim() ||
+        typeof result.policy_version !== 'string' || !result.policy_version.trim()) {
+      return { state: 'FATAL', reason: 'MODULE_VERSION_IDENTITY_INVALID' };
+    }
     const availability = validateAvailability(result, meta.analysis_as_of_ms, key, new WeakSet());
     if (availability) return { state: 'FATAL', reason: availability.code, path: availability.path };
     return {
