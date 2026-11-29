@@ -69,6 +69,7 @@ function validShadow(meta, direction, state) {
     analysis_as_of_ms: meta.analysis_as_of_ms,
     decisions: [{
       setup_id: 's1', direction, setup_status: 'CONFIRMED', shadow_state: state,
+      available_at_ms: meta.analysis_as_of_ms - 1000,
       invalidation_level: direction === 'LONG' ? 100 : 200, reason_codes: []
     }]
   };
@@ -184,7 +185,8 @@ function run() {
     const shadow = validShadow(meta, 'LONG', 'ALIGNED');
     shadow.decisions.push({
       setup_id: 's2', direction: 'LONG', setup_status: 'CONFIRMED',
-      shadow_state: 'ALIGNED', invalidation_level: 90, reason_codes: []
+      shadow_state: 'ALIGNED', available_at_ms: meta.analysis_as_of_ms - 100,
+      invalidation_level: 90, reason_codes: []
     });
     const r = TechnicalVisionEngine.analyze({
       ...meta, structure: validStructure(meta, 'UPTREND'),
@@ -194,6 +196,54 @@ function run() {
     assert.strictEqual(r.vision_decision, 'LONG');
     assert.strictEqual(r.selected_setup_id, 's2');
     assert.deepStrictEqual(r.invalidation, { source: 'B7_SETUP', level: 90, setup_id: 's2' });
+  });
+
+  test('WAIT when selected setup has Shadow WATCH rather than ALIGNED', () => {
+    const meta = baseMeta();
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta, 'UPTREND'),
+      regime: validRegime(meta, 'BULLISH'), impulse: validImpulse(meta, 'BULLISH'),
+      setups: validSetups(meta, 'LONG'),
+      shadow_decision: validShadow(meta, 'LONG', 'WATCH')
+    });
+    assert.strictEqual(r.status, 'VALID');
+    assert.strictEqual(r.vision_decision, 'WAIT');
+    assert.strictEqual(r.selected_setup_id, null);
+  });
+
+  test('blocks B7 and Shadow availability timestamp mismatch', () => {
+    const meta = baseMeta();
+    const shadow = validShadow(meta, 'LONG', 'ALIGNED');
+    shadow.decisions[0].available_at_ms -= 1;
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), setups: validSetups(meta, 'LONG'),
+      shadow_decision: shadow
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'TV_SHADOW_SETUP_BINDING_INVALID');
+  });
+
+  test('blocks duplicate B7 setup IDs', () => {
+    const meta = baseMeta();
+    const setups = validSetups(meta, 'LONG');
+    setups.setup_candidates.push({ ...setups.setup_candidates[0] });
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), setups
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'TV_B7_SETUP_CANDIDATE_INVALID');
+  });
+
+  test('blocks missing Shadow availability timestamp', () => {
+    const meta = baseMeta();
+    const shadow = validShadow(meta, 'LONG', 'ALIGNED');
+    delete shadow.decisions[0].available_at_ms;
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), setups: validSetups(meta, 'LONG'),
+      shadow_decision: shadow
+    });
+    assert.strictEqual(r.status, 'BLOCKED');
+    assert.strictEqual(r.admission.reasons[0].code, 'TV_SHADOW_SETUP_BINDING_INVALID');
   });
 
   console.log('technical-vision-engine tests:', passed, '/', passed);
