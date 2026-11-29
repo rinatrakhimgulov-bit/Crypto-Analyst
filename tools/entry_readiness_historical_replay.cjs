@@ -154,7 +154,9 @@ function createTechnicalVisionAccumulator() {
     entry_readiness_status_counts: {},
     signal_examples: [],
     returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
-    positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0]))
+    positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0])),
+    unique_returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
+    unique_positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0]))
   };
 }
 const GLOBAL_TECHNICAL_VISION = createTechnicalVisionAccumulator();
@@ -173,6 +175,8 @@ function recordTechnicalVision(acc, result, rows, endIndex, atr, entryAssessment
   acc.selected_setup_appearances++;
   if (!result.selected_setup_id || !result.invalidation ||
       !Number.isFinite(result.invalidation.level)) acc.missing_invalidation_count++;
+  const isFirstSetupAppearance = !!result.selected_setup_id &&
+    !acc.unique_setup_ids.has(result.selected_setup_id);
   if (result.selected_setup_id) acc.unique_setup_ids.add(result.selected_setup_id);
   const assessment = (entryAssessments || []).find(x => x.setup_id === result.selected_setup_id);
   increment(acc.entry_readiness_status_counts, assessment ? assessment.status : 'NO_MATCHING_ENTRY_ASSESSMENT');
@@ -182,6 +186,7 @@ function recordTechnicalVision(acc, result, rows, endIndex, atr, entryAssessment
     setup_id: result.selected_setup_id,
     invalidation: result.invalidation ? result.invalidation.level : null,
     scores: result.scores, entry_readiness_status: assessment ? assessment.status : 'NO_MATCH',
+    is_first_setup_appearance: isFirstSetupAppearance,
     forward_returns_atr: {}
   };
   for (const horizon of HORIZONS) {
@@ -191,6 +196,10 @@ function recordTechnicalVision(acc, result, rows, endIndex, atr, entryAssessment
     if (!Number.isFinite(value)) continue;
     acc.returns_by_horizon[horizon].push(value);
     if (value > 0) acc.positive_by_horizon[horizon]++;
+    if (isFirstSetupAppearance) {
+      acc.unique_returns_by_horizon[horizon].push(value);
+      if (value > 0) acc.unique_positive_by_horizon[horizon]++;
+    }
     example.forward_returns_atr[horizon] = value;
   }
   if (acc.signal_examples.length < 50) acc.signal_examples.push(example);
@@ -213,6 +222,14 @@ function summarizeTechnicalVision(acc) {
         n: values.length,
         median_directional_return_atr: median(values),
         positive_rate: values.length ? Number((acc.positive_by_horizon[h] / values.length).toFixed(4)) : null
+      }];
+    })),
+    unique_setup_outcomes_by_horizon: Object.fromEntries(HORIZONS.map(h => {
+      const values = acc.unique_returns_by_horizon[h];
+      return [h, {
+        n: values.length,
+        median_directional_return_atr: median(values),
+        positive_rate: values.length ? Number((acc.unique_positive_by_horizon[h] / values.length).toFixed(4)) : null
       }];
     }))
   };
@@ -813,6 +830,7 @@ async function main() {
       'Technical Vision decisions are research-only and are replayed on the same closed-candle causal cutoff.',
       'B2-H was conditionally evaluated only when at least one B7 candidate had a matching Shadow ALIGNED decision; rays are context-only and do not alter direction.',
       'Technical Vision candidate appearances overlap across adjacent snapshots and are not independent trades.',
+      'Unique Technical Vision setup outcomes use only the first chronological appearance of each setup_id; raw appearance outcomes are retained separately.',
       'Technical Vision forward returns are close-to-close labels normalized by pre-cutoff ATR; fees, slippage, funding, latency and executable fills are not modeled.'
     ]
   };
