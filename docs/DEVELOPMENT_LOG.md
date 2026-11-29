@@ -1219,3 +1219,17 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Baseline 5-bar variant modestly changed counts but did not establish a stable advantage.
 - Decision: retain the existing baseline impulse policy. Do not promote any variant. A larger independent out-of-sample study would be required before reconsidering.
 - This PR is research tooling only; no production code path, HTML, decision signal or UI was changed.
+
+
+## Entry Readiness Engine v1 — dense research gate (2026-11-29)
+
+- PR #62: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/62
+- Branch: \`feature/entry-readiness-engine-2026-11-29\`; latest PR head \`7f5083a2b546b67708ed87484181b3b4c9955cf3\`. Draft, stacked on PR #60, not merged or deployed.
+- Research-only module: \`src/analysis/entry-readiness-engine.js\`. It requires a confirmed B7 setup, ALIGNED Shadow Decision, matching snapshot/cutoff, valid structural invalidation and an opposing B2-D zone. It reports structural risk/room and descriptive ratio only. It never emits an executable entry, SL or TP.
+- Tests: Analytical Engine Integration Candidate run \`46228655037\` SUCCESS. Dense recent replay and Entry Readiness report-validation run \`46228655034\` SUCCESS. Artifact \`15296533952\`.
+- Dataset: Binance official public USD-M archive with SHA-256 verification; BTC/ETH × 1H/4H/1D; 2,720 causal every-closed-candle snapshots; 12,369 candidate appearances.
+- Shadow state counts: UNCONFIRMED 5,196; CONFLICT 4,498; WATCH 2,335; PENDING 315; ALIGNED 25.
+- Entry Readiness: 0 MANUAL_REVIEW. Of 25 ALIGNED appearances, 17 remained WAIT because no non-stale opposing B2-D zone existed; 8 were already structurally invalidated. All 25 lacked a non-stale opposing B2-D zone.
+- Swing-pivot diagnostic: 19/25 had a confirmed opposing B2-A pivot; 11 had already been touched in the signal candle; 8 were untouched; only 6 had positive structural room and positive distance to invalidation. All six pivot-reference room/risk ratios were below 1:1 (BTC 1H median 0.350, n=3; BTC 4H 0.159, n=2; BTC 1D 0.117, n=1). Two pivot references were touched first within 5 bars; four touched neither boundary within 20 bars.
+- Decision: do not promote B2-A pivots as substitute targets. No threshold relaxation, production LONG/SHORT/WAIT change, HTML/UI integration, merge or deployment.
+- Next research direction: inspect higher-timeframe opposing zones and other causal structural references before considering any entry-readiness promotion. Do not invent fixed lookback/age thresholds without a controlled replay.
