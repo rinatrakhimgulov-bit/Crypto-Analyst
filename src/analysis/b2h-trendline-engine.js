@@ -28,13 +28,13 @@
 
   function validatePolicy(p) {
     if (!isObject(p) || typeof p.version !== 'string' || !p.version.trim()) return 'POLICY_VERSION_INVALID';
-    for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2b_engine_version','b2b_policy_version']) {
+    for (const key of ['b1_contract_version','b1_validator_version','b1_quality_policy_version','b2a_engine_version','b2a_policy_version','b2b_engine_version','b2b_policy_version']) {
       if (typeof p[key] !== 'string' || !p[key].trim()) return 'POLICY_BINDING_MISSING_' + key.toUpperCase();
     }
     const ints = ['atr_period','max_pivots_per_side','min_anchor_separation_bars','max_anchor_age_bars','max_active_lines_per_side','min_touch_episode_bars','max_line_lifetime_bars'];
     for (const key of ints) if (!Number.isSafeInteger(p[key]) || p[key] < 1) return 'POLICY_INVALID_' + key.toUpperCase();
     if (!Number.isSafeInteger(p.finality_safety_lag_ms) || p.finality_safety_lag_ms < 0) return 'POLICY_INVALID_FINALITY_SAFETY_LAG_MS';
-    for (const key of ['max_slope_atr_per_bar','touch_tolerance_atr','break_buffer_atr']) {
+    for (const key of ['max_slope_atr_per_bar','touch_tolerance_atr','break_buffer_atr','near_line_atr']) {
       if (!Number.isFinite(p[key]) || p[key] <= 0) return 'POLICY_INVALID_' + key.toUpperCase();
     }
     return null;
@@ -64,12 +64,13 @@
     if (policyError) return blocked('INVALID', policyError, { policyVersion: policy && policy.version });
     const snapshot = input && input.snapshot;
     const quality = input && input.quality_report;
+    const b2a = input && input.b2a_result;
     const b2b = input && input.b2b_result;
     const asOf = input && input.analysis_as_of_ms;
     const tf = input && input.timeframe;
     const meta = { policyVersion: policy.version, snapshotId: snapshot && snapshot.snapshot_id,
       symbol: snapshot && snapshot.canonical_symbol, timeframe: tf, asOf };
-    if (!isObject(snapshot) || !isObject(quality) || !isObject(b2b)) return blocked('INVALID','INPUTS_MISSING',meta);
+    if (!isObject(snapshot) || !isObject(quality) || !isObject(b2a) || !isObject(b2b)) return blocked('INVALID','INPUTS_MISSING',meta);
     if (!Number.isSafeInteger(asOf) || asOf <= 0 || snapshot.analysis_as_of_ms !== asOf ||
         snapshot.contract_version !== policy.b1_contract_version ||
         snapshot.provider_server_time_ms !== asOf || !snapshot.provider_metadata ||
@@ -77,11 +78,19 @@
     if (quality.status !== 'VALID' || quality.snapshot_id !== snapshot.snapshot_id ||
         quality.validator_version !== policy.b1_validator_version ||
         quality.policy_version !== policy.b1_quality_policy_version || !Number.isSafeInteger(quality.checked_at_ms) || quality.checked_at_ms < 0 || quality.checked_at_ms > asOf) return blocked('BLOCKED','B1_QUALITY_NOT_ADMITTED',meta);
+    if (b2a.status !== 'VALID' || b2a.snapshot_id !== snapshot.snapshot_id ||
+        b2a.symbol !== snapshot.canonical_symbol || b2a.timeframe !== tf || b2a.analysis_as_of_ms !== asOf ||
+        b2a.engine_version !== policy.b2a_engine_version || b2a.policy_version !== policy.b2a_policy_version ||
+        !isObject(b2a.admission) || b2a.admission.status !== 'ADMITTED' || b2a.admission.snapshot_id !== snapshot.snapshot_id) {
+      return blocked('BLOCKED','B2A_IDENTITY_OR_STATUS_INVALID',meta);
+    }
     if (b2b.status !== 'VALID' || b2b.snapshot_id !== snapshot.snapshot_id ||
         b2b.symbol !== snapshot.canonical_symbol || b2b.timeframe !== tf ||
         b2b.analysis_as_of_ms !== asOf || b2b.engine_version !== policy.b2b_engine_version ||
         b2b.policy_version !== policy.b2b_policy_version || !isObject(b2b.admission) || b2b.admission.status !== 'ADMITTED' ||
-        b2b.admission.snapshot_id !== snapshot.snapshot_id || !Array.isArray(b2b.sequence_history)) {
+        b2b.admission.snapshot_id !== snapshot.snapshot_id ||
+        b2b.admission.b2a_engine_version !== policy.b2a_engine_version ||
+        b2b.admission.b2a_policy_version !== policy.b2a_policy_version || !Array.isArray(b2b.sequence_history)) {
       return blocked('BLOCKED','B2B_IDENTITY_OR_STATUS_INVALID',meta);
     }
     const step = TIMEFRAME_MS[tf];
@@ -145,43 +154,84 @@
       }
     }
     candidates.sort((a,b)=>b.available_at_ms-a.available_at_ms || a.line_id.localeCompare(b.line_id));
+    const rankedCandidates=candidates.map(line=>({...line,selection_status:'NOT_SELECTED'}));
     const chosen=[];
     for (const type of ['RISING_SUPPORT','FALLING_RESISTANCE']) {
-      chosen.push(...candidates.filter(x=>x.type===type).slice(0,policy.max_active_lines_per_side));
+      const side=rankedCandidates.filter(x=>x.type===type).slice(0,policy.max_active_lines_per_side);
+      side.forEach(x=>{x.selection_status='SELECTED';});
+      chosen.push(...side);
     }
     const lines=chosen.map(line=>{
-      let touches=0, inEpisode=false, lastTouch=-Infinity, state='ACTIVE';
+      let touches=0, inTouchEpisode=false, lastTouch=-Infinity, inNearEpisode=false;
+      let state='ACTIVE', brokenAt=null, lastEventAt=null;
       const events=[];
-      for(let i=line.anchor_index_2+1;i<candles.length;i++){
+      const lastIndex=Math.min(candles.length-1,line.anchor_index_2+policy.max_line_lifetime_bars);
+      for(let i=line.anchor_index_2+1;i<=lastIndex;i++){
         const c=candles[i], candleAvailable=c.close_time_ms+policy.finality_safety_lag_ms;
         if(candleAvailable>asOf || candleAvailable<line.available_at_ms) continue;
         const atr=atrAt(candles,i,policy.atr_period); if(!atr) continue;
         const y=linePrice(line,i), tolerance=atr*policy.touch_tolerance_atr, buffer=atr*policy.break_buffer_atr;
-        const intersects=c.low<=y+tolerance && c.high>=y-tolerance;
+        const bandLow=y-tolerance, bandHigh=y+tolerance;
+        const intersects=c.low<=bandHigh && c.high>=bandLow;
+        const distance=intersects?0:(c.high<bandLow?(bandLow-c.high)/atr:(c.low-bandHigh)/atr);
+        const near=distance<=policy.near_line_atr;
+        if(near && !intersects && !inNearEpisode){
+          events.push({type:'NEAR_LINE',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,distance_price:distance*atr,distance_atr:distance,line_price:y});
+          lastEventAt=candleAvailable;
+        }
+        if(!near || intersects) inNearEpisode=false;
+        if(near && !intersects) inNearEpisode=true;
+        const bodyLow=Math.min(c.open,c.close),bodyHigh=Math.max(c.open,c.close);
+        const wickOnly=line.type==='RISING_SUPPORT' ? c.low<=bandHigh && bodyLow>bandHigh : c.high>=bandLow && bodyHigh<bandLow;
         const closeThrough=line.type==='RISING_SUPPORT' ? c.close<y-buffer : c.close>y+buffer;
         const closeHold=line.type==='RISING_SUPPORT' ? c.close>=y : c.close<=y;
-        if(intersects && !inEpisode && i-lastTouch>=policy.min_touch_episode_bars){
-          touches++; lastTouch=i; inEpisode=true;
-          events.push({type:'WICK_TOUCH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
-            distance_atr:Math.min(Math.abs(c.high-y),Math.abs(c.low-y))/atr});
-        } else if(!intersects) inEpisode=false;
-        if(closeThrough){ state='BROKEN'; events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
-          close:c.close,line_price:y,buffer_atr:buffer/atr}); break; }
-        if(intersects && closeHold) events.push({type:'CLOSE_HOLD',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close});
+        const reclaim=line.type==='RISING_SUPPORT' ? c.close>y+buffer : c.close<y-buffer;
+        if(intersects && !inTouchEpisode && i-lastTouch>=policy.min_touch_episode_bars){
+          if(wickOnly){
+            touches++; lastTouch=i;
+            events.push({type:'WICK_TOUCH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
+              distance_price:0,distance_atr:0,line_price:y});
+            lastEventAt=candleAvailable;
+            if(touches===3 && state==='ACTIVE'){
+              state='THIRD_TOUCH_CONFIRMED';
+              events.push({type:'THIRD_TOUCH_CONFIRMED',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,independent_touch_count:touches});
+            }
+          }
+          inTouchEpisode=true;
+        } else if(!intersects) inTouchEpisode=false;
+        if(intersects && closeHold){
+          events.push({type:'CLOSE_HOLD',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y});
+          lastEventAt=candleAvailable;
+        }
+        if(closeThrough && state!=='BROKEN'){
+          state='BROKEN'; brokenAt=candleAvailable;
+          events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,buffer_atr:buffer/atr});
+          lastEventAt=candleAvailable;
+        } else if(state==='BROKEN' && reclaim){
+          state='RECLAIMED';
+          events.push({type:'RECLAIM',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,after_break_available_at_ms:brokenAt});
+          lastEventAt=candleAvailable;
+        } else if(state==='RECLAIMED' && closeThrough){
+          state='BROKEN_AGAIN';
+          events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,buffer_atr:buffer/atr,after_reclaim:true});
+          lastEventAt=candleAvailable;
+        }
       }
-      if(state==='ACTIVE' && touches>=3) state='THIRD_TOUCH_CONFIRMED';
-      const lastIndex=line.anchor_index_2 + policy.max_line_lifetime_bars;
-      if(state!=='BROKEN' && candles.length-1>lastIndex && asOf>=candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms){
-        state='EXPIRED'; events.push({type:'EXPIRED',available_at_ms:candles[Math.min(lastIndex,candles.length-1)].close_time_ms+policy.finality_safety_lag_ms,reason:'MAX_LINE_LIFETIME'});
+      const expiryIndex=line.anchor_index_2+policy.max_line_lifetime_bars;
+      const expiryTime=candles[expiryIndex] ? candles[expiryIndex].close_time_ms+policy.finality_safety_lag_ms : null;
+      if(expiryTime!==null && asOf>=expiryTime && !['BROKEN','BROKEN_AGAIN'].includes(state)){
+        state='EXPIRED';
+        events.push({type:'EXPIRED',available_at_ms:expiryTime,reason:'MAX_LINE_LIFETIME'});
+        lastEventAt=expiryTime;
       }
-      return {...line,state,independent_touch_count:touches,events};
+      return {...line,state,independent_touch_count:touches,last_event_available_at_ms:lastEventAt,events};
     });
     return freezeDeep({
       engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
       admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2b_engine_version:b2b.engine_version,b2b_policy_version:b2b.policy_version,
         quality_report:{snapshot_id:quality.snapshot_id,validator_version:quality.validator_version,policy_version:quality.policy_version,checked_at_ms:quality.checked_at_ms}},
       snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,timeframe:tf,analysis_as_of_ms:asOf,
-      lines,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
+      lines,candidate_lines:rankedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
         rejected_count:rejected.length,rejections:rejected.reduce((o,k)=>(o[k]=(o[k]||0)+1,o),{})}
     });
   }
