@@ -52,6 +52,17 @@ These are retrospective labels, not simulated fills, trades, stop-losses, take-p
 
 When no non-stale opposing B2-D zone exists, the replay separately measures whether a confirmed B2-A opposing swing pivot exists. It records pivot distance in ATR, pivot age in bars, and retrospective first-touch outcomes against the B7 invalidation reference. This is diagnostic only: the v1 engine continues to require a B2-D zone and does not substitute a swing pivot as a target.
 
+
+## Preliminary dense replay findings (2026-11-29)
+
+- Binance USD-M archive: BTCUSDT and ETHUSDT × 1H/4H/1D; 2,720 causal snapshots and 12,369 candidate appearances.
+- Shadow Decision produced 25 ALIGNED appearances. Entry Readiness v1 produced zero MANUAL_REVIEW cases because none of those 25 had a non-stale opposing B2-D zone available.
+- A confirmed opposing B2-A swing pivot existed in 19 of the 25 cases, but only 11 had both positive structural room and positive distance to invalidation.
+- The median pivot-reference room/risk ratio was below 1 in every series with usable cases (BTC 1H 0.350; BTC 4H 0.159; BTC 1D 0.117; ETH 1H 0.056; ETH 4H 0.095).
+- Therefore a swing pivot is not promoted as a substitute target in v1. The small sample and overlapping candidate appearances do not establish a predictive edge.
+
+These results show a structural-context gap, not a reason to weaken the ALIGNED filter or fabricate a target.
+
 ## Validation gates
 1. Deterministic unit tests for both directions, pending/non-aligned cases, invalidation, opposing-zone obstruction, missing context and scope mismatch.
 2. Dense causal historical replay across BTC/ETH and 1H/4H/1D.
