@@ -78,7 +78,7 @@
         snapshot.provider_metadata.time_source !== 'provider') return blocked('INVALID','SNAPSHOT_CUTOFF_OR_CONTRACT_INVALID',meta);
     if (quality.status !== 'VALID' || quality.snapshot_id !== snapshot.snapshot_id ||
         quality.validator_version !== policy.b1_validator_version ||
-        quality.policy_version !== policy.b1_quality_policy_version || !Number.isSafeInteger(quality.checked_at_ms) || quality.checked_at_ms < 0 || quality.checked_at_ms > asOf) return blocked('BLOCKED','B1_QUALITY_NOT_ADMITTED',meta);
+        quality.policy_version !== policy.b1_quality_policy_version || !Number.isSafeInteger(quality.checked_at_ms) || quality.checked_at_ms < 0) return blocked('BLOCKED','B1_QUALITY_NOT_ADMITTED',meta);
     if (b2a.status !== 'VALID' || b2a.snapshot_id !== snapshot.snapshot_id ||
         b2a.symbol !== snapshot.canonical_symbol || b2a.timeframe !== tf || b2a.analysis_as_of_ms !== asOf ||
         b2a.engine_version !== policy.b2a_engine_version || b2a.policy_version !== policy.b2a_policy_version ||
