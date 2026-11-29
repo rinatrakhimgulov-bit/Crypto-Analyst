@@ -216,15 +216,18 @@
       }
       if (zone.state === 'NEAR') reasons.push('OPPOSING_ZONE_NEAR');
       if (zone.state === 'VERY_NEAR' && !reasons.includes('OPPOSING_ZONE_VERY_NEAR')) reasons.push('OPPOSING_ZONE_VERY_NEAR');
-      if (breakout.state === 'STRONG') reasons.push('SAME_DIRECTION_BREAKOUT_STRONG_EVIDENCE');
-      if (breakout.state === 'WEAK') reasons.push('SAME_DIRECTION_BREAKOUT_WEAK_EVIDENCE');
+      if (breakout.state === 'STRONG') reasons.push(candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM'
+        ? 'FALSE_BREAKOUT_ORIGINAL_EVENT_STRONG_EVIDENCE' : 'SAME_DIRECTION_BREAKOUT_STRONG_EVIDENCE');
+      if (breakout.state === 'WEAK') reasons.push(candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM'
+        ? 'FALSE_BREAKOUT_ORIGINAL_EVENT_WEAK_EVIDENCE' : 'SAME_DIRECTION_BREAKOUT_WEAK_EVIDENCE');
       if (breakout.retest_assessment === 'SUPPORTS') reasons.push(candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM'
         ? 'FALSE_BREAKOUT_ORIGINAL_EVENT_FAILED_SUPPORTS_RECLAIM'
         : 'SAME_DIRECTION_BREAKOUT_RETEST_SUCCESSFUL');
       if (candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM' && breakout.binding_status !== 'BOUND') {
         reasons.push('FALSE_BREAKOUT_ORIGINAL_EVENT_NOT_BOUND');
       }
-      if (breakout.retest_assessment === 'WAITING') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_PENDING');
+      if (breakout.retest_assessment === 'WAITING') reasons.push(candidate.setup_type === 'FALSE_BREAKOUT_RECLAIM'
+        ? 'FALSE_BREAKOUT_ORIGINAL_EVENT_RETEST_PENDING' : 'SAME_DIRECTION_BREAKOUT_RETEST_PENDING');
       if (breakout.retest_assessment === 'EXPIRED') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_EXPIRED');
       decisions.push({
         setup_id: candidate.setup_id, setup_type: candidate.setup_type || 'UNKNOWN',
