@@ -54,7 +54,7 @@ jobs:
       - name: Upload immutable research artefacts
         uses: actions/upload-artifact@v4
         with:
-          name: directional-blind-test-2024-\${{ github.sha }}
+          name: directional-blind-test-2024-${{ github.run_id }}
           path: |
             directional_2024_data/manifest.json
             directional_2024_report/directional_blind_test_2024_report.json
