@@ -1,0 +1,293 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
+const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
+const {
+  loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
+  FILES, LAG
+} = require('./shadow_context_replay_base.cjs');
+
+const WINDOW_BARS = 260;
+const HORIZONS = [5, 10, 20];
+const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
+const REPORT_PATH = 'entry_readiness_historical_replay_report.json';
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+function median(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const mid = Math.floor(sorted.length / 2);
+  return Number((sorted.length % 2
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2).toFixed(5));
+}
+function directionalReturn(direction, start, future, atr) {
+  if (!['LONG', 'SHORT'].includes(direction) ||
+      ![start, future, atr].every(Number.isFinite) || atr <= 0) return null;
+  return Number((((future - start) / atr) * (direction === 'LONG' ? 1 : -1)).toFixed(6));
+}
+function firstTouch(candles, startIndex, horizon, direction, invalidation, opposingBoundary) {
+  for (let offset = 1; offset <= horizon; offset++) {
+    const candle = candles[startIndex + offset];
+    if (!candle) return 'DATA_UNAVAILABLE';
+    const invalidationTouched = direction === 'LONG'
+      ? candle.low <= invalidation
+      : candle.high >= invalidation;
+    const opposingZoneTouched = direction === 'LONG'
+      ? candle.high >= opposingBoundary
+      : candle.low <= opposingBoundary;
+    if (invalidationTouched && opposingZoneTouched) return 'AMBIGUOUS_SAME_CANDLE';
+    if (invalidationTouched) return 'STRUCTURAL_INVALIDATION_FIRST';
+    if (opposingZoneTouched) return 'OPPOSING_ZONE_FIRST';
+  }
+  return 'NEITHER_WITHIN_HORIZON';
+}
+function increment(target, key) {
+  const value = key || 'UNKNOWN';
+  target[value] = (target[value] || 0) + 1;
+}
+function summarizeValues(values) {
+  return {
+    n: values.length,
+    median: median(values),
+    min: values.length ? Number(Math.min(...values).toFixed(5)) : null,
+    max: values.length ? Number(Math.max(...values).toFixed(5)) : null
+  };
+}
+function summarizeOutcomes(groups) {
+  const out = {};
+  for (const [key, values] of Object.entries(groups)) {
+    out[key] = summarizeValues(values);
+  }
+  return out;
+}
+function createSummary() {
+  return {
+    snapshots: 0,
+    candidate_appearances: 0,
+    statuses: {},
+    shadow_states: {},
+    reason_codes: {},
+    setup_types: {},
+    directions: {},
+    structural_reward_risk_samples: [],
+    confirmation_age_bars: [],
+    confirmation_extension_atr: [],
+    forward_close_returns_atr: Object.fromEntries(HORIZONS.map(h => [h, []])),
+    first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
+    manual_review_count: 0,
+    manual_review_by_direction: {},
+    manual_review_by_setup_type: {},
+    manual_review_by_reward_risk_band: {},
+    manual_review_forward_returns: Object.fromEntries(HORIZONS.map(h => [h, []]))
+  };
+}
+function recordAssessment(summary, assessment, candidate, rows, endIndex, atr) {
+  summary.candidate_appearances++;
+  increment(summary.statuses, assessment.status);
+  increment(summary.shadow_states, assessment.shadow_state);
+  increment(summary.setup_types, assessment.setup_type);
+  increment(summary.directions, assessment.direction);
+  for (const reason of assessment.reason_codes || []) increment(summary.reason_codes, reason);
+  if (assessment.status !== 'MANUAL_REVIEW') return;
+  summary.manual_review_count++;
+  increment(summary.manual_review_by_direction, assessment.direction);
+  increment(summary.manual_review_by_setup_type, assessment.setup_type);
+  if (Number.isFinite(assessment.structural_reward_risk)) {
+    const band = assessment.structural_reward_risk < 1 ? 'RR_LT_1'
+      : assessment.structural_reward_risk < 2 ? 'RR_1_TO_2' : 'RR_GTE_2';
+    increment(summary.manual_review_by_reward_risk_band, band);
+    summary.structural_reward_risk_samples.push(assessment.structural_reward_risk);
+  }
+  if (Number.isFinite(assessment.confirmation_age_bars)) {
+    summary.confirmation_age_bars.push(assessment.confirmation_age_bars);
+  }
+  if (Number.isFinite(assessment.confirmation_extension_atr)) {
+    summary.confirmation_extension_atr.push(assessment.confirmation_extension_atr);
+  }
+  const zone = assessment.direction === 'LONG'
+    ? assessment.opposing_zone_bounds.lower
+    : assessment.opposing_zone_bounds.upper;
+  for (const horizon of HORIZONS) {
+    const future = rows[endIndex + horizon];
+    const ret = directionalReturn(assessment.direction, rows[endIndex].close, future && future.close, atr);
+    if (Number.isFinite(ret)) {
+      summary.forward_close_returns_atr[horizon].push(ret);
+      summary.manual_review_forward_returns[horizon].push(ret);
+    }
+    const outcome = firstTouch(rows, endIndex, horizon, assessment.direction,
+      assessment.structural_invalidation_level, zone);
+    increment(summary.first_touch_outcomes[horizon], outcome);
+  }
+}
+async function replaySeries(symbol, timeframe, file, metadata) {
+  const loaded = await loadRows(file, timeframe);
+  const rows = loaded.rows;
+  const seriesMeta = metadata.series.find(x => x.symbol === symbol && x.timeframe === timeframe);
+  assert(seriesMeta, 'BINANCE_SOURCE_METADATA_SERIES_MISSING:' + symbol + ':' + timeframe);
+  const summary = createSummary();
+  const firstIndex = WINDOW_BARS - 1;
+  const lastIndex = rows.length - 1 - Math.max(...HORIZONS);
+  assert(lastIndex >= firstIndex, 'INSUFFICIENT_ROWS_FOR_FORWARD_OUTCOMES:' + symbol + ':' + timeframe);
+  for (let endIndex = firstIndex; endIndex <= lastIndex; endIndex++) {
+    const slice = rows.slice(endIndex - WINDOW_BARS + 1, endIndex + 1);
+    const end = slice[slice.length - 1];
+    const asOf = end.close_time_ms + LAG;
+    const snapshotId = ['entry-readiness', symbol, timeframe, end.open_time_ms].join(':');
+    const structure = runStructure(slice, symbol, timeframe, asOf, snapshotId, 2,
+      'binance-um-archive', 'binance');
+    const zones = runZones(structure, symbol, timeframe);
+    const setups = runSetups(structure, zones);
+    const context = runAnalyticalContext(structure, zones, WINDOW_BARS);
+    assert(context.regime.status === 'VALID', 'REGIME_INVALID:' + snapshotId);
+    assert(context.zoneContext.status === 'VALID', 'ZONE_CONTEXT_INVALID:' + snapshotId);
+    assert(context.breakoutQuality.status === 'VALID', 'BREAKOUT_QUALITY_INVALID:' + snapshotId);
+    assert(context.impulse.status === 'VALID', 'IMPULSE_INVALID:' + snapshotId);
+    assert(context.zoneContext.zones.every(z => z.available_at_ms <= asOf), 'ZONE_LOOKAHEAD:' + snapshotId);
+    assert(context.breakoutQuality.breakouts.every(x => x.breakout_candle_close_time_ms <= asOf - LAG),
+      'BREAKOUT_LOOKAHEAD:' + snapshotId);
+    assert(context.impulse.event.window_end_close_time_ms <= asOf - LAG, 'IMPULSE_LOOKAHEAD:' + snapshotId);
+    assert(setups.setup_candidates.every(x => x.available_at_ms <= asOf), 'B7_LOOKAHEAD:' + snapshotId);
+    const shadow = analyzeShadow({
+      snapshot_id: snapshotId, symbol, timeframe, analysis_as_of_ms: asOf,
+      setups, regime: context.regime, impulse: context.impulse,
+      breakout_quality: context.breakoutQuality, zone_context: context.zoneContext
+    });
+    assert(shadow.status === 'VALID', 'SHADOW_INVALID:' + snapshotId);
+    const entry = analyzeEntry({
+      snapshot: structure.snapshot, setups, shadow_decision: shadow,
+      zone_context: context.zoneContext, analysis_as_of_ms: asOf, timeframe
+    });
+    assert(entry.status === 'VALID', 'ENTRY_READINESS_INVALID:' + snapshotId + ':' +
+      JSON.stringify(entry.admission && entry.admission.reasons));
+    assert(entry.assessments.every(x => x.available_at_ms <= asOf), 'ENTRY_LOOKAHEAD:' + snapshotId);
+    summary.snapshots++;
+    const candidates = new Map(setups.setup_candidates.map(x => [x.setup_id, x]));
+    for (const assessment of entry.assessments) {
+      recordAssessment(summary, assessment, candidates.get(assessment.setup_id),
+        rows, endIndex, context.zoneContext.atr);
+    }
+  }
+  return {
+    symbol, timeframe,
+    dataset_integrity: loaded.integrity,
+    source_metadata: {
+      rows: seriesMeta.rows, start: seriesMeta.start, end: seriesMeta.end,
+      archive_count: seriesMeta.archive_count
+    },
+    method: {
+      lookback_bars: WINDOW_BARS,
+      stride_bars: 1,
+      sampling_mode: 'every_closed_candle',
+      sampled_snapshots: summary.snapshots,
+      forward_horizons_bars: HORIZONS,
+      cutoff_rule: 'only closed candles at or before the snapshot cutoff; fixed 500ms finality lag',
+      outcome_rule: 'future OHLC is used only after each snapshot to label close returns and first-touch ordering'
+    },
+    summary: {
+      snapshots: summary.snapshots,
+      candidate_appearances: summary.candidate_appearances,
+      statuses: summary.statuses,
+      shadow_states: summary.shadow_states,
+      reason_codes: summary.reason_codes,
+      setup_types: summary.setup_types,
+      directions: summary.directions,
+      manual_review_count: summary.manual_review_count,
+      manual_review_by_direction: summary.manual_review_by_direction,
+      manual_review_by_setup_type: summary.manual_review_by_setup_type,
+      manual_review_by_reward_risk_band: summary.manual_review_by_reward_risk_band,
+      structural_reward_risk: summarizeValues(summary.structural_reward_risk_samples),
+      confirmation_age_bars: summarizeValues(summary.confirmation_age_bars),
+      confirmation_extension_atr: summarizeValues(summary.confirmation_extension_atr),
+      forward_close_returns_atr: Object.fromEntries(HORIZONS.map(h => [
+        h, summarizeValues(summary.forward_close_returns_atr[h])
+      ])),
+      manual_review_forward_returns_atr: Object.fromEntries(HORIZONS.map(h => [
+        h, summarizeValues(summary.manual_review_forward_returns[h])
+      ])),
+      first_touch_outcomes: summary.first_touch_outcomes
+    }
+  };
+}
+async function main() {
+  const metadataPath = path.join(DATA_DIR, 'metadata.json');
+  assert(fs.existsSync(metadataPath), 'BINANCE_ARCHIVE_METADATA_MISSING');
+  const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
+  assert(/Binance official public USD-M futures archive/.test(metadata.source || ''),
+    'BINANCE_ARCHIVE_SOURCE_PROVENANCE_INVALID');
+  assert(Array.isArray(metadata.series) && metadata.series.length === 6,
+    'BINANCE_ARCHIVE_SERIES_COVERAGE_INVALID');
+  const report = {
+    report_version: 'entry-readiness-dense-replay-v1',
+    generated_at: new Date().toISOString(),
+    dataset: {
+      source: metadata.source,
+      base_url: metadata.base_url,
+      market_type: metadata.market_type,
+      checksum: metadata.checksum,
+      captured_at: metadata.captured_at,
+      series_count: metadata.series.length
+    },
+    scope: 'Research-only causal Entry Readiness Engine replay on Binance USD-M BTC/ETH futures, every closed candle × 1H/4H/1D. Not a strategy backtest.',
+    engine_versions: {
+      entry_readiness: '1.0.0-entry-readiness',
+      shadow_decision: '1.1.0-shadow-context',
+      b7: '1.0.0-b7'
+    },
+    method: {
+      lookback_bars: WINDOW_BARS,
+      sampling_mode: 'every_closed_candle',
+      forward_horizons_bars: HORIZONS,
+      entry_reference: 'latest closed candle close; hypothetical observation only, not an executable fill',
+      structural_target: 'near boundary of nearest opposing active zone',
+      structural_stop_reference: 'B7 structural invalidation level',
+      first_touch_rule: 'OHLC touch ordering; if invalidation and opposing zone are both touched in one candle, label AMBIGUOUS_SAME_CANDLE'
+    },
+    series: {},
+    summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
+      manual_review_count: 0, first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
+    limitations: [
+      'Binance USD-M archive is not the application live Bybit feed; source checksums are recorded in metadata.',
+      'B1 is represented by the replay helper synthetic VALID wrapper after archive OHLCV integrity checks.',
+      'Every snapshot uses a rolling 260-closed-candle window and fixed 500ms time-derived finality lag.',
+      'Candidate appearances overlap across adjacent snapshots and are not independent observations.',
+      'Future OHLC is used only for retrospective outcome labels, never for setup or entry-readiness construction.',
+      'MANUAL_REVIEW is not an entry signal. Hypothetical reference is the latest closed candle close, not a modeled fill.',
+      'Structural invalidation is not a guaranteed stop loss; opposing-zone boundary is not a take-profit order.',
+      'First-touch labels do not model intrabar path, spread, slippage, fees, funding, latency, leverage, position sizing or liquidation.',
+      'No strategy PnL, expectancy, win rate, drawdown or profitability is evaluated.',
+      'No age, extension or structural reward/risk threshold is calibrated or promoted.'
+    ]
+  };
+  for (const symbol of Object.keys(FILES)) {
+    report.series[symbol] = {};
+    for (const timeframe of ['1h', '4h', '1d']) {
+      const result = await replaySeries(symbol, timeframe, FILES[symbol][timeframe], metadata);
+      report.series[symbol][timeframe] = result;
+      report.summary.snapshots += result.summary.snapshots;
+      report.summary.candidate_appearances += result.summary.candidate_appearances;
+      report.summary.manual_review_count += result.summary.manual_review_count;
+      for (const [key, value] of Object.entries(result.summary.statuses)) increment(report.summary.statuses, key), report.summary.statuses[key] += value - 1;
+      for (const [key, value] of Object.entries(result.summary.shadow_states)) increment(report.summary.shadow_states, key), report.summary.shadow_states[key] += value - 1;
+      for (const horizon of HORIZONS) {
+        for (const [key, value] of Object.entries(result.summary.first_touch_outcomes[horizon])) {
+          increment(report.summary.first_touch_outcomes[horizon], key);
+          report.summary.first_touch_outcomes[horizon][key] += value - 1;
+        }
+      }
+    }
+  }
+  fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
+  process.stdout.write(JSON.stringify(report.summary, null, 2) + '\n');
+}
+if (require.main === module) {
+  main().catch(error => {
+    process.stderr.write((error && error.stack) || String(error));
+    process.exitCode = 1;
+  });
+}
+module.exports = { firstTouch, directionalReturn, median, HORIZONS, WINDOW_BARS };
