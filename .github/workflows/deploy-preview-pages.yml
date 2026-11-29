@@ -26,10 +26,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout preview branch
+      - name: Checkout selected branch
         uses: actions/checkout@v4
-      - name: Prepare site
-        run: cp CryptoAnalyst_StageA_S6_updated.html index.html
+        with:
+          fetch-depth: 0
+      - name: Prepare main site and isolated PR 89 preview
+        run: |
+          git fetch origin main --depth=1
+          git show origin/main:CryptoAnalyst_StageA_S6_updated.html > index.html
+          mkdir -p preview/pr-89
+          cp CryptoAnalyst_StageA_S6_updated.html preview/pr-89/index.html
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact
