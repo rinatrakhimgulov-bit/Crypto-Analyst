@@ -147,6 +147,23 @@ run('trend and failed bullish breakout agree on a downward lean', () => {
   assert.equal(analyze(input).bias, 'DOWN');
 });
 
+run('rejected and unconfirmed breakout lifecycles remain neutral', () => {
+  const input = fixture();
+  input.regime.directional_bias = 'NEUTRAL';
+  input.impulse.event.direction = 'NEUTRAL';
+  input.impulse.event.classification = 'NO_IMPULSE';
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
+  input.breakout_quality.breakouts = [{
+    direction: 'BEARISH',
+    breakout_candle_close_time_ms: last.close_time_ms - STEP,
+    retest_status: 'REJECTED',
+    quality_status: 'STRONG_EVIDENCE'
+  }];
+  const result = analyze(input);
+  assert.equal(result.bias, 'NO_CLEAR_EDGE');
+  assert.equal(result.evidence_domains.breakout_retest.state, 'NEUTRAL');
+});
 run('stale breakout is neutral rather than persistent directional evidence', () => {
   const input = fixture();
   input.regime.directional_bias = 'NEUTRAL';
