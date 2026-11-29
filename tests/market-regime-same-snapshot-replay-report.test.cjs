@@ -43,6 +43,8 @@ for (const symbol of ['BTCUSDT','ETHUSDT']) {
       const p = payload.predictions[i];
       assert.equal(p.regime_status, 'VALID');
       assert.equal(p.analysis_window_closed_bars, 399);
+      assert.ok(Number.isFinite(p.close));
+      assert.ok(Number.isFinite(p.atr14) && p.atr14 > 0);
       assert.ok(['LONG','SHORT','WAIT'].includes(p.production_decision));
       assert.ok(['LONG','SHORT','WAIT'].includes(p.regime_decision));
       assert.ok(['UP','DOWN','UNESTABLISHED'].includes(p.structure_state));
