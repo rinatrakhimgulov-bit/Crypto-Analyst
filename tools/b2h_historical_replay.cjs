@@ -21,7 +21,7 @@ const BASE = {
   b2a_engine_version:'2.0.0-b2a', b2a_policy_version:'b2a-causal-swing-v1',
   b1_quality_policy_version:QUALITY,
   b2b_engine_version:'2.2.0-b2b', b2b_policy_version:'b2b-swing-sequence-v3',
-  atr_period:14, max_pivots_per_side:16, max_active_lines_per_side:8,
+  atr_period:14, max_pivots_per_side:16, max_active_lines_per_side:4,
   min_touch_episode_bars:3, min_inter_anchor_touch_episodes:1, finality_safety_lag_ms:LAG, near_line_atr:0.75
 };
 
