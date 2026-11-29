@@ -3,12 +3,12 @@ name: Shadow Context Dense Recent Replay
 on:
   pull_request:
     paths:
-      - 'tools/fetch_binance_um_recent_history.cjs'
-      - 'tools/shadow_context_dense_recent_replay.cjs'
+      - 'src/analysis/**'
       - 'tools/shadow_context_replay_base.cjs'
-      - 'src/analysis/shadow-decision-engine.js'
-      - 'tests/shadow-context-dense-recent-replay.test.cjs'
-      - 'tests/shadow-context-dense-recent-replay-report.test.cjs'
+      - 'tools/shadow_context_historical_replay.cjs'
+      - 'tools/fetch_bybit_recent_klines.cjs'
+      - 'tests/fetch-bybit-recent-klines.test.cjs'
+      - 'tests/shadow-context-historical-replay-report.test.cjs'
       - '.github/workflows/shadow-context-dense-recent-replay.yml'
   workflow_dispatch:
 
@@ -24,29 +24,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Check fetcher and replay syntax
-        run: |
-          node --check tools/fetch_binance_um_recent_history.cjs
-          node --check tools/shadow_context_dense_recent_replay.cjs
-      - name: Test dense replay helpers
-        run: node tests/shadow-context-dense-recent-replay.test.cjs
-      - name: Fetch and checksum-verify recent Binance USD-M history
-        run: node tools/fetch_binance_um_recent_history.cjs
-      - name: Run dense causal Shadow Context replay
-        run: node tools/shadow_context_dense_recent_replay.cjs
+      - name: Test Bybit kline ingestion helpers
+        run: node tests/fetch-bybit-recent-klines.test.cjs
+      - name: Shadow engine regression
+        run: node tests/shadow-decision-engine.test.cjs
+      - name: Fetch recent closed BTC and ETH linear perpetual candles
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_bybit_recent_klines.cjs
+      - name: Dense replay every closed candle on 1H, 4H and 1D
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+          SHADOW_DENSE_REPLAY: '1'
+        run: node tools/shadow_context_historical_replay.cjs
       - name: Validate dense replay report
-        run: node tests/shadow-context-dense-recent-replay-report.test.cjs
-      - name: Upload dense Shadow Context report
+        run: node tests/shadow-context-historical-replay-report.test.cjs
+      - name: Upload dense replay report and source metadata
         uses: actions/upload-artifact@v4
         with:
-          name: shadow-context-dense-recent-report
-          path: shadow_context_dense_recent_report.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload checksum-verified Binance source archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: shadow-context-binance-recent-history
-          path: binance_usdm_recent_history.json
+          name: shadow-context-dense-recent-replay-report
+          path: |
+            shadow_context_historical_replay_report.json
+            shadow_recent_data/metadata.json
           if-no-files-found: error
           retention-days: 30
