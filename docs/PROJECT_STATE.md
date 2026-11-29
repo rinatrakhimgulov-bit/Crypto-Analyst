@@ -1013,3 +1013,13 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 
 
 **CI update 2026-11-29:** exact PR head `1c65b1834e13e75e8bc9fda8552588a46aa492dc`; GitHub Actions run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) SUCCESS. Shadow engine unit tests 7/7 PASS; inline HTML parsing and integration assertions PASS; existing Market Regime, B2-D, B2-E, breakout-quality and impulse suites PASS. Browser/mobile owner acceptance is still pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment candidate
+
+- Candidate branch: `feature/shadow-context-enrichment-2026-11-29`, stacked directly on the exact PR #53 head; no merge to main and no deployment.
+- Upgraded the read-only Shadow Decision Engine to consume same-snapshot B2-D zone context and B2-E breakout-quality/retest evidence.
+- LONG evaluates nearest active resistance; SHORT evaluates nearest active support. Distance bands are initial descriptive research buckets (0.35 / 0.75 ATR), not calibrated thresholds.
+- Same-direction breakout evidence is selected only when its candle close is no later than the analysis cutoff. Retest success/failure/waiting/expiry is exposed separately.
+- Missing optional context is explicitly UNAVAILABLE; valid scope mismatch blocks. No production LONG/SHORT/WAIT path is changed.
+- Added deterministic tests for opposing zones, breakout quality, retest outcomes, cutoff filtering and unavailable optional inputs. Exact-head CI and source/browser review are pending.
