@@ -294,7 +294,11 @@ async function replaySeries(providerSymbol, timeframe, file) {
       end: loaded.integrity.end,
       integrity: loaded.integrity
     },
-    metrics: finalizeMetrics(metrics)
+    metrics: finalizeMetrics(metrics),
+    raw_outcomes: {
+      r3: Object.fromEntries(HORIZONS.map(h => [h, metrics.r3[h].returns_atr])),
+      regime_only: Object.fromEntries(HORIZONS.map(h => [h, metrics.regime_only[h].returns_atr]))
+    }
   };
 }
 
@@ -341,19 +345,12 @@ async function main() {
     aggregate.blocked += m.blocked;
     aggregate.coverage_calls += m.coverage_calls;
     for (const key of Object.keys(aggregate.biases)) aggregate.biases[key] += m.biases[key] || 0;
-    for (const reason of Object.keys(m.reasons)) aggregate.reasons[reason] = (aggregate.reasons[reason] || 0) + m.reasons[reason];
+    for (const [reason, count] of Object.entries(m.reasons)) {
+      aggregate.reasons[reason] = (aggregate.reasons[reason] || 0) + count;
+    }
     for (const horizon of HORIZONS) {
-      const mergeBucket = (target, source) => {
-        target.n += source.n;
-        target.positive += source.positive;
-        target.returns_atr.push(...source.returns_atr);
-      };
-      mergeBucket(aggregate.r3[horizon], m.r3_directional_outcomes[horizon].n
-        ? { n: m.r3_directional_outcomes[horizon].n,
-            positive: Math.round(m.r3_directional_outcomes[horizon].positive_rate * m.r3_directional_outcomes[horizon].n),
-            returns_atr: [] } : { n: 0, positive: 0, returns_atr: [] });
-      // Raw series values are retained below for exact aggregation.
-      aggregate.r3[horizon].returns_atr.push(...(series.metrics_raw?.r3?.[horizon] || []));
+      for (const value of series.raw_outcomes.r3[horizon]) addOutcome(aggregate.r3[horizon], value);
+      for (const value of series.raw_outcomes.regime_only[horizon]) addOutcome(aggregate.regime_only[horizon], value);
     }
   }
   report.aggregate = {
@@ -362,6 +359,9 @@ async function main() {
     biases: aggregate.biases,
     directional_coverage: aggregate.snapshots
       ? Number((aggregate.coverage_calls / aggregate.snapshots).toFixed(4)) : null,
+    r3_directional_outcomes: summarizeBuckets(aggregate.r3),
+    regime_only_baseline_outcomes: summarizeBuckets(aggregate.regime_only),
+    reasons: aggregate.reasons,
     series_count: all.length
   };
   report.generated_at = new Date().toISOString();
