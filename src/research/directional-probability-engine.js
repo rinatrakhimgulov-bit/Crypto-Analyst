@@ -214,13 +214,22 @@ function fitModel(rows, options = {}) {
   const learningRate = options.learningRate || 0.035;
   const epochs = options.epochs || 450;
   const l2 = options.l2 ?? 0.02;
+  const classWeightPower = options.classWeightPower ?? 0;
+  assert(Number.isFinite(classWeightPower) && classWeightPower >= 0 && classWeightPower <= 1,
+    'CLASS_WEIGHT_POWER_INVALID');
+  const classCounts = countLabels(rows);
+  const classWeights = Object.fromEntries(CLASS_NAMES.map(name => {
+    if (classWeightPower === 0) return [name, 1];
+    assert(classCounts[name] > 0, 'TRAINING_CLASS_MISSING_' + name);
+    return [name, Math.pow(rows.length / (3 * classCounts[name]), classWeightPower)];
+  }));
   for (let epoch = 0; epoch < epochs; epoch++) {
     const gradients = Array.from({ length: 3 }, () => new Array(dimensions + 1).fill(0));
     for (const row of rows) {
       const x = [1, ...transform(row.features, scaler)];
       const p = softmax(weights.map(w => w.reduce((sum, value, i) => sum + value * x[i], 0)));
       for (let cls = 0; cls < 3; cls++) {
-        const error = p[cls] - (row.label === cls ? 1 : 0);
+        const error = (p[cls] - (row.label === cls ? 1 : 0)) * classWeights[CLASS_NAMES[cls]];
         for (let j = 0; j < x.length; j++) gradients[cls][j] += error * x[j];
       }
     }
@@ -232,14 +241,15 @@ function fitModel(rows, options = {}) {
     }
   }
   return {
-    model_version: 'directional-softmax-logistic-v0.1',
+    model_version: classWeightPower === 0 ? 'directional-softmax-logistic-v0.1' : 'directional-softmax-logistic-v0.2-class-balanced',
     feature_names: [...FEATURE_NAMES],
     class_names: [...CLASS_NAMES],
     training_sample_count: rows.length,
     training_class_counts: countLabels(rows),
     scaler,
     weights,
-    hyperparameters: { learning_rate: learningRate, epochs, l2 }
+    class_weights: classWeights,
+    hyperparameters: { learning_rate: learningRate, epochs, l2, class_weight_power: classWeightPower }
   };
 }
 function countLabels(rows) {
@@ -260,7 +270,15 @@ function calibrateTemperature(rows, model) {
     loss /= rows.length;
     if (loss < best.loss) best = { temperature, loss };
   }
-  return { temperature: best.temperature, status: 'CALIBRATED_ON_MAY_JUNE', n: rows.length, log_loss: best.loss };
+  const boundaryHit = best.temperature === 0.5 || best.temperature === 3;
+  return {
+    temperature: best.temperature,
+    status: boundaryHit ? 'CALIBRATION_OPTIMUM_AT_SEARCH_BOUNDARY' : 'CALIBRATED_WITHIN_SEARCH_RANGE',
+    boundary_hit: boundaryHit,
+    search_bounds: { min_temperature: 0.5, max_temperature: 3 },
+    n: rows.length,
+    log_loss: best.loss
+  };
 }
 function predictRows(rows, model, temperature) {
   return rows.map(row => {
