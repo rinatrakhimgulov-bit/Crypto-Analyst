@@ -80,9 +80,16 @@ function median(values) {
   return a.length ? a[Math.floor(a.length / 2)] : 0;
 }
 async function loadRows(file, timeframe) {
-  const response = await fetch(RAW_BASE + file);
-  assert(response.ok, 'Dataset download failed: ' + file + ' HTTP ' + response.status);
-  const lines = (await response.text()).trim().split(/\r?\n/);
+  let csvText;
+  if (process.env.SHADOW_REPLAY_DATA_DIR) {
+    const localPath = require('node:path').join(process.env.SHADOW_REPLAY_DATA_DIR, file);
+    csvText = fs.readFileSync(localPath, 'utf8');
+  } else {
+    const response = await fetch(RAW_BASE + file);
+    assert(response.ok, 'Dataset download failed: ' + file + ' HTTP ' + response.status);
+    csvText = await response.text();
+  }
+  const lines = csvText.trim().split(/\r?\n/);
   const rows = lines.slice(1).filter(Boolean).map(line => {
     const p = line.split(',');
     const openTime = Number(p[0]);
