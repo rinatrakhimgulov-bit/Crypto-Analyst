@@ -1328,3 +1328,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## 2026-11-29 — R2 Causal Evidence Pipeline
+
+- Created draft PR #67 on `integration/r2-causal-evidence-pipeline-2026-11-29`, stacked on `feature/entry-readiness-engine-2026-11-29`.
+- Added a read-only, versioned evidence aggregator with B1 snapshot/report provenance checks, exact scope binding, finality/cutoff checks, module-state separation, candidate identity checks and direct conflict reporting.
+- Embedded the module byte-for-byte in the standalone HTML and connected it to `runB2Analysis()`; advanced analytics UI displays `VALID/PARTIAL`, B1 provenance, unavailable modules and conflicts.
+- Browser testing caught a real schema mismatch: provider symbol is compact (`BTCUSDT`) while canonical symbol is slash-form (`BTC/USDT`); provider metadata has host/time source but no market_type field. Adapter and fixtures were aligned to the actual B1 contract.
+- Chromium run `46235443240` SUCCESS on `6c524a9430d17ef49c73343f06adb63d2e2cf97c`: 220 closed fixture candles passed real B1 validation, R2 returned VALID/PARTIAL, chart zones rendered at expected coordinates, 390px viewport had no horizontal overflow, no page errors.
+- Standalone/embedded source parity was restored at `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`. Exact-head R2 tests are pending at log time.
+- No production decision conditions, main branch or GitHub Pages deployment changed. Entry Readiness remains explicitly UNAVAILABLE in the app path.
