@@ -1780,5 +1780,5 @@ Base: `feature/entry-readiness-engine-2026-11-29` at `720656741fa9fd5f62e1b4e401
 - The standalone and embedded Causal Evidence Pipeline must remain byte-for-byte identical; parity test strips exactly four leading spaces from embedded lines.
 - Entry Readiness is now embedded from `src/analysis/entry-readiness-engine.js` and invoked by `runB2Analysis()` only when B7 and Shadow results are VALID. It receives a VALID zone context or null. It remains separate from directional evidence and production signal logic.
 - R2 CI workflow now runs both Causal Evidence and Entry Readiness unit tests plus source parity and app integration checks.
-- Exact-head tests for the newest commit after Entry Readiness wiring must be checked before declaring R2 complete. The last confirmed browser/mobile pass was on the prior head before Entry Readiness embedding.
+- Exact-head R2 contract/parity, analytical regression and browser/mobile checks passed at b45f20f. Do not treat this as predictive or PnL validation.
 - Next: verify current exact-head CI, inspect Entry Readiness assessments and module statuses from browser fixture, then implement multi-timeframe common-cutoff envelope as a separate adapter. Do not promote B2-F to a hard gate until live provider time-spread calibration. No merge/deploy without user approval.
