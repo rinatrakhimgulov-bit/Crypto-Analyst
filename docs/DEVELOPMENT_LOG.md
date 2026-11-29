@@ -1382,3 +1382,15 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Dense replay + Entry Readiness replay `46236757168`: SUCCESS; artifact `15299757879`. 7,650 snapshots / 38,371 candidate appearances / 68 ALIGNED; ALIGNED median directional returns -0.26132/-0.78831/-0.81799 ATR at 5/10/20 bars. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0.
 - Replay is not independent holdout or PnL: overlapping windows already used by PR #60/#62, synthetic B1 VALID wrapper over Binance archive data, no fills/costs/funding/slippage. No threshold promotion.
 - R2 blocked status is diagnostic-only and cannot gate a valid B2 result or chart. No production LONG/SHORT/WAIT changes. PR #67 remains draft/unmerged; main/Pages/deploy untouched.
+
+
+## 2026-11-29 — R3 Directional Assessment research candidate
+
+- Created stacked research branch `research/r3-directional-assessment-2026-11-29` from the current R2 PR head; no changes to main or deployment.
+- Added a read-only Directional Assessment Engine with three evidence domains: Market Regime trend/structure, Market Impulse, and recent breakout/retest quality.
+- Direction is UP or DOWN only when at least two available domains agree and none opposes; otherwise NO_CLEAR_EDGE.
+- This is an uncalibrated evidence-consensus heuristic, not a statistical probability. The engine outputs no probability, entry, SL, TP or production signal.
+- Added exact B1/R2/module identity, cutoff, candle finality, continuity and breakout-age checks.
+- Integrated the result into the existing analytics pipeline and advanced analytics panel without changing BasicAnalyticsEngine.
+- Added deterministic tests, embedded-source parity checks, and Chromium assertions. CI and browser validation are pending.
+- The existing historical replay is not a clean validation set: it overlaps earlier research and did not show a positive directional edge for Shadow ALIGNED candidates. No threshold is being promoted from that replay.
