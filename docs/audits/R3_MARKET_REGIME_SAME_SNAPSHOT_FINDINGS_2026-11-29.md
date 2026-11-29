@@ -1,13 +1,13 @@
 # R3 — same-snapshot Market Regime comparison findings
 
 Date: 2026-11-29  
-PR: #103  
-Analytical workflow: [46274779844](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46274779844) — SUCCESS.  
-Browser/data workflow: [46274779874](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46274779874) — SUCCESS.
+PR: #104  
+Analytical workflow: [46275440263](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275440263) — SUCCESS.  
+Browser/data workflow: [46275440246](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275440246) — SUCCESS. The PR #104 browser/data workflow also passed: [46275502833](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46275502833).
 
 ## Scope and validation
 
-The actual B2A -> B2B -> B2C -> MarketRegimeEngine v1 pipeline was run on the same snapshots as the frozen production baseline:
+The actual B2A -> B2B -> B2C -> MarketRegimeEngine pipeline was run on the same snapshots as the frozen production baseline:
 - BTCUSDT and ETHUSDT, 1H/4H/1D.
 - 9,250 closed-candle snapshots.
 - 399 trailing closed candles per snapshot, matching the main chart's 400 raw-row request after forming-candle exclusion.
@@ -17,11 +17,53 @@ The actual B2A -> B2B -> B2C -> MarketRegimeEngine v1 pipeline was run on the sa
 - Prediction-only files were sealed before future labels; SHA-256 and report checks passed.
 - R3 baseline outcomes matched the R2 frozen-baseline report exactly for all six series and all reported horizons.
 
-The B2-A…G tests and Chromium/mobile integration also passed. The B1 browser/data suite passed its local checks, but live Bybit was explicitly skipped because both REST hosts returned HTTP 403 from the GitHub runner. This is not a live Bybit connectivity pass.
+The B2-A…G tests and Chromium/mobile integration also passed. The B1 browser/data suite passed local checks, but live Bybit was explicitly skipped because both REST hosts returned HTTP 403 from the GitHub runner. This is not a live Bybit connectivity pass.
+
+## Legacy versus local-consolidation policy
+
+Two policies were run through the same MarketRegimeEngine implementation on the exact same snapshots:
+
+1. Legacy `market-regime-policy-v1`, which allows RANGE only when structure is `UNESTABLISHED` or `NOT_PROVIDED`.
+2. `market-regime-policy-v2-local-consolidation`, using `LOCAL_CONSOLIDATION_V2`, `range_max_ema50_slope_atr = 0.30` and `range_max_fast_mid_spread_atr = 0.50`. This policy allows a local range to be recognized while retaining UP/DOWN as macro structure context.
+
+Legacy labels:
+- TRANSITION: 5,628
+- UPTREND: 1,595
+- DOWNTREND: 1,533
+- IMPULSE: 494
+- RANGE: 0
+
+Local-consolidation v2 labels:
+- TRANSITION: 4,146
+- RANGE: 1,482
+- UPTREND: 1,595
+- DOWNTREND: 1,533
+- IMPULSE: 494
+
+The v2 policy classified 1,482 snapshots (16.0%) as RANGE instead of leaving them in TRANSITION. Per-series RANGE counts:
+
+| Series | RANGE snapshots |
+|---|---:|
+| BTC 1H | 395 |
+| BTC 4H | 183 |
+| BTC 1D | 57 |
+| ETH 1H | 540 |
+| ETH 4H | 269 |
+| ETH 1D | 38 |
+| **Total** | **1,482** |
+
+The v2 policy did not change the directional decision distribution:
+- LONG: 1,834
+- SHORT: 1,788
+- WAIT: 5,628
+
+RANGE and TRANSITION both map to NEUTRAL/WAIT in this comparison. Therefore v2 improves regime labeling, not directional signal coverage or profitability. This distinction matters: better classification is useful, but it is not evidence of better entries.
+
+The B2C structure output remained UP in 4,716 snapshots and DOWN in 4,534; no UNESTABLISHED states appeared. This does not block local range detection under v2, because the v2 policy explicitly treats UP/DOWN as macro context rather than forbidding local consolidation.
 
 ## Direction agreement and decision coverage
 
-Across all 9,250 snapshots:
+The legacy policy and v2 policy produced the same LONG/SHORT/WAIT decisions on these snapshots. Against the frozen production baseline:
 
 | Group | Snapshot count |
 |---|---:|
@@ -35,11 +77,11 @@ When both engines were directional, they agreed in 1,455/1,455 cases (100%), wit
 
 Market Regime produced 3,622 directional appearances versus 2,393 from the production baseline. It added 2,167 directional snapshots where the baseline waited, while withholding direction in 938 snapshots where the baseline was directional.
 
-This is a directional-consistency result, not a predictive-quality result. It shows the regime engine is not contradicting the baseline when both speak; it does not show that the extra regime-only calls are better.
+This is directional consistency, not predictive-quality evidence. It shows the regime engine is not contradicting the baseline when both speak; it does not show that the extra regime-only calls are better.
 
 ## Conditional episode outcomes
 
-The replay separates calls into CONFIRMED, REGIME_ONLY and BASELINE_ONLY groups. Each group is evaluated independently after collapsing contiguous same-direction appearances into episodes.
+The replay separates calls into CONFIRMED, REGIME_ONLY and BASELINE_ONLY groups. Each group is evaluated independently after collapsing contiguous same-direction appearances into episodes. Because v1 and v2 map to the same decisions, these outcome groups are identical for both policies.
 
 | Group | Episodes | 5-bar positive rate | 10-bar positive rate | 20-bar positive rate |
 |---|---:|---:|---:|---:|
@@ -47,11 +89,7 @@ The replay separates calls into CONFIRMED, REGIME_ONLY and BASELINE_ONLY groups.
 | REGIME_ONLY | 715 | 47.4% | 47.0% | 48.7% |
 | BASELINE_ONLY | 544 | 50.9% | 48.9% | 49.8% |
 
-These rates are close to coin-flip territory and change across horizons. The additional REGIME_ONLY group is weaker than CONFIRMED at all three episode horizons in this sample. That is a useful diagnostic, not enough to conclude that the regime engine improves trading outcomes.
-
-## Non-overlapping episode check
-
-A greedy chronological subset removes shared forward windows within each group.
+Non-overlapping episode subsets:
 
 | Group | 5-bar n / positive rate | 10-bar n / positive rate | 20-bar n / positive rate |
 |---|---:|---:|---:|
@@ -59,38 +97,21 @@ A greedy chronological subset removes shared forward windows within each group.
 | REGIME_ONLY | 475 / 50.9% | 355 / 47.6% | 244 / 53.7% |
 | BASELINE_ONLY | 393 / 49.6% | 307 / 48.5% | 225 / 47.6% |
 
-The non-overlapping results do not produce a stable winner. REGIME_ONLY remains weak at 10 bars; its 20-bar positive rate rises, but the per-series median returns remain mixed and the 1D sample is small.
-
-## Regime and structure distribution
-
-Market Regime labels across all snapshots:
-- TRANSITION: 5,628
-- UPTREND: 1,595
-- DOWNTREND: 1,533
-- IMPULSE: 494
-- RANGE: 0
-- UNKNOWN: 0
-
-B2C structure states:
-- UP: 4,716
-- DOWN: 4,534
-- UNESTABLISHED: 0
-
-The absence of RANGE and UNESTABLISHED across all six series is a specific issue to investigate. The Market Regime engine's range branch may be unreachable under the current B2C state output or this policy configuration. Do not assume the app recognizes consolidation/range regimes correctly until this is tested.
+The additional REGIME_ONLY calls are weaker than CONFIRMED at all three episode horizons in this sample. The non-overlapping subset remains mixed. These results do not establish a stable edge for either policy.
 
 ## Interpretation
 
-1. Market Regime and the production baseline are directionally compatible: zero opposite calls in this sample.
-2. Market Regime expands directional coverage, but its additional REGIME_ONLY episodes have weaker positive rates than CONFIRMED episodes at 5/10/20 bars.
-3. BASELINE_ONLY outcomes are also mixed. There is no consistent evidence that one engine should replace the other.
-4. Neither the aggregate rates nor the per-series results establish a trading edge. No fees, spread, slippage, funding, fills, leverage, sizing, liquidation, drawdown or expectancy are included.
-5. The missing RANGE/UNESTABLISHED states need a targeted structural audit before any regime policy tuning.
-6. The archive ends 2025-12-05, overlaps prior research and is not an independent blind holdout or a current 2026 regime test.
+1. The local-consolidation v2 policy fixes a labeling limitation in the legacy range gate: it identifies 1,482 RANGE snapshots while preserving UP/DOWN as macro context.
+2. It does not change LONG/SHORT/WAIT outputs in this dataset. It improves regime description, not directional prediction.
+3. When both Market Regime and baseline are directional, they agree; there are no opposing calls.
+4. The extra REGIME_ONLY group is weaker than CONFIRMED at the episode level in this sample.
+5. The archive ends 2025-12-05, overlaps prior research and is not an independent blind holdout or current 2026 regime test.
+6. No fees, spread, slippage, funding, fills, leverage, sizing, liquidation, drawdown or expectancy are included. No profitability claim is made.
 
 ## Next gate
 
-- Audit why B2C returns only UP/DOWN and why Market Regime never emits RANGE on these snapshots.
-- Re-test the regime policy on a genuinely untouched later dataset after the range-state behavior is corrected or explicitly accepted.
-- Keep all regime-derived decisions research-only until the conditional outcomes survive a blind holdout and realistic trade-path cost model.
+- Keep both policies research-only. Do not connect RANGE labels or regime decisions to production LONG/SHORT/WAIT until manually annotated range examples and an untouched later holdout confirm the local consolidation labels.
+- Evaluate the RANGE detector against human annotations across trend pullbacks, sideways consolidation, volatility compression and distribution/re-accumulation cases.
+- After the label quality is established, test whether range context improves scenario selection and risk handling, not whether it merely changes a regime name.
 
 No production decision rule was changed by this replay. No profitability claim is made.
