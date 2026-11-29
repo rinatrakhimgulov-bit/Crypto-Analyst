@@ -1,0 +1,229 @@
+'use strict';
+
+const fs = require('node:fs');
+const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
+const {
+  loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
+  FILES, STEP, LAG
+} = require('./shadow_context_replay_base.cjs');
+
+const WINDOW_BARS = 260;
+const STRIDE_BARS = { '1h': 336, '4h': 84, '1d': 14 };
+const REPORT_PATH = 'shadow_context_historical_replay_report.json';
+const POLICIES = [
+  { id: 'tight_020_050', zone_very_near_atr: 0.20, zone_near_atr: 0.50 },
+  { id: 'tight_020_075', zone_very_near_atr: 0.20, zone_near_atr: 0.75 },
+  { id: 'tight_020_100', zone_very_near_atr: 0.20, zone_near_atr: 1.00 },
+  { id: 'base_035_050', zone_very_near_atr: 0.35, zone_near_atr: 0.50 },
+  { id: 'baseline_035_075', zone_very_near_atr: 0.35, zone_near_atr: 0.75 },
+  { id: 'broad_035_100', zone_very_near_atr: 0.35, zone_near_atr: 1.00 },
+  { id: 'broad_050_075', zone_very_near_atr: 0.50, zone_near_atr: 0.75 },
+  { id: 'broad_050_100', zone_very_near_atr: 0.50, zone_near_atr: 1.00 }
+];
+const HORIZONS = [5, 10, 20];
+
+function assert(condition, message) { if (!condition) throw new Error(message); }
+function sampleEndIndices(length, timeframe) {
+  const stride = STRIDE_BARS[timeframe];
+  assert(Number.isInteger(stride) && stride > 0, 'INVALID_STRIDE:' + timeframe);
+  const indices = [];
+  for (let i = WINDOW_BARS - 1; i < length; i += stride) indices.push(i);
+  if (indices.length && indices[indices.length - 1] !== length - 1) indices.push(length - 1);
+  return indices;
+}
+function median(values) {
+  const sorted = values.filter(Number.isFinite).sort((a,b)=>a-b);
+  if (!sorted.length) return null;
+  const m = Math.floor(sorted.length/2);
+  return sorted.length%2 ? Number(sorted[m].toFixed(5)) :
+    Number(((sorted[m-1]+sorted[m])/2).toFixed(5));
+}
+function countBy(items, key) {
+  const out = {};
+  for (const item of items) {
+    const value = item && item[key] ? item[key] : 'UNKNOWN';
+    out[value] = (out[value] || 0) + 1;
+  }
+  return out;
+}
+function directionalForwardReturn(direction, startClose, futureClose, atr) {
+  if (!['LONG','SHORT'].includes(direction) || ![startClose,futureClose,atr].every(Number.isFinite) || atr <= 0) return null;
+  const sign = direction === 'LONG' ? 1 : -1;
+  return Number((((futureClose-startClose)/atr)*sign).toFixed(6));
+}
+function createAccumulator(policy) {
+  return {
+    policy: { ...policy }, candidate_count: 0, confirmed_count: 0, pending_count: 0,
+    shadow_states: {}, zone_states: {}, retest_assessments: {},
+    by_zone_state: {},
+    candidate_states: {}
+  };
+}
+function addOutcome(acc, zoneState, horizon, value) {
+  if (!Number.isFinite(value)) return;
+  acc.by_zone_state[zoneState] ||= {};
+  acc.by_zone_state[zoneState][horizon] ||= [];
+  acc.by_zone_state[zoneState][horizon].push(value);
+}
+function finishAccumulator(acc) {
+  const outcomes = {};
+  for (const [zoneState, horizons] of Object.entries(acc.by_zone_state)) {
+    outcomes[zoneState] = {};
+    for (const [horizon, values] of Object.entries(horizons)) {
+      outcomes[zoneState][horizon] = {
+        n: values.length, median_directional_return_atr: median(values),
+        positive_rate: values.length ? Number((values.filter(x=>x>0).length/values.length).toFixed(4)) : null
+      };
+    }
+  }
+  return {
+    policy: acc.policy, candidate_count: acc.candidate_count,
+    confirmed_count: acc.confirmed_count, pending_count: acc.pending_count,
+    shadow_states: acc.shadow_states, zone_states: acc.zone_states,
+    retest_assessments: acc.retest_assessments, forward_outcomes_by_zone_state: outcomes,
+    candidate_states: acc.candidate_states
+  };
+}
+function updateCount(target,key) { target[key]=(target[key]||0)+1; }
+
+async function replaySeries(symbol,timeframe,file) {
+  const loaded=await loadRows(file,timeframe);
+  const rows=loaded.rows;
+  const indices=sampleEndIndices(rows.length,timeframe);
+  const accumulators=Object.fromEntries(POLICIES.map(p=>[p.id,createAccumulator(p)]));
+  const baselineTransitions={};
+  let validSnapshots=0, confirmedSetups=0, pendingSetups=0;
+  for (const endIndex of indices) {
+    const slice=rows.slice(endIndex-WINDOW_BARS+1,endIndex+1);
+    const end=slice[slice.length-1];
+    const asOf=end.close_time_ms+LAG;
+    const snapshotId=['shadow-replay',symbol,timeframe,end.open_time_ms].join(':');
+    const structure=runStructure(slice,symbol,timeframe,asOf,snapshotId,2);
+    const zones=runZones(structure,symbol,timeframe);
+    const setups=runSetups(structure,zones);
+    const context=runAnalyticalContext(structure,zones,WINDOW_BARS);
+    assert(context.regime.status==='VALID','REGIME_INVALID:'+snapshotId);
+    assert(context.zoneContext.status==='VALID','ZONE_CONTEXT_INVALID:'+snapshotId);
+    assert(context.breakoutQuality.status==='VALID','BREAKOUT_QUALITY_INVALID:'+snapshotId);
+    assert(context.impulse.status==='VALID','IMPULSE_INVALID:'+snapshotId);
+    assert(context.zoneContext.zones.every(z=>z.available_at_ms<=asOf),'ZONE_LOOKAHEAD:'+snapshotId);
+    assert(context.breakoutQuality.breakouts.every(x=>x.breakout_candle_close_time_ms<=asOf-LAG),'BREAKOUT_LOOKAHEAD:'+snapshotId);
+    assert(context.impulse.event.window_end_close_time_ms<=asOf-LAG,'IMPULSE_LOOKAHEAD:'+snapshotId);
+    assert(setups.setup_candidates.every(x=>x.available_at_ms<=asOf),'B7_LOOKAHEAD:'+snapshotId);
+    const input={
+      snapshot_id:snapshotId,symbol,timeframe,analysis_as_of_ms:asOf,
+      setups,regime:context.regime,impulse:context.impulse,
+      breakout_quality:context.breakoutQuality,zone_context:context.zoneContext
+    };
+    const baseline=analyzeShadow(input);
+    assert(baseline.status==='VALID','SHADOW_INVALID:'+snapshotId);
+    assert(JSON.stringify(baseline)===JSON.stringify(analyzeShadow(input)),'SHADOW_NONDETERMINISTIC:'+snapshotId);
+    validSnapshots++;
+    const futureByHorizon={};
+    for(const horizon of HORIZONS){
+      const future=rows[endIndex+horizon];
+      futureByHorizon[horizon]=future ? future.close : null;
+    }
+    const byPolicy={};
+    for(const policy of POLICIES){
+      const result=policy.id==='baseline_035_075'?baseline:analyzeShadow(input,policy);
+      assert(result.status==='VALID','SHADOW_POLICY_BLOCKED:'+policy.id+':'+snapshotId);
+      const acc=accumulators[policy.id];
+      for(const decision of result.decisions){
+        acc.candidate_count++;
+        updateCount(acc.shadow_states,decision.shadow_state);
+        updateCount(acc.zone_states,decision.zone_context.state);
+        updateCount(acc.retest_assessments,decision.breakout_context.retest_assessment);
+        const key=decision.setup_id;
+        const fullKey=snapshotId+'|'+key;
+        acc.candidate_states[fullKey]=decision.shadow_state;
+        if(decision.setup_status==='CONFIRMED'){
+          acc.confirmed_count++;
+          if(policy.id==='baseline_035_075') confirmedSetups++;
+          for(const horizon of HORIZONS){
+            const ret=directionalForwardReturn(decision.direction,end.close,futureByHorizon[horizon],context.zoneContext.atr);
+            addOutcome(acc,decision.zone_context.state,horizon,ret);
+          }
+        } else if(decision.setup_status==='PENDING'){
+          acc.pending_count++;
+          if(policy.id==='baseline_035_075') pendingSetups++;
+        }
+      }
+      byPolicy[policy.id]=result;
+    }
+    const baseDecisions=new Map(baseline.decisions.map(d=>[d.setup_id,d.shadow_state]));
+    for(const policy of POLICIES){
+      if(policy.id==='baseline_035_075')continue;
+      for(const d of byPolicy[policy.id].decisions){
+        const from=baseDecisions.get(d.setup_id)||'NOT_PRESENT';
+        const to=d.shadow_state;
+        const key=from+' -> '+to;
+        updateCount(baselineTransitions[policy.id] ||= {},key);
+      }
+    }
+  }
+  const summaries=Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(accumulators[p.id])]));
+  for(const policy of POLICIES){
+    const states=summaries[policy.id].candidate_states;
+    delete summaries[policy.id].candidate_states;
+    summaries[policy.id].baseline_state_transitions=baselineTransitions[policy.id]||{};
+    summaries[policy.id].candidate_state_keys=Object.keys(states).length;
+  }
+  return {
+    symbol,timeframe,dataset_integrity:loaded.integrity,
+    method:{lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],approximate_calendar_stride_days:14,
+      sampled_snapshots:validSnapshots,cutoff_rule:'only closed candles at or before analysis_as_of; fixed 500ms research lag',
+      outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation'},
+    confirmed_setup_appearances:confirmedSetups,pending_setup_appearances:pendingSetups,
+    policies:summaries
+  };
+}
+
+async function main(){
+  const output={
+    report_version:'shadow-context-historical-replay-v1',
+    generated_at:new Date().toISOString(),
+    dataset:{repository:'mestoness/btc-eth-candles-history',commit:'9ca04178df06ce649f00779a49e11094fe5b1c70',
+      venue:'Bybit USDT-M perpetual archive',coverage_end:'2025-12-05'},
+    scope:'Research-only causal prefix replay of Shadow Decision Engine with zone-distance threshold sensitivity. Not a strategy backtest.',
+    policies:POLICIES, horizons_bars:HORIZONS, series:{},
+    limitations:[
+      'Historical archive ends 2025-12-05 and contains no 2026 data.',
+      'B1 quality is a synthetic VALID wrapper after structural CSV integrity checks; the live B1 validator and historical provider timestamps are not replayed.',
+      'Candle finality uses a fixed 500ms time-derived research lag.',
+      'Snapshots are sampled approximately every 14 calendar days; short-lived setups between snapshots may be missed.',
+      'Snapshots and setup appearances overlap and are not independent observations.',
+      'Future candles are used only for retrospective outcome labels and never for setup or context construction.',
+      'Directional close returns are descriptive, not trade PnL. No entries, exits, fees, funding, slippage, expectancy, drawdown or position sizing are modeled.',
+      'Thresholds are sensitivity variants, not optimized or approved production parameters.',
+      'B7 setup candidate generation and upstream policy versions are frozen to this replay helper; no live-provider quality behavior is tested.'
+    ]
+  };
+  for(const symbol of Object.keys(FILES)){
+    output.series[symbol]={};
+    for(const timeframe of ['1h','4h','1d']){
+      output.series[symbol][timeframe]=await replaySeries(symbol,timeframe,FILES[symbol][timeframe]);
+    }
+  }
+  const all=Object.values(output.series).flatMap(x=>Object.values(x));
+  output.summary={
+    series_count:all.length,
+    sampled_snapshots:all.reduce((n,x)=>n+x.method.sampled_snapshots,0),
+    baseline:all.reduce((acc,x)=>{
+      const p=x.policies.baseline_035_075;
+      acc.candidate_count+=p.candidate_count;acc.confirmed_count+=p.confirmed_count;acc.pending_count+=p.pending_count;
+      for(const [k,v] of Object.entries(p.shadow_states))acc.shadow_states[k]=(acc.shadow_states[k]||0)+v;
+      for(const [k,v] of Object.entries(p.zone_states))acc.zone_states[k]=(acc.zone_states[k]||0)+v;
+      return acc;
+    },{candidate_count:0,confirmed_count:0,pending_count:0,shadow_states:{},zone_states:{}}),
+    threshold_variants:POLICIES.map(p=>({
+      id:p.id,very_near_atr:p.zone_very_near_atr,near_atr:p.zone_near_atr,
+      candidate_count:all.reduce((n,x)=>n+x.policies[p.id].candidate_count,0),
+      shadow_states:all.reduce((acc,x)=>{for(const [k,v] of Object.entries(x.policies[p.id].shadow_states))acc[k]=(acc[k]||0)+v;return acc;},{})
+    }))
+  };
+  fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
+  process.stdout.write(JSON.stringify(output.summary,null,2)+'\n');
+}
+if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
+module.exports={sampleEndIndices,median,directionalForwardReturn,POLICIES,HORIZONS};
