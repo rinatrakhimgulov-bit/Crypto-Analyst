@@ -7,7 +7,7 @@ const {execFileSync}=require('node:child_process');
 
 const BASE_URL='https://data.binance.vision/data/futures/um';
 const OUT_DIR=process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data';
-const WARMUP_BARS=260;
+const WARMUP_BARS=400;
 const BUFFER_BARS={ '1h':168, '4h':42, '1d':7 };
 const SERIES=[
   {symbol:'BTCUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:27564},
