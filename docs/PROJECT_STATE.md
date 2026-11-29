@@ -1013,3 +1013,31 @@ The currently published GitHub Pages app is still the `main` version. Its HTML w
 
 
 **CI update 2026-11-29:** exact PR head `1c65b1834e13e75e8bc9fda8552588a46aa492dc`; GitHub Actions run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) SUCCESS. Shadow engine unit tests 7/7 PASS; inline HTML parsing and integration assertions PASS; existing Market Regime, B2-D, B2-E, breakout-quality and impulse suites PASS. Browser/mobile owner acceptance is still pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment candidate
+
+- Candidate branch: `feature/shadow-context-enrichment-2026-11-29`, stacked directly on the exact PR #53 head; no merge to main and no deployment.
+- Upgraded the read-only Shadow Decision Engine to consume same-snapshot B2-D zone context and B2-E breakout-quality/retest evidence.
+- LONG evaluates nearest active resistance; SHORT evaluates nearest active support. Distance bands are initial descriptive research buckets (0.35 / 0.75 ATR), not calibrated thresholds.
+- Same-direction breakout evidence is selected only when its candle close is no later than the analysis cutoff. Retest success/failure/waiting/expiry is exposed separately.
+- Missing optional context is explicitly UNAVAILABLE; valid scope mismatch blocks. No production LONG/SHORT/WAIT path is changed.
+- Added deterministic tests for opposing zones, breakout quality, retest outcomes, cutoff filtering and unavailable optional inputs. Exact-head CI and source/browser review are pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment validation update
+
+- Candidate branch now includes neutral-regime guard: directional impulse alone cannot promote a candidate when regime bias is NEUTRAL.
+- Standalone engine and embedded HTML engine were checked for exact source parity after the guard fix.
+- Added deterministic boundary tests for 0.35 / 0.75 ATR, neutral-regime behavior, and latest same-direction breakout selection.
+- First PR #54 regression attempt exposed the neutral-regime promotion defect. The implementation and test were corrected. A fresh exact-head CI result has not yet been obtained; do not mark validation complete.
+- PR #54 remains Draft and stacked on PR #53. No main merge or Pages deployment.
+
+
+## Exact-head regression result — 2026-11-29
+
+- Validation PR #55 was opened from an exact copy of PR #54's corrected head `1fa557d3d403dac0758eda81571a96d4098efdeb` to obtain a fresh pull_request-triggered run after the connector's direct branch updates.
+- GitHub Actions run `46224928000`: SUCCESS on that exact candidate head. All 9 workflow steps completed successfully, including HTML integration, B7, Shadow Decision, Market Regime, B2-D support/resistance, B2-D zone context, B2-E retest, B2-E breakout quality and Market Impulse.
+- Shadow Decision suite: 19/19 PASS, including neutral-regime guard and ATR boundary tests. No failures in the workflow log.
+- PR #54 remains the implementation PR and Draft. PR #55 is validation-only and must not be merged.
+- This confirms deterministic regression and source integration only. It does not establish threshold calibration, predictive value, browser acceptance or trading performance.

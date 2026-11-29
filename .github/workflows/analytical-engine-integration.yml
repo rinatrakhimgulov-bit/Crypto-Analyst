@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - 'feature/analytical-engine-integration-2026-11-28'
+      - 'feature/shadow-context-enrichment-2026-11-29'
 
 jobs:
   analytical-regression:

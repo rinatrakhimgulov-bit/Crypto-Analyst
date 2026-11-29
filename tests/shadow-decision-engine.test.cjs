@@ -16,7 +16,9 @@ function input(overrides={}) {
     regime: admitted({engine_version:'regime-test',regime:'UPTREND',directional_bias:'BULLISH'}),
     impulse: admitted({engine_version:'impulse-test',event:{classification:'BULLISH_IMPULSE',direction:'BULLISH'}}),
     breakout_quality: admitted({engine_version:'breakout-quality-test',breakouts:[]}),
-    zone_context: admitted({engine_version:'zone-context-test'}),
+    zone_context: admitted({engine_version:'zone-context-test',active_zone_selection:{
+      nearest_support:null,nearest_resistance:{zone_id:'res-1',lower_bound:110,upper_bound:112,distance_atr:1.2,freshness_status:'FRESH'}
+    }}),
     ...overrides
   };
 }
@@ -32,32 +34,97 @@ run('aligns B7 direction with same-cutoff bullish regime and impulse',()=>{
   assert.equal(r.decisions.find(x=>x.setup_id==='setup-pending').shadow_state,'PENDING');
   assert.equal(r.production_decision_unchanged,true);
 });
+run('near opposing resistance downgrades LONG to WATCH',()=>{
+  const x=input(); x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.6;
+  const r=analyze(x); const d=r.decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.shadow_state,'WATCH'); assert.equal(d.zone_context.state,'NEAR');
+  assert.ok(d.reason_codes.includes('OPPOSING_ZONE_NEAR'));
+});
+run('very near opposing resistance creates conflict for LONG',()=>{
+  const x=input(); x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.2;
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.shadow_state,'CONFLICT'); assert.equal(d.zone_context.state,'VERY_NEAR');
+});
+run('near opposing support affects SHORT, not LONG',()=>{
+  const x=input(); x.zone_context.active_zone_selection.nearest_support={zone_id:'sup-1',lower_bound:90,upper_bound:92,distance_atr:0.2};
+  const r=analyze(x);
+  assert.equal(r.decisions.find(x=>x.setup_id==='setup-short').shadow_state,'CONFLICT');
+  assert.equal(r.decisions.find(x=>x.setup_id==='setup-long').shadow_state,'ALIGNED');
+});
+run('strong same-direction breakout and successful retest are exposed as context',()=>{
+  const x=input(); x.breakout_quality.breakouts=[{breakout_event_id:'bo-1',direction:'BULLISH',breakout_candle_close_time_ms:99000,
+    quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.breakout_context.state,'STRONG'); assert.equal(d.breakout_context.retest_assessment,'SUPPORTS');
+  assert.ok(d.reason_codes.includes('SAME_DIRECTION_BREAKOUT_RETEST_SUCCESSFUL'));
+});
+run('failed same-direction retest creates conflict',()=>{
+  const x=input(); x.breakout_quality.breakouts=[{breakout_event_id:'bo-2',direction:'BULLISH',breakout_candle_close_time_ms:99000,
+    quality_status:'MIXED_EVIDENCE',retest_status:'RETEST_FAILED'}];
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').shadow_state,'CONFLICT');
+});
+run('future breakout event is excluded by analysis cutoff',()=>{
+  const x=input(); x.breakout_quality.breakouts=[{breakout_event_id:'future',direction:'BULLISH',breakout_candle_close_time_ms:100001,
+    quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'}];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.breakout_context.state,'NO_MATCHING_BREAKOUT');
+});
+run('weak breakout evidence remains descriptive and does not promote',()=>{
+  const x=input(); x.breakout_quality.breakouts=[{breakout_event_id:'weak',direction:'BULLISH',breakout_candle_close_time_ms:99000,
+    quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_EXPIRED'}];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.shadow_state,'ALIGNED'); assert.equal(d.breakout_context.state,'WEAK');
+});
 run('regime alignment without impulse confirmation remains WATCH',()=>{
   const x=input(); x.impulse.event={classification:'NO_IMPULSE',direction:'NEUTRAL'};
-  const r=analyze(x);
-  assert.equal(r.decisions.find(x=>x.setup_id==='setup-long').shadow_state,'WATCH');
+  const r=analyze(x); assert.equal(r.decisions.find(x=>x.setup_id==='setup-long').shadow_state,'WATCH');
 });
 run('neutral regime cannot promote a setup',()=>{
   const x=input(); x.regime.regime='RANGE'; x.regime.directional_bias='NEUTRAL';
-  const r=analyze(x);
-  assert.equal(r.decisions.find(x=>x.setup_id==='setup-long').shadow_state,'UNCONFIRMED');
+  const r=analyze(x); assert.equal(r.decisions.find(x=>x.setup_id==='setup-long').shadow_state,'UNCONFIRMED');
+});
+run('zone distance threshold boundaries are deterministic',()=>{
+  const x=input(); x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.35;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'VERY_NEAR');
+  x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.350001;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'NEAR');
+  x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.75;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'NEAR');
+  x.zone_context.active_zone_selection.nearest_resistance.distance_atr=0.750001;
+  assert.equal(analyze(x).decisions.find(x=>x.setup_id==='setup-long').zone_context.state,'CLEAR');
+});
+run('neutral regime plus bullish impulse does not promote a LONG setup',()=>{
+  const x=input(); x.regime.regime='RANGE'; x.regime.directional_bias='NEUTRAL';
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.shadow_state,'UNCONFIRMED');
+});
+run('oldest breakout evidence is not selected when a newer same-direction event exists',()=>{
+  const x=input(); x.breakout_quality.breakouts=[
+    {breakout_event_id:'older',direction:'BULLISH',breakout_candle_close_time_ms:97000,quality_status:'STRONG_EVIDENCE',retest_status:'RETEST_SUCCESSFUL'},
+    {breakout_event_id:'newer',direction:'BULLISH',breakout_candle_close_time_ms:99000,quality_status:'WEAK_EVIDENCE',retest_status:'RETEST_EXPIRED'}
+  ];
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.breakout_context.event_id,'newer');
+  assert.equal(d.breakout_context.state,'WEAK');
 });
 run('blocks mixed snapshot identities rather than fusing different cutoffs',()=>{
   const x=input(); x.impulse.snapshot_id='other';
-  const r=analyze(x);
-  assert.equal(r.status,'BLOCKED');
+  const r=analyze(x); assert.equal(r.status,'BLOCKED');
   assert.equal(r.admission.reasons[0].code,'SHADOW_IMPULSE_SCOPE_OR_STATUS_INVALID');
 });
 run('blocks unavailable upstream engine output',()=>{
-  const x=input(); x.regime.status='BLOCKED';
-  assert.equal(analyze(x).status,'BLOCKED');
+  const x=input(); x.regime.status='BLOCKED'; assert.equal(analyze(x).status,'BLOCKED');
 });
 run('ignores candidates that become available after the analysis cutoff',()=>{
   const x=input(); x.setups.setup_candidates.push({setup_id:'future',direction:'LONG',status:'CONFIRMED',available_at_ms:100001});
-  const r=analyze(x);
-  assert.equal(r.decisions.some(x=>x.setup_id==='future'),false);
+  const r=analyze(x); assert.equal(r.decisions.some(x=>x.setup_id==='future'),false);
 });
 run('blocks optional breakout context from another snapshot',()=>{
   const x=input(); x.breakout_quality.snapshot_id='different';
   assert.equal(analyze(x).status,'BLOCKED');
+});
+run('does not let unavailable optional context masquerade as evidence',()=>{
+  const x=input(); x.zone_context.status='BLOCKED'; x.breakout_quality.status='BLOCKED';
+  const d=analyze(x).decisions.find(x=>x.setup_id==='setup-long');
+  assert.equal(d.zone_context.state,'UNAVAILABLE'); assert.equal(d.breakout_context.state,'UNAVAILABLE');
 });

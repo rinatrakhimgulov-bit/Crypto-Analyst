@@ -1130,3 +1130,30 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 
 
 **Результат exact-head CI:** commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`, run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) — SUCCESS. Shadow Decision Engine: 7/7 PASS; HTML inline scripts parse и integration assertions PASS; все включённые регрессионные наборы Market Regime, B2-D, B2-E, breakout quality и Market Impulse прошли. Проверка владельцем на реальном браузере/iPhone не выполнялась.
+
+
+## 2026-11-29 — Shadow Context Enrichment implementation start
+
+- Created isolated branch `feature/shadow-context-enrichment-2026-11-29` from PR #53 exact head `70c5d354dc603b484fe58e6378b696df61ffd354`.
+- Implemented Shadow Decision Engine v1.1: opposing-zone proximity, same-direction breakout quality, retest interpretation and reason codes.
+- Integrated the engine into the candidate HTML and exposed context availability plus concise scenario explanations in the existing read-only analytical panel.
+- Added deterministic coverage for LONG/resistance and SHORT/support conflicts, successful/failed/expired retests, quality classes, analysis-cutoff filtering and missing optional context.
+- Initial 0.35/0.75 ATR zone-distance bands are engineering hypotheses only. No historical calibration or predictive-performance claim is made.
+- Production decision path remains unchanged. Exact-head CI, static source parity, and browser acceptance remain pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment correction and coverage
+
+- Corrected state precedence so a directional impulse cannot turn a NEUTRAL regime into WATCH; WATCH requires an aligned regime without impulse confirmation.
+- Synchronized the embedded HTML module with the standalone source and verified exact text parity.
+- Added tests for exact ATR distance boundaries, neutral regime plus directional impulse, and selecting the newest same-direction breakout event.
+- Initial PR #54 CI failed one test before the guard correction. Latest commit is not yet backed by a fresh exact-head CI run; browser acceptance and historical replay remain pending.
+
+
+## Exact-head regression result — 2026-11-29
+
+- Validation PR #55 was opened from an exact copy of PR #54's corrected head `1fa557d3d403dac0758eda81571a96d4098efdeb` to obtain a fresh pull_request-triggered run after the connector's direct branch updates.
+- GitHub Actions run `46224928000`: SUCCESS on that exact candidate head. All 9 workflow steps completed successfully, including HTML integration, B7, Shadow Decision, Market Regime, B2-D support/resistance, B2-D zone context, B2-E retest, B2-E breakout quality and Market Impulse.
+- Shadow Decision suite: 19/19 PASS, including neutral-regime guard and ATR boundary tests. No failures in the workflow log.
+- PR #54 remains the implementation PR and Draft. PR #55 is validation-only and must not be merged.
+- This confirms deterministic regression and source integration only. It does not establish threshold calibration, predictive value, browser acceptance or trading performance.
