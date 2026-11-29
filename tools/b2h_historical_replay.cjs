@@ -89,7 +89,9 @@ function runRollingReplay(rows,symbol,tf){
     conservative:{ids:new Set(),breaks:new Set()},
     permissive:{ids:new Set(),breaks:new Set()},
     strength3:new Set(),strength5:new Set(),touch0:new Set(),touch1:new Set(),touch2:new Set(),
-    cap2:{ids:new Set(),totalSelected:0},cap4:{ids:new Set(),totalSelected:0},cap8:{ids:new Set(),totalSelected:0}
+    cap2:{ids:new Set(),totalSelected:0},cap4:{ids:new Set(),totalSelected:0},cap8:{ids:new Set(),totalSelected:0},
+    life40:{ids:new Set(),expired:new Set()},life80:{ids:new Set(),expired:new Set()},
+    life120:{ids:new Set(),expired:new Set()},life200:{ids:new Set(),expired:new Set()}
   };
   let samples=0,totalSelected=0,totalCandidates=0;
   for(let end=windowBars-1;end<rows.length;end+=strideBars){
@@ -164,6 +166,17 @@ function runRollingReplay(rows,symbol,tf){
         const bucket=sensitivity['cap'+cap];bucket.totalSelected+=variant.lines.length;
         for(const line of variant.lines)bucket.ids.add(line.line_id);
       }
+      for(const lifetime of [40,80,120,200]){
+        const variant=analyzeH({policy:makePolicy({...POLICIES[1],max_line_lifetime_bars:lifetime}),
+          snapshot:run.structure.snapshot,quality_report:run.structure.quality,
+          b2a_result:run.structure.a,b2b_result:run.structure.b,timeframe:tf,analysis_as_of_ms:run.asOf});
+        assert(variant.status==='VALID','B2H lifetime sensitivity blocked '+lifetime);
+        const bucket=sensitivity['life'+lifetime];
+        for(const line of variant.candidate_lines){
+          bucket.ids.add(line.line_id);
+          if(line.state==='EXPIRED')bucket.expired.add(line.line_id);
+        }
+      }
       for(const strength of [3,5]){
         const variant=runHCorrect(slice,symbol,tf,strength,POLICIES[1],
           'b2h-roll-sensitivity:'+symbol+':'+tf+':s'+strength+':'+rows[end].open_time_ms);
@@ -186,6 +199,7 @@ function runRollingReplay(rows,symbol,tf){
   const selectionDelay=[...candidateSeen.values()].filter(x=>x.first_selected_as_of_ms!==null)
     .map(x=>(x.first_selected_as_of_ms-x.first_candidate_as_of_ms)/step);
   const selectedVisibilitySpan=selectedLines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
+  const candidateVisibilitySpan=lines.map(x=>(x.last_observed_as_of_ms-x.first_observed_as_of_ms)/step);
   const sampleCount=Math.ceil(samples/16);
   assert(anchorConfirmationLag.every(x=>x>=0),'Negative second-anchor confirmation lag');
   assert(candidateDetectionLag.every(x=>x>=0),'Candidate appeared before its availability timestamp');
@@ -208,6 +222,7 @@ function runRollingReplay(rows,symbol,tf){
     median_closed_candle_selected_detection_sampling_lag_bars:median(selectedDetectionLag),
     median_candidate_to_selection_delay_bars:median(selectionDelay),
     median_selected_visibility_span_bars:median(selectedVisibilitySpan),
+    median_candidate_visibility_span_bars:median(candidateVisibilitySpan),
     sensitivity:{
       conservative:{unique_lines:sensitivity.conservative.ids.size,lines_with_close_through:sensitivity.conservative.breaks.size},
       permissive:{unique_lines:sensitivity.permissive.ids.size,lines_with_close_through:sensitivity.permissive.breaks.size},
@@ -219,9 +234,13 @@ function runRollingReplay(rows,symbol,tf){
       max_active_lines_per_side_2:{unique_lines:sensitivity.cap2.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap2.totalSelected/Math.max(1,sampleCount)).toFixed(4))},
       max_active_lines_per_side_4:{unique_lines:sensitivity.cap4.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap4.totalSelected/Math.max(1,sampleCount)).toFixed(4))},
       max_active_lines_per_side_8:{unique_lines:sensitivity.cap8.ids.size,average_selected_lines_per_snapshot:Number((sensitivity.cap8.totalSelected/Math.max(1,sampleCount)).toFixed(4))},
+      max_line_lifetime_bars_40:{unique_candidates:sensitivity.life40.ids.size,lines_expired:sensitivity.life40.expired.size},
+      max_line_lifetime_bars_80:{unique_candidates:sensitivity.life80.ids.size,lines_expired:sensitivity.life80.expired.size},
+      max_line_lifetime_bars_120:{unique_candidates:sensitivity.life120.ids.size,lines_expired:sensitivity.life120.expired.size},
+      max_line_lifetime_bars_200:{unique_candidates:sensitivity.life200.ids.size,lines_expired:sensitivity.life200.expired.size},
       sensitivity_sample_count:sampleCount
     },
-    caveat:'Every closed candle is replayed with a rolling window. Second-anchor confirmation lag is measured from the anchor source candle to causal availability. Detection lag includes closed-candle snapshot sampling. Selection visibility is not true line lifetime. Counts are descriptive, not false-positive or profitability measures.'
+    caveat:'Every closed candle is replayed with a rolling window. Second-anchor confirmation lag is measured from the anchor source candle to causal availability. Detection lag includes closed-candle snapshot sampling. Selection visibility is not true line lifetime. Candidate retention is also bounded by the latest-pivot cap; disappearance from that bounded candidate set is censored, not a terminal event. Counts are descriptive, not false-positive or profitability measures.'
   };
 }
 async function replaySeries(symbol,tf,file){
