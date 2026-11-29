@@ -268,6 +268,7 @@ function run() {
   });
   test('future B2B pivots are ignored until their availability cutoff',()=>{
     const f=fixture(30);
+    const baseline=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     const future={pivot_id:'L40',type:'SWING_LOW',price:140,source_time_ms:40*HOUR,
       confirmed_at_ms:42*HOUR,available_at_ms:42*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'};
     f.b2b.sequence_history.push(future);
@@ -275,6 +276,7 @@ function run() {
     assert.equal(r.status,'VALID');
     assert.equal(r.diagnostics.pivot_count,2);
     assert.equal(r.lines.some(x=>x.anchor_pivot_ids.includes('L40')),false);
+    assert.equal(JSON.stringify(r),JSON.stringify(baseline));
   });
   test('ambiguous raw pivots are retained as evidence but excluded from lines',()=>{
     const f=fixture();
