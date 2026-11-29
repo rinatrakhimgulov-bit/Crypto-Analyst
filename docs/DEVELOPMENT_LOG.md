@@ -1140,3 +1140,11 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Added deterministic coverage for LONG/resistance and SHORT/support conflicts, successful/failed/expired retests, quality classes, analysis-cutoff filtering and missing optional context.
 - Initial 0.35/0.75 ATR zone-distance bands are engineering hypotheses only. No historical calibration or predictive-performance claim is made.
 - Production decision path remains unchanged. Exact-head CI, static source parity, and browser acceptance remain pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment correction and coverage
+
+- Corrected state precedence so a directional impulse cannot turn a NEUTRAL regime into WATCH; WATCH requires an aligned regime without impulse confirmation.
+- Synchronized the embedded HTML module with the standalone source and verified exact text parity.
+- Added tests for exact ATR distance boundaries, neutral regime plus directional impulse, and selecting the newest same-direction breakout event.
+- Initial PR #54 CI failed one test before the guard correction. Latest commit is not yet backed by a fresh exact-head CI run; browser acceptance and historical replay remain pending.
