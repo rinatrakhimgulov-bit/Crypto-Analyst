@@ -11,6 +11,11 @@ assert.equal(report.method.sampling_mode, 'every_closed_candle');
 assert.deepEqual(report.method.forward_horizons_bars, [5, 10, 20]);
 assert.ok(report.summary.snapshots >= 100);
 assert.ok(report.summary.candidate_appearances >= report.summary.manual_review_count);
+assert.equal(Object.values(report.summary.statuses).reduce((a, b) => a + b, 0), report.summary.candidate_appearances);
+for (const horizon of ['5', '10', '20']) {
+  assert.equal(Object.values(report.summary.first_touch_outcomes[horizon]).reduce((a, b) => a + b, 0),
+    report.summary.manual_review_count);
+}
 for (const symbol of ['BTCUSDT', 'ETHUSDT']) {
   for (const timeframe of ['1h', '4h', '1d']) {
     const series = report.series[symbol][timeframe];
