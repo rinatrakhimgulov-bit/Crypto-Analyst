@@ -58,7 +58,7 @@ async function main() {
     }
     const chartBox = await page.locator('#chartCanvas').boundingBox();
     if (!chartBox || chartBox.width < 300 || chartBox.height < 200) {
-      throw new Error('Chart did not recover its visible layout after tab navigation');
+      throw new Error('Chart did not recover its visible layout after tab navigation: ' + JSON.stringify(chartBox));
     }
     await page.waitForFunction(() => window.__CryptoAnalystTestHooks?.runB2Analysis, { timeout: 15000 });
     const result = await page.evaluate(() => {
