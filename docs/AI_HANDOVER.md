@@ -1732,3 +1732,12 @@ Important deployment fact: GitHub Pages still serves `main`. The current `main` 
 - Forward close returns are not executable fills, trade results or profitability evidence. No fees, funding, slippage, leverage, sizing or drawdown are modeled.
 - Freshness sensitivity does not re-run the full B2-D state machine at each age threshold.
 - No production signal or threshold was changed.
+
+## Final exact-head verification — 2026-11-29
+
+- Latest code/test head: `1c843a5f210569219ff05fc40bafb20ae578381a`. The current branch may receive documentation-only commits after this validated code/test head.
+- Analytical Engine Integration Candidate `46231635259`: SUCCESS.
+- Shadow Context Dense Recent Replay + Entry Readiness replay/report validation `46231635241`: SUCCESS; final artifact `15298571242` (includes shadow report, Entry Readiness report and source metadata).
+- Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
+- The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
+- PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.

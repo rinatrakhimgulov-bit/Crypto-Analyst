@@ -1319,3 +1319,12 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 ### Correction to earlier rolling-extreme note — 2026-11-29
 
 The exact-head 7,530-snapshot replay supersedes the earlier preliminary statement that none of the three BTC 1D 100-bar rolling-extreme references were touched within 20 bars. In the corrected report, two of three were touched first at the rolling extreme and one touched neither. The sample remains n=3 and is not sufficient to promote this reference as a production target fallback.
+
+## Final exact-head verification — 2026-11-29
+
+- Latest code/test head: `1c843a5f210569219ff05fc40bafb20ae578381a`. The current branch may receive documentation-only commits after this validated code/test head.
+- Analytical Engine Integration Candidate `46231635259`: SUCCESS.
+- Shadow Context Dense Recent Replay + Entry Readiness replay/report validation `46231635241`: SUCCESS; final artifact `15298571242` (includes shadow report, Entry Readiness report and source metadata).
+- Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
+- The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
+- PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
