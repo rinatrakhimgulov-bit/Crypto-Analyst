@@ -99,6 +99,12 @@ function run() {
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.lines.length,0);
   });
+  test('local quality validation timestamp may be later than provider market cutoff',()=>{
+    const f=fixture();
+    f.quality.checked_at_ms=f.asOf+5000;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+  });
   test('mismatched B2B snapshot fails closed',()=>{
     const f=fixture(); f.b2b.snapshot_id='other';
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
