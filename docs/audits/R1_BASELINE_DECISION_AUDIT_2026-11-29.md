@@ -48,13 +48,13 @@ PR #94 Basic Decision Audit workflow [46272758465](https://github.com/rinatrakhi
 - B1 candidate browser/data workflow [46272758427](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758427): SUCCESS. Stage A 50/50, B1 contract 32/32, B1 quality 72/72, B1 MTF 20/20, zero browser page errors. Live Bybit was explicitly `SKIPPED_PROVIDER_BLOCKED`: both `api.bybit.com` and `api.bytick.com` returned HTTP 403 from the GitHub runner. This is not a live-data pass.
 - B2 application integration workflow [46272758422](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758422): SUCCESS. B2-A through B2-G deterministic suites and Chromium/mobile integration passed. The fixture produced 33 pivots, 65 structure events, 2 zones and 2 retest lifecycles; MTF remained null by design. At a 390px viewport there was no horizontal overflow and there were zero page errors.
 
-## R2 historical replay result
+## R2 historical replay status
 
-The frozen baseline causal replay completed successfully in workflow [46272758604](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758604). It covered 9,250 closed-candle snapshots across BTC/ETH 1H/4H/1D, passed six dataset integrity checks and 18/18 prefix-invariance checks, and sealed prediction-only outputs before future labels were joined.
+The first full-candle replay completed in workflow [46272758604](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46272758604), but later source inspection found a mismatch: the replay seeded EMAs from the full archive, while the production app requests 400 raw Bybit kline rows and excludes the forming candle, leaving 399 closed candles for its main analysis.
 
-Production baseline produced 2,393 directional appearances grouped into 1,080 contiguous same-direction episodes. Episode-level positive close-return rates were 51.02%, 48.43% and 50.83% at 5/10/20 bars; median directional returns were +0.0437, -0.0662 and +0.0386 ATR. The mixed, near-zero results do not demonstrate a stable edge.
+The first run's performance figures are therefore withdrawn as an exact reproduction of the production baseline. The replay has been corrected to recalculate indicators from the trailing 399 closed candles at each cutoff. The corrected run must pass CI and have its new artifact reviewed before any outcome claims are made.
 
-Full findings, per-series non-overlapping outcomes, comparators and limitations: [R2 baseline causal replay findings](R2_BASELINE_CAUSAL_REPLAY_FINDINGS_2026-11-29.md).
+The corrected protocol and regression coverage are recorded in [R2 baseline replay spec](../specs/R2_BASELINE_CAUSAL_REPLAY_SPEC_2026-11-29.md) and [R2 replay findings status](R2_BASELINE_CAUSAL_REPLAY_FINDINGS_2026-11-29.md).
 
 ## Limitations and next gate
 
