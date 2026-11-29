@@ -5,6 +5,7 @@ const path = require('node:path');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
 const { analyze: analyzeTechnicalVision } = require('../src/analysis/technical-vision-engine.js');
+const { analyze: analyzeTrendlines } = require('../src/analysis/b2h-trendline-engine.js');
 const {
   loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext,
   FILES, LAG
@@ -15,6 +16,29 @@ const HORIZONS = [5, 10, 20];
 const ROLLING_LOOKBACKS = [20, 50, 100];
 const FRESHNESS_THRESHOLDS = [20, 40, 60, 100, 150, 180];
 const STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
+const B2H_POLICY = {
+  version: 'b2h-causal-lines-v1',
+  b1_contract_version: '1.1.0',
+  b1_validator_version: '1.1.0',
+  b1_quality_policy_version: 'b1-quality-policy-2026-11-27-v1',
+  b2a_engine_version: '2.0.0-b2a',
+  b2a_policy_version: 'b2a-causal-swing-v1',
+  b2b_engine_version: '2.2.0-b2b',
+  b2b_policy_version: 'b2b-swing-sequence-v3',
+  atr_period: 14,
+  max_pivots_per_side: 16,
+  min_anchor_separation_bars: 5,
+  max_anchor_age_bars: 160,
+  max_active_lines_per_side: 4,
+  min_touch_episode_bars: 3,
+  min_inter_anchor_touch_episodes: 1,
+  max_line_lifetime_bars: 200,
+  finality_safety_lag_ms: 500,
+  max_slope_atr_per_bar: 0.1,
+  touch_tolerance_atr: 0.35,
+  break_buffer_atr: 0.25,
+  near_line_atr: 0.75
+};
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = 'entry_readiness_historical_replay_report.json';
 
@@ -508,6 +532,14 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     const snapshotId = ['entry-readiness', symbol, timeframe, end.open_time_ms].join(':');
     const structure = runStructure(slice, symbol, timeframe, asOf, snapshotId, 2,
       'binance-um-archive', 'binance');
+    const trendlines = analyzeTrendlines({
+      policy: B2H_POLICY, snapshot: structure.snapshot, quality_report: structure.quality,
+      b2a_result: structure.a, b2b_result: structure.b,
+      timeframe, analysis_as_of_ms: asOf
+    });
+    assert(trendlines.status === 'VALID', 'B2H_INVALID:' + snapshotId);
+    assert(trendlines.lines.every(line => line.available_at_ms <= asOf &&
+      (line.events || []).every(event => event.available_at_ms <= asOf)), 'B2H_LOOKAHEAD:' + snapshotId);
     const zones = runZones(structure, symbol, timeframe);
     const setups = runSetups(structure, zones);
     const context = runAnalyticalContext(structure, zones, WINDOW_BARS);
@@ -530,7 +562,7 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       snapshot_id: snapshotId, symbol, timeframe, analysis_as_of_ms: asOf,
       structure: structure.c, regime: context.regime, impulse: context.impulse,
       setups, shadow_decision: shadow, zone_context: context.zoneContext,
-      breakout_quality: context.breakoutQuality
+      breakout_quality: context.breakoutQuality, trendlines
     });
     recordTechnicalVision(summary.technical_vision, technicalVision, rows, endIndex, context.zoneContext.atr);
     recordTechnicalVision(GLOBAL_TECHNICAL_VISION, technicalVision, rows, endIndex, context.zoneContext.atr);
@@ -703,7 +735,8 @@ async function main() {
       entry_readiness: '1.0.0-entry-readiness',
       shadow_decision: '1.1.0-shadow-context',
       b7: '1.0.0-b7',
-      technical_vision: '1.0.1-technical-vision'
+      technical_vision: '1.0.1-technical-vision',
+      b2h: 'b2h-causal-lines-v1'
     },
     method: {
       lookback_bars: WINDOW_BARS,
