@@ -7,8 +7,7 @@ on:
       - research/directional-blind-test-2025-11-29
   pull_request:
     branches:
-      - main
-      - research/directional-blind-test-2025-11-29
+      - research/directional-blind-test-2024-11-29
     paths:
       - 'src/research/directional-probability-engine.js'
       - 'tools/directional_blind_test_2025.cjs'
