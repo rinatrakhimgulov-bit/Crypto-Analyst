@@ -118,7 +118,9 @@ async function replaySeries(symbol,timeframe,file) {
     const end=slice[slice.length-1];
     const asOf=end.close_time_ms+LAG;
     const snapshotId=['shadow-replay',symbol,timeframe,end.open_time_ms].join(':');
-    const structure=runStructure(slice,symbol,timeframe,asOf,snapshotId,2);
+    const structure=runStructure(slice,symbol,timeframe,asOf,snapshotId,2,
+      DENSE_MODE?'binance-um-archive':'bybit-v5-rest-archive',
+      DENSE_MODE?'binance':'bybit');
     const zones=runZones(structure,symbol,timeframe);
     const setups=runSetups(structure,zones);
     const context=runAnalyticalContext(structure,zones,WINDOW_BARS);
@@ -203,7 +205,9 @@ async function replaySeries(symbol,timeframe,file) {
   }
   return {
     symbol,timeframe,dataset_integrity:loaded.integrity,
-    method:{lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
+    method:{provider_id:DENSE_MODE?'binance-um-archive':'bybit-v5-rest-archive',
+      venue:DENSE_MODE?'binance':'bybit',
+      lookback_bars:WINDOW_BARS,stride_bars:STRIDE_BARS[timeframe],sampling_mode:DENSE_MODE?'every_closed_candle':'approximately_14_calendar_days',approximate_calendar_stride_days:DENSE_MODE?null:14,
       sampled_snapshots:validSnapshots,cutoff_rule:'only closed candles at or before analysis_as_of; fixed 500ms research lag',
       outcome_rule:'future close returns are measured only after cutoff, normalized by pre-cutoff ATR; no trade simulation'},
     confirmed_setup_appearances:confirmedSetups,pending_setup_appearances:pendingSetups,
