@@ -60,4 +60,4 @@ assert.equal(summary.event_count,1);
 assert.equal(summary.shadow_states.ALIGNED,1);
 assert.equal(summary.forward_outcomes_by_shadow_state.ALIGNED['5'].n,1);
 assert.equal(summary.non_overlapping_event_count_by_horizon['5'],1);
-process.stdout.write('PASS shadow historical replay helper tests 24/24\n');
+process.stdout.write('PASS shadow historical replay helper tests 26/26\n');
