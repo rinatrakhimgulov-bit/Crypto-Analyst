@@ -735,7 +735,7 @@ async function main() {
       entry_readiness: '1.0.0-entry-readiness',
       shadow_decision: '1.1.0-shadow-context',
       b7: '1.0.0-b7',
-      technical_vision: '1.0.1-technical-vision',
+      technical_vision: '1.0.2-technical-vision',
       b2h: 'b2h-causal-lines-v1'
     },
     method: {
