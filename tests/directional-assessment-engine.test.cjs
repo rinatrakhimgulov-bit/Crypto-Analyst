@@ -165,6 +165,40 @@ run('stale breakout is neutral rather than persistent directional evidence', () 
   assert.equal(result.evidence_domains.breakout_retest.reason, 'LATEST_BREAKOUT_STALE');
 });
 
+run('future breakout is excluded without blocking a causal directional assessment', () => {
+  const input = fixture();
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
+  input.regime.directional_bias = 'NEUTRAL';
+  input.impulse.event.direction = 'NEUTRAL';
+  input.impulse.event.classification = 'NO_IMPULSE';
+  input.breakout_quality.breakouts = [{
+    direction: 'BULLISH',
+    breakout_candle_close_time_ms: last.close_time_ms + STEP,
+    retest_status: 'RETEST_SUCCESSFUL',
+    quality_status: 'STRONG_EVIDENCE'
+  }];
+  const result = analyze(input);
+  assert.equal(result.status, 'VALID');
+  assert.equal(result.bias, 'NO_CLEAR_EDGE');
+  assert.equal(result.evidence_domains.breakout_retest.reason, 'FUTURE_BREAKOUTS_EXCLUDED');
+});
+
+run('breakout ordering is not mutated by directional assessment', () => {
+  const input = fixture();
+  const series = input.snapshot.candles_by_timeframe['1h'];
+  const last = series[series.length - 1];
+  input.breakout_quality.breakouts = [
+    { direction: 'BULLISH', breakout_candle_close_time_ms: last.close_time_ms - STEP,
+      retest_status: 'RETEST_SUCCESSFUL', quality_status: 'STRONG_EVIDENCE' },
+    { direction: 'BEARISH', breakout_candle_close_time_ms: last.close_time_ms - 2 * STEP,
+      retest_status: 'RETEST_FAILED', quality_status: 'MIXED_EVIDENCE' }
+  ];
+  const before = JSON.stringify(input.breakout_quality.breakouts);
+  analyze(input);
+  assert.equal(JSON.stringify(input.breakout_quality.breakouts), before);
+});
+
 run('one available domain is insufficient for a directional conclusion', () => {
   const input = fixture();
   input.impulse.status = 'BLOCKED';
