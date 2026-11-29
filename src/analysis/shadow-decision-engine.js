@@ -46,13 +46,13 @@
         !Number.isFinite(zone.lower_bound) || !Number.isFinite(zone.upper_bound)) return null;
     return zone;
   }
-  function zoneAssessment(zoneContext, direction) {
+  function zoneAssessment(zoneContext, direction, thresholds) {
     const zone = nearestOpposingZone(zoneContext, direction);
     if (!zone) return { state: zoneContext && zoneContext.status === 'VALID' ? 'CLEAR' : 'UNAVAILABLE',
       distance_atr: null, zone_id: null, reason: zoneContext && zoneContext.status === 'VALID' ? 'NO_ACTIVE_OPPOSING_ZONE' : 'ZONE_CONTEXT_UNAVAILABLE' };
     const distance = zone.distance_atr;
-    if (distance <= 0.35) return { state: 'VERY_NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_VERY_NEAR' };
-    if (distance <= 0.75) return { state: 'NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NEAR' };
+    if (distance <= thresholds.very_near_atr) return { state: 'VERY_NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_VERY_NEAR' };
+    if (distance <= thresholds.near_atr) return { state: 'NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NEAR' };
     return { state: 'CLEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NOT_NEAR' };
   }
   function latestRelevantBreakout(quality, direction, cutoff) {
@@ -80,10 +80,20 @@
       retest_status: item.retest_status || 'UNKNOWN', retest_assessment: retest,
       event_id: item.breakout_event_id || null, reason: 'LATEST_SAME_DIRECTION_BREAKOUT' };
   }
-  function analyze(input) {
+  function analyze(input, options = {}) {
     if (!isObject(input)) return blocked('SHADOW_INPUT_MISSING');
     const meta = { snapshot_id: input.snapshot_id, symbol: input.symbol,
       timeframe: input.timeframe, analysis_as_of_ms: input.analysis_as_of_ms };
+    if (options !== undefined && !isObject(options)) return blocked('SHADOW_OPTIONS_INVALID', input);
+    const thresholds = {
+      very_near_atr: options.zone_very_near_atr ?? 0.35,
+      near_atr: options.zone_near_atr ?? 0.75
+    };
+    if (!Number.isFinite(thresholds.very_near_atr) || !Number.isFinite(thresholds.near_atr) ||
+        thresholds.very_near_atr < 0 || thresholds.near_atr <= thresholds.very_near_atr) {
+      return blocked('SHADOW_ZONE_POLICY_INVALID', input);
+    }
+
     if (typeof meta.snapshot_id !== 'string' || !meta.snapshot_id ||
         typeof meta.symbol !== 'string' || !meta.symbol ||
         !['1h', '4h', '1d'].includes(meta.timeframe) ||
@@ -118,7 +128,7 @@
       const impulseRelevant = !['NO_IMPULSE', 'DIRECTIONAL_MOVE_UNCONFIRMED'].includes(impulseEvent.classification);
       const impulseAlignment = !impulseRelevant || impulseEvent.direction === 'NEUTRAL' ? 'NO_CONFIRMATION' :
         impulseEvent.direction === expectedBias ? 'SUPPORTS' : 'CONFLICTS';
-      const zone = zoneAssessment(input.zone_context, candidate.direction);
+      const zone = zoneAssessment(input.zone_context, candidate.direction, thresholds);
       const breakout = breakoutAssessment(input.breakout_quality, candidate.direction, meta.analysis_as_of_ms);
       const reasons = [];
       let shadowState = 'UNCONFIRMED';
@@ -175,6 +185,7 @@
         impulse_engine_version: impulse.engine_version },
       snapshot_id: meta.snapshot_id, symbol: meta.symbol, timeframe: meta.timeframe,
       analysis_as_of_ms: meta.analysis_as_of_ms, regime: regime.regime,
+      zone_distance_thresholds_atr: thresholds,
       impulse_classification: impulseEvent.classification, decisions, diagnostics: counts,
       production_decision_unchanged: true
     });
