@@ -108,14 +108,20 @@
     if (!isObject(trendlines) || trendlines.status !== 'VALID') {
       return { available: false, rays: [], note: 'B2-H_UNAVAILABLE_OR_BLOCKED' };
     }
-    const rays = Array.isArray(trendlines.rays) ? trendlines.rays :
-      (Array.isArray(trendlines.trendlines) ? trendlines.trendlines : []);
+    const rays = Array.isArray(trendlines.lines) ? trendlines.lines :
+      (Array.isArray(trendlines.rays) ? trendlines.rays :
+        (Array.isArray(trendlines.trendlines) ? trendlines.trendlines : []));
     return {
       available: true,
       ray_count: rays.length,
-      confirmed_touch_count: rays.filter(r => r && (r.status === 'CONFIRMED' || r.touch_count >= 3)).length,
-      broken_count: rays.filter(r => r && (r.broken === true || r.status === 'BROKEN')).length,
-      note: 'B2-H causal trendline rays'
+      confirmed_touch_count: rays.filter(r => r && (
+        r.state === 'THIRD_TOUCH_CONFIRMED' || r.status === 'CONFIRMED' ||
+        r.independent_touch_count >= 3 || r.touch_count >= 3
+      )).length,
+      broken_count: rays.filter(r => r && (
+        r.state === 'BROKEN' || r.state === 'BROKEN_AGAIN' || r.broken === true || r.status === 'BROKEN'
+      )).length,
+      note: 'B2-H selected causal trendline rays'
     };
   }
 
