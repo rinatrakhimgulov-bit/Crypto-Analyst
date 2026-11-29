@@ -17,10 +17,11 @@
 - `BasicAnalyticsEngine` remains unchanged and does not read the Technical Vision result.
 - Technical Vision cannot alter the production LONG/SHORT/WAIT decision or auto-execute orders.
 - If the module blocks or lacks a valid scenario, the panel shows WAIT/BLOCKED without gating the chart or existing analytics.
+- The panel is synchronized with the B2 render lifecycle, including the browser test path.
 
 ## Verification
 
-- Technical Vision engine unit tests: 15/15 PASS.
+- Technical Vision engine unit tests: 17/17 PASS.
 - HTML integration tests: 5/5 PASS, including inline JavaScript syntax parsing and a static isolation check.
 - Analytical Engine Integration Candidate: PASS.
 - R2 Causal Evidence Pipeline: PASS.
