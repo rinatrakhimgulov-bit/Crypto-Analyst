@@ -72,7 +72,8 @@
   }
 
   function streamKey(packet) {
-    return JSON.stringify([packet.provenance.provider_id, packet.provenance.venue, packet.symbol, packet.timeframe]);
+    const provenance = packet.provenance || packet;
+    return JSON.stringify([provenance.provider_id, provenance.venue, packet.symbol, packet.timeframe]);
   }
 
   function eventKey(packet, candidate) {
