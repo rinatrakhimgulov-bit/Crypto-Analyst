@@ -1157,3 +1157,13 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Shadow Decision suite: 19/19 PASS, including neutral-regime guard and ATR boundary tests. No failures in the workflow log.
 - PR #54 remains the implementation PR and Draft. PR #55 is validation-only and must not be merged.
 - This confirms deterministic regression and source integration only. It does not establish threshold calibration, predictive value, browser acceptance or trading performance.
+
+
+## 2026-11-29 — Shadow historical replay and threshold sensitivity implementation
+
+- Added optional threshold override to ShadowDecisionEngine; omitted options preserve app baseline 0.35 / 0.75 ATR. Output records exact thresholds and validates ordering.
+- Added deterministic tests for override behavior, output immutability and invalid policy rejection.
+- Added replay adapter and report tests using pinned `mestoness/btc-eth-candles-history` commit `9ca04178df06ce649f00779a49e11094fe5b1c70`.
+- Replay design: BTC/ETH × 1h/4h/1d, 260 closed candles, ~14-day stride, causal same-cutoff B7/regime/zone/breakout/impulse inputs, eight threshold variants, forward close outcomes at 5/10/20 bars in ATR units.
+- These are overlapping sampled observations, not independent trades; no PnL, fees or strategy edge is evaluated.
+- Historical workflow run and report validation are pending.
