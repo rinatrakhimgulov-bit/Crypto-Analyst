@@ -1193,3 +1193,16 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Dominant reason counts: regime direction not established 966; regime opposes setup 375; partial directional alignment 333; impulse opposes setup 17; regime and impulse both support 3. Other reasons record opposing-zone proximity and breakout/retest evidence.
 - Critical sampling caveat: the impulse engine evaluates a short recent event window, but this replay samples snapshots only every ~14 days. The low observed SUPPORTS count is therefore not a valid estimate of impulse frequency and may be heavily under-sampled. It must not be interpreted as evidence that the live impulse engine rarely confirms.
 - Next research requirement: run a dense recent-window replay at a stride aligned to the impulse event window, preferably using a fresh 2026 futures archive, before drawing conclusions about impulse/regime confluence.
+
+
+## Dense recent Shadow Context replay — 2026-11-29
+
+- Added a runtime ingestion path for Binance's official USD-M futures public archive after Bybit REST returned HTTP 403 and Binance REST did not return valid JSON from GitHub Actions.
+- Archive ZIPs are SHA-256 verified against their published checksum files before extraction. The replay consumes only complete closed candles; the newest daily archive may lag the wall clock.
+- Exact-head dense replay run `46226147237` on `bbc0570d935678f1926c77b67a6bf054d0337f4c`: SUCCESS. Full analytical regression `46226147220`: SUCCESS. Sparse historical replay `46226147253`: SUCCESS.
+- Artifact `15296241877` contains the JSON report and exact archive provenance/checksums.
+- Dense mode samples every closed candle rather than every ~14 days. It produced 2,840 snapshots and 12,701 candidate appearances across BTC/ETH × 1H/4H/1D.
+- The impulse engine returned SUPPORTS for only 110 candidate appearances, CONFLICTS for 112 and NO_CONFIRMATION for 12,479. Because sampling now matches the three-bar impulse window, this is no longer explained by the sparse snapshot cadence.
+- Only 25 candidates were finally ALIGNED. The 5/10/20-bar forward close outcomes are mixed and underpowered; they are not trades or PnL. Repeated snapshots overlap and are not independent.
+- Keep baseline thresholds unchanged. Next research-only step is a controlled impulse-policy sensitivity grid; do not alter production policy from frequency counts alone.
+- No merge, deployment or production decision-path change.
