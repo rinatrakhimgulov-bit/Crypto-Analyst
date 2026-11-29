@@ -14,6 +14,14 @@ The first supported geometries are:
 
 Parallel channels, manually drawn rays/levels/ranges, and geometric formations are separate future scopes.
 
+## Current implementation checkpoint — 2026-11-29
+
+- Implemented: standalone causal rising-support/falling-resistance ray engine, embedded single-file parity, chart layer toggle, causal anchor/ray rendering and Structure summary.
+- Standalone fixture suite: 33/33 PASS in isolated V8 execution. Exact-current-head GitHub Actions and the latest every-candle historical artifact remain acceptance gates.
+- Historical replay: BTCUSDT/ETHUSDT, 1h/4h/1d, every closed candle, 260-bar rolling window, prefix future-pivot injection and sensitivity for policy, pivot strength, contact episodes and line cap. Archive B1 admission is synthetic; results are descriptive only.
+- Not implemented yet: parallel channels, manual drawing tools, geometric formations, expanded candle/volume analysis and hidden-future historical mode.
+- B2-H must remain disconnected from B7 and LONG/SHORT/WAIT.
+
 ## Admission contract
 
 The engine requires a valid B1 quality report and matching B1/B2-A/B2-B contract, policy, symbol, timeframe, snapshot and analysis-cutoff identities. It fails closed for:
