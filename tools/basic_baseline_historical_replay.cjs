@@ -283,6 +283,7 @@ function replaySeries(rows, seriesMeta, engine) {
   return {
     symbol, timeframe,
     data_start: new Date(rows[0].open_time_ms).toISOString(),
+    analysis_start: new Date(rows[WINDOW_BARS - 1].open_time_ms).toISOString(),
     data_end: new Date(rows[rows.length - 1].close_time_ms).toISOString(),
     input_window_bars: WINDOW_BARS,
     snapshot_count: snapshotCount,
@@ -356,7 +357,8 @@ function main() {
       manifest_sha256: sha256File(metadataPath),
       series: metadata.series.map(x => ({
         symbol: x.symbol, timeframe: x.timeframe, rows: x.rows,
-        start: x.start, end: x.end, archive_count: x.archive_count,
+        warmup_bars: x.warmup_bars, target_bars: x.target_bars, buffer_bars: x.buffer_bars,
+        start: x.start, analysis_start: x.start, end: x.end, archive_count: x.archive_count,
         missing_archive_count: (x.missing_archives || []).length
       }))
     },
@@ -369,6 +371,8 @@ function main() {
       symbols: ['BTCUSDT', 'ETHUSDT'],
       timeframes: ['1h', '4h', '1d'],
       rolling_input_window_bars: WINDOW_BARS,
+      target_window_start_approx_utc: '2023-10-01',
+      target_window_end: 'latest published closed archive at capture time',
       finality_safety_lag_ms: 500,
       horizons_bars: HORIZONS,
       decision_inputs_are_closed_candles_only: true,
