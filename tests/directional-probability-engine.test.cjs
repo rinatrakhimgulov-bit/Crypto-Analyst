@@ -102,6 +102,23 @@ test('training and prediction pipeline is deterministic', () => {
   assert.ok(metrics.multiclass_brier_score >= 0);
 });
 
+test('holdout feature mode does not calculate forward-return labels', () => {
+  const data = makeData();
+  const packs = prepare(data);
+  const targetIndex = 6000;
+  const cutoff = data.oneHour[targetIndex].close_time_ms;
+  const rows = makeSamples(data, packs, 20, {
+    startMs: cutoff,
+    endMs: cutoff + 21 * 3600000,
+    stepBars: 20,
+    includeLabels: false
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].label, null);
+  assert.equal(rows[0].normalized_return, null);
+  assert.ok(Number.isSafeInteger(rows[0].future_close_time_ms));
+});
+
 test('missing candle interval is rejected before feature generation', () => {
   const data = makeData();
   data.oneHour.splice(500, 1);
