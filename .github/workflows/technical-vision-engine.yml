@@ -1,0 +1,34 @@
+name: Technical Vision Engine
+
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/technical-vision-engine.js'
+      - 'tests/technical-vision-engine.test.cjs'
+      - '.github/workflows/technical-vision-engine.yml'
+  push:
+    branches:
+      - 'feature/technical-vision-integration-2026-11-29'
+    paths:
+      - 'src/analysis/technical-vision-engine.js'
+      - 'tests/technical-vision-engine.test.cjs'
+      - '.github/workflows/technical-vision-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  technical-vision-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check src/analysis/technical-vision-engine.js
+      - name: Run Technical Vision tests
+        run: node tests/technical-vision-engine.test.cjs
