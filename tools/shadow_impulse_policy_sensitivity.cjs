@@ -195,7 +195,7 @@ async function main() {
           'binance-um-archive', 'binance');
         const zones = runZones(structure, symbol, timeframe);
         const setups = runSetups(structure, zones);
-        const context = runAnalyticalContext(structure, zones);
+        const context = runAnalyticalContext(structure, zones, LOOKBACK_BARS);
         assert(context.zoneContext.zones.every(zone => zone.available_at_ms <= asOf),
           'ZONE_CONTEXT_LOOKAHEAD:' + snapshotId);
         assert(context.breakoutQuality.breakouts.every(item =>
@@ -292,6 +292,12 @@ async function main() {
       }))
     },
     scope: 'Research-only one-factor-at-a-time and limited interaction sensitivity of the Market Impulse Event Engine. Every closed candle is evaluated after a 260-bar warmup. No production policy is changed.',
+    replay_parameters: {
+      lookback_bars: LOOKBACK_BARS,
+      breakout_quality_window_bars: LOOKBACK_BARS,
+      sampling_mode: 'every_closed_candle',
+      finality_safety_lag_ms: LAG
+    },
     baseline_policy: { ...IMPULSE_POLICY },
     variants,
     summary: {
