@@ -62,7 +62,9 @@ function finishAccumulator(a){
   impulse_alignments:a.impulse_alignments,alignment_pairs:a.alignment_pairs,
   impulse_classifications:a.impulse_classifications,setup_types:a.setup_types,directions:a.directions,
   reason_codes:a.reason_codes,forward_outcomes_by_zone_state:finishOutcomes(a.outcome_zone),
-  forward_outcomes_by_shadow_state:finishOutcomes(a.outcome_shadow)
+  forward_outcomes_by_shadow_state:finishOutcomes(a.outcome_shadow),
+  forward_return_samples_by_zone_state:a.outcome_zone,
+  forward_return_samples_by_shadow_state:a.outcome_shadow
  };
 }
 function sampleEndIndices(rows,timeframe){
@@ -186,8 +188,10 @@ async function main(){
    const r=series.results;
    for(const key of ['snapshot_count','no_setup_snapshots','candidate_count','confirmed_count','pending_count'])total[key]+=r[key];
    for(const key of ['shadow_states','zone_states','regime_alignments','impulse_alignments','alignment_pairs','impulse_classifications','setup_types','directions','reason_codes'])mergeMaps(total[key],r[key]);
-   mergeOutcomeSamples(total.outcome_zone,r.forward_outcomes_by_zone_state);
-   mergeOutcomeSamples(total.outcome_shadow,r.forward_outcomes_by_shadow_state);
+   mergeOutcomeSamples(total.outcome_zone,r.forward_return_samples_by_zone_state);
+   mergeOutcomeSamples(total.outcome_shadow,r.forward_return_samples_by_shadow_state);
+   delete r.forward_return_samples_by_zone_state;
+   delete r.forward_return_samples_by_shadow_state;
   }
  }
  report.summary={
