@@ -187,15 +187,13 @@
         const closeHold=line.type==='RISING_SUPPORT' ? c.close>=y : c.close<=y;
         const reclaim=line.type==='RISING_SUPPORT' ? c.close>y+buffer : c.close<y-buffer;
         if(intersects && !inTouchEpisode && i-lastTouch>=policy.min_touch_episode_bars){
-          if(wickOnly){
-            touches++; lastTouch=i;
-            events.push({type:'WICK_TOUCH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
-              distance_price:0,distance_atr:0,line_price:y});
-            lastEventAt=candleAvailable;
-            if(touches===3 && state==='ACTIVE'){
-              state='THIRD_TOUCH_CONFIRMED';
-              events.push({type:'THIRD_TOUCH_CONFIRMED',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,independent_touch_count:touches});
-            }
+          touches++; lastTouch=i;
+          events.push({type:wickOnly?'WICK_TOUCH':'LINE_CONTACT',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,
+            distance_price:0,distance_atr:0,line_price:y});
+          lastEventAt=candleAvailable;
+          if(touches===3 && state==='ACTIVE'){
+            state='THIRD_TOUCH_CONFIRMED';
+            events.push({type:'THIRD_TOUCH_CONFIRMED',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,independent_touch_count:touches});
           }
           inTouchEpisode=true;
         } else if(!intersects) inTouchEpisode=false;
@@ -203,17 +201,17 @@
           events.push({type:'CLOSE_HOLD',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y});
           lastEventAt=candleAvailable;
         }
-        if(closeThrough && state!=='BROKEN'){
+        if(closeThrough && state==='RECLAIMED'){
+          state='BROKEN_AGAIN';
+          events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,buffer_atr:buffer/atr,after_reclaim:true});
+          lastEventAt=candleAvailable;
+        } else if(closeThrough && state!=='BROKEN' && state!=='BROKEN_AGAIN'){
           state='BROKEN'; brokenAt=candleAvailable;
           events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,buffer_atr:buffer/atr});
           lastEventAt=candleAvailable;
         } else if(state==='BROKEN' && reclaim){
           state='RECLAIMED';
           events.push({type:'RECLAIM',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,after_break_available_at_ms:brokenAt});
-          lastEventAt=candleAvailable;
-        } else if(state==='RECLAIMED' && closeThrough){
-          state='BROKEN_AGAIN';
-          events.push({type:'CLOSE_THROUGH',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,close:c.close,line_price:y,buffer_atr:buffer/atr,after_reclaim:true});
           lastEventAt=candleAvailable;
         }
       }
