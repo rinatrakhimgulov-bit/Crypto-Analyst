@@ -651,3 +651,5 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 | 2026-11-29 | Exact-head regression verification | GitHub Actions run `46224928000` on candidate head `1fa557d3d403dac0758eda81571a96d4098efdeb` | SUCCESS; validation-only PR #55 |
 
 | 2026-11-29 | Shadow historical replay + threshold sensitivity | `tools/shadow_context_replay_base.cjs`, `tools/shadow_context_historical_replay.cjs`, `tests/shadow-context-historical-replay*.test.cjs`, `.github/workflows/shadow-context-historical-replay.yml`, `docs/specs/SHADOW_CONTEXT_HISTORICAL_REPLAY_SPEC_2026-11-29.md` | Candidate implementation; replay pending |
+
+| 2026-11-29 | Shadow context historical replay exact-head results | Run `46225399140`, artifact `15295179430`, head `d815a822317e68888c37d88262138fdcfeedc12e` | SUCCESS; 780 snapshots, 8 threshold variants, no production promotion |
