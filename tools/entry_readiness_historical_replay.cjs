@@ -11,6 +11,7 @@ const {
 
 const WINDOW_BARS = 260;
 const HORIZONS = [5, 10, 20];
+const FRESHNESS_THRESHOLDS = [20, 40, 60, 100, 150, 180];
 const STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = 'entry_readiness_historical_replay_report.json';
@@ -92,6 +93,18 @@ function summarizeOutcomes(groups) {
   }
   return out;
 }
+function createFreshnessSensitivity() {
+  return Object.fromEntries(FRESHNESS_THRESHOLDS.map(threshold => [String(threshold), {
+    candidate_count: 0,
+    selected_zone_count: 0,
+    valid_target_count: 0,
+    no_eligible_zone_count: 0,
+    target_age_bars: [],
+    target_distance_atr: [],
+    structural_reward_risk: [],
+    first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}]))
+  }]));
+}
 function createSummary() {
   return {
     snapshots: 0,
@@ -103,6 +116,7 @@ function createSummary() {
     aligned_zone_availability: {},
     aligned_zone_diagnostics: {},
     aligned_zone_pipeline: {},
+    freshness_sensitivity: createFreshnessSensitivity(),
     aligned_nearest_stale_opposing_zone_age_bars: [],
     aligned_nearest_stale_opposing_zone_distance_atr: [],
     aligned_directions: {},
@@ -222,6 +236,38 @@ function recordAssessment(summary, assessment, rows, endIndex, atr, zoneContext,
       : !selected ? 'ACTIVE_OPPOSING_ZONE_NOT_SELECTED'
       : 'ACTIVE_OPPOSING_ZONE_SELECTED';
     increment(summary.aligned_zone_pipeline, pipelineState);
+    const maxActiveDistance = zoneContext.active_zone_selection &&
+      Number.isFinite(zoneContext.active_zone_selection.max_active_distance_atr)
+      ? zoneContext.active_zone_selection.max_active_distance_atr : 5;
+    for (const threshold of FRESHNESS_THRESHOLDS) {
+      const sensitivity = summary.freshness_sensitivity[String(threshold)];
+      sensitivity.candidate_count++;
+      const eligible = sideZones.filter(zone =>
+        Number.isFinite(zone.age_bars) && zone.age_bars <= threshold &&
+        Number.isFinite(zone.distance_atr) && zone.distance_atr <= maxActiveDistance
+      ).sort((a, b) => a.distance_atr - b.distance_atr ||
+        (b.evidence && b.evidence.touch_count || 0) - (a.evidence && a.evidence.touch_count || 0));
+      if (!eligible.length) {
+        sensitivity.no_eligible_zone_count++;
+        continue;
+      }
+      const targetZone = eligible[0];
+      sensitivity.selected_zone_count++;
+      const roomDistance = assessment.direction === 'LONG'
+        ? targetZone.lower_bound - price : price - targetZone.upper_bound;
+      if (Number.isSafeInteger(targetZone.age_bars)) sensitivity.target_age_bars.push(targetZone.age_bars);
+      if (Number.isFinite(targetZone.distance_atr)) sensitivity.target_distance_atr.push(targetZone.distance_atr);
+      if (!(roomDistance > 0) || !Number.isFinite(assessment.risk_distance_price) ||
+          !(assessment.risk_distance_price > 0)) continue;
+      sensitivity.valid_target_count++;
+      sensitivity.structural_reward_risk.push(roomDistance / assessment.risk_distance_price);
+      for (const horizon of HORIZONS) {
+        const outcome = firstTouch(rows, endIndex, horizon, assessment.direction,
+          assessment.structural_invalidation_level,
+          assessment.direction === 'LONG' ? targetZone.lower_bound : targetZone.upper_bound);
+        increment(sensitivity.first_touch_outcomes[horizon], outcome);
+      }
+    }
     if (activeZones.length && !selected) {
       for (const zone of activeZones) {
         increment(summary.aligned_zone_pipeline, 'UNSELECTED_ACTIVE_ZONE|' +
@@ -423,6 +469,19 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       aligned_zone_availability: summary.aligned_zone_availability,
       aligned_zone_diagnostics: summary.aligned_zone_diagnostics,
       aligned_zone_pipeline: summary.aligned_zone_pipeline,
+      freshness_sensitivity: Object.fromEntries(FRESHNESS_THRESHOLDS.map(threshold => {
+        const item = summary.freshness_sensitivity[String(threshold)];
+        return [String(threshold), {
+          candidate_count: item.candidate_count,
+          selected_zone_count: item.selected_zone_count,
+          valid_target_count: item.valid_target_count,
+          no_eligible_zone_count: item.no_eligible_zone_count,
+          target_age_bars: summarizeValues(item.target_age_bars),
+          target_distance_atr: summarizeValues(item.target_distance_atr),
+          structural_reward_risk: summarizeValues(item.structural_reward_risk),
+          first_touch_outcomes: item.first_touch_outcomes
+        }];
+      })),
       aligned_nearest_stale_opposing_zone_age_bars: summarizeValues(summary.aligned_nearest_stale_opposing_zone_age_bars),
       aligned_nearest_stale_opposing_zone_distance_atr: summarizeValues(summary.aligned_nearest_stale_opposing_zone_distance_atr),
       aligned_directions: summary.aligned_directions,
@@ -506,6 +565,7 @@ async function main() {
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
       aligned_zone_diagnostics: {}, aligned_zone_pipeline: {},
       aligned_stale_opposing_zone_diagnostics_by_series: {},
+      freshness_sensitivity_by_series: {},
       aligned_directions: {}, aligned_selected_zone_availability: {},
       aligned_pivot_availability: {}, aligned_pivot_forward_eligibility: {},
       aligned_pivot_reference_structural_rr: [],
@@ -538,6 +598,8 @@ async function main() {
         age_bars: result.summary.aligned_nearest_stale_opposing_zone_age_bars,
         distance_atr: result.summary.aligned_nearest_stale_opposing_zone_distance_atr
       };
+      report.summary.freshness_sensitivity_by_series[`${symbol}_${timeframe}`] =
+        result.summary.freshness_sensitivity;
       report.summary.snapshots += result.summary.snapshots;
       report.summary.candidate_appearances += result.summary.candidate_appearances;
       report.summary.manual_review_count += result.summary.manual_review_count;
