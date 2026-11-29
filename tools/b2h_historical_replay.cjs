@@ -98,7 +98,7 @@ function runRollingReplay(rows,symbol,tf){
   const sensitivity={
     conservative:{ids:new Set(),breaks:new Set()},
     permissive:{ids:new Set(),breaks:new Set()},
-    strength3:new Set(),strength5:new Set()
+    strength3:new Set(),strength5:new Set(),touch0:new Set(),touch1:new Set(),touch2:new Set()
   };
   let samples=0,totalSelected=0,totalCandidates=0;
   for(let end=windowBars-1;end<rows.length;end+=strideBars){
@@ -130,7 +130,7 @@ function runRollingReplay(rows,symbol,tf){
         if(!eventSeen.has(key)){eventSeen.add(key);rec.events.add(event.type);}
       }
     }
-    if(samples%8===1){
+    if(samples%16===1){
       for(const p of [POLICIES[0],POLICIES[2]]){
         const variant=analyzeH({policy:makePolicy(p),snapshot:run.structure.snapshot,
           quality_report:run.structure.quality,b2a_result:run.structure.a,b2b_result:run.structure.b,
@@ -138,6 +138,13 @@ function runRollingReplay(rows,symbol,tf){
         assert(variant.status==='VALID','B2H rolling sensitivity blocked '+p.id);
         for(const line of variant.lines)sensitivity[p.id==='conservative'?'conservative':'permissive'].ids.add(line.line_id);
         for(const line of variant.lines)if(line.events.some(e=>e.type==='CLOSE_THROUGH'))sensitivity[p.id==='conservative'?'conservative':'permissive'].breaks.add(line.line_id);
+      }
+      for(const threshold of [0,1,2]){
+        const variant=analyzeH({policy:makePolicy({...POLICIES[1],min_inter_anchor_touch_episodes:threshold}),
+          snapshot:run.structure.snapshot,quality_report:run.structure.quality,
+          b2a_result:run.structure.a,b2b_result:run.structure.b,timeframe:tf,analysis_as_of_ms:run.asOf});
+        assert(variant.status==='VALID','B2H touch-threshold sensitivity blocked '+threshold);
+        for(const line of variant.lines)sensitivity['touch'+threshold].add(line.line_id);
       }
       for(const strength of [3,5]){
         const variant=runHCorrect(slice,symbol,tf,strength,POLICIES[1],
@@ -181,7 +188,10 @@ function runRollingReplay(rows,symbol,tf){
       permissive:{unique_lines:sensitivity.permissive.ids.size,lines_with_close_through:sensitivity.permissive.breaks.size},
       pivot_strength_3_unique_lines:sensitivity.strength3.size,
       pivot_strength_5_unique_lines:sensitivity.strength5.size,
-      sensitivity_sample_count:Math.ceil(samples/8)
+      min_inter_anchor_touch_episodes_0_unique_lines:sensitivity.touch0.size,
+      min_inter_anchor_touch_episodes_1_unique_lines:sensitivity.touch1.size,
+      min_inter_anchor_touch_episodes_2_unique_lines:sensitivity.touch2.size,
+      sensitivity_sample_count:Math.ceil(samples/16)
     },
     caveat:'Sampled rolling snapshots, not every candle. Lines are deduplicated by pivot-derived ID; terminal-state and contact counts are descriptive, not a false-positive or profitability measure.'
   };
