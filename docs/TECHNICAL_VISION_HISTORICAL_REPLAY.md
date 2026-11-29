@@ -4,7 +4,7 @@
 
 Research replay completed successfully on PR #86 branch. The replay is not a strategy backtest and does not establish a trading edge.
 
-Primary run: [GitHub Actions — dense BTC/ETH replay](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46256086526)
+Primary run: [GitHub Actions — dense BTC/ETH replay](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46256234826)
 
 ## Dataset and method
 
