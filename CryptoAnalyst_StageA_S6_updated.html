@@ -1997,8 +1997,7 @@
         });
         test('13 multiple post-cutoff rows fail closed', () => {
           const data = set();
-          data['1h'].allCandles.push({            ts: cutoff + step['1h'], closeTs: cutoff + 2 * step['1h'],
-            open: 100, high: 102, low: 99, close: 101, volume: 10, turnover: 1010
+          data['1h'].allCandles.push({            ts: cutoff + step['1h'], closeTs: cutoff + 2 * step['1h'],            open: 100, high: 102, low: 99, close: 101, volume: 10, turnover: 1010
           });
           const result = run(data);
           expect(!result.directional_allowed &&
@@ -3997,8 +3996,7 @@
     const stepMs = TIMEFRAME_MS[timeframe];
     meta.timeframe = timeframe || requestedTf;
     if (!stepMs) return blocked('INVALID', [{ code: 'TIMEFRAME_SCOPE_INVALID', severity: 'CRITICAL' }], meta);    const reportMatches = report.snapshot_id === snapshot.snapshot_id && report.symbol === snapshot.canonical_symbol &&
-      report.timeframe === timeframe && report.analysis_as_of_ms === asOf && report.policy_version === policy.b1_quality_policy_version &&
-      report.validator_version === policy.b1_validator_version &&
+      report.timeframe === timeframe && report.analysis_as_of_ms === asOf && report.policy_version === policy.b1_quality_policy_version &&      report.validator_version === policy.b1_validator_version &&
       typeof report.policy_version === 'string' && report.policy_version.length > 0 &&
       Number.isSafeInteger(report.checked_at_ms) && report.checked_at_ms >= 0;
     if (!reportMatches) return blocked('INVALID', [{ code: 'QUALITY_REPORT_IDENTITY_MISMATCH', severity: 'CRITICAL' }], meta);
@@ -5997,8 +5995,7 @@
     }
     const pattern = REQUIRED.map(tf => states[tf]).join('|');
     const aligned = alignment(states);
-    const lower = lowerConsensus(states['4h'], states['1h']);
-    return freezeDeep({
+    const lower = lowerConsensus(states['4h'], states['1h']);    return freezeDeep({
       engine_version: ENGINE_VERSION,
       policy_version: policy.version,
       status: 'VALID',
@@ -6885,7 +6882,9 @@
     const parity = expectedDecision === actualDecision;
     if (!parity) reasonCodes.push('BASELINE_DECISION_PARITY_MISMATCH');
     const snapshot = dataset && dataset.canonicalSnapshot;
+    const qualityReport = dataset && dataset.qualityReport || {};
     const timeframe = dataset && ({ '60': '1h', '240': '4h', D: '1d' })[dataset.interval] || null;
+    const lastIndex = candles.length - 1;
     const result = {
       engine_version: VERSION,
       authority: 'DIAGNOSTIC_ONLY',
@@ -6895,6 +6894,21 @@
       snapshot_id: snapshot && snapshot.snapshot_id || null,
       symbol: dataset && dataset.symbol || snapshot && snapshot.canonical_symbol || null,
       timeframe,
+      analysis_as_of_ms: snapshot && Number.isSafeInteger(snapshot.analysis_as_of_ms) ? snapshot.analysis_as_of_ms : null,
+      data_quality_status: qualityGate.status || qualityReport.status || 'UNAVAILABLE',
+      quality_gate_blocked: qualityGate.blocked === true,
+      inputs: {
+        last_closed_price: finite(metrics.lastClosedPrice) ? metrics.lastClosedPrice : null,
+        ema20: finite(metrics.lastEma20) ? metrics.lastEma20 : null,
+        previous_ema20: finite(ema20[lastIndex - 1]) ? ema20[lastIndex - 1] : null,
+        ema50: finite(metrics.lastEma50) ? metrics.lastEma50 : null,
+        ema200: finite(metrics.lastEma200) ? metrics.lastEma200 : null,
+        atr14: finite(metrics.lastAtr) ? metrics.lastAtr : null,
+        volume_ratio: finite(metrics.volRatio) ? metrics.volRatio : null,
+        volume_baseline_count: finite(metrics.volBaselineCount) ? metrics.volBaselineCount : null,
+        volume_confirmation_threshold: threshold,
+        last_closed_candle_open_time_ms: Number.isSafeInteger(metrics.lastClosedTs) ? metrics.lastClosedTs : null
+      },
       actual_decision: actualDecision,
       reconstructed_baseline_decision: expectedDecision,
       parity_status: parity ? 'MATCH' : 'MISMATCH',
@@ -7997,8 +8011,7 @@
     function renderLiveDiagnostics() {
       const el = document.getElementById('liveDiagnostics');
       if (!el) return;
-      const symbol = state.symbol;
-      const cached = state.snapshotsByKey.get(makeKey(symbol, state.interval));
+      const symbol = state.symbol;      const cached = state.snapshotsByKey.get(makeKey(symbol, state.interval));
       const rest = cached && cached.dataset ? cached.dataset.prices : null;
       const restPrice = rest && Number.isFinite(rest.tickerLastPrice) ? rest.tickerLastPrice : null;
       const ws = state.liveTicker && state.liveTicker.symbol === symbol ? state.liveTicker : null;
