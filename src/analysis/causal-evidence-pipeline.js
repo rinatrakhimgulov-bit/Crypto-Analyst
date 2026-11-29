@@ -29,6 +29,14 @@
     return value;
   }
 
+  function copyData(value) {
+    if (Array.isArray(value)) return value.map(copyData);
+    if (!isObject(value)) return value;
+    const copy = {};
+    for (const [key, child] of Object.entries(value)) copy[key] = copyData(child);
+    return copy;
+  }
+
   function blocked(code, meta = {}, details = null) {
     return freezeDeep({
       engine_version: ENGINE_VERSION,
@@ -137,25 +145,30 @@
 
   function validateModuleResult(key, result, meta) {
     if (result == null) return { state: 'UNAVAILABLE', reason: 'MODULE_RESULT_NOT_PROVIDED' };
-    if (!isObject(result)) return { state: 'BLOCKED', reason: 'MODULE_RESULT_NOT_OBJECT' };
+    if (!isObject(result)) return { state: 'FATAL', reason: 'MODULE_RESULT_NOT_OBJECT' };
     for (const field of ['snapshot_id', 'symbol', 'timeframe', 'analysis_as_of_ms']) {
       if (result[field] != null && result[field] !== meta[field]) {
-        return { state: 'BLOCKED', reason: 'MODULE_SCOPE_MISMATCH_' + field.toUpperCase() };
+        return { state: 'FATAL', reason: 'MODULE_SCOPE_MISMATCH_' + field.toUpperCase() };
       }
     }
     if (['BLOCKED', 'INVALID', 'STALE', 'INSUFFICIENT'].includes(result.status)) {
+      if (result.snapshot_id !== meta.snapshot_id || result.symbol !== meta.symbol ||
+          result.timeframe !== meta.timeframe || result.analysis_as_of_ms !== meta.analysis_as_of_ms ||
+          !isObject(result.admission) || result.admission.status !== 'BLOCKED') {
+        return { state: 'FATAL', reason: 'BLOCKED_MODULE_SCOPE_INVALID' };
+      }
       const first = result.admission && Array.isArray(result.admission.reasons) ? result.admission.reasons[0] : null;
       return { state: 'BLOCKED', reason: first && first.code ? first.code : 'MODULE_' + result.status };
     }
-    if (result.status !== 'VALID') return { state: 'BLOCKED', reason: 'MODULE_STATUS_NOT_VALID' };
+    if (result.status !== 'VALID') return { state: 'FATAL', reason: 'MODULE_STATUS_NOT_VALID' };
     if (result.snapshot_id !== meta.snapshot_id || result.symbol !== meta.symbol ||
         result.timeframe !== meta.timeframe || result.analysis_as_of_ms !== meta.analysis_as_of_ms ||
         !isObject(result.admission) || result.admission.status !== 'ADMITTED' ||
         result.admission.snapshot_id !== meta.snapshot_id) {
-      return { state: 'BLOCKED', reason: 'MODULE_ADMISSION_OR_SCOPE_INVALID' };
+      return { state: 'FATAL', reason: 'MODULE_ADMISSION_OR_SCOPE_INVALID' };
     }
     const availability = validateAvailability(result, meta.analysis_as_of_ms, key, new WeakSet());
-    if (availability) return { state: 'BLOCKED', reason: availability.code, path: availability.path };
+    if (availability) return { state: 'FATAL', reason: availability.code, path: availability.path };
     return {
       state: 'VALID',
       engine_version: typeof result.engine_version === 'string' ? result.engine_version : null,
@@ -201,10 +214,10 @@
       moduleStatuses[key] = validation;
       if (validation.state === 'VALID') available++;
       else if (validation.state === 'BLOCKED') blockedCount++;
-      else unavailable++;
+      else if (validation.state === 'UNAVAILABLE') unavailable++;
     }
     for (const [key, validation] of Object.entries(moduleStatuses)) {
-      if (validation.state === 'BLOCKED') {
+      if (validation.state === 'FATAL') {
         return blocked('ENGINE_RESULT_INVALID_OR_NON_CAUSAL', meta, {
           module: key, reason: validation.reason, path: validation.path || null
         });
@@ -216,7 +229,8 @@
     const setupIds = new Set(candidateSummary.candidates.map(item => item.setup_id));
 
     const shadow = moduleStatuses.shadow_decision.state === 'VALID' ? results.shadow_decision : null;
-    const shadowDecisions = shadow && Array.isArray(shadow.decisions) ? shadow.decisions : [];
+    if (shadow && !Array.isArray(shadow.decisions)) return blocked('SHADOW_DECISION_COLLECTION_INVALID', meta);
+    const shadowDecisions = shadow ? shadow.decisions : [];
     const shadowIds = new Set();
     for (const item of shadowDecisions) {
       if (!isObject(item) || typeof item.setup_id !== 'string' || shadowIds.has(item.setup_id) ||
@@ -227,7 +241,8 @@
     }
 
     const entry = moduleStatuses.entry_readiness.state === 'VALID' ? results.entry_readiness : null;
-    const entryAssessments = entry && Array.isArray(entry.assessments) ? entry.assessments : [];
+    if (entry && !Array.isArray(entry.assessments)) return blocked('ENTRY_ASSESSMENT_COLLECTION_INVALID', meta);
+    const entryAssessments = entry ? entry.assessments : [];
     for (const item of entryAssessments) {
       if (!isObject(item) || typeof item.setup_id !== 'string' || !setupIds.has(item.setup_id) ||
           !['MANUAL_REVIEW', 'WAIT', 'INVALIDATED'].includes(item.status)) {
@@ -294,7 +309,7 @@
         impulse: impulse && impulse.event ? {
           classification: impulse.event.classification || null,
           direction: impulse.event.direction || 'UNKNOWN',
-          metrics: impulse.event.metrics || null
+          metrics: copyData(impulse.event.metrics || null)
         } : null,
         setup_candidates: candidateSummary.candidates,
         conflicts
@@ -311,14 +326,14 @@
       } : null,
       zones: zones ? {
         zone_count: Array.isArray(zones.zones) ? zones.zones.length : null,
-        active_zone_selection: zones.active_zone_selection || null,
-        diagnostics: zones.diagnostics || null
+        active_zone_selection: copyData(zones.active_zone_selection || null),
+        diagnostics: copyData(zones.diagnostics || null)
       } : null,
       breakout_quality: breakout ? {
         breakout_count: Array.isArray(breakout.breakouts) ? breakout.breakouts.length : null,
-        latest: Array.isArray(breakout.breakouts)
-          ? breakout.breakouts.slice().sort((a, b) =>
-              (b.breakout_candle_close_time_ms || 0) - (a.breakout_candle_close_time_ms || 0))[0] || null
+        latest: Array.isArray(breakout.breakouts) && breakout.breakouts.length
+          ? copyData(breakout.breakouts.slice().sort((a, b) =>
+              (b.breakout_candle_close_time_ms || 0) - (a.breakout_candle_close_time_ms || 0))[0])
           : null
       } : null,
       shadow_decisions: shadowDecisions.map(item => ({
