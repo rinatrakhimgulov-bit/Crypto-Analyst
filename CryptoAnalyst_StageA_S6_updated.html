@@ -10853,13 +10853,15 @@
           if (rayStartX < padLeft) rayStartX = padLeft;
           if (rayStartX > padLeft + plotW) continue;
           let rayEndX = padLeft + plotW;
+          const terminalEvent = (line.events || []).filter(e => e.type === 'CLOSE_THROUGH' || e.type === 'EXPIRED')
+            .sort((a,b) => a.available_at_ms-b.available_at_ms)[0];
+          if (terminalEvent) {
+            const terminalPoint = xForAvailableTime(terminalEvent.available_at_ms);
+            if (terminalPoint) rayEndX = Math.min(rayEndX, terminalPoint.x);
+            else if (terminalEvent.available_at_ms <= visibleStartTime) continue;
+          }
           const firstBreak = (line.events || []).filter(e => e.type === 'CLOSE_THROUGH')
             .sort((a,b) => a.available_at_ms-b.available_at_ms)[0];
-          if (firstBreak) {
-            const breakPoint = xForAvailableTime(firstBreak.available_at_ms);
-            if (breakPoint) rayEndX = Math.min(rayEndX, breakPoint.x);
-            else if (firstBreak.available_at_ms <= visibleStartTime) continue;
-          }
           const startCoord = startIdx + (rayStartX - padLeft) / stepX;
           const endCoord = startIdx + (rayEndX - padLeft) / stepX;
           if (rayEndX > rayStartX + 1) {
