@@ -26,6 +26,6 @@ jobs:
       - name: Syntax check
         run: node --check src/analysis/causal-evidence-pipeline.js
       - name: Deterministic contract tests
-        run: node --test tests/causal-evidence-pipeline.test.cjs
+        run: node --test tests/causal-evidence-pipeline.test.cjs tests/entry-readiness-engine.test.cjs
       - name: Embedded application parity and integration tests
         run: node --test tests/causal-evidence-pipeline-parity.test.cjs
