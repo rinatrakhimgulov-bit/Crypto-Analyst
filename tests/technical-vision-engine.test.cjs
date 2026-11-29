@@ -277,6 +277,26 @@ function run() {
     assert.strictEqual(r.admission.reasons[0].code, 'TV_SHADOW_SETUP_COVERAGE_INVALID');
   });
 
+  test('reads selected B2-H lines using the production schema', () => {
+    const meta = baseMeta();
+    const trendlines = {
+      status: 'VALID', snapshot_id: meta.snapshot_id, symbol: meta.symbol,
+      timeframe: meta.timeframe, analysis_as_of_ms: meta.analysis_as_of_ms,
+      lines: [
+        { line_id: 'ray-1', state: 'THIRD_TOUCH_CONFIRMED', available_at_ms: meta.analysis_as_of_ms },
+        { line_id: 'ray-2', state: 'BROKEN', available_at_ms: meta.analysis_as_of_ms },
+        { line_id: 'ray-3', state: 'ACTIVE', available_at_ms: meta.analysis_as_of_ms }
+      ]
+    };
+    const r = TechnicalVisionEngine.analyze({
+      ...meta, structure: validStructure(meta), trendlines
+    });
+    assert.strictEqual(r.status, 'VALID');
+    assert.strictEqual(r.trendlines.ray_count, 3);
+    assert.strictEqual(r.trendlines.confirmed_touch_count, 1);
+    assert.strictEqual(r.trendlines.broken_count, 1);
+  });
+
   console.log('technical-vision-engine tests:', passed, '/', passed);
 }
 
