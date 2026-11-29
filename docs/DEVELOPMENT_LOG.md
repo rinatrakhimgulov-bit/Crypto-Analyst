@@ -1350,3 +1350,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Browser result on prior code head `fc894fe5f945315aa5274767c763558831169592` passed: B1 VALID, 220 closed candles, causal packet VALID/COMPLETE, Entry Readiness VALID with zero candidates in this synthetic fixture, chart projection/zone rendering correct, 390px mobile viewport no horizontal overflow, zero page errors. This fixture validates wiring, not trading edge or candidate quality.
 - Setup identity metric is explicitly scoped WITHIN_SNAPSHOT_ONLY. Cross-snapshot event deduplication remains future work; no global event independence is claimed.
 - Main branch, GitHub Pages, and production LONG/SHORT/WAIT conditions remain unchanged. PR #67 remains draft/unmerged/undeployed.
+
+
+## 2026-11-29 — R2 dense recent replay completed
+
+- Workflow run `46235828529` completed SUCCESS; report artifact `15300465681` contains Shadow Context, Entry Readiness and archive metadata JSON.
+- Six Binance USD-M series (BTC/ETH × 1H/4H/1D), SHA-256 verified archives, no missing archives, zero invalid/duplicate/gapped/off-grid rows. Evaluation windows: 1H ~90 days, 4H ~180 days, 1D 365 days; 260-bar warmup; every available closed candle.
+- Shadow replay: 7,650 snapshots, 38,371 candidate appearances, only 68 ALIGNED. Their directional close-return medians were −0.26132 / −0.78831 / −0.81799 ATR at 5/10/20 bars; positive rates 38.24% / 35.29% / 44.12%. No directional edge demonstrated.
+- Entry Readiness: 7,530 snapshots, 38,039 appearances; 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW. All 68 ALIGNED appearances had no usable non-stale opposing zone; 56 WAIT, 12 invalidated.
+- This is not a new independent holdout: windows overlap the recent research data already used in PR #60/#62. It is reproducibility/regression validation.
+- Historical B1 remains a synthetic VALID wrapper, Binance not live Bybit, 500ms time-derived finality; overlapping appearances are not independent; no PnL/fill/fee/funding/slippage model.
+- Full interpretation and caveats: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`. No thresholds promoted; no production/main/Pages changes.
