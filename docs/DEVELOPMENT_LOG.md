@@ -1393,3 +1393,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added eight deterministic tests, exact source/inline parity coverage and a CI workflow step. Results are pending exact-head CI; no test pass is claimed yet.
 - B2-H is annotation-only and does not alter current trade decisions, B7 setup rules or journal records. All line parameters are exploratory display policies, not optimized thresholds.
 - Work is on `feature/ta-trendline-rays-2026-11-29`, stacked on draft PR #67. No changes to `main` or deployment.
+
+
+### B2-H exact-head CI checkpoint — 2026-11-29
+
+- PR #81 head `04671ea4f11865a82d2f7867e0e5fd8d659adae4`.
+- B2 application integration workflow `46245029712`: SUCCESS; B2-A…B2-G regression, B2-H 8/8, source/inline parity and browser/mobile checks all passed.
+- R2 browser/mobile workflow `46245029755`: SUCCESS.
+- R2 causal evidence workflow `46245029703`: SUCCESS; analytical integration candidate `46245029698`: SUCCESS.
+- An initial browser assertion still expected six chart layer buttons. It was updated to verify the new ray toggle and the exact-head run then passed.
+- Remaining gates: owner iPhone Safari visual acceptance, independent review, and a pinned historical ray replay. No trading edge is claimed.
