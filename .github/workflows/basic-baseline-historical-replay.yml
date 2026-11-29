@@ -1,9 +1,6 @@
 name: Basic Baseline Historical Replay
 
 on:
-  push:
-    branches:
-      - research/r2-basic-baseline-historical-replay-2026-11-29
   pull_request:
     paths:
       - 'CryptoAnalyst_StageA_S6_updated.html'
