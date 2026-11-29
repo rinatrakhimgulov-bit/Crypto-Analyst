@@ -40,8 +40,9 @@ A missing module is UNAVAILABLE. A module that explicitly fails is BLOCKED. A va
 - Setup IDs must be unique within one snapshot.
 - Shadow decisions and Entry Readiness assessments must refer to existing setup IDs.
 - Every nested available_at_ms must be at or before the snapshot cutoff.
-- Candidate appearances are reported separately from unique setup IDs.
-- No repeated candidate is silently counted as a new independent event.
+- Candidate appearances and unique setup IDs are reported separately, with the identity scope explicitly labelled WITHIN_SNAPSHOT_ONLY.
+- Duplicate setup IDs inside one snapshot are blocked.
+- This adapter does not deduplicate the same event across multiple snapshots or replay windows. Cross-snapshot event identity requires the next event-ledger layer and must not be inferred from this per-snapshot count.
 
 ## Output semantics
 
