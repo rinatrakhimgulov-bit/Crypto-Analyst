@@ -271,12 +271,42 @@ function run() {
     assert.equal(JSON.stringify(a.lines.map(x=>x.line_id)),JSON.stringify(b.lines.map(x=>x.line_id)));
     assert.ok(a.candidate_lines.length>=a.lines.length);
   });
+  test('B2A pivot price must match its source candle extreme',()=>{
+    const f=fixture();f.b2a.pivots[0].price+=1;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_PRICE_MISMATCH');
+  });
+  test('B2A pivot source candle must exist in the admitted snapshot',()=>{
+    const f=fixture();f.b2a.pivots[0].source_time_ms=100*HOUR;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_SOURCE_CANDLE_MISSING');
+  });
+  test('B2B raw pivot set must exactly match B2A pivots',()=>{
+    const f=fixture();f.b2b.raw_pivots.pop();
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2B_RAW_PIVOT_SET_INCOMPLETE');
+  });
+  test('B2B sequence history must be causally ordered',()=>{
+    const f=fixture();f.b2b.sequence_history.reverse();
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2B_PIVOT_CAUSAL_ORDER_INVALID');
+  });
+  test('candle gaps fail closed before geometry generation',()=>{
+    const f=fixture();f.snapshot.candles_by_timeframe['1h'].splice(10,1);
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'CANDLE_GAP_OR_OVERLAP');
+  });
   test('input is not mutated and output is immutable',()=>{
     const f=fixture(); const before=JSON.stringify(f);
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/21 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/26 PASS\n');
 }
 run();
