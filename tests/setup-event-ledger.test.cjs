@@ -196,6 +196,7 @@ function realR2EvidencePacket({
       decisions: [{
         setup_id: setupId,
         direction: 'LONG',
+        setup_status: candidateStatus,
         shadow_state: shadowState,
         reason_codes: []
       }]
