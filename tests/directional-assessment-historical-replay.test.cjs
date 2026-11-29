@@ -1,0 +1,59 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const report = JSON.parse(fs.readFileSync('directional_assessment_historical_replay_report.json', 'utf8'));
+assert.equal(report.report_version, 'r3-directional-assessment-historical-replay-v1');
+assert.ok(report.engine_version.startsWith('1.0.0-directional-assessment'));
+assert.equal(report.methodology.sample_stride_bars, 1);
+assert.deepEqual(report.methodology.horizons_bars, [5, 10, 20]);
+assert.ok(report.methodology.overlap.includes('not an independent holdout'));
+assert.ok(report.limitations.some(item => item.includes('not a clean holdout')));
+
+const symbols = Object.keys(report.series);
+assert.deepEqual(symbols.sort(), ['BTCUSDT', 'ETHUSDT']);
+let totalSnapshots = 0;
+let totalBlocked = 0;
+for (const symbol of symbols) {
+  assert.deepEqual(Object.keys(report.series[symbol]).sort(), ['1d', '1h', '4h']);
+  for (const timeframe of ['1h', '4h', '1d']) {
+    const series = report.series[symbol][timeframe];
+    assert.equal(series.symbol, symbol);
+    assert.equal(series.canonical_symbol, symbol.replace(/(USDT|USDC)$/, '/$1'));
+    assert.equal(series.source.venue, 'Bybit USDT-M perpetual historical archive');
+    assert.equal(series.source.integrity.invalid, 0);
+    assert.equal(series.source.integrity.duplicates, 0);
+    assert.equal(series.source.integrity.gaps, 0);
+    assert.equal(series.source.integrity.offGrid, 0);
+    const metrics = series.metrics;
+    assert.ok(metrics.snapshots > 0);
+    assert.equal(metrics.blocked, 0);
+    assert.equal(metrics.biases.UP + metrics.biases.DOWN + metrics.biases.NO_CLEAR_EDGE, metrics.snapshots);
+    assert.ok(metrics.directional_coverage >= 0 && metrics.directional_coverage <= 1);
+    for (const horizon of [5, 10, 20]) {
+      for (const group of [metrics.r3_directional_outcomes, metrics.regime_only_baseline_outcomes]) {
+        assert.ok(Number.isSafeInteger(group[horizon].n));
+        assert.ok(group[horizon].n >= 0);
+        if (group[horizon].n) {
+          assert.ok(Number.isFinite(group[horizon].median_directional_return_atr));
+          assert.ok(group[horizon].positive_rate >= 0 && group[horizon].positive_rate <= 1);
+        }
+      }
+      assert.ok(Array.isArray(series.raw_outcomes.r3[horizon]));
+      assert.equal(series.raw_outcomes.r3[horizon].length, metrics.r3_directional_outcomes[horizon].n);
+    }
+    totalSnapshots += metrics.snapshots;
+    totalBlocked += metrics.blocked;
+  }
+}
+assert.equal(report.aggregate.series_count, 6);
+assert.equal(report.aggregate.snapshots, totalSnapshots);
+assert.equal(report.aggregate.blocked, totalBlocked);
+assert.equal(totalBlocked, 0);
+assert.ok(report.aggregate.directional_coverage >= 0 && report.aggregate.directional_coverage <= 1);
+for (const horizon of [5, 10, 20]) {
+  assert.ok(Number.isSafeInteger(report.aggregate.r3_directional_outcomes[horizon].n));
+  assert.ok(Number.isSafeInteger(report.aggregate.regime_only_baseline_outcomes[horizon].n));
+}
+process.stdout.write('R3 historical replay report validation PASS\n');
