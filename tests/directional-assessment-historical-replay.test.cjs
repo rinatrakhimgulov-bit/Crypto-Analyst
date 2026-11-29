@@ -7,6 +7,7 @@ const report = JSON.parse(fs.readFileSync('directional_assessment_historical_rep
 assert.equal(report.report_version, 'r3-directional-assessment-historical-replay-v1');
 assert.ok(report.engine_version.startsWith('1.0.0-directional-assessment'));
 assert.equal(report.methodology.sample_stride_bars, 1);
+assert.equal(report.methodology.evaluation_window_days, 120);
 assert.deepEqual(report.methodology.horizons_bars, [5, 10, 20]);
 assert.ok(report.methodology.overlap.includes('not an independent holdout'));
 assert.ok(report.limitations.some(item => item.includes('not a clean holdout')));
