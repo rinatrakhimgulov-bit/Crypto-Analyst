@@ -1116,3 +1116,17 @@ Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
 - Exact current integration head: `6284b355b89094816fc198bc9bd1eaed0bf0e47a`. GitHub Actions run 46166985164: SUCCESS.
 - Integration assertions: 4/4 PASS; B2-D existing 21/21; B2-D zone context 15/15; B2-E retest 24/24; B2-E breakout quality 16/16; Market Impulse 16/16. Market Regime test workflow step also passed. Total explicitly logged PASS assertions: 96.
 - Candidate remains Draft and is not deployed to GitHub Pages/main. Historical BTC/ETH prefix replay, threshold sensitivity, iPhone/PC browser acceptance and owner approval remain required before merge or any decision-path integration.
+
+
+## 2026-11-29 — Shadow Decision Layer (candidate)
+
+**Цель:** проверить совместную интерпретацию B7 setup-кандидатов с режимом рынка и импульсным контекстом, не изменяя действующее решение LONG/SHORT/WAIT.
+
+**Изменения:** добавлен `src/analysis/shadow-decision-engine.js`, встроена копия движка в HTML, добавлена строка состояния в панель расширенной аналитики. Результат включён в объект B2 и тем самым доступен для последующего сохранения в наблюдении журнала.
+
+**Правила:** строгая привязка B7, Regime и Impulse к одному snapshot ID, symbol, timeframe и analysis cutoff; несовпадение блокирует расчёт. Выходные состояния: ALIGNED, WATCH, CONFLICT, UNCONFIRMED, PENDING. Это исследовательская оценка, не торговый сигнал.
+
+**Проверки:** добавлены unit-тесты и шаг CI. Результат CI и браузерная проверка владельцем должны быть внесены после выполнения. PR остаётся draft, не merged и не deployed.
+
+
+**Результат exact-head CI:** commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`, run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) — SUCCESS. Shadow Decision Engine: 7/7 PASS; HTML inline scripts parse и integration assertions PASS; все включённые регрессионные наборы Market Regime, B2-D, B2-E, breakout quality и Market Impulse прошли. Проверка владельцем на реальном браузере/iPhone не выполнялась.

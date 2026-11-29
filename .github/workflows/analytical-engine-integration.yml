@@ -22,6 +22,10 @@ jobs:
           node-version: '20'
       - name: Verify HTML integration and parse inline scripts
         run: node tests/analytical-engine-integration.test.cjs
+      - name: B7 setup engine tests
+        run: node tests/b7-explainable-setup-engine.test.cjs
+      - name: Shadow decision engine tests
+        run: node tests/shadow-decision-engine.test.cjs
       - name: Market regime tests
         run: node tests/market-regime-engine.test.cjs
       - name: B2-D support/resistance tests
