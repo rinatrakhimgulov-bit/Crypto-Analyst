@@ -39,12 +39,13 @@ For each unique event:
 - first/last candidate availability timestamps;
 - appearance count, observed span and age since candidate availability;
 - candidate status, Shadow state and Entry Readiness from-to transitions;
+- first observed INVALIDATED timestamp, later INVALIDATED-to-WAIT/MANUAL_REVIEW reversion count, and post-invalidation nonterminal observations;
 - per-snapshot reason codes, B1 contract/validator/policy provenance, explicit source mode and module engine/policy versions;
 - latest-snapshot presence marker.
 
 PENDING to CONFIRMED is a valid candidate-state transition. Shadow and Entry states are recorded independently. BLOCKED, UNAVAILABLE, NO_DECISION and NOT_ASSESSED remain distinguishable.
 
-Absence from a later snapshot does not imply expiry, invalidation, completion or a market outcome. Such events remain unresolved and are marked NOT_OBSERVED_IN_LATEST_SNAPSHOT. A long observed span is diagnostic only; it does not automatically expire a setup.
+Absence from a later snapshot does not imply expiry, invalidation, completion or a market outcome. Such events remain unresolved and are marked NOT_OBSERVED_IN_LATEST_SNAPSHOT. A long observed span is diagnostic only; it does not automatically expire a setup. The first INVALIDATED observation is retained as historical evidence even if the stateless Entry Readiness engine later returns WAIT. The ledger reports this reversion but does not itself enforce a terminal invalidation latch.
 
 ## Statistical and safety boundaries
 
