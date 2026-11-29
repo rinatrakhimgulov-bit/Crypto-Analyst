@@ -268,9 +268,8 @@
           !SHADOW_STATES.has(item.shadow_state)) {
         return blocked('SHADOW_SETUP_BINDING_INVALID', meta);
       }
-      const evidence = isObject(candidate.evidence) ? candidate.evidence : {};
-      const expectedBreakoutEventId = typeof evidence.breakout_event_id === 'string' && evidence.breakout_event_id
-        ? evidence.breakout_event_id : null;
+      const expectedBreakoutEventId = typeof candidate.breakout_event_id === 'string' && candidate.breakout_event_id
+        ? candidate.breakout_event_id : null;
       const breakoutContext = isObject(item.breakout_context) ? item.breakout_context : null;
       const bindingStatus = breakoutContext && typeof breakoutContext.binding_status === 'string'
         ? breakoutContext.binding_status : 'NOT_REPORTED';
