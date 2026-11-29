@@ -1403,3 +1403,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Current main tree no longer contains either R4 file. Main HTML blob remains `6b5521195454bc3d3be3e18cc7f4fb10682ee48b`; main ref is now `fd4cdb62976f0d97ec72d3710ebc09528acad970` because the add/delete commits remain in history.
 - No Pages build/deployment was triggered by these commits; latest Pages workflow remains the 2026-11-28 run `46137924957`.
 - All R4 files now exist only on `research/r4-entry-lifecycle-guard-2026-11-29` and its draft PR. Do not describe main's commit history as unchanged; only the main file tree/app HTML were restored.
+
+
+## R4 historical sensitivity completed — 2026-11-29
+
+- Workflow `46238134412` SUCCESS; artifact `15300539443`; report `docs/audits/R4_ENTRY_LIFECYCLE_GUARD_SENSITIVITY_2026-11-29.md`.
+- First-invalidation latch would preserve 8 unique events as INVALIDATED_LATCHED; those 8 had later returned to WAIT in the stateless Entry Readiness engine, generating 655 later nonterminal observations.
+- Age sensitivity at 5/10/20/50/100/150/180/240 bars classified 471/462/427/406/372/313/281/61 unique events as stale under SNAPSHOT_LOCAL. Under latch mode: 463/454/419/398/364/305/273/60 stale plus 8 latched invalidations.
+- These are counts at last observation, not current live candidates or outcome quality. No threshold or invalidation mode promoted.
+- PR #72 updated with completed workflow and report; remains draft/unmerged/undeployed.
