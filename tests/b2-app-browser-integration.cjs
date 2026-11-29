@@ -21,6 +21,37 @@ async function main() {
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
     await page.goto(`http://127.0.0.1:${PORT}?test=1`, { waitUntil: 'domcontentloaded' });
+    const expectedTabs = ['График', 'Структура', 'Сценарии', 'Журнал'];
+    const actualTabs = await page.locator('.app-tabs [role="tab"]').allTextContents();
+    if (JSON.stringify(actualTabs.map(x => x.trim())) !== JSON.stringify(expectedTabs)) {
+      throw new Error('Unexpected workspace tabs: ' + JSON.stringify(actualTabs));
+    }
+    const placement = await page.evaluate(() => ({
+      chart: document.getElementById('chartCanvas')?.closest('#analysisTabContent') !== null,
+      structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
+        document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
+      scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
+        document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
+      journal: document.getElementById('journalCard') !== null
+    }));
+    if (Object.values(placement).some(value => !value)) {
+      throw new Error('Workspace panel placement failed: ' + JSON.stringify(placement));
+    }
+    for (const [button, panel] of [
+      ['#structureTabBtn', '#structureTabContent'],
+      ['#scenariosTabBtn', '#scenarioTabContent'],
+      ['#journalTabBtn', '#journalCard'],
+      ['#analysisTabBtn', '#analysisTabContent']
+    ]) {
+      await page.locator(button).click();
+      await page.waitForFunction(selector => !document.querySelector(selector)?.hidden, panel);
+      const otherVisible = await page.locator('.tab-panel:not([hidden]), #analysisTabContent:not([hidden]), #journalCard:not([hidden])').count();
+      if (otherVisible !== 1) throw new Error('More than one workspace panel is visible after ' + button);
+    }
+    const chartBox = await page.locator('#chartCanvas').boundingBox();
+    if (!chartBox || chartBox.width < 300 || chartBox.height < 200) {
+      throw new Error('Chart did not recover its visible layout after tab navigation');
+    }
     await page.waitForFunction(() => window.__CryptoAnalystTestHooks?.runB2Analysis, { timeout: 15000 });
     const result = await page.evaluate(() => {
       const hooks = window.__CryptoAnalystTestHooks;
