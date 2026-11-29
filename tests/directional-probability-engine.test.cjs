@@ -87,8 +87,9 @@ test('training and prediction pipeline is deterministic', () => {
   assert.ok(rows.length >= 30);
   const modelA = fitModel(rows, { epochs: 50 });
   const modelB = fitModel(rows, { epochs: 50 });
-  const balancedA = fitModel(rows, { epochs: 50, classWeightPower: 0.5 });
-  const balancedB = fitModel(rows, { epochs: 50, classWeightPower: 0.5 });
+  const weightedRows = rows.map((row, i) => ({ ...row, label: i % 5 === 0 ? 1 : i % 5 <= 2 ? 0 : 2 }));
+  const balancedA = fitModel(weightedRows, { epochs: 50, classWeightPower: 0.5 });
+  const balancedB = fitModel(weightedRows, { epochs: 50, classWeightPower: 0.5 });
   assert.equal(balancedA.model_version, 'directional-softmax-logistic-v0.2-class-balanced');
   assert.deepEqual(balancedA.weights, balancedB.weights);
   assert.ok(balancedA.class_weights.NEUTRAL > balancedA.class_weights.DOWN);
