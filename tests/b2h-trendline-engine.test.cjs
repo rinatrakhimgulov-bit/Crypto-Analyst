@@ -290,6 +290,18 @@ function run() {
     assert.equal(r.status,'INVALID');
     assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_PRICE_MISMATCH');
   });
+  test('B2A pivots confirmed after the snapshot cutoff fail closed',()=>{
+    const f=fixture();
+    f.b2a.pivots[0].confirmed_at_ms=f.asOf;
+    f.b2a.pivots[0].available_at_ms=f.asOf+policy.finality_safety_lag_ms;
+    f.b2b.raw_pivots[0].confirmed_at_ms=f.asOf;
+    f.b2b.raw_pivots[0].available_at_ms=f.asOf+policy.finality_safety_lag_ms;
+    f.b2b.sequence_history[0].confirmed_at_ms=f.asOf;
+    f.b2b.sequence_history[0].available_at_ms=f.asOf+policy.finality_safety_lag_ms;
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'INVALID');
+    assert.equal(r.admission.reasons[0].code,'B2A_PIVOT_AVAILABLE_AFTER_CUTOFF');
+  });
   test('B2A pivot source candle must exist in the admitted snapshot',()=>{
     const f=fixture();f.b2a.pivots[0].source_time_ms=10*HOUR+1000;f.b2a.pivots[0].confirmed_at_ms=11*HOUR;f.b2a.pivots[0].available_at_ms=11*HOUR+1000;
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
@@ -334,6 +346,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/27 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/28 PASS\n');
 }
 run();
