@@ -9,6 +9,7 @@
   const POLICY_VERSION = 'entry-readiness-policy-v1';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
+  const FINALITY_SAFETY_LAG_MS = 500;
 
   function freezeDeep(value) {
     if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
@@ -108,7 +109,7 @@
           !Number.isSafeInteger(candle.close_time_ms) ||
           candle.close_time_ms - candle.open_time_ms !== step ||
           candle.open_time_ms % step !== 0 ||
-          candle.close_time_ms > asOf ||
+          candle.close_time_ms + FINALITY_SAFETY_LAG_MS > asOf ||
           !CLOSED_STATES.has(candle.closed_state) ||
           candle.canonical_symbol !== meta.symbol ||
           candle.market_type !== snapshot.market_type || candle.timeframe !== timeframe ||
