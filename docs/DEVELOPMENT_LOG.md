@@ -1328,3 +1328,36 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+
+## 2026-11-29 — Directional Probability Engine / 2024 blind-test candidate (PR #64)
+
+- Created isolated research branch `research/directional-blind-test-2024-11-29`, stacked on PR #62 candidate branch. PR #64 is Draft and unmerged.
+- Added `docs/specs/DIRECTIONAL_BLIND_TEST_2024_SPEC_2026-11-29.md` defining BTCUSDT 1H forecast decisions with only fully closed 4H/1D context; 2023-10..12 warm-up; Jan-Apr training; May-Jun calibration; Jul-Dec blind holdout.
+- Added official Binance USD-M monthly archive downloader for BTCUSDT 1H/4H/1D. It verifies each ZIP against its published SHA-256 checksum and rejects malformed, duplicate, off-grid or missing-interval candles.
+- Added a deterministic research-only three-class softmax model with 19 causal features spanning 1H, 4H and 1D context. It emits DOWN / NEUTRAL / UP scores and temperature-calibrated probabilities; no production signal integration.
+- Added a replay runner with 5/10/20-bar horizons, a 0.5 ATR neutral label band, train/calibration/holdout separation, 20-bar-spaced holdout predictions, prediction/model artifact hashes, majority and EMA200 baselines, monthly metrics and block-bootstrap accuracy intervals.
+- Added deterministic tests for fixed feature schema, prefix invariance under future-candle mutation, deterministic model fitting and missing-candle rejection.
+- Added a dedicated GitHub Actions workflow to fetch checksum-verified data, run tests and replay, and upload immutable artifacts.
+- Preliminary V8 execution of the research module on synthetic candles: module syntax parsed; 19-feature schema loaded; same-cutoff feature vector remained identical after changing future candles; deterministic training/prediction path produced probabilities summing to 1. A separate synthetic split simulation exercised all three horizons, train/calibration/holdout sample construction, model fitting, temperature calibration, baselines, metrics and block bootstrap. Synthetic metrics are deliberately not reported as historical evidence. This is not the repository's Node test suite or a historical-data result.
+- Historical archive download, exact Node test execution, GitHub Actions replay, blind holdout metrics and probability calibration on real 2024 data remain **PENDING**.
+- No production HTML, current LONG/SHORT/WAIT, main branch, merge state of dependency PRs or deployment changed. No predictive edge or profitability is claimed.
+
+
+## 2026-11-29 — First real BTCUSDT 2024 blind-test result (PR #64)
+
+- GitHub Actions run #11 succeeded: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46233210562
+- Official Binance USD-M archives downloaded and verified: 15 monthly archives per timeframe, 45 total. Continuous rows: 1H 10,992; 4H 2,748; 1D 458.
+- Dedicated Node test suite: 4/4 PASS. Archive validation: PASS. Train/calibrate/sealed-holdout replay: PASS. Artifact upload: PASS.
+- Holdout prediction artifacts and model files were hashed before the runner read holdout future closes for scoring. Artifact: `directional-blind-test-2024-46233210562`.
+- Holdout: Jul-Dec 2024, 20-bar-spaced decisions, n=221 (H5/H10), n=220 (H20).
+- Model accuracy / balanced accuracy:
+  - H5: 39.82% / 38.70%; majority baseline 33.48% / 33.33%; EMA50/EMA200 baseline 26.70% / 27.43%.
+  - H10: 32.58% / 28.55%; majority baseline 40.72% / 33.33%; EMA baseline 35.75% / 32.84%.
+  - H20: 43.18% / 31.90%; majority baseline 46.82% / 33.33%; EMA baseline 40.91% / 33.26%.
+- Directional accuracy when the model emits UP/DOWN: H5 37.06% (coverage 64.71%); H10 33.64% (coverage 96.83%); H20 43.18% (coverage 100%).
+- Model is UP-biased on holdout. It predicted UP 111/221 at H5, 150/221 at H10 and 165/220 at H20; it predicted no NEUTRAL class at H20 and only 7 NEUTRAL predictions at H10 (none correct).
+- Temperature calibration reached the configured upper bound 3.0 at H5 and H10, so probability calibration is not considered settled. H20 temperature was 1.55.
+- Interpretation: no consistent directional edge demonstrated. H5 is a weak preliminary signal relative to these baselines, but sample size is small and the block-bootstrap interval is broad. H10 underperformed both baselines; H20 underperformed majority baseline and balanced accuracy. Do not promote this model or connect it to production.
+- This is a first protocol result, not a PnL backtest. The holdout has now been observed; do not tune this model against Jul-Dec 2024. Any next model iteration requires a fresh untouched period (e.g. 2025) or a separately pre-registered walk-forward protocol.
+- No production HTML, main branch, LONG/SHORT/WAIT, merge state or deployment changed.

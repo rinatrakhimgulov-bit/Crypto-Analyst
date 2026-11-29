@@ -1219,3 +1219,22 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
 - The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
 - PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+
+---
+
+## Current research update — 2026-11-29 (PR #64)
+
+A separate Directional Probability Engine / 2024 blind historical test has been opened in draft PR #64:
+https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/64
+
+- Branch: `research/directional-blind-test-2024-11-29`.
+- Stacked on PR #62 candidate branch; not merged.
+- Purpose: estimate DOWN / NEUTRAL / UP separately from Entry Readiness.
+- Dataset plan: BTCUSDT Binance USD-M 1H decisions with closed 4H/1D context; warm-up Oct-Dec 2023; Jan-Apr 2024 train; May-Jun calibration; Jul-Dec blind holdout.
+- A 19-feature deterministic softmax research model, official archive checksum fetcher, replay runner, tests and dedicated workflow have been added.
+- Preliminary synthetic harness checks passed for syntax, fixed feature schema, prefix invariance and deterministic probability output. A synthetic end-to-end split simulation also exercised train/calibration/holdout construction, all three horizons, baselines, metrics and block bootstrap; its artificial metrics are not historical evidence.
+- Historical archive fetch, repository test suite and real blind holdout results are pending. No predictive edge is established.
+- No production HTML, LONG/SHORT/WAIT logic, main branch or deployment changed.
+
+This research branch must remain isolated until the blind test is complete and independently reviewed. A directional estimate does not imply a trade-ready entry. PR #64 is Draft and must not be merged automatically.
