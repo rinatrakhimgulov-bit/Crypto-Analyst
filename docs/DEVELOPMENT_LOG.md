@@ -1394,3 +1394,5 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Integrated the result into the existing analytics pipeline and advanced analytics panel without changing BasicAnalyticsEngine.
 - Added deterministic tests, embedded-source parity checks, and Chromium assertions. CI and browser validation are pending.
 - The existing historical replay is not a clean validation set: it overlaps earlier research and did not show a positive directional edge for Shadow ALIGNED candidates. No threshold is being promoted from that replay.
+
+- Added a separate Bybit-archive historical replay that runs R2 and R3 at each 1H/4H/1D closed-candle cutoff, compares R3 with regime-only direction, and measures forward close returns normalized by pre-cutoff ATR. This is descriptive and overlaps earlier research; it is explicitly not an independent holdout or PnL backtest.
