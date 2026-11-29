@@ -54,3 +54,14 @@ The replay report also pools outcome summaries by Shadow state and by upstream a
 Across 2,288 candidate appearances, regime alignment was ALIGNED 467 / NEUTRAL 1,446 / CONFLICT 375. Impulse alignment was SUPPORTS 19 / CONFLICTS 17 / NO_CONFIRMATION 2,252. Only four appearances had both regime and impulse aligned; three reached final ALIGNED after zone/retest checks.
 
 This is not a reliable estimate of impulse confirmation frequency: the replay samples every ~14 days while the impulse engine evaluates a short recent event window. Dense sampling is required before using this distribution to judge impulse sensitivity or confluence quality.
+
+
+## Dense recent-window follow-up — 2026-11-29
+
+The separate dense replay uses the official Binance USD-M public archive with SHA-256 verification and samples every closed candle. Exact-head validation succeeded on `bbc0570d935678f1926c77b67a6bf054d0337f4c` (dense workflow `46226147237`, artifact `15296241877`).
+
+- 2,840 snapshots and 12,701 candidate appearances across BTCUSDT/ETHUSDT × 1H/4H/1D.
+- Impulse alignment: SUPPORTS 110, CONFLICTS 112, NO_CONFIRMATION 12,479. The dense cadence now observes the three-bar impulse window; the low SUPPORTS count is therefore not attributable to the previous 14-day sampling gap.
+- Final ALIGNED state: 25 appearances. Their forward close returns are mixed and sample size is inadequate for inference.
+- Baseline zone thresholds remain 0.35/0.75 ATR. No threshold or production decision behavior is promoted.
+- Next experiment should isolate impulse policy sensitivity (window length, displacement, range expansion, volume expansion and directional pressure) while holding the rest of the analysis constant. Compare classification frequency, shadow-state transitions and descriptive forward outcomes. Do not select parameters solely to increase SUPPORTS or ALIGNED counts.
