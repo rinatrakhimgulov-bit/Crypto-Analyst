@@ -14,7 +14,8 @@ const modules = [
   ['B2EBreakoutRetestEngine', 'b2e-breakout-retest-engine.js', 'B2FMtfStructureConfluenceEngine'],
   ['B2FMtfStructureConfluenceEngine', 'b2f-mtf-structure-confluence-engine.js', 'B7ExplainableSetupEngine'],
   ['B7ExplainableSetupEngine', 'b7-explainable-setup-engine.js', 'B2GChartProjectionEngine'],
-  ['B2GChartProjectionEngine', 'b2g-chart-projection-engine.js', null]
+  ['B2GChartProjectionEngine', 'b2g-chart-projection-engine.js', 'B2HTrendlineRayEngine'],
+  ['B2HTrendlineRayEngine', 'b2h-trendline-ray-engine.js', null]
 ];
 
 for (const [name, filename, nextName] of modules) {
