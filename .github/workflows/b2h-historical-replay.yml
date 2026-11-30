@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/b2h-trendline-ray-engine-2026-11-29
+      - research/b2-module-validation-2026-11-30
     paths:
       - src/analysis/b2h-trendline-engine.js
       - src/analysis/b2i-chart-pattern-engine.js

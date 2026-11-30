@@ -7,15 +7,15 @@ const {execFileSync}=require('node:child_process');
 
 const BASE_URL='https://data.binance.vision/data/futures/um';
 const OUT_DIR=process.env.SHADOW_REPLAY_DATA_DIR||'shadow_recent_data';
-const WARMUP_BARS=260;
-const BUFFER_BARS={ '1h':168, '4h':42, '1d':7 };
+const WARMUP_BARS=400;
+const BUFFER_BARS={ '1h':20, '4h':20, '1d':20 };
 const SERIES=[
-  {symbol:'BTCUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:2160},
-  {symbol:'BTCUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:1080},
-  {symbol:'BTCUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:365},
-  {symbol:'ETHUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:2160},
-  {symbol:'ETHUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:1080},
-  {symbol:'ETHUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:365}
+  {symbol:'BTCUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:27712},
+  {symbol:'BTCUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:6913},
+  {symbol:'BTCUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:1135},
+  {symbol:'ETHUSDT',timeframe:'1h',interval:'1h',step_ms:3600000,target_bars:27712},
+  {symbol:'ETHUSDT',timeframe:'4h',interval:'4h',step_ms:14400000,target_bars:6913},
+  {symbol:'ETHUSDT',timeframe:'1d',interval:'1d',step_ms:86400000,target_bars:1135}
 ];
 function assert(condition,message){if(!condition)throw new Error(message);}
 function ymd(date){return date.toISOString().slice(0,10);}
@@ -156,4 +156,4 @@ async function main(){
   process.stdout.write('Verified and wrote '+metadata.series.length+' dense futures series to '+OUT_DIR+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={parseArchiveCsv,validateRows,archivePlan,SERIES,WARMUP_BARS,BUFFER_BARS};
+module.exports={fetchVerifiedZip,parseArchiveCsv,validateRows,archivePlan,SERIES,WARMUP_BARS,BUFFER_BARS};

@@ -7,7 +7,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.B2HTrendlineEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createB2HTrendlineEngine() {
-  const ENGINE_VERSION = '1.0.0-b2h';
+  const ENGINE_VERSION = '1.1.0-b2h';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
 
@@ -182,10 +182,13 @@
         const separation=bi-ai;
         if (separation < policy.min_anchor_separation_bars) { rejected.push('ANCHOR_SEPARATION'); continue; }
         if (separation > policy.max_anchor_age_bars) { rejected.push('ANCHOR_AGE'); continue; }
-        const rising = type === 'SWING_LOW' && b.price > a.price;
-        const falling = type === 'SWING_HIGH' && b.price < a.price;
+        const rising = b.price > a.price;
+        const falling = b.price < a.price;
         if (!rising && !falling) { rejected.push('DIRECTION'); continue; }
         const slope=(b.price-a.price)/separation;
+        const lineType = type === 'SWING_LOW'
+          ? (rising ? 'RISING_SUPPORT' : 'FALLING_SUPPORT')
+          : (rising ? 'RISING_RESISTANCE' : 'FALLING_RESISTANCE');
         const atr=atrValues[bi];
         if (!atr || Math.abs(slope)/atr > policy.max_slope_atr_per_bar) { rejected.push('SLOPE_OR_ATR'); continue; }
         let fitBars=0, closeViolations=0, interAnchorTouches=0, interAnchorTouchEpisodes=0, lastInterAnchorTouch=-Infinity, clearanceSumAtr=0;
@@ -206,7 +209,7 @@
         const available=Math.max(a.available_at_ms,b.available_at_ms);
         candidates.push({
           line_id: lineId(type,a,b,policy.version), equation_version:'PRICE_PER_CANDLE_INDEX_V1', geometry_kind:'RAY',
-          type: type === 'SWING_LOW' ? 'RISING_SUPPORT' : 'FALLING_RESISTANCE',
+          type: lineType,
           anchor_pivot_ids:[a.pivot_id,b.pivot_id], anchor_source_times_ms:[a.source_time_ms,b.source_time_ms],
           anchor_available_times_ms:[a.available_at_ms,b.available_at_ms],
           anchor_index_1:ai, anchor_index_2:bi, anchor_price_1:a.price, anchor_price_2:b.price,
@@ -221,8 +224,8 @@
     }
     candidates.sort((a,b)=>b.inter_anchor_touch_episodes-a.inter_anchor_touch_episodes || b.inter_anchor_touch_count-a.inter_anchor_touch_count || a.mean_inter_anchor_clearance_atr-b.mean_inter_anchor_clearance_atr || b.available_at_ms-a.available_at_ms || a.line_id.localeCompare(b.line_id));
     const rankedCandidates=candidates.map(line=>({...line,selection_status:'NOT_SELECTED'}));
-    for (const type of ['RISING_SUPPORT','FALLING_RESISTANCE']) {
-      const side=rankedCandidates.filter(x=>x.type===type).slice(0,policy.max_active_lines_per_side);
+    for (const sideName of ['SUPPORT','RESISTANCE']) {
+      const side=rankedCandidates.filter(x=>x.type.endsWith('_'+sideName)).slice(0,policy.max_active_lines_per_side);
       side.forEach(x=>{x.selection_status='SELECTED';});
     }
     const evaluatedCandidates=rankedCandidates.map(line=>{
@@ -248,10 +251,11 @@
         if(!near || intersects) inNearEpisode=false;
         if(near && !intersects) inNearEpisode=true;
         const bodyLow=Math.min(c.open,c.close),bodyHigh=Math.max(c.open,c.close);
-        const wickOnly=line.type==='RISING_SUPPORT' ? c.low<=bandHigh && bodyLow>bandHigh : c.high>=bandLow && bodyHigh<bandLow;
-        const closeThrough=line.type==='RISING_SUPPORT' ? c.close<y-buffer : c.close>y+buffer;
-        const closeHold=line.type==='RISING_SUPPORT' ? c.close>=y : c.close<=y;
-        const reclaim=line.type==='RISING_SUPPORT' ? c.close>y+buffer : c.close<y-buffer;
+        const isSupport=line.type.endsWith('_SUPPORT');
+        const wickOnly=isSupport ? c.low<=bandHigh && bodyLow>bandHigh : c.high>=bandLow && bodyHigh<bandLow;
+        const closeThrough=isSupport ? c.close<y-buffer : c.close>y+buffer;
+        const closeHold=isSupport ? c.close>=y : c.close<=y;
+        const reclaim=isSupport ? c.close>y+buffer : c.close<y-buffer;
         if(intersects && !inTouchEpisode && i-lastTouch>=policy.min_touch_episode_bars){
           touches++; postAnchorTouches++; lastTouch=i;
           events.push({type:wickOnly?'WICK_TOUCH':'LINE_CONTACT',candle_time_ms:c.open_time_ms,available_at_ms:candleAvailable,

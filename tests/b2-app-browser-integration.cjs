@@ -143,7 +143,6 @@ async function main() {
       if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
-        const originalStrokeRect = ctx.strokeRect.bind(ctx);
         const originalDisplayMode = chart.displayMode;
         chart.setDisplayMode('structure');
         const metrics = chart.getPlotMetrics();
@@ -152,6 +151,11 @@ async function main() {
         const stepX = metrics.plotW / (endIdx - startIdx);
         for (const zone of zones) {
           const visibleIdx = chart.candles.findIndex(c => c.ts <= zone.visible_from_ms && zone.visible_from_ms < c.closeTs);
+          if (endIdx === chart.candles.length && zone.visible_from_ms >= chart.candles[endIdx - 1].closeTs &&
+              zone.visible_from_ms === analysis.projection.analysis_as_of_ms) {
+            zoneDraw.expectedXs.push(metrics.padLeft + metrics.plotW);
+            continue;
+          }
           if (visibleIdx < 0 || visibleIdx >= endIdx) continue;
           const candle = chart.candles[visibleIdx];
           const fraction = (zone.visible_from_ms - candle.ts) / (candle.closeTs - candle.ts);
@@ -159,22 +163,23 @@ async function main() {
             metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX));
         }
         const recordZoneX = x => {
-          if (!zoneDraw.xs.some(existing => Math.abs(existing - x) <= 0.75)) {
-            zoneDraw.count++;
-            zoneDraw.xs.push(x);
-          }
+          zoneDraw.count++;
+          zoneDraw.xs.push(x);
         };
         ctx.fillRect = function(x, y, w, height) {
           if (String(this.fillStyle).includes('0.055')) recordZoneX(x);
           return originalFillRect(x, y, w, height);
         };
-        ctx.strokeRect = function(x, y, w, height) {
-          if (String(this.strokeStyle).includes('0.24')) recordZoneX(x);
-          return originalStrokeRect(x, y, w, height);
-        };
-        try { chart.render(); } finally {
+        const originalOffset = chart.offsetFromEnd;
+        try {
+          chart.render();
+          const currentDrawCount = zoneDraw.count;
+          chart.offsetFromEnd = 1;
+          chart.render();
+          if (zoneDraw.count !== currentDrawCount) throw new Error('Current-cutoff zone painted on an older viewport');
+        } finally {
+          chart.offsetFromEnd = originalOffset;
           ctx.fillRect = originalFillRect;
-          ctx.strokeRect = originalStrokeRect;
           chart.setDisplayMode(originalDisplayMode);
         }
       }

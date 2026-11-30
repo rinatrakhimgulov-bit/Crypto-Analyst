@@ -5,8 +5,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createTechnicalVisionEngine() {
   'use strict';
 
-  const ENGINE_VERSION = '1.0.2-technical-vision';
-  const POLICY_VERSION = 'technical-vision-policy-v2';
+  const ENGINE_VERSION = '1.0.3-technical-vision';
+  const POLICY_VERSION = 'technical-vision-policy-v3';
   const TIMEFRAMES = new Set(['1h', '4h', '1d']);
 
   function freezeDeep(value) {
@@ -54,7 +54,7 @@
     if (seen.has(value)) return null;
     seen.add(value);
     for (const [key, child] of Object.entries(value)) {
-      if ((key === 'available_at_ms' || key.endsWith('_available_at_ms')) && child != null) {
+      if ((key === 'available_at_ms' || key.endsWith('_available_at_ms') || key === 'visible_at_ms') && child != null) {
         if (!Number.isSafeInteger(child)) return { code: 'AVAILABILITY_TIMESTAMP_INVALID', path: path + '.' + key };
         if (child > cutoff) return { code: 'FUTURE_EVIDENCE_AFTER_CUTOFF', path: path + '.' + key };
       }
@@ -487,6 +487,7 @@
         'Directional LONG/SHORT requires one exact, time-matched B7 + ALIGNED Shadow pair with a positive B7 invalidation level',
         'Shadow is scored as dependent overlay on the matching B7 setup, not an independent second confirmation',
         'B2-H selected line evidence is contextual only and does not independently create a direction',
+        'B2-I is deferred and is not part of the active Technical Vision output or Stage B acceptance',
         'All nested evidence availability timestamps must be at or before analysis_as_of_ms'
       ]
     });

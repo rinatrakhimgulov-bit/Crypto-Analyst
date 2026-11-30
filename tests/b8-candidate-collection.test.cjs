@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { deduplicateCandidates, chronologicalSplit } = require('../src/research/b8-candidate-collection.js');
+const { deduplicateCandidates, chronologicalSplit, isEligibleNoSetupWindow } = require('../src/research/b8-candidate-collection.js');
 
 const a = { setup_id: 'setup-A', setup_type: 'BREAKOUT_RETEST', direction: 'LONG',
   status: 'CONFIRMED', available_at_ms: 300, invalidation_level: 90 };
@@ -51,6 +51,19 @@ assert.equal(drift.length, 1);
 assert.equal(drift[0].invalidation_level, null, 'drifting stop proxy must not be selected');
 assert.equal(drift[0].invalidation_level_conflict, true);
 assert.equal(drift[0].invalidation_level_variant_count, 2);
+
+assert.equal(isEligibleNoSetupWindow({
+  b7_status: 'VALID', b7_admission_status: 'ADMITTED', candidates: [], end_time_ms: 100
+}), true);
+assert.equal(isEligibleNoSetupWindow({
+  b7_status: 'BLOCKED', b7_admission_status: 'BLOCKED', candidates: [], end_time_ms: 100
+}), false, 'blocked B7 windows are not no-setup controls');
+assert.equal(isEligibleNoSetupWindow({
+  b7_status: 'VALID', b7_admission_status: 'ADMITTED', candidates: [{ setup_id: 'x' }], end_time_ms: 100
+}), false, 'windows with any B7 candidate are not no-setup controls');
+assert.equal(isEligibleNoSetupWindow({
+  b7_status: 'VALID', b7_admission_status: 'ADMITTED', candidates: []
+}), false, 'windows without a valid cutoff cannot be controls');
 
 assert.equal(chronologicalSplit({ available_at_ms: 59 }, 0, 100), 'TRAIN');
 assert.equal(chronologicalSplit({ available_at_ms: 60 }, 0, 100), 'VALIDATION');

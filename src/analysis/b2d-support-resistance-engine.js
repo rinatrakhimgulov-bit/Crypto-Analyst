@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createB2DSupportResistanceEngine() {
   'use strict';
 
-  const ENGINE_VERSION = '2.0.0-b2d';
+  const ENGINE_VERSION = '2.1.0-b2d';
   const REQUIRED_B2C_ENGINE_VERSION = '2.1.0-b2c';
   const REQUIRED_B2B_ENGINE_VERSION = '2.2.0-b2b';
   const REQUIRED_B2A_ENGINE_VERSION = '2.0.0-b2a';
@@ -30,7 +30,7 @@
     });
   }
   function validatePolicy(policy, zonePolicy, symbol, timeframe) {
-    if (!isObject(policy) || typeof policy.version !== 'string' || !policy.version.trim()) return 'B2D_POLICY_INVALID';
+    if (!isObject(policy) || policy.version !== 'b2d-zone-engine-v2') return 'B2D_POLICY_INVALID';
     if (policy.b2c_engine_version !== REQUIRED_B2C_ENGINE_VERSION ||
         typeof policy.b2c_policy_version !== 'string' || !policy.b2c_policy_version.trim() ||
         policy.b2b_engine_version !== REQUIRED_B2B_ENGINE_VERSION ||
@@ -83,7 +83,7 @@
     const middle = Math.floor(sorted.length / 2);
     return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
   }
-  function buildClusters(pivots, role, maxSpan, minTouches, asOf) {
+  function clusterMemberships(pivots, role, maxSpan) {
     const sorted = [...pivots].sort((a, b) =>
       a.price - b.price || a.source_time_ms - b.source_time_ms || a.pivot_id.localeCompare(b.pivot_id));
     const clusters = [];
@@ -102,14 +102,47 @@
       }
     }
     if (current.length) clusters.push(current);
+    return clusters.map(cluster => ({
+      cluster,
+      membership_id: cluster.map(p => p.pivot_id).sort().join('|')
+    }));
+  }
+
+  function buildClusters(pivots, role, maxSpan, minTouches, asOf) {
+    // Reconstruct when each exact cluster membership first became visible.
+    // A later pivot can split a prior price-sorted cluster and create a new
+    // cluster made entirely from older pivots. Its evidence availability is
+    // old, but its membership visibility begins at the pivot that caused the
+    // split. Add equal-availability pivots as one batch to avoid order bias.
+    const arrivalGroups = new Map();
+    for (const pivot of pivots) {
+      if (!arrivalGroups.has(pivot.available_at_ms)) arrivalGroups.set(pivot.available_at_ms, []);
+      arrivalGroups.get(pivot.available_at_ms).push(pivot);
+    }
+    const firstVisibleByMembership = new Map();
+    const accumulated = [];
+    for (const availableAt of [...arrivalGroups.keys()].sort((a, b) => a - b)) {
+      accumulated.push(...arrivalGroups.get(availableAt));
+      for (const item of clusterMemberships(accumulated, role, maxSpan)) {
+        const touches = new Set(item.cluster.map(p => p.source_time_ms)).size;
+        if (touches >= 1 && !firstVisibleByMembership.has(item.membership_id)) {
+          firstVisibleByMembership.set(item.membership_id, availableAt);
+        }
+      }
+    }
 
     const zones = [];
     const candidates = [];
-    for (const cluster of clusters) {
+    for (const item of clusterMemberships(pivots, role, maxSpan)) {
+      const cluster = item.cluster;
       const prices = cluster.map(p => p.price);
       const sourceTimes = cluster.map(p => p.source_time_ms);
       const availableTimes = cluster.map(p => p.available_at_ms);
       const pivotIds = cluster.map(p => p.pivot_id).sort();
+      const membershipVisibleAt = firstVisibleByMembership.get(item.membership_id);
+      if (!Number.isSafeInteger(membershipVisibleAt) || membershipVisibleAt > asOf) {
+        throw new Error('B2D_CLUSTER_FIRST_VISIBLE_TIME_UNRESOLVED');
+      }
       const touches = [...cluster].sort((a, b) =>
         a.source_time_ms - b.source_time_ms || a.pivot_id.localeCompare(b.pivot_id))
         .map(p => ({
@@ -131,19 +164,26 @@
         last_touch_time_ms: Math.max(...sourceTimes),
         last_touch_age_ms: asOf - Math.max(...sourceTimes),
         available_at_ms: Math.max(...availableTimes),
+        first_visible_at_ms: membershipVisibleAt,
+        visibility_history_complete: false,
+        visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+        projection_visible_from_ms: asOf,
         pivot_ids: pivotIds,
         touches
       };
+      if (base.first_visible_at_ms < base.available_at_ms) {
+        throw new Error('B2D_CLUSTER_VISIBILITY_PRECEDES_EVIDENCE');
+      }
       if (base.touch_count >= minTouches) {
         zones.push({
-          zone_id: ['B2D', role, pivotIds[0], pivotIds[pivotIds.length - 1]].join(':'),
+          zone_id: ['B2D', role, ...pivotIds].join(':'),
           ...base,
           evidence_status: 'CONFIRMED_CLUSTER',
-        freshness_status: 'NOT_CLASSIFIED'
+          freshness_status: 'NOT_CLASSIFIED'
         });
       } else {
         candidates.push({
-          candidate_id: ['B2D-CANDIDATE', role, pivotIds[0]].join(':'),
+          candidate_id: ['B2D-CANDIDATE', role, ...pivotIds].join(':'),
           ...base,
           evidence_status: 'INSUFFICIENT_INDEPENDENT_TOUCHES',
           required_touch_count: minTouches,
@@ -293,7 +333,8 @@
       cluster_method: zonePolicy.cluster_method,
       max_cluster_span_price: zonePolicy.max_cluster_span_price,
       min_independent_touches: zonePolicy.min_independent_touches,
-      zone_identity_scope: 'MEMBERSHIP_DERIVED_V1',
+      zone_identity_scope: 'MEMBERSHIP_DERIVED_V2',
+      cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1',
       freshness_policy: 'NOT_CLASSIFIED_V1',
       touch_evidence_basis: 'ALL_CONFIRMED_RAW_PIVOTS_V1',
       zones,

@@ -105,6 +105,9 @@ function finishAccumulator(acc) {
   };
 }
 function updateCount(target,key) { target[key]=(target[key]||0)+1; }
+function appendValues(target, values) {
+  for (const value of values) target.push(value);
+}
 
 async function replaySeries(symbol,timeframe,file) {
   const loaded=await loadRows(file,timeframe);
@@ -253,7 +256,7 @@ async function main(){
           merged[dimension][groupKey] ||= {};
           for(const [horizon,values] of Object.entries(horizons)){
             merged[dimension][groupKey][horizon] ||= [];
-            merged[dimension][groupKey][horizon].push(...values);
+            appendValues(merged[dimension][groupKey][horizon], values);
           }
         }
       }
@@ -294,4 +297,4 @@ async function main(){
   process.stdout.write(JSON.stringify(output.summary,null,2)+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={sampleEndIndices,median,directionalForwardReturn,POLICIES,HORIZONS};
+module.exports={sampleEndIndices,median,directionalForwardReturn,appendValues,POLICIES,HORIZONS};

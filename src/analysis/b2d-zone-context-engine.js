@@ -6,7 +6,7 @@
   'use strict';
 
   const ENGINE_VERSION = '1.0.0-b2d-zone-context';
-  const REQUIRED_B2D_ENGINE_VERSION = '2.0.0-b2d';
+  const REQUIRED_B2D_ENGINE_VERSION = '2.1.0-b2d';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
 
@@ -183,6 +183,8 @@
         report.policy_version !== policy.b1_quality_policy_version ||
         !Number.isSafeInteger(report.checked_at_ms) || report.checked_at_ms < 0) return blocked('B1_QUALITY_REPORT_IDENTITY_MISMATCH_OR_INVALID', meta);
     if (b2d.status !== 'VALID' || b2d.engine_version !== policy.b2d_engine_version ||
+        b2d.cluster_visibility_policy_version !== 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1' ||
+        b2d.zone_identity_scope !== 'MEMBERSHIP_DERIVED_V2' ||
         b2d.policy_version !== policy.b2d_policy_version ||
         b2d.zone_policy_version !== policy.b2d_zone_policy_version ||
         b2d.snapshot_id !== snapshot.snapshot_id || b2d.symbol !== snapshot.canonical_symbol ||
@@ -206,6 +208,9 @@
           zone.lower_bound <= 0 || zone.upper_bound < zone.lower_bound ||
           !Number.isSafeInteger(zone.last_touch_time_ms) || zone.last_touch_time_ms > asOf ||
           !Number.isSafeInteger(zone.available_at_ms) || zone.available_at_ms > asOf ||
+          !Number.isSafeInteger(zone.first_visible_at_ms) || zone.first_visible_at_ms < zone.available_at_ms ||
+          zone.first_visible_at_ms > asOf || zone.visibility_history_complete !== false ||
+          zone.visibility_history_scope !== 'CURRENT_SNAPSHOT_PIVOTS_ONLY' || zone.projection_visible_from_ms !== asOf ||
           !Array.isArray(zone.touches) || zone.touches.length < 2) return blocked('B2D_ZONE_EVIDENCE_INVALID', meta);
       const touchTimes = new Set();
       let latestTouch = -1;

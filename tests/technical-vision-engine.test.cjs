@@ -120,6 +120,34 @@ function run() {
     assert.ok(r.arguments_long.length >= 2);
   });
 
+  test('deferred B2-I packet is ignored by Technical Vision', () => {
+    const meta = baseMeta();
+    const base = {
+      ...meta,
+      structure: validStructure(meta, 'UPTREND'),
+      regime: validRegime(meta, 'BULLISH'),
+      impulse: validImpulse(meta, 'BULLISH'),
+      setups: validSetups(meta, 'LONG'),
+      shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
+    };
+    const withoutB2I = TechnicalVisionEngine.analyze(base);
+    const withDeferredB2I = TechnicalVisionEngine.analyze({
+      ...base,
+      patterns: {
+        status: 'VALID', snapshot_id: meta.snapshot_id, symbol: meta.symbol,
+        timeframe: meta.timeframe, analysis_as_of_ms: meta.analysis_as_of_ms,
+        channels: [{ evidence_available_at_ms: meta.analysis_as_of_ms + 1 }],
+        formations: [{ evidence_available_at_ms: meta.analysis_as_of_ms + 1 }]
+      }
+    });
+    assert.equal(withDeferredB2I.status, withoutB2I.status);
+    assert.equal(withDeferredB2I.vision_decision, withoutB2I.vision_decision);
+    assert.deepStrictEqual(withDeferredB2I.scores, withoutB2I.scores);
+    assert.deepStrictEqual(withDeferredB2I.uncertainty_factors, withoutB2I.uncertainty_factors);
+    assert.equal(Object.hasOwn(withDeferredB2I, 'geometric_patterns'), false);
+    assert.ok(!withDeferredB2I.uncertainty_factors.includes('GEOMETRIC_PATTERNS_PARTIAL'));
+  });
+
   test('WAIT on shadow conflict', () => {
     const meta = baseMeta();
     const r = TechnicalVisionEngine.analyze({

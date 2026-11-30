@@ -10,6 +10,7 @@ const { analyze: analyzeD } = require('../src/analysis/b2d-support-resistance-en
 const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engine.js');
 const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.js');
 const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.js');
+const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
 const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.js');
 
 const { analyze: analyzeRegime } = require('../src/analysis/market-regime-engine.js');
@@ -66,7 +67,7 @@ const POLICY_G = {
   b2b_engine_version: '2.2.0-b2b', b2b_policy_version: 'b2b-swing-sequence-v3',
   b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
   b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-state-v2',
-  b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b2e_engine_version: '2.0.0-b2e', b2e_policy_version: 'b2e-retest-engine-v1',
   b2e_retest_policy_version: 'retest-policy-v1',
@@ -162,7 +163,31 @@ function runStructure(rows, symbol, timeframe, asOf, id, strength = 2, providerI
   const c = analyzeC({ policy: POLICY_C, snapshot, quality_report: quality,
     b2a_result: a, b2b_result: b, analysis_as_of_ms: asOf, timeframe });
   assert(c.status === 'VALID', 'B2-C blocked: ' + JSON.stringify(c.admission.reasons));
-  return { snapshot, quality, a, b, c };
+  const policyH = {
+    version: 'b2h-stage-b-v1.1.0',
+    b1_contract_version: snapshot.contract_version,
+    b1_validator_version: quality.validator_version,
+    b1_quality_policy_version: quality.policy_version,
+    b2a_engine_version: a.engine_version, b2a_policy_version: a.policy_version,
+    b2b_engine_version: b.engine_version, b2b_policy_version: b.policy_version,
+    atr_period: 14, max_pivots_per_side: 16, max_anchor_age_bars: 160,
+    min_anchor_separation_bars: 5, max_active_lines_per_side: 4,
+    min_touch_episode_bars: 3, min_inter_anchor_touch_episodes: 1,
+    max_line_lifetime_bars: 200, max_slope_atr_per_bar: 0.10,
+    touch_tolerance_atr: 0.35, break_buffer_atr: 0.25, near_line_atr: 0.75,
+    finality_safety_lag_ms: LAG
+  };
+  let h;
+  try {
+    h = analyzeH({ policy: policyH, snapshot, quality_report: quality,
+      b2a_result: a, b2b_result: b, timeframe, analysis_as_of_ms: asOf });
+  } catch (error) {
+    h = { status: 'BLOCKED', engine_version: B2H_ENGINE_VERSION,
+      policy_version: policyH.version,
+      admission: { status: 'BLOCKED', reasons: [{ code: 'B2H_RUNTIME_ERROR', detail: error && error.message || 'Unknown error' }] },
+      lines: [], diagnostics: { candidate_count: 0, selected_line_count: 0 } };
+  }
+  return { snapshot, quality, a, b, c, h };
 }
 function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio = 0.0005) {
   const priceScale = median(structure.snapshot.candles_by_timeframe[timeframe].map(c => c.close));
@@ -172,7 +197,7 @@ function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio =
     min_independent_touches: 2
   };
   const policyD = {
-    version: 'b2d-zone-engine-v1', b2c_engine_version: '2.1.0-b2c',
+    version: 'b2d-zone-engine-v2', b2c_engine_version: '2.1.0-b2c',
     b2c_policy_version: 'b2c-state-v2', b2b_engine_version: '2.2.0-b2b',
     b2b_policy_version: 'b2b-swing-sequence-v3',
     b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
@@ -198,7 +223,7 @@ function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio =
     b2b_policy_version: 'b2b-swing-sequence-v3',
     b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
     b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-state-v2',
-    b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-zone-engine-v1',
+    b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-zone-engine-v2',
     b2d_zone_policy_version: zonePolicy.version,
     b1_contract_version: '1.1.0', b1_validator_version: '1.1.0',
     b1_quality_policy_version: QUALITY, finality_safety_lag_ms: LAG,
@@ -251,8 +276,8 @@ function runRegimeV2(structure) {
 
 const ZONE_CONTEXT_POLICY = {
   version: 'b2d-zone-context-v1',
-  b2d_engine_version: '2.0.0-b2d',
-  b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d',
+  b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b1_contract_version: '1.1.0', b1_validator_version: '1.1.0',
   b1_quality_policy_version: QUALITY, finality_safety_lag_ms: LAG,
@@ -409,7 +434,7 @@ const POLICY_B7 = {
   b2a_engine_version: '2.0.0-b2a', b2a_policy_version: POLICY_A.version,
   b2b_engine_version: '2.2.0-b2b', b2b_policy_version: POLICY_B.version,
   b2c_engine_version: '2.1.0-b2c', b2c_policy_version: POLICY_C.version,
-  b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-zone-engine-v2',
   b2e_engine_version: '2.0.0-b2e', b2e_policy_version: 'b2e-retest-engine-v1',
   finality_safety_lag_ms: LAG,
   max_candidates: 20,

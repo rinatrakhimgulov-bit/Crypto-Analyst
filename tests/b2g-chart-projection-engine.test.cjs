@@ -19,8 +19,8 @@ const POLICY = {
       same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
   b2c_engine_version: '2.1.0-b2c',
   b2c_policy_version: 'b2c-state-v2',
-  b2d_engine_version: '2.0.0-b2d',
-  b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d',
+  b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b2e_engine_version: '2.0.0-b2e',
   b2e_policy_version: 'b2e-retest-engine-v1',
@@ -166,9 +166,10 @@ function makeInput() {
     events: [event]
   };
   const b2d = {
-    engine_version: '2.0.0-b2d',
-    policy_version: 'b2d-zone-engine-v1',
+    engine_version: '2.1.0-b2d',
+    policy_version: 'b2d-zone-engine-v2',
     zone_policy_version: 'b2d-absolute-span-v1',
+    cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1', zone_identity_scope: 'MEMBERSHIP_DERIVED_V2',
     status: 'VALID',
     admission: {
       status: 'ADMITTED',
@@ -183,7 +184,7 @@ function makeInput() {
     timeframe: '1h',
     analysis_as_of_ms: AS_OF,
     zones: [{
-      zone_id: 'zone-r-p3-p4',
+      zone_id: 'B2D:RESISTANCE:p3:p4',
       role: 'RESISTANCE',
       lower_bound: 114,
       upper_bound: 115,
@@ -194,6 +195,10 @@ function makeInput() {
       last_touch_time_ms: p4.source_time_ms,
       last_touch_age_ms: AS_OF - p4.source_time_ms,
       available_at_ms: p4.available_at_ms,
+      first_visible_at_ms: p4.available_at_ms,
+      visibility_history_complete: false,
+      visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+      projection_visible_from_ms: AS_OF,
       pivot_ids: ['p3', 'p4'],
       touches: [],
       evidence_status: 'CONFIRMED_CLUSTER',
@@ -201,7 +206,7 @@ function makeInput() {
     }],
     candidate_levels: [
       {
-        candidate_id: 'candidate-r-p1',
+        candidate_id: 'B2D-CANDIDATE:RESISTANCE:p1',
         role: 'RESISTANCE',
         lower_bound: 110,
         upper_bound: 110,
@@ -211,12 +216,16 @@ function makeInput() {
         first_touch_time_ms: p1.source_time_ms,
         last_touch_time_ms: p1.source_time_ms,
         available_at_ms: p1.available_at_ms,
+        first_visible_at_ms: p1.available_at_ms,
+        visibility_history_complete: false,
+        visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+        projection_visible_from_ms: AS_OF,
         pivot_ids: ['p1'],
         evidence_status: 'INSUFFICIENT_INDEPENDENT_TOUCHES',
         freshness_status: 'NOT_CLASSIFIED'
       },
       {
-        candidate_id: 'candidate-s-p2',
+        candidate_id: 'B2D-CANDIDATE:SUPPORT:p2',
         role: 'SUPPORT',
         lower_bound: 90,
         upper_bound: 90,
@@ -226,6 +235,10 @@ function makeInput() {
         first_touch_time_ms: p2.source_time_ms,
         last_touch_time_ms: p2.source_time_ms,
         available_at_ms: p2.available_at_ms,
+        first_visible_at_ms: p2.available_at_ms,
+        visibility_history_complete: false,
+        visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+        projection_visible_from_ms: AS_OF,
         pivot_ids: ['p2'],
         evidence_status: 'INSUFFICIENT_INDEPENDENT_TOUCHES',
         freshness_status: 'NOT_CLASSIFIED'
@@ -242,8 +255,8 @@ function makeInput() {
       snapshot_id: snapshotId,
       b2c_engine_version: '2.1.0-b2c',
       b2c_policy_version: 'b2c-state-v2',
-      b2d_engine_version: '2.0.0-b2d',
-      b2d_policy_version: 'b2d-zone-engine-v1',
+      b2d_engine_version: '2.1.0-b2d',
+      b2d_policy_version: 'b2d-zone-engine-v2',
       b2d_zone_policy_version: 'b2d-absolute-span-v1',
       b1_validator_version: '1.1.0',
       b1_quality_policy_version: POLICY.b1_quality_policy_version
@@ -360,24 +373,30 @@ run('BOS marker anchors to breaking candle but is visible only after close final
   assert.equal(result.structure_events[0].anchor_time_ms, STEP * 8);
   assert.equal(result.structure_events[0].visible_at_ms, STEP * 9 + LAG);
 });
-run('confirmed zone begins at availability rather than first touch', () => {
+run('confirmed zone projection begins at current cutoff and preserves evidence availability separately', () => {
   const result = analyze(makeInput());
   const zone = result.zones[0];
-  assert.equal(zone.visible_from_ms, STEP * 8 + LAG);
+  assert.equal(zone.visible_from_ms, AS_OF);
+  assert.equal(zone.membership_first_observed_at_ms, STEP * 8 + LAG);
+  assert.equal(zone.evidence_available_at_ms, STEP * 8 + LAG);
+  assert.equal(zone.visibility_history_complete, false);
   assert.notEqual(zone.visible_from_ms, zone.source_first_touch_time_ms);
   assert.equal(zone.visibility_rule, 'DO_NOT_BACKDATE_CONFIRMED_ZONE');
 });
 run('candidate levels remain distinct from confirmed zones', () => {
   const result = analyze(makeInput());
   assert.ok(result.candidate_levels.every(x => x.kind === 'CANDIDATE_LEVEL'));
+  assert.ok(result.candidate_levels.every(x => x.visible_at_ms === AS_OF));
   assert.ok(result.zones.every(x => x.kind === 'CONFIRMED_ZONE'));
 });
-run('successful retest becomes visible at confirmation availability', () => {
+run('successful retest preserves evidence time but is not backdated before current projection cutoff', () => {
   const result = analyze(makeInput());
   assert.equal(result.retest_lifecycles[0].status, 'RETEST_SUCCESSFUL');
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 11 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 11 + LAG);
+  assert.equal(result.retest_lifecycles[0].visibility_history_complete, false);
 });
-run('pending retest becomes visible at touch finality', () => {
+run('pending retest is projected only from current cutoff while preserving touch evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_PENDING_CONFIRMATION';
@@ -385,9 +404,10 @@ run('pending retest becomes visible at touch finality', () => {
   life.effective_role = life.original_role;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 10 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 10 + LAG);
 });
-run('expired retest becomes visible at the end of its configured window', () => {
+run('expired retest is projected only from current cutoff while preserving expiry evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_EXPIRED';
@@ -396,9 +416,10 @@ run('expired retest becomes visible at the end of its configured window', () => 
   life.touch = null;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 12 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
-run('unresolved retest becomes visible at the end of confirmation window', () => {
+run('unresolved retest is projected only from current cutoff while preserving resolution evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_UNRESOLVED';
@@ -406,9 +427,10 @@ run('unresolved retest becomes visible at the end of confirmation window', () =>
   life.effective_role = life.original_role;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 12 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
-run('waiting retest is visible once the breakout itself is available', () => {
+run('waiting retest is projected only from current cutoff while preserving breakout evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'WAITING_RETEST';
@@ -417,9 +439,10 @@ run('waiting retest is visible once the breakout itself is available', () => {
   life.touch = null;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, life.breakout_available_at_ms);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, life.breakout_available_at_ms);
 });
-run('failed retest is visible only after failure confirmation', () => {
+run('failed retest is projected only from current cutoff while preserving failure evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_FAILED';
@@ -429,7 +452,8 @@ run('failed retest is visible only after failure confirmation', () => {
   life.confirmation.candle_close_time_ms = STEP * 12;
   life.confirmation.available_at_ms = STEP * 12 + LAG;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 12 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
 
 run('MTF context is copied without inventing a directional score', () => {
@@ -528,6 +552,18 @@ run('retest lifecycle must link to an actual B2-C event', () => {
   input.b2e_result.lifecycles[0].breakout_event_id = 'missing-event';
   assert.equal(analyze(input).admission.reasons[0].code, 'B2E_BREAKOUT_EVENT_LINK_MISMATCH');
 });
+run('an equal later high can be superseded only by an earlier equal high', () => {
+  const input = makeInput();
+  const later = pivot('p5', 'SWING_HIGH', 115, 7, 9, 'SUPERSEDED_FOR_SEQUENCE', 'p3');
+  input.b2a_result.pivots.push({ ...later });
+  input.b2c_result.raw_pivots.push(later);
+  const output = analyze(input);
+  assert.equal(output.status, 'VALID');
+  assert.equal(output.superseded_pivots.find(p => p.id === 'p5').visible_at_ms, later.available_at_ms);
+  later.superseded_by = 'p4';
+  assert.equal(analyze(input).admission.reasons[0].code, 'SUPERSEDED_PIVOT_REPLACEMENT_INVALID');
+});
+
 run('duplicate zone IDs block projection', () => {
   const input = makeInput();
   input.b2d_result.zones.push({ ...input.b2d_result.zones[0] });
@@ -552,5 +588,5 @@ run('projection does not mutate inputs or emit candle/trade-decision data', () =
   }
 });
 
-console.log('B2-G TESTS: ' + passed + '/30 passed');
-if (passed !== 30) process.exitCode = 1;
+console.log('B2-G TESTS: ' + passed + '/31 passed');
+if (passed !== 31) process.exitCode = 1;

@@ -11,8 +11,13 @@ function test(name, fn) {
   console.log('PASS', name);
 }
 
-test('Technical Vision engine is embedded in the application', () => {
-  assert.match(html, /ENGINE_VERSION = '1\.0\.2-technical-vision'/);
+test('Technical Vision and B2-H are active; B2-I engine is preserved but dormant', () => {
+  assert.match(html, /ENGINE_VERSION = '1\.0\.3-technical-vision'/);
+  assert.match(html, /function createB2HTrendlineEngine\(\)/);
+  assert.match(html, /function createB2IChartPatternEngine\(\)/);
+  assert.match(html, /const B2_POLICY_H =/);
+  assert.doesNotMatch(html, /B2IChartPatternEngine\.analyze\(/);
+  assert.doesNotMatch(html, /const B2_POLICY_I =/);
   assert.match(html, /TechnicalVisionEngine\.analyze\(/);
 });
 
@@ -25,6 +30,7 @@ test('runB2Analysis attaches the research result to its own snapshot', () => {
   assert.match(fn, /analysis_as_of_ms: asOf/);
   assert.match(fn, /shadow_decision: shadowDecision/);
   assert.match(fn, /const technicalVision = TechnicalVisionEngine\.analyze/);
+  assert.doesNotMatch(fn, /patterns|B2I/);
   assert.match(fn, /entryReadiness, causalEvidence, technicalVision/);
 });
 
@@ -34,6 +40,7 @@ test('Technical Vision card and renderer are connected to the render lifecycle',
   assert.match(html, /id="technicalVisionList"/);
   assert.match(html, /function renderTechnicalVisionPanel\(result\)/);
   assert.match(html, /renderTechnicalVisionPanel\(b2Result\)/);
+  assert.doesNotMatch(html, /Каналы и формации B2-I/);
   const b2RendererStart = html.indexOf('function renderB2Panel(result)');
   const b7RendererStart = html.indexOf('function renderB7Panel(result)', b2RendererStart);
   assert.ok(b2RendererStart >= 0 && b7RendererStart > b2RendererStart);
