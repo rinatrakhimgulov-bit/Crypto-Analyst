@@ -270,6 +270,60 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25,
     return selected, rejected
 
 
+def cutoff_macro_metrics(samples, method_name):
+    """Equal-weight each cutoff so prolific algorithms do not dominate the summary."""
+    values = []
+    for sample in samples:
+        record = sample["b2h"] if method_name == "B2H" else sample["trendln"].get(method_name)
+        if record and "metrics" in record:
+            values.append(record["metrics"])
+    rates = lambda key: [x[key] for x in values if x.get(key) is not None]
+    mean = lambda xs: round(float(statistics.mean(xs)), 6) if xs else None
+    med = lambda xs: round(float(statistics.median(xs)), 6) if xs else None
+    total_cutoffs = len(samples)
+    return {
+        "cutoffs_total": total_cutoffs,
+        "cutoffs_evaluated": len(values),
+        "cutoffs_with_lines": sum(1 for x in values if x["line_count"] > 0),
+        "cutoff_coverage_rate": round(sum(1 for x in values if x["line_count"] > 0) / total_cutoffs, 6) if total_cutoffs else None,
+        "mean_lines_per_cutoff": mean([x["line_count"] for x in values]),
+        "mean_cutoff_contact_rate": mean(rates("forward_contact_rate")),
+        "median_cutoff_contact_rate": med(rates("forward_contact_rate")),
+        "mean_cutoff_close_through_rate": mean(rates("forward_close_through_rate")),
+        "mean_cutoff_pre_touch_break_rate": mean(rates("close_through_before_first_touch_rate")),
+        "median_cutoff_mfe_5b_atr": med(rates("median_first_touch_mfe_5b_atr")),
+        "median_cutoff_mae_5b_atr": med(rates("median_first_touch_mae_5b_atr")),
+    }
+
+
+def paired_cutoff_contact_comparison(samples, method_name):
+    """Paired B2-H minus external contact rate on identical cutoffs."""
+    differences = []
+    b2h_wins = external_wins = ties = 0
+    for sample in samples:
+        base = sample["b2h"]["metrics"].get("forward_contact_rate")
+        record = sample["trendln"].get(method_name, {})
+        external = record.get("metrics", {}).get("forward_contact_rate")
+        if base is None or external is None:
+            continue
+        delta = base - external
+        differences.append(delta)
+        if delta > 1e-12:
+            b2h_wins += 1
+        elif delta < -1e-12:
+            external_wins += 1
+        else:
+            ties += 1
+    return {
+        "paired_cutoffs": len(differences),
+        "mean_b2h_minus_external_contact_rate": round(float(statistics.mean(differences)), 6) if differences else None,
+        "median_b2h_minus_external_contact_rate": round(float(statistics.median(differences)), 6) if differences else None,
+        "b2h_higher_contact_cutoffs": b2h_wins,
+        "external_higher_contact_cutoffs": external_wins,
+        "ties": ties,
+    }
+
+
 def run_method(sample, method_name, constant_name):
     candles, future = sample["candles"], sample["future"]
     atr = atr_value(candles)
@@ -283,7 +337,7 @@ def run_method(sample, method_name, constant_name):
     # before integer conversion. ATR-scaled pixels can still place the maximum
     # extremum exactly at image.shape[0], raising IndexError. Use its 0.01
     # default for HOUGHLINES; retain ATR scaling for the point-based variant.
-    hough_scale = 0.01 if method_name == "HOUGHLINES" else max(0.01, atr * 0.10)
+    hough_scale = 0.0099 if method_name == "HOUGHLINES" else max(0.01, atr * 0.10)
     mins, maxs = trendln.calc_support_resistance(
         (lows, highs),
         extmethod=trendln.METHOD_NUMDIFF,
@@ -393,9 +447,26 @@ def main():
         for method_name, records in local.items():
             series_result["method_summary"][method_name] = aggregate(records)
             method_records[method_name].extend(records)
+        series_result["cutoff_macro_summary"] = {
+            name: cutoff_macro_metrics(series_result["samples"], name)
+            for name in ["B2H"] + [method for method, _ in METHODS]
+        }
+        series_result["paired_cutoff_contact_comparison"] = {
+            method: paired_cutoff_contact_comparison(series_result["samples"], method)
+            for method, _ in METHODS
+        }
         output["series"].append(series_result)
     for method_name, records in method_records.items():
         output["methods"][method_name] = aggregate(records)
+    all_samples = [sample for series in output["series"] for sample in series["samples"]]
+    output["cutoff_macro_summary"] = {
+        name: cutoff_macro_metrics(all_samples, name)
+        for name in ["B2H"] + [method for method, _ in METHODS]
+    }
+    output["paired_cutoff_contact_comparison"] = {
+        method: paired_cutoff_contact_comparison(all_samples, method)
+        for method, _ in METHODS
+    }
     output["summary"] = {
         "series_count": len(output["series"]),
         "cutoff_count": sum(len(s["samples"]) for s in output["series"]),
