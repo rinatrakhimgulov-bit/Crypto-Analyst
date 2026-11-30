@@ -63,6 +63,7 @@ jobs:
       - name: B8 evaluator and research statistics tests
         run: |
           node tests/b8-outcome-evaluator.test.cjs
+          node tests/b8-ema-baseline.test.cjs
           node tests/b8-journal-adapter.test.cjs
           node tests/b8-journal-report.test.cjs
           node tests/b8-candidate-collection.test.cjs
