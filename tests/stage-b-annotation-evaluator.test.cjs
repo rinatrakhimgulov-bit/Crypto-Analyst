@@ -81,6 +81,7 @@ assert.equal(result.support_zones.f1, 1);
 assert.equal(result.resistance_zones.f1, 1);
 assert.equal(result.breakout_retest.accuracy, 1);
 assert.equal(result.rising_support_rays.f1, 1);
+assert.equal(result.rising_support_rays.mean_anchor_error_bars, 0);
 assert.equal(result.falling_resistance_rays.f1, 1);
 assert.equal(result.trendline_status.accuracy, 1);
 const wickKey = structuredClone(answerKey);
