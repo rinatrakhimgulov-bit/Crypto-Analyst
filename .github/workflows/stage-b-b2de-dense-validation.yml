@@ -33,6 +33,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test dense replay scoring helpers
+        run: node --test tests/b2de-dense-historical-replay.test.cjs
       - name: Run B2-A/B/C/D/E deterministic tests
         run: |
           node tests/b2a-causal-swing-engine.test.cjs
