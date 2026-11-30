@@ -41,7 +41,26 @@
    frozenRetests.push({lifecycleId:key,...v});
    if(v.state==='RETEST_SUCCESSFUL'&&v.availableAt===now){const boundary=record.direction==='BULLISH'?record.upper:record.lower;anchors.push(base('ZONE_RETEST','B2E',key,v.touchAt,now,boundary,record.direction,v.touchClose));}
   }
-  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,available_at:now,limitations:['Default: only newly available events; explicit bootstrap reconstructs verified structural anchors, not historical zones','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
+  // Context is read-only. Report the volume on the actual event candle rather than today's volume.
+  const rel=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>0?a/b:null;
+  const median=a=>{const x=a.slice().sort((a,b)=>a-b),i=Math.floor(x.length/2);return x.length%2?x[i]:(x[i-1]+x[i])/2;};
+  const activityAt=at=>{
+   const i=rows.findIndex(c=>c.close_time_ms+lag===at);
+   if(i<20)return null;
+   const bar=rows[i],prior=rows.slice(i-20,i);
+   return {at,base_ratio:rel(bar.volume_base,median(prior.map(c=>c.volume_base))),quote_ratio:rel(bar.volume_quote,median(prior.map(c=>c.volume_quote)))};
+  };
+  const lastBreak=breaks.slice().sort((a,b)=>b.available_at_ms-a.available_at_ms)[0];
+  const latestRetest=frozenRetests.filter(r=>r.state==='RETEST_SUCCESSFUL').sort((a,b)=>b.availableAt-a.availableAt)[0];
+  let retestVolume=null;
+  if(latestRetest){
+   const rec=[...(input.priorZoneRecords||[]),...zoneRecords].find(r=>r.lifecycleId===latestRetest.lifecycleId);
+   const get=at=>rows.find(c=>c.close_time_ms+lag===at);
+   const b=get(rec.breakAt),t=get(latestRetest.touchAt),c=get(latestRetest.availableAt);
+   if(b&&t&&c)retestVolume={lifecycleId:rec.lifecycleId,breakAt:rec.breakAt,touchAt:latestRetest.touchAt,confirmedAt:latestRetest.availableAt,touch_base_ratio:rel(t.volume_base,b.volume_base),touch_quote_ratio:rel(t.volume_quote,b.volume_quote),confirm_base_ratio:rel(c.volume_base,b.volume_base),confirm_quote_ratio:rel(c.volume_quote,b.volume_quote)};
+  }
+  const context={squeeze:checked.modules.squeeze,volume:checked.modules.volume,profile:checked.modules.profile,latest_break_volume:lastBreak?{event_id:lastBreak.event_id,event_type:lastBreak.event_type,metrics:activityAt(lastBreak.available_at_ms)}:null,retest_volume:retestVolume};
+  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,context,available_at:now,limitations:['Default: only newly available events; explicit bootstrap reconstructs verified structural anchors, not historical zones','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
  }
  function replay(input){
   const r=collect(input);if(r.status!=='VALID')return r;
