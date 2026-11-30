@@ -61,6 +61,7 @@ jobs:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/b2fg_dense_mtf_projection_replay.cjs
       - name: Upload dense replay report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: stage-b-b2de-dense-historical-report
@@ -68,5 +69,5 @@ jobs:
             b2de_dense_historical_replay_report.json
             b2fg_dense_mtf_projection_report.json
             shadow_recent_data/metadata.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
