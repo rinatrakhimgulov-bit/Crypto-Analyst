@@ -35,6 +35,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify B2D and dependent engine source parity with browser HTML
+        run: node --test tests/b2d-source-inline-parity.test.cjs
       - name: Test dense replay scoring helpers
         run: node --test tests/b2de-dense-historical-replay.test.cjs
       - name: Run B2-A/B/C/D/E deterministic tests
