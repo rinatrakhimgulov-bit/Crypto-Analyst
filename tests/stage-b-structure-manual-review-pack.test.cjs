@@ -21,6 +21,7 @@ test('blinded structure and trendline review workbench has separate answer key a
   assert.equal(key.samples.filter(x => x.source === 'bybit').length, 32);
   assert.equal(key.samples.filter(x => x.source === 'binance').length, 32);
   assert.ok(html.includes('model outputs hidden'));
+  assert.ok(html.includes('separate Bybit USDT-M and Binance USD-M archives'));
   assert.ok(html.includes('Export annotations CSV'));
   const scriptStart = html.indexOf('<script>');
   const scriptEnd = html.indexOf('</script>', scriptStart);
@@ -39,4 +40,20 @@ test('blinded structure and trendline review workbench has separate answer key a
     assert.ok(sample.statuses && sample.statuses.b2d);
   }
   assert.equal(Object.keys(meta.source_metadata).length, 2);
+  const bySeries = new Map();
+  for (const sample of key.samples) {
+    const group = [sample.source, sample.symbol, sample.timeframe].join('|');
+    const values = bySeries.get(group) || [];
+    values.push(sample.analysis_as_of_ms);
+    bySeries.set(group, values);
+  }
+  assert.equal(bySeries.size, 12);
+  for (const [group, cutoffs] of bySeries) {
+    cutoffs.sort((a, b) => a - b);
+    assert.equal(cutoffs.length, 4 === (group.endsWith('|1d') ? 4 : 6) ? cutoffs.length : -1);
+    for (let i = 1; i < cutoffs.length; i++) {
+      assert.ok(cutoffs[i] - cutoffs[i - 1] >= 260 * ({ '1h': 3600000, '4h': 14400000, '1d': 86400000 }[group.split('|')[2]]),
+        'review windows must not overlap: ' + group);
+    }
+  }
 });
