@@ -415,6 +415,25 @@ async function main() {
     m.forward_return_pct.mean == null ? '—' : m.forward_return_pct.mean.toFixed(3),
     m.mfe_pct.mean == null ? '—' : m.mfe_pct.mean.toFixed(3),
     m.mae_pct.mean == null ? '—' : m.mae_pct.mean.toFixed(3)].join(' | ') + ' |');
+  lines.push('', '## Matched EMA baseline comparison', '',
+    'Comparisons pair each confirmed B7 candidate with EMA20/EMA50 and EMA200 trend signals at the same availability cutoff. EMA200 requires price and EMA slope alignment; no-signal cutoffs remain in the coverage table.',
+    '',
+    '| Baseline | Symbol | TF | Split | Setup | Horizon | N | Candidate minus baseline mean % | Candidate wins | Candidate losses | Direction match |',
+    '|---|---|---|---|---|---:|---:|---:|---:|---:|---:|');
+  for (const group of pairedBaselineComparison) lines.push('| ' + [
+    group.baseline_type, group.symbol, group.timeframe, group.split, group.setup_type, group.horizon, group.n,
+    group.candidate_minus_baseline_return_pct.mean == null ? '—' : group.candidate_minus_baseline_return_pct.mean.toFixed(4),
+    group.candidate_beats_baseline_count, group.candidate_loses_to_baseline_count,
+    group.direction_match_rate == null ? '—' : (group.direction_match_rate*100).toFixed(1)+'%'
+  ].join(' | ') + ' |');
+  lines.push('', '## Baseline signal coverage', '',
+    '| Baseline | Symbol | TF | Split | Cutoffs | Signals | Evaluated | No signal | Purged | Signal coverage |',
+    '|---|---|---|---|---:|---:|---:|---:|---:|---:|');
+  for (const group of baselineSignalCoverage) lines.push('| ' + [
+    group.baseline_type, group.symbol, group.timeframe, group.split, group.total_cutoffs,
+    group.signal_cutoffs, group.evaluated_cutoffs, group.no_signal_cutoffs, group.purged_cutoffs,
+    group.signal_coverage_rate == null ? '—' : (group.signal_coverage_rate*100).toFixed(1)+'%'
+  ].join(' | ') + ' |');
   lines.push('', '## Limitations', '', ...report.caveats.map(x => '- ' + x), '');
   fs.writeFileSync('b8_historical_validation_report.md', lines.join('\n'));
   console.log(JSON.stringify({
@@ -422,6 +441,7 @@ async function main() {
     candidate_count: report.candidate_count,
     baseline_sample_count: report.baseline_sample_count,
     paired_baseline_groups: report.paired_baseline_comparison.length,
+    baseline_signal_coverage_groups: report.baseline_signal_coverage.length,
     candidate_status_counts: report.candidate_status_counts,
     series: seriesSummary,
     metric_groups: metrics.length,
