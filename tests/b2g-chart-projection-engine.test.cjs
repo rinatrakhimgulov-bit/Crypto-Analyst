@@ -19,9 +19,10 @@ const POLICY = {
       same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
   b2c_engine_version: '2.1.0-b2c',
   b2c_policy_version: 'b2c-state-v2',
-  b2d_engine_version: '2.0.0-b2d',
-  b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d',
+  b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
+    cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1',
   b2e_engine_version: '2.0.0-b2e',
   b2e_policy_version: 'b2e-retest-engine-v1',
   b2e_retest_policy_version: 'retest-policy-v1',
@@ -166,8 +167,8 @@ function makeInput() {
     events: [event]
   };
   const b2d = {
-    engine_version: '2.0.0-b2d',
-    policy_version: 'b2d-zone-engine-v1',
+    engine_version: '2.1.0-b2d',
+    policy_version: 'b2d-zone-engine-v2',
     zone_policy_version: 'b2d-absolute-span-v1',
     status: 'VALID',
     admission: {
@@ -183,7 +184,7 @@ function makeInput() {
     timeframe: '1h',
     analysis_as_of_ms: AS_OF,
     zones: [{
-      zone_id: 'zone-r-p3-p4',
+      zone_id: 'B2D:RESISTANCE:p3:p4',
       role: 'RESISTANCE',
       lower_bound: 114,
       upper_bound: 115,
@@ -194,6 +195,10 @@ function makeInput() {
       last_touch_time_ms: p4.source_time_ms,
       last_touch_age_ms: AS_OF - p4.source_time_ms,
       available_at_ms: p4.available_at_ms,
+      first_visible_at_ms: p4.available_at_ms,
+      visibility_history_complete: false,
+      visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+      projection_visible_from_ms: AS_OF,
       pivot_ids: ['p3', 'p4'],
       touches: [],
       evidence_status: 'CONFIRMED_CLUSTER',
@@ -201,7 +206,7 @@ function makeInput() {
     }],
     candidate_levels: [
       {
-        candidate_id: 'candidate-r-p1',
+        candidate_id: 'B2D-CANDIDATE:RESISTANCE:p1',
         role: 'RESISTANCE',
         lower_bound: 110,
         upper_bound: 110,
@@ -211,12 +216,16 @@ function makeInput() {
         first_touch_time_ms: p1.source_time_ms,
         last_touch_time_ms: p1.source_time_ms,
         available_at_ms: p1.available_at_ms,
+        first_visible_at_ms: p1.available_at_ms,
+        visibility_history_complete: false,
+        visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+        projection_visible_from_ms: AS_OF,
         pivot_ids: ['p1'],
         evidence_status: 'INSUFFICIENT_INDEPENDENT_TOUCHES',
         freshness_status: 'NOT_CLASSIFIED'
       },
       {
-        candidate_id: 'candidate-s-p2',
+        candidate_id: 'B2D-CANDIDATE:SUPPORT:p2',
         role: 'SUPPORT',
         lower_bound: 90,
         upper_bound: 90,
@@ -226,6 +235,10 @@ function makeInput() {
         first_touch_time_ms: p2.source_time_ms,
         last_touch_time_ms: p2.source_time_ms,
         available_at_ms: p2.available_at_ms,
+        first_visible_at_ms: p2.available_at_ms,
+        visibility_history_complete: false,
+        visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+        projection_visible_from_ms: AS_OF,
         pivot_ids: ['p2'],
         evidence_status: 'INSUFFICIENT_INDEPENDENT_TOUCHES',
         freshness_status: 'NOT_CLASSIFIED'
@@ -242,8 +255,8 @@ function makeInput() {
       snapshot_id: snapshotId,
       b2c_engine_version: '2.1.0-b2c',
       b2c_policy_version: 'b2c-state-v2',
-      b2d_engine_version: '2.0.0-b2d',
-      b2d_policy_version: 'b2d-zone-engine-v1',
+      b2d_engine_version: '2.1.0-b2d',
+      b2d_policy_version: 'b2d-zone-engine-v2',
       b2d_zone_policy_version: 'b2d-absolute-span-v1',
       b1_validator_version: '1.1.0',
       b1_quality_policy_version: POLICY.b1_quality_policy_version
