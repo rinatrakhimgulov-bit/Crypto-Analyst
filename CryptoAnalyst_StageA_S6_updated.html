@@ -8732,6 +8732,53 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   return Object.freeze({analyze,VERSION,POLICY});
 });
 
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBMultiScaleSwings=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='stage-b-multiscale-swings-v1';
+  const SCALES=Object.freeze([2,5,8]);
+  const LABELS={2:'LOCAL',5:'INTERMEDIATE',8:'MAJOR'};
+  function analyze(input,analyzeA){
+    const fail=reason=>({version:VERSION,status:'BLOCKED',authority:'DISPLAY_ONLY',reason,pivots:[],diagnostics:{}});
+    if(typeof analyzeA!=='function'||!input?.snapshot||!input?.quality_report||!input?.policy)return fail('MISSING_INPUT');
+    const cutoff=input.analysis_as_of_ms,byId=new Map(),scaleCounts={};
+    for(const scale of SCALES){
+      const result=analyzeA({...input,policy:{...input.policy,left_strength:scale,right_strength:scale}});
+      if(result?.status!=='VALID')return fail('SCALE_'+scale+':'+(result?.admission?.reasons||[]).map(r=>r.code).join(','));
+      if(result.engine_version!=='2.0.0-b2a'||result.snapshot_id!==input.snapshot.snapshot_id||result.analysis_as_of_ms!==cutoff||
+        result.parameters?.left_strength!==scale||result.parameters?.right_strength!==scale||!Array.isArray(result.pivots))return fail('SCALE_PROVENANCE_MISMATCH');
+      scaleCounts[scale]=result.pivots.length;
+      const seen=new Set();
+      for(const p of result.pivots){
+        if(!p||typeof p.pivot_id!=='string'||seen.has(p.pivot_id)||!['SWING_HIGH','SWING_LOW'].includes(p.type)||
+          !Number.isSafeInteger(p.source_time_ms)||!Number.isSafeInteger(p.confirmed_at_ms)||!Number.isSafeInteger(p.available_at_ms)||
+          p.source_time_ms>p.confirmed_at_ms||p.confirmed_at_ms>p.available_at_ms||p.available_at_ms>cutoff||
+          !Number.isFinite(p.price)||p.price<=0)return fail('PIVOT_PROVENANCE_INVALID');
+        seen.add(p.pivot_id);
+        let item=byId.get(p.pivot_id);
+        if(!item){
+          if(scale!==2)return fail('NON_NESTED_SCALE');
+          item={pivot_id:p.pivot_id,type:p.type,price:p.price,source_time_ms:p.source_time_ms,confirmations:[]};
+          byId.set(p.pivot_id,item);
+        }
+        if(item.price!==p.price||item.type!==p.type||item.source_time_ms!==p.source_time_ms||
+          item.confirmations.at(-1)?.available_at_ms>p.available_at_ms)return fail('PIVOT_IDENTITY_OR_TIME_MISMATCH');
+        item.confirmations.push({scale,label:LABELS[scale],confirmed_at_ms:p.confirmed_at_ms,available_at_ms:p.available_at_ms});
+      }
+    }
+    const pivots=Array.from(byId.values()).map(p=>({...p,classification:p.confirmations.at(-1).label,
+      classification_available_at_ms:p.confirmations.at(-1).available_at_ms,
+      local_available_at_ms:p.confirmations[0].available_at_ms})).sort((a,b)=>a.source_time_ms-b.source_time_ms||a.pivot_id.localeCompare(b.pivot_id));
+    return {version:VERSION,status:'VALID',authority:'DISPLAY_ONLY',snapshot_id:input.snapshot.snapshot_id,
+      analysis_as_of_ms:cutoff,timeframe:input.timeframe,scales:SCALES,pivots,
+      diagnostics:{scale_counts:scaleCounts,local_only:pivots.filter(p=>p.classification==='LOCAL').length,
+        intermediate_only:pivots.filter(p=>p.classification==='INTERMEDIATE').length,major:pivots.filter(p=>p.classification==='MAJOR').length}};
+  }
+  return Object.freeze({analyze,VERSION,SCALES});
+});
+
     const B2_POLICY_A = Object.freeze({
       version: 'b2a-causal-swing-v1',
       b1_contract_version: B1DataContract.VERSION,
@@ -11095,6 +11142,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         snapshot, quality_report: quality, timeframe, analysis_as_of_ms: asOf, policy: B2_POLICY_A
       });
       if (a.status !== 'VALID') return blocked('B2-A', a);
+      let multiScaleSwings;
+      try{multiScaleSwings=StageBMultiScaleSwings.analyze({snapshot,quality_report:quality,timeframe,analysis_as_of_ms:asOf,policy:B2_POLICY_A},B2CausalSwingEngine.analyze);}
+      catch(error){multiScaleSwings={status:'BLOCKED',reason:'MULTISCALE_RUNTIME',pivots:[]};}
       const b = B2BSwingSequenceEngine.analyze({ b2a_result: a, policy: B2_POLICY_B });
       if (b.status !== 'VALID') return blocked('B2-B', b);
       // B2-H is read-only chart evidence. A failure here must not gate B2-C…G, B7 or LONG/SHORT/WAIT.
@@ -11276,7 +11326,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         stage: null,
         reasons: [],
         timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e, trendlines: h,
-        projection, setups, regime, zoneContext, zoneRelevance, breakoutQuality, impulse, shadowDecision,
+        projection, setups, regime, zoneContext, zoneRelevance, multiScaleSwings, breakoutQuality, impulse, shadowDecision,
         entryReadiness, causalEvidence, technicalVision,
         thresholds: { zone_span_pct: 0.1, retest_tolerance_pct: 0.05 }
       };
@@ -13672,6 +13722,11 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       for (const line of hLines) hStates[line.state] = (hStates[line.state] || 0) + 1;
       const supportRayCount = hLines.filter(x => x.type.endsWith('_SUPPORT')).length;
       const resistanceRayCount = hLines.filter(x => x.type.endsWith('_RESISTANCE')).length;
+      const multi=result.multiScaleSwings;
+      const majorText=type=>{
+        const item=multi?.status==='VALID'?multi.pivots.filter(p=>p.classification==='MAJOR'&&p.type===type).at(-1):null;
+        return item?fmtPrice(item.price)+' · подтверждён '+new Date(item.classification_available_at_ms).toLocaleString('ru-RU'):'Нет подтверждённого';
+      };
       const hSummary = h && h.status === 'VALID'
         ? hLines.length + ' линий · ' + supportRayCount + ' поддержек · ' +
           resistanceRayCount + ' сопротивлений · ' +
@@ -13682,6 +13737,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       renderKvRows(list, [
         { k: 'Структура', v: result.b2c.structure_state || 'UNESTABLISHED' },
         { k: 'Активные экстремумы', v: String(p.swing_markers.length) },
+        { k: 'Масштаб экстремумов (эксперимент)', v: multi?.status==='VALID'?'Локальные: '+multi.diagnostics.local_only+' · средние: '+multi.diagnostics.intermediate_only+' · крупные: '+multi.diagnostics.major:'Недоступно' },
+        { k: 'Последний крупный хай', v: majorText('SWING_HIGH') },
+        { k: 'Последний крупный лоу', v: majorText('SWING_LOW') },
         { k: 'Неоднозначные экстремумы', v: String(p.ambiguous_pivots.length) },
         { k: 'Последнее событие', v: lastEvent ? lastEvent.event_type + ' · ' + (lastEvent.direction || '') : 'Нет подтверждённого BOS/CHoCH' },
         { k: 'Зоны S/R', v: String(p.zones.length) + ' подтверждённых · ' + String(p.candidate_levels.length) + ' кандидатов' },
