@@ -412,7 +412,8 @@ async function main() {
           ambiguous_pivot_count: structure.b.diagnostics.ambiguous_dual_pivot_count,
           ...summarizeZones(zones),
           b7: {
-            status: setups.status, summary: setups.summary,
+            status: setups.status, admission_status: setups.admission && setups.admission.status || null,
+            summary: setups.summary,
             candidate_count: setups.diagnostics.candidate_count,
             confirmed_count: setups.diagnostics.confirmed_count,
             pending_count: setups.diagnostics.pending_count,
@@ -442,6 +443,9 @@ async function main() {
             symbol + ' ' + tf + ' dense B7 candidate available after window cutoff');
         }
         denseB7Scan.windows.push({ end_time_ms: end.close_time_ms, analysis_as_of_ms: windowAsOf,
+          b7_status: setups.status, b7_admission_status: setups.admission && setups.admission.status || null,
+          b7_block_reasons: setups.admission && Array.isArray(setups.admission.reasons)
+            ? setups.admission.reasons.map(reason => reason.code) : [],
           candidates });
         denseB7Scan.windows_evaluated++;
         denseB7Scan.candidate_appearances += candidates.length;
