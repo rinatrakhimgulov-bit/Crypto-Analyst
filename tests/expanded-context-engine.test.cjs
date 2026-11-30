@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict');
+const engine=require('../src/analysis/expanded-context-engine.js');
+function testAll(E,A){
+ const step=1000,make=(symbol='A',scale=1)=>({symbol,timeframe:'test',intervalMs:step,cutoff:120*step,qualityStatus:'VALID',candles:Array.from({length:120},(_,i)=>{const p=(100+i*.2)*scale;return {open:p,high:p+2*scale,low:p-2*scale,close:p+scale,volume_base:10,volume_quote:10*p,closeTime:(i+1)*step,closed:true};})});
+ const a=make(),b=make('B'),tests=[];const test=(n,f)=>{f();tests.push(n)};
+ const near=(a,b)=>A.ok(Math.abs(a-b)<1e-8*Math.max(1,Math.abs(b)));
+ test('AVWAP exact turnover/base',()=>near(E.anchoredVWAP({...a,anchorAvailableAt:119000}).vwap,(a.candles[118].volume_quote+a.candles[119].volume_quote)/20));
+ test('AVWAP source before confirmation',()=>A.equal(E.anchoredVWAP({...a,anchorAvailableAt:119000,anchorSourceAt:115000}).volume_base,60));
+ test('AVWAP future rejected',()=>A.equal(E.anchoredVWAP({...a,anchorAvailableAt:121000}).status,'INVALID'));
+ test('profile conservation',()=>{let x=E.volumeProfile(a);A.equal(x.status,'VALID');near(x.total_volume,1200);A.ok(x.value_area_fraction>=.7&&x.val<=x.poc&&x.poc<=x.vah);});
+ test('profile scale invariance',()=>{let x=E.volumeProfile(a),y=E.volumeProfile(make('C',2));near(y.poc,2*x.poc);near(y.val,2*x.val);});
+ test('profile zero volume',()=>{let c=make();c.candles.forEach(x=>{x.volume_base=0;x.volume_quote=0});A.equal(E.volumeProfile(c).status,'INVALID');});
+ test('RS zero',()=>near(E.relativeStrength(a,b).relative_return,0));
+ test('RS alignment',()=>A.equal(E.relativeStrength(a,{...b,cutoff:119000}).status,'INVALID'));
+ test('RS stronger asset',()=>{let c=make('C');c.candles[119].close+=.5;A.ok(E.relativeStrength(c,b).relative_return>0);});
+ const start={type:'LOW',sourceAt:1000,availableAt:3000,price:a.candles[0].low},end={type:'HIGH',sourceAt:115000,availableAt:117000,price:a.candles[114].high};
+ test('fib anchors',()=>{const r=E.fibonacci({...a,startPivot:start,endPivot:end});A.equal(r.status,'VALID');near(r.levels[0].price,end.price);near(r.levels.at(-1).price,start.price);});
+ test('fib future rejected',()=>A.equal(E.fibonacci({...a,startPivot:start,endPivot:{...end,availableAt:121000}}).status,'INVALID'));
+ test('fib incorrect price',()=>A.equal(E.fibonacci({...a,startPivot:{...start,price:1},endPivot:end}).status,'INVALID'));
+ test('raindrop two half VWAP',()=>{const r=E.raindrop({...a,subbarsPerParent:4,parentClose:120000});A.equal(r.status,'VALID');near(r.first.vwap,(a.candles[116].volume_quote+a.candles[117].volume_quote)/20);A.ok(r.second.vwap>r.first.vwap);});
+ test('raindrop odd count rejected',()=>A.equal(E.raindrop({...a,subbarsPerParent:3,parentClose:120000}).status,'INVALID'));
+ test('scan relative ranking',()=>{let c=make('C');c.candles[119].close+=.5;const r=E.scan([a,c],b);A.equal(r.rows[0].symbol,'C');});
+ test('scan duplicate rejected',()=>A.equal(E.scan([a,a],b).status,'INVALID'));
+ const e={event_type:'BULLISH_BOS',event_id:'e',available_at_ms:100000,pivot_available_at_ms:90000,level_price:a.candles[99].close-.5,direction:'BULLISH',breaking_candle_close:a.candles[99].close,confirmation_method:'CLOSED_CANDLE_CLOSE'};
+ test('single-level track independent of zone',()=>A.equal(E.structuralRetest({...a,event:e}).status,'VALID'));
+ test('future event rejected',()=>A.equal(E.structuralRetest({...a,cutoff:99000,event:e}).status,'INVALID'));
+ test('future prefix parity',()=>{for(let i=30;i<=119;i++){const x={...a,cutoff:i*step},y={...x,candles:a.candles.slice(0,i)};A.deepEqual(E.volumeProfile({...x,lookback:30}),E.volumeProfile({...y,lookback:30}));A.deepEqual(E.anchoredVWAP({...x,anchorAvailableAt:21000}),E.anchoredVWAP({...y,anchorAvailableAt:21000}));}});
+ test('invalid quality all',()=>A.equal(E.volumeProfile({...a,qualityStatus:'STALE'}).status,'INVALID'));
+ test('gap rejected',()=>A.equal(E.volumeProfile({...a,candles:a.candles.filter((_,i)=>i!==10)}).status,'INVALID'));
+ return tests;
+}
+const passed=testAll(engine,assert);console.log(`${passed.length}/${passed.length} PASS`);for(const n of passed)console.log(n);
