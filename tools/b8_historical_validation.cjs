@@ -197,14 +197,14 @@ async function main() {
             available_at_ms: candidate.available_at_ms, outcome: baselineOutcome });
         }
       }
-      // Unmatched control: sampled cutoffs where no confirmed B7 setup exists.
+      // Unmatched control: sampled cutoffs where no B7 candidate of any status exists.
       // Windows are already spaced by the replay stride; every control is scored
       // with the same EMA20/EMA50 directional rule and next-available-close entry.
       const seriesEntry = seriesEntries.find(entry => entry.symbol === symbol && entry.timeframe === timeframe);
       const seenControlCutoffs = new Set();
       for (const window of (seriesEntry && seriesEntry.windows) || []) {
-        const hasConfirmedSetup = (window.candidates || []).some(item => item && item.status === 'CONFIRMED');
-        if (hasConfirmedSetup || !Number.isSafeInteger(window.end_time_ms) || seenControlCutoffs.has(window.end_time_ms)) continue;
+        const hasAnySetup = Array.isArray(window.candidates) && window.candidates.length > 0;
+        if (hasAnySetup || !Number.isSafeInteger(window.end_time_ms) || seenControlCutoffs.has(window.end_time_ms)) continue;
         seenControlCutoffs.add(window.end_time_ms);
         const availableAt = window.end_time_ms + LAG_MS;
         const direction = emaDirectionAt(rows, availableAt);
