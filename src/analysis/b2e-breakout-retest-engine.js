@@ -6,7 +6,7 @@
   'use strict';
 
   const ENGINE_VERSION = '2.0.0-b2e';
-  const REQUIRED_B2D_ENGINE_VERSION = '2.0.0-b2d';
+  const REQUIRED_B2D_ENGINE_VERSION = '2.1.0-b2d';
   const REQUIRED_B2B_ENGINE_VERSION = '2.2.0-b2b';
   const REQUIRED_B2C_ENGINE_VERSION = '2.1.0-b2c';
   const BREAK_TYPES = Object.freeze({
@@ -421,7 +421,7 @@
       const availableTimes = members.map(p => p.available_at_ms);
       const sortedIds = [...zone.pivot_ids].sort();
       const orderedMembers = [...members].sort((a, b) => a.source_time_ms - b.source_time_ms || a.pivot_id.localeCompare(b.pivot_id));
-      const expectedZoneId = ['B2D', zone.role, sortedIds[0], sortedIds[sortedIds.length - 1]].join(':');
+      const expectedZoneId = ['B2D', zone.role, ...sortedIds].join(':');
       if (JSON.stringify(sortedIds) !== JSON.stringify(zone.pivot_ids) || zone.zone_id !== expectedZoneId ||
           new Set(touchTimes).size !== members.length ||
           zone.lower_bound !== Math.min(...prices) || zone.upper_bound !== Math.max(...prices) ||
@@ -430,6 +430,9 @@
           zone.cluster_span_price > b2d.max_cluster_span_price ||
           zone.touch_count !== members.length ||
           zone.available_at_ms !== Math.max(...availableTimes) ||
+          !Number.isSafeInteger(zone.first_visible_at_ms) || zone.first_visible_at_ms < zone.available_at_ms ||
+          zone.first_visible_at_ms > asOf || zone.visibility_history_complete !== false ||
+          zone.visibility_history_scope !== 'CURRENT_SNAPSHOT_PIVOTS_ONLY' || zone.projection_visible_from_ms !== asOf ||
           zone.first_touch_time_ms !== Math.min(...touchTimes) ||
           zone.last_touch_time_ms !== Math.max(...touchTimes) ||
           zone.touches.length !== members.length ||
