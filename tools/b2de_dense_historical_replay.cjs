@@ -32,8 +32,17 @@ function firstIndexAfter(rows, timestamp) {
   }
   return lo;
 }
+function firstCandleAvailableAfter(rows, timestamp) {
+  let lo = 0, hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rows[mid].close_time_ms + LAG <= timestamp) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 function summarizeZoneOutcome(zone, rows, availableIndex) {
-  const first = availableIndex + 1;
+  const first = availableIndex;
   const end = Math.min(rows.length - 1, availableIndex + 20);
   let touch = null;
   for (let i = first; i <= end; i++) {
@@ -115,7 +124,7 @@ async function replaySeries(symbol, timeframe) {
       zoneAppearances++;
       if (zone.available_at_ms > cutoff) continue;
       if (!zonesById.has(zone.zone_id)) {
-        const availableIndex = firstIndexAfter(rows, zone.available_at_ms);
+        const availableIndex = firstCandleAvailableAfter(rows, zone.available_at_ms);
         const firstSeenIndex = end;
         const late = zone.available_at_ms < cutoff;
         if (late) lateZoneDiscovery++;
@@ -130,7 +139,7 @@ async function replaySeries(symbol, timeframe) {
           first_seen_cutoff_ms: cutoff,
           first_seen_index: firstSeenIndex,
           late_discovery: late,
-          outcome: late ? null : summarizeZoneOutcome(zone, rows, availableIndex - 1)
+          outcome: late ? null : summarizeZoneOutcome(zone, rows, availableIndex)
         });
       }
     }
@@ -139,7 +148,7 @@ async function replaySeries(symbol, timeframe) {
     for (const event of structure.c.events) {
       if (!eventById.has(event.event_id) || event.available_at_ms > cutoff) continue;
       if (!breakoutsById.has(event.event_id)) {
-        const eventIndex = firstIndexAfter(rows, event.breaking_candle_close_time_ms);
+        const eventIndex = firstIndexAfter(rows, event.breaking_candle_open_time_ms);
         breakoutsById.set(event.event_id, {
           event_id: event.event_id, event_type: event.event_type,
           direction: event.direction, level_price: event.level_price,
