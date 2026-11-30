@@ -50,7 +50,7 @@ jobs:
       - name: Install pinned reference dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install trendln==0.1.15 scikit-image==0.25.2
+          python -m pip install trendln==0.1.18 scikit-image==0.25.2
       - name: Static syntax checks
         run: |
           node --check tools/trendln_b2h_benchmark.cjs
