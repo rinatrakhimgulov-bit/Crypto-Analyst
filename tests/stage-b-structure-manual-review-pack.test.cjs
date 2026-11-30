@@ -15,9 +15,10 @@ test('blinded structure review workbench has a separate answer key and 32 unique
   assert.equal(new Set(key.samples.map(x => x.sample_id)).size, 32);
   assert.ok(html.includes('model outputs hidden'));
   assert.ok(html.includes('Export annotations CSV'));
-  const inlineScript = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-  assert.ok(inlineScript, 'workbench inline script must exist');
-  assert.doesNotThrow(() => new vm.Script(inlineScript[1]), 'workbench inline JavaScript must parse');
+  const scriptStart = html.indexOf('<script>');
+  const scriptEnd = html.indexOf('</script>', scriptStart);
+  assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, 'workbench inline script must exist');
+  assert.doesNotThrow(() => new vm.Script(html.slice(scriptStart + 8, scriptEnd)), 'workbench inline JavaScript must parse');
   assert.ok(!html.includes('B2A') && !html.includes('B2B') && !html.includes('B2C') &&
     !html.includes('B2D') && !html.includes('B2E'), 'model outputs must not leak into the blinded workbench');
   for (const sample of key.samples) {
