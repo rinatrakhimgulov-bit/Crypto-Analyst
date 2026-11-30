@@ -148,7 +148,7 @@ Measure:
 - unique setup lifecycle count separately from repeated snapshot appearances; duplicate, late-discovery, and conflicting-state rates;
 - CONFIRMED versus PENDING classification and availability delay from the final required evidence;
 - invalidation-level correctness and reason-code completeness;
-- forward outcomes at 5/10/20 bars measured strictly after candidate availability, compared with same-cutoff no-setup and simple directional baselines;
+- forward outcomes at 5/10/20 bars measured strictly after candidate availability, compared with matched-cutoff EMA20/EMA50 direction and sampled no-setup EMA20/EMA50 controls;
 - performance by symbol, timeframe, regime, direction, and setup type, with non-overlapping event episodes and block-bootstrap intervals;
 - sensitivity to candle-pattern and volume features, including ablation against the same B7 setup logic without those features.
 
