@@ -218,3 +218,12 @@ run('same input and policy produce deterministic output', () => {
 });
 
 if (process.exitCode) process.exit(process.exitCode);
+
+
+run('rejects a B2D zone whose projection visibility is backdated', () => {
+  const input = fixture();
+  input.b2d_result.zones[0].projection_visible_from_ms = input.analysis_as_of_ms - STEP;
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'B2D_ZONE_EVIDENCE_INVALID');
+});
