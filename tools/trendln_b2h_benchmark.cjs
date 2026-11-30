@@ -8,7 +8,7 @@ const { analyze: analyzeH } = require('../src/analysis/b2h-trendline-engine.js')
 
 const WINDOW = 260;
 const FORWARD = 20;
-const SAMPLE_COUNT = 24;
+const SAMPLE_COUNT = 96;
 const POLICY = {
   version: 'b2h-trendln-benchmark-v1',
   b1_contract_version: '1.1.0',
