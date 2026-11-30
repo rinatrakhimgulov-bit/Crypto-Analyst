@@ -60,7 +60,9 @@ const answerKey = { samples: [{
   b2e: { lifecycles: [{ status: 'RETEST_SUCCESSFUL', breakout_available_at_ms: 4 * 3600000 + 500 }] },
   b2h: { lines: [
     { type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7, anchor_price_1: 100, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'THIRD_TOUCH_CONFIRMED' },
-    { type: 'FALLING_RESISTANCE', anchor_index_1: 1, anchor_index_2: 8, anchor_price_1: 110, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'ACTIVE' }
+    { type: 'FALLING_RESISTANCE', anchor_index_1: 1, anchor_index_2: 8, anchor_price_1: 110, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'ACTIVE' },
+  { type: 'FALLING_SUPPORT', anchor_index_1: 3, anchor_index_2: 6, anchor_price_1: 100, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'ACTIVE' },
+  { type: 'RISING_RESISTANCE', anchor_index_1: 4, anchor_index_2: 9, anchor_price_1: 110, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'ACTIVE' }
   ] }
 }] };
 const annotations = [{
@@ -69,6 +71,7 @@ const annotations = [{
   structure_event: 'BULLISH_BOS', structure_event_index: '4',
   support_zones: '98-100', resistance_zones: '105-108',
   rising_support_rays: '2-7', falling_resistance_rays: '1-8',
+  falling_support_rays: '3-6', rising_resistance_rays: '4-9',
   trendline_status: 'BOTH', trendline_confidence: '5',
   breakout_retest: 'SUCCESSFUL_RETEST'
 }];
@@ -86,13 +89,17 @@ assert.equal(result.rising_support_rays.mean_anchor_error_bars, 0);
 assert.equal(result.rising_support_rays.mean_anchor_price_error_atr, 0);
 assert.equal(result.falling_resistance_rays.mean_anchor_price_error_pct, 0);
 assert.equal(result.falling_resistance_rays.f1, 1);
+assert.equal(result.falling_support_rays.f1, 1);
+assert.equal(result.rising_resistance_rays.f1, 1);
+assert.equal(result.falling_support_rays.mean_anchor_price_error_atr, 0);
+assert.equal(result.rising_resistance_rays.mean_anchor_price_error_pct, 0);
 assert.equal(result.trendline_status.accuracy, 1);
 const wickKey = structuredClone(answerKey);
 wickKey.samples[0].b2h.lines = [{
   type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7,
   state: 'ACTIVE', events: [{ type: 'WICK_TOUCH', available_at_ms: 8 * 3600000 }]
 }];
-const wickAnnotation = [{ ...annotations[0], falling_resistance_rays: '', trendline_status: 'WICK_ONLY_TEST' }];
+const wickAnnotation = [{ ...annotations[0], rising_support_rays: '2-7', falling_support_rays: '', rising_resistance_rays: '', falling_resistance_rays: '', trendline_status: 'WICK_ONLY_TEST' }];
 const wickResult = evaluateStageBAnnotations(wickKey, wickAnnotation);
 assert.equal(wickResult.trendline_status.accuracy, 1);
 const incompleteResult = evaluateStageBAnnotations(answerKey, [{ sample_id: 'S1', reviewer: 'R' }]);
