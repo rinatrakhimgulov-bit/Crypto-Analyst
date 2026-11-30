@@ -7,7 +7,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.B2HTrendlineEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createB2HTrendlineEngine() {
-  const ENGINE_VERSION = '1.0.0-b2h';
+  const ENGINE_VERSION = '1.1.0-b2h';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
 
