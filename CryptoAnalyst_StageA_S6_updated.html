@@ -10101,15 +10101,14 @@
         shadow_decision: shadowDecision,
         zone_context: zoneContext && zoneContext.status === 'VALID' ? zoneContext : null,
         breakout_quality: breakoutQuality,
-        trendlines: h,
-        patterns
+        trendlines: h
       });
       return {
         // R2 is diagnostic-only: its rejection must never gate the valid B2 analysis or chart.
         status: 'VALID',
         stage: null,
         reasons: [],
-        timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e, trendlines: h, patterns,
+        timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e, trendlines: h,
         projection, setups, regime, zoneContext, breakoutQuality, impulse, shadowDecision,
         entryReadiness, causalEvidence, technicalVision,
         thresholds: { zone_span_pct: 0.1, retest_tolerance_pct: 0.05 }
@@ -12266,12 +12265,6 @@
           resistanceRayCount + ' сопротивлений · ' +
           (Object.entries(hStates).map(([k,v]) => k + ': ' + v).join(' · ') || 'нет линий')
         : 'BLOCKED · ' + ((h && h.admission && h.admission.reasons || []).map(x => x.code).join(', ') || 'нет результата');
-      const iChannels = patterns && patterns.status === 'VALID' ? patterns.channels || [] : [];
-      const iFormations = patterns && patterns.status === 'VALID' ? patterns.formations || [] : [];
-      const iSummary = patterns && patterns.status === 'VALID'
-        ? 'Каналы: ' + (iChannels.map(x => x.pattern_type).join(', ') || 'нет') +
-          ' · формации: ' + (iFormations.map(x => x.pattern_type).join(', ') || 'нет')
-        : 'BLOCKED · ' + ((patterns && patterns.admission && patterns.admission.reasons || []).map(x => x.code).join(', ') || 'нет результата');
       status.textContent = 'VALID · ' + result.timeframe.toUpperCase();
       status.className = 'meta status-ok';
       renderKvRows(list, [
@@ -12281,7 +12274,6 @@
         { k: 'Последнее событие', v: lastEvent ? lastEvent.event_type + ' · ' + (lastEvent.direction || '') : 'Нет подтверждённого BOS/CHoCH' },
         { k: 'Зоны S/R', v: String(p.zones.length) + ' подтверждённых · ' + String(p.candidate_levels.length) + ' кандидатов' },
         { k: 'Линии тренда B2-H', v: hSummary, cls: h && h.status === 'VALID' ? 'status-ok' : 'status-warn' },
-        { k: 'Каналы и формации B2-I', v: iSummary, cls: patterns && patterns.status === 'VALID' ? 'status-ok' : 'status-warn' },
         { k: 'Кандидаты B2-H', v: h && h.status === 'VALID' ? String(h.diagnostics.candidate_count) + ' · ' + String(h.diagnostics.selected_line_count) + ' отобрано' : 'Не оценены' },
         { k: 'Ретесты', v: retestSummary },
         { k: 'Время меток', v: 'P — подтверждение pivot · E — доступность события' },
