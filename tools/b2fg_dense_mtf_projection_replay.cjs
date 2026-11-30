@@ -122,9 +122,15 @@ async function replaySeries(symbol, source) {
   const datasets = {};
   for (const tf of TIMEFRAMES) datasets[tf] = await loadSeries(symbol, tf, source);
   const dailyRows = datasets['1d'].rows;
+  const earliestReadyCutoff = Math.max(...TIMEFRAMES.map(tf =>
+    datasets[tf].rows[WINDOW - 1].close_time_ms + LAG));
+  const firstDailyIndex = dailyRows.findIndex(r => r.close_time_ms + LAG >= earliestReadyCutoff);
+  assert(firstDailyIndex >= 0, source + ':' + symbol + ':NO_COMMON_MTF_WARMUP_CUTOFF');
   const summary = {
     source, symbol,
     daily_coverage: datasets['1d'].integrity,
+    first_common_cutoff_ms: dailyRows[firstDailyIndex].close_time_ms + LAG,
+    daily_rows_skipped_for_mtf_warmup: firstDailyIndex,
     snapshots_evaluated: 0, blocked_f: 0, blocked_g: 0,
     alignment_statuses: {}, structure_patterns: {},
     lower_timeframe_consensus: {}, projection_counts: {},
@@ -132,7 +138,7 @@ async function replaySeries(symbol, source) {
     maximum_observed_synthetic_provider_spread_ms: 0
   };
 
-  for (let i = WINDOW - 1; i < dailyRows.length; i++) {
+  for (let i = firstDailyIndex; i < dailyRows.length; i++) {
     const cutoff = dailyRows[i].close_time_ms + LAG;
     const structures = {}, zones = {}, mtfEntries = {}, b2cByTf = {};
     for (const tf of TIMEFRAMES) {
