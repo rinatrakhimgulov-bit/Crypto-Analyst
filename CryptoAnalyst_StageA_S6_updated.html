@@ -756,6 +756,8 @@
             <div class="kv-row"><span class="kv-k">MTF 1D / 4H / 1H</span><span class="kv-v" id="mtfReadOnlyStatus" aria-live="polite">По запросу · только анализ</span></div>
           </div>
           <button type="button" class="btn" id="mtfReadOnlyBtn">Проверить 1D / 4H / 1H</button>
+          <div class="kv-list" id="mtfProfileList" aria-live="polite"><div class="kv-row"><span class="kv-k">Volume Profile</span><span class="kv-v">Ожидание проверки MTF</span></div></div>
+          <div class="note-box">Профиль от последнего подтверждённого структурного пробоя. Объём распределяется внутри диапазонов младших свечей приближённо. При несовпадении OHLC или объёма профиль не строится. Не точный footprint и не торговый сигнал.</div>
         </section>
         <section class="card" id="b7SetupCard">
           <div class="card-header">
@@ -11269,9 +11271,43 @@
  return Object.freeze({VERSION,KEY,MAX_CHARS,MAX_SCOPES,create});
 });
 
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./b2-causal-swing-engine.js'),require('./b2b-swing-sequence-engine.js'),require('./b2c-swing-structure-engine.js'),require('./b2f-mtf-structure-confluence-engine.js'));else if(root)root.MtfReadOnlyContext=factory(root.B2CausalSwingEngine,root.B2BSwingSequenceEngine,root.B2CSwingStructureEngine,root.B2FMtfStructureConfluenceEngine);})(typeof globalThis!=='undefined'?globalThis:this,function createContext(A,B,C,F){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./expanded-context-engine.js'));else if(root)root.EventAnchoredProfileEngine=factory(root.ExpandedContextEngine);})(typeof globalThis!=='undefined'?globalThis:this,function createProfile(E){
  'use strict';
- const VERSION='0.1.0-read-only-mtf',TFS=['1d','4h','1h'],QUALITY='b1-quality-policy-2026-11-27-v1';
+ const VERSION='0.1.0-event-anchored-profile-research',steps={'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
+ const fail=reason=>({status:'INVALID',reason,engine_version:VERSION,research_only:true});
+ const near=(a,b,tol)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b));
+ function analyze(input){
+  const p=input?.parent,l=input?.lower,a=input?.anchor;
+  if(!p||!l||!a||p.qualityStatus!=='VALID'||l.qualityStatus!=='VALID'||!p.snapshotId||!l.snapshotId||!p.providerId||!p.venue||!p.marketType||!p.symbol||['providerId','venue','marketType','symbol','cutoff'].some(k=>p[k]!==l[k])||!Number.isSafeInteger(p.cutoff)||steps[p.timeframe]!==p.intervalMs||steps[l.timeframe]!==l.intervalMs||p.intervalMs<=l.intervalMs||p.intervalMs%l.intervalMs||!Array.isArray(p.candles)||!Array.isArray(l.candles))return fail('SCOPE');
+  if(typeof a.id!=='string'||!a.id||!['STRUCTURAL_BREAK','SIGNIFICANT_SWING','ZONE_BREAK','ZONE_RETEST'].includes(a.type)||a.symbol!==p.symbol||a.timeframe!==p.timeframe||a.snapshotId!==p.snapshotId||!Number.isSafeInteger(a.sourceAt)||!Number.isSafeInteger(a.availableAt)||a.sourceAt>a.availableAt||a.availableAt>p.cutoff)return fail('ANCHOR_SCOPE');
+  const get=(x,step)=>{const arr=x.candles.filter(c=>Number.isSafeInteger(c?.closeTime)&&c.closeTime<=p.cutoff);if(x.candles.some(c=>!Number.isSafeInteger(c?.closeTime))||!arr.length||arr.some((c,i)=>c.closed!==true||(c.closeTime-lag)%step||i&&c.closeTime-arr[i-1].closeTime!==step||![c.open,c.high,c.low,c.close].every(v=>Number.isFinite(v)&&v>0)||c.high<Math.max(c.open,c.close)||c.low>Math.min(c.open,c.close)||![c.volume_base,c.volume_quote].every(v=>Number.isFinite(v)&&v>=0)||(c.volume_base===0)!==(c.volume_quote===0)))return null;return arr;};
+  const parents=get(p,p.intervalMs),lower=get(l,l.intervalMs);if(!parents||!lower)return fail('CANDLES');
+  const end=parents.at(-1).closeTime;if(p.cutoff-end>=p.intervalMs||p.cutoff-lower.at(-1).closeTime>=l.intervalMs)return fail('STALE');
+  const i=parents.findIndex(c=>c.closeTime===a.sourceAt);if(i<0||!parents.some(c=>c.closeTime===a.availableAt))return fail('ANCHOR_MISSING');
+  const range=parents.slice(i);if(range.length<2||range.length>120)return fail('RANGE_LENGTH');
+  const childCount=p.intervalMs/l.intervalMs,lowerMap=new Map(lower.map(c=>[c.closeTime,c])),children=[];
+  let maxVolumeDiff=0,maxQuoteDiff=0;
+  for(const c of range){
+   const parts=[];for(let j=childCount-1;j>=0;j--){const sub=lowerMap.get(c.closeTime-j*l.intervalMs);if(!sub)return fail('CHILD_MISSING');parts.push(sub);}
+   const base=parts.reduce((s,x)=>s+x.volume_base,0),quote=parts.reduce((s,x)=>s+x.volume_quote,0);
+   if(!near(c.open,parts[0].open,1e-8)||!near(c.close,parts.at(-1).close,1e-8)||!near(c.high,Math.max(...parts.map(x=>x.high)),1e-8)||!near(c.low,Math.min(...parts.map(x=>x.low)),1e-8))return fail('PARENT_OHLC_MISMATCH');
+   if(!near(c.volume_base,base,1e-5)||!near(c.volume_quote,quote,1e-5))return fail('PARENT_VOLUME_MISMATCH');
+   maxVolumeDiff=Math.max(maxVolumeDiff,Math.abs(c.volume_base-base));maxQuoteDiff=Math.max(maxQuoteDiff,Math.abs(c.volume_quote-quote));children.push(...parts);
+  }
+  // The range ends at the latest fully closed parent; younger lower bars are deliberately excluded.
+  const bins=input.bins??48;
+  const coarse=E.volumeProfile({...p,candles:range,cutoff:end,lookback:range.length,bins});
+  const refined=E.volumeProfile({...l,candles:children,cutoff:end,lookback:children.length,bins});
+  if(coarse.status!=='VALID'||refined.status!=='VALID')return fail('PROFILE_CALCULATION');
+  if(!near(coarse.low,refined.low,1e-8)||!near(coarse.high,refined.high,1e-8)||!near(coarse.total_volume,refined.total_volume,1e-5))return fail('RANGE_RECONCILIATION');
+  return {status:'VALID',engine_version:VERSION,research_only:true,method:'LOWER_TF_UNIFORM_OHLC_ESTIMATE_NOT_TRADE_PROFILE',anchor_id:a.id,anchor_type:a.type,anchor_source_at:a.sourceAt,anchor_available_at:a.availableAt,available_at:end,symbol:p.symbol,parent_timeframe:p.timeframe,lower_timeframe:l.timeframe,parent_count:range.length,lower_count:children.length,coarse,refined,poc_difference:refined.poc-coarse.poc,max_parent_base_difference:maxVolumeDiff,max_parent_quote_difference:maxQuoteDiff,limitations:['Source event must be verified by caller; identity checks are not authentication','Uniform allocation inside each lower candle remains approximate; not footprint or true price-by-price trades','No automatic zone weights or direction changes']};
+ }
+ return Object.freeze({VERSION,analyze});
+});
+
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./b2-causal-swing-engine.js'),require('./b2b-swing-sequence-engine.js'),require('./b2c-swing-structure-engine.js'),require('./b2f-mtf-structure-confluence-engine.js'),require('./event-anchored-profile-engine.js'));else if(root)root.MtfReadOnlyContext=factory(root.B2CausalSwingEngine,root.B2BSwingSequenceEngine,root.B2CSwingStructureEngine,root.B2FMtfStructureConfluenceEngine,root.EventAnchoredProfileEngine);})(typeof globalThis!=='undefined'?globalThis:this,function createContext(A,B,C,F,P){
+ 'use strict';
+ const VERSION='0.2.0-read-only-mtf',TFS=['1d','4h','1h'],QUALITY='b1-quality-policy-2026-11-27-v1';
  const PA={version:'b2a-causal-swing-v1',b1_contract_version:'1.1.0',b1_validator_version:'1.1.0',b1_quality_policy_version:QUALITY,left_strength:2,right_strength:2,finality_safety_lag_ms:500,price_equality_policy:'EXACT_PRICE_V1'};
  const PB={version:'b2b-swing-sequence-v3',same_candle_dual_pivot_policy:'EXCLUDE_BOTH_FROM_SEQUENCE_V1',b2a_engine_version:'2.0.0-b2a',b2a_policy_version:PA.version,b1_validator_version:PA.b1_validator_version,b1_quality_policy_version:QUALITY,price_equality_policy:'EXACT_PRICE_V1'};
  const PC={version:'b2c-state-v2',b2b_engine_version:'2.2.0-b2b',b2b_policy_version:PB.version,b2b_same_candle_dual_pivot_policy:PB.same_candle_dual_pivot_policy,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:PA.version,b1_contract_version:PA.b1_contract_version,b1_validator_version:PA.b1_validator_version,b1_quality_policy_version:QUALITY,finality_safety_lag_ms:500,price_equality_policy:'EXACT_PRICE_V1',break_buffer_policy:'ZERO_BUFFER_V1'};
@@ -11295,7 +11331,24 @@
   const f=F.analyze({mtf_result:m,b2c_by_timeframe:structure,policy});
   if(f.status!=='VALID')return blocked('B2F',f.admission?.reasons?.map(r=>r.code));
   const evidence=TFS.map(tf=>({timeframe:tf,state:f.timeframes[tf].structure_state,last_event:f.timeframes[tf].last_event,snapshot_id:f.timeframes[tf].snapshot_id,quality_status:f.timeframes[tf].quality_status}));
-  return {status:'VALID',engine_version:VERSION,decision_authority:'NONE',direction:null,symbol:f.symbol,market_type:f.market_type,analysis_as_of_ms:at,provider_time_spread_ms:m.provider_time_spread_ms,experimental_max_spread_ms:max,structure_pattern:f.structure_pattern,alignment_status:f.alignment_status,hierarchical_interpretation:f.hierarchical_interpretation,lower_timeframe_consensus:f.lower_timeframe_consensus,evidence,limitations:['Structure states are descriptive, not entry recommendations','Countertrend or pullback labels are hypotheses, not confirmed future outcomes','Provider spread threshold is an experimental engineering bound, not calibrated for production']};
+  const profiles=[];
+  const steps={'1d':86400000,'4h':14400000,'1h':3600000};
+  const breaks=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
+  const pack=tf=>{
+   const e=m.timeframes[tf],s=e.snapshot;
+   return {qualityStatus:e.quality_report.status,providerId:s.provider_metadata.provider_id,venue:s.provider_metadata.venue,marketType:s.market_type,symbol:s.canonical_symbol,snapshotId:s.snapshot_id,timeframe:tf,intervalMs:steps[tf],cutoff:at,candles:e.analysis_candles.map(c=>({...c,closed:true,closeTime:c.close_time_ms+500}))};
+  };
+  for(const [tf,lowerTf] of [['1d','4h'],['4h','1h']]){
+   const parent=pack(tf),lower=pack(lowerTf);
+   const end=parent.candles.at(-1).closeTime;
+   const event=structure[tf].events.filter(e=>breaks.has(e.event_type)&&e.available_at_ms<=at&&e.available_at_ms<end).sort((a,b)=>b.available_at_ms-a.available_at_ms)[0];
+   if(!event){profiles.push({status:'UNAVAILABLE',parent_timeframe:tf,lower_timeframe:lowerTf,reason:'NO_CONFIRMED_BREAK'});continue;}
+   const anchor={id:event.event_id,type:'STRUCTURAL_BREAK',symbol:parent.symbol,timeframe:tf,snapshotId:parent.snapshotId,sourceAt:event.breaking_candle_close_time_ms+500,availableAt:event.available_at_ms};
+   const r=P.analyze({parent,lower,anchor});
+   if(r.status!=='VALID'){profiles.push({status:'UNAVAILABLE',parent_timeframe:tf,lower_timeframe:lowerTf,anchor_id:anchor.id,reason:r.reason});continue;}
+   profiles.push({...r,analysis_as_of_ms:at,decision_authority:'NONE'});
+  }
+  return {status:'VALID',engine_version:VERSION,decision_authority:'NONE',direction:null,symbol:f.symbol,market_type:f.market_type,analysis_as_of_ms:at,provider_time_spread_ms:m.provider_time_spread_ms,experimental_max_spread_ms:max,structure_pattern:f.structure_pattern,alignment_status:f.alignment_status,hierarchical_interpretation:f.hierarchical_interpretation,lower_timeframe_consensus:f.lower_timeframe_consensus,evidence,profiles,limitations:['Structure states are descriptive, not entry recommendations','Countertrend or pullback labels are hypotheses, not confirmed future outcomes','Provider spread threshold is an experimental engineering bound, not calibrated for production']};
  }
  return Object.freeze({VERSION,analyze});
 });
@@ -12828,29 +12881,45 @@
     function setMtfReadOnlyText(text){
       const el=document.getElementById('mtfReadOnlyStatus');if(el)el.textContent=text;
     }
+    function renderMtfProfiles(profiles,message='Ожидание проверки MTF'){
+      const list=document.getElementById('mtfProfileList');if(!list)return;
+      if(!Array.isArray(profiles)){renderKvRows(list,[{k:'Volume Profile',v:message}]);return;}
+      const rows=[];
+      for(const p of profiles){
+        const label=p.parent_timeframe.toUpperCase()+' / '+p.lower_timeframe.toUpperCase();
+        if(p.status!=='VALID'){rows.push({k:label,v:'Нет допуска · '+p.reason,cls:'status-warn'});continue;}
+        const r=p.refined;
+        rows.push({k:label+' · профиль',v:'POC '+fmtPrice(r.poc)+' · VAH '+fmtPrice(r.vah)+' · VAL '+fmtPrice(r.val)});
+        rows.push({k:'Якорь / граница',v:fmtUtc(p.anchor_source_at-500)+' / '+fmtUtc(p.available_at-500)});
+        rows.push({k:'Свечи / метод',v:p.parent_count+' / '+p.lower_count+' · сверено OHLCV · оценка'});
+        rows.push({k:'HVN / LVN',v:r.nodes.slice(0,8).map(n=>n.type+' '+fmtPrice(n.price)).join(' · ')||'Нет выраженных узлов'});
+      }
+      renderKvRows(list,rows);
+    }
     function resetMtfReadOnly(){
       mtfReadOnlyGeneration++;mtfReadOnlyCoordinator.cancel();
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       const btn=document.getElementById('mtfReadOnlyBtn');if(btn)btn.disabled=false;
-      setMtfReadOnlyText('По запросу · только анализ');
+      setMtfReadOnlyText('По запросу · только анализ');renderMtfProfiles(null);
     }
     async function runMtfReadOnlyObservation(){
       const symbol=state.symbol,current=++mtfReadOnlyGeneration,btn=document.getElementById('mtfReadOnlyBtn');
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
-      if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');
+      if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');renderMtfProfiles(null,'Проверка данных…');
       try{
         const run=await mtfReadOnlyCoordinator.fetch(BybitAdapter,symbol,{maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS,closedCandleCount:260});
         if(current!==mtfReadOnlyGeneration||run.superseded||state.symbol!==symbol)return;
         const c=MtfReadOnlyContext.analyze({mtf_result:run.result,maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});
-        if(c.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+c.reason+(Array.isArray(c.details)?': '+c.details.join(', '):''));return c;}
+        if(c.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+c.reason+(Array.isArray(c.details)?': '+c.details.join(', '):''));renderMtfProfiles(null,'Нет допуска MTF');return c;}
         const stateLabel={UP:'Вверх',DOWN:'Вниз',UNESTABLISHED:'Не определена'};
         const alignmentLabel={FULL_BULLISH:'Структуры согласованы вверх',FULL_BEARISH:'Структуры согласованы вниз',MIXED:'Противоречие структур',PARTIAL_BULLISH:'Частичное совпадение вверх',PARTIAL_BEARISH:'Частичное совпадение вниз',UNESTABLISHED:'Структура не определена'};
         const hierarchyLabel={'1H_PULLBACK_AGAINST_BULLISH_1D_4H':'Возможная коррекция 1H против восходящих 1D/4H','1H_BOUNCE_AGAINST_BEARISH_1D_4H':'Возможный отскок 1H против нисходящих 1D/4H','4H_1H_COUNTERTREND_BEARISH_VS_1D':'4H/1H направлены вниз против 1D','4H_1H_COUNTERTREND_BULLISH_VS_1D':'4H/1H направлены вверх против 1D'};
         const label=c.evidence.map(e=>e.timeframe.toUpperCase()+': '+stateLabel[e.state]).join(' · ');
-        setMtfReadOnlyText(label+' · '+(alignmentLabel[c.alignment_status]||c.alignment_status)+(hierarchyLabel[c.hierarchical_interpretation]?' · '+hierarchyLabel[c.hierarchical_interpretation]:'')+' · '+fmtUtc(c.analysis_as_of_ms)+' UTC · разброс '+c.provider_time_spread_ms+' мс · исследовательский срез, не сигнал');
-        mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration)setMtfReadOnlyText('Срез устарел · обновите MTF');},30000);
+        setMtfReadOnlyText(label+' · '+(alignmentLabel[c.alignment_status]||c.alignment_status)+(hierarchyLabel[c.hierarchical_interpretation]?' · '+hierarchyLabel[c.hierarchical_interpretation]:'')+' · '+fmtUtc(c.analysis_as_of_ms)+' · разброс '+c.provider_time_spread_ms+' мс · исследовательский срез, не сигнал');
+        renderMtfProfiles(c.profiles);
+        mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
         return c;
-      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol)setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));}
+      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol){setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));renderMtfProfiles(null,'Нет данных MTF');}}
       finally{if(current===mtfReadOnlyGeneration&&btn)btn.disabled=false;}
     }
     document.getElementById('mtfReadOnlyBtn')?.addEventListener('click',runMtfReadOnlyObservation);
