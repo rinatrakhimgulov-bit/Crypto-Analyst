@@ -130,7 +130,8 @@ async function main() {
           events:[]
         };
         const chart = hooks.chart, ctx = chart.ctx, originalStroke = ctx.stroke.bind(ctx);
-        chart.setTrendlineStructure({status:'VALID',analysis_as_of_ms:providerTime,lines:[fakeLine]});
+        chart.offsetFromEnd=0;
+        chart.setTrendlineStructure({status:'VALID',analysis_as_of_ms:providerTime,lines:[],current_lines:[fakeLine]});
         chart.setDisplayLayer('trendlines',true);
         ctx.stroke = function(...args) {
           if (this.strokeStyle === '#38bdf8') trendlineDraw.count++;

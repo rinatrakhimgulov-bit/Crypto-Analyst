@@ -13,6 +13,7 @@ async function main(){
    if(h.status!=='VALID')throw Error('B2H blocked '+symbol+' '+tf+' '+i+' '+JSON.stringify(h.admission));
    const candidates=h.candidate_lines,selected=h.lines;
    const alternative=selectCurrent(candidates);
+   if(JSON.stringify(h.current_lines.map(x=>x.line_id))!==JSON.stringify(alternative.map(x=>x.line_id)))throw Error('integrated selector mismatch '+symbol+' '+tf+' '+i);
    if(alternative.some(x=>x.available_at_ms>asOf||x.events.some(e=>e.available_at_ms>asOf)))throw Error('future event');
    const m=inspect(candidates,selected);
    if(m.newLive<m.oldLive)throw Error('live coverage regression at '+i);

@@ -10375,7 +10375,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
     snapshot_id: meta.snapshotId || null, symbol: meta.symbol || null,
     timeframe: meta.timeframe || null, analysis_as_of_ms: meta.asOf ?? null,
-    lines: [], diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
+    lines: [], current_lines: [], candidate_lines: [], current_selection_policy: 'LIFECYCLE_FIRST_V1', diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
   });
 
   function validatePolicy(p) {
@@ -10649,12 +10649,21 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,post_anchor_touch_count:postAnchorTouches,last_event_available_at_ms:lastEventAt,events};
     });
     const lines=evaluatedCandidates.filter(x=>x.selection_status==='SELECTED');
+    // Keep legacy selected lines and full history for existing consumers.
+    // Current chart eligibility is evaluated AFTER the complete causal lifecycle.
+    const currentStates=new Set(['ACTIVE','THIRD_TOUCH_CONFIRMED','RECLAIMED']);
+    const currentLines=['SUPPORT','RESISTANCE'].flatMap(side=>evaluatedCandidates
+      .filter(x=>x.type.endsWith('_'+side)&&currentStates.has(x.state))
+      .slice(0,policy.max_active_lines_per_side));
+    const currentIds=new Set(currentLines.map(x=>x.line_id));
+    const annotatedCandidates=evaluatedCandidates.map(x=>({...x,current_selection_status:currentIds.has(x.line_id)?'SELECTED':currentStates.has(x.state)?'NOT_SELECTED':'INELIGIBLE_STATE'}));
+    const byId=new Map(annotatedCandidates.map(x=>[x.line_id,x]));
     return freezeDeep({
       engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
       admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2b_engine_version:b2b.engine_version,b2b_policy_version:b2b.policy_version,
         quality_report:{snapshot_id:quality.snapshot_id,validator_version:quality.validator_version,policy_version:quality.policy_version,checked_at_ms:quality.checked_at_ms}},
       snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,timeframe:tf,analysis_as_of_ms:asOf,
-      lines,candidate_lines:evaluatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
+      lines,current_lines:currentLines.map(x=>byId.get(x.line_id)),current_selection_policy:'LIFECYCLE_FIRST_V1',candidate_lines:annotatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,current_line_count:currentLines.length,
         rejected_count:rejected.length,rejections:rejected.reduce((o,k)=>(o[k]=(o[k]||0)+1,o),{})}
     });
   }
@@ -11840,7 +11849,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         }
 
         const b2hLinesForScale = this.displayLayers.trendlines && this.trendlineStructure &&
-          this.trendlineStructure.status === 'VALID' ? this.trendlineStructure.lines || [] : [];
+          this.trendlineStructure.status === 'VALID' ?
+          (this.offsetFromEnd===0 && Array.isArray(this.trendlineStructure.current_lines)
+            ? this.trendlineStructure.current_lines : this.trendlineStructure.lines || []) : [];
         for (const line of b2hLinesForScale) {
           if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > this.trendlineStructure.analysis_as_of_ms ||
               Number.isSafeInteger(visibleEndCloseMs) && line.available_at_ms > visibleEndCloseMs) continue;
@@ -11970,7 +11981,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         }
 
         const b2hLines = this.displayLayers.trendlines && this.trendlineStructure &&
-          this.trendlineStructure.status === 'VALID' ? this.trendlineStructure.lines || [] : [];
+          this.trendlineStructure.status === 'VALID' ?
+          (this.offsetFromEnd===0 && Array.isArray(this.trendlineStructure.current_lines)
+            ? this.trendlineStructure.current_lines : this.trendlineStructure.lines || []) : [];
         for (const line of b2hLines) {
           if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > this.trendlineStructure.analysis_as_of_ms ||
               Number.isSafeInteger(visibleEndCloseMs) && line.available_at_ms > visibleEndCloseMs) continue;
@@ -11979,15 +11992,19 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if (!Number.isInteger(anchor1Global)) continue;
           const color = line.type.endsWith('_SUPPORT') ? '#38bdf8' : '#f59e0b';
           const priceAtIndex = index => line.anchor_price_1 + line.slope_per_bar * (index - anchor1Global);
-          const availabilityPoint = xForAvailableTime(line.available_at_ms);
+          const liveReclaim = this.offsetFromEnd===0 && Array.isArray(this.trendlineStructure.current_lines) &&
+            line.state==='RECLAIMED' ? (line.events||[]).filter(e=>e.type==='RECLAIM' && e.available_at_ms<=visibleEndCloseMs)
+              .sort((a,b)=>b.available_at_ms-a.available_at_ms)[0] : null;
+          const segmentStartMs = liveReclaim ? liveReclaim.available_at_ms : line.available_at_ms;
+          const availabilityPoint = xForAvailableTime(segmentStartMs);
           const visibleStartTime = this.candles[startIdx] && this.candles[startIdx].ts;
-          const startsBeforeWindow = Number.isFinite(visibleStartTime) && line.available_at_ms < visibleStartTime;
+          const startsBeforeWindow = Number.isFinite(visibleStartTime) && segmentStartMs < visibleStartTime;
           if (!availabilityPoint && !startsBeforeWindow) continue;
           let rayStartX = startsBeforeWindow ? padLeft : availabilityPoint.x;
           if (rayStartX < padLeft) rayStartX = padLeft;
           if (rayStartX > padLeft + plotW) continue;
           let rayEndX = padLeft + plotW;
-          const terminalEvent = (line.events || []).filter(e => e.type === 'CLOSE_THROUGH' || e.type === 'EXPIRED')
+          const terminalEvent = (line.events || []).filter(e => (e.type === 'CLOSE_THROUGH' || e.type === 'EXPIRED') && e.available_at_ms>=segmentStartMs)
             .sort((a,b) => a.available_at_ms-b.available_at_ms)[0];
           if (terminalEvent) {
             const terminalPoint = xForAvailableTime(terminalEvent.available_at_ms);

@@ -317,6 +317,8 @@ function run() {
     const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
     const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
     assert.equal(line.state,'EXPIRED');
+    assert.ok(!r.current_lines.some(x=>x.line_id===line.line_id));
+    assert.ok(r.candidate_lines.some(x=>x.line_id===line.line_id&&x.current_selection_status==='INELIGIBLE_STATE'));
     assert.ok(line.events.some(x=>x.type==='EXPIRED' && x.available_at_ms===36*HOUR+1000));
   });
   test('near-line approach is not mislabeled as a wick touch',()=>{
@@ -374,6 +376,12 @@ function run() {
     assert.equal(a.lines.length,3);
     assert.equal(JSON.stringify(a.lines.map(x=>x.line_id)),JSON.stringify(b.lines.map(x=>x.line_id)));
     assert.ok(a.candidate_lines.length>=a.lines.length);
+    assert.deepEqual(a.current_lines,b.current_lines);
+    for(const side of ['SUPPORT','RESISTANCE']) {
+      const expected=a.candidate_lines.filter(x=>x.type.endsWith('_'+side)&&['ACTIVE','THIRD_TOUCH_CONFIRMED','RECLAIMED'].includes(x.state)).slice(0,p.max_active_lines_per_side);
+      assert.deepEqual(a.current_lines.filter(x=>x.type.endsWith('_'+side)).map(x=>x.line_id),expected.map(x=>x.line_id));
+    }
+    assert.ok(a.current_lines.every(x=>x.current_selection_status==='SELECTED'));
   });
   test('B2A pivot price must match its source candle extreme',()=>{
     const f=fixture();f.b2a.pivots[0].price+=1;
