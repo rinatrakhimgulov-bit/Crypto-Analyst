@@ -120,24 +120,31 @@ function eventIndex(event, barTimes, finalityLagMs = 500) {
 }
 
 function expectedBreakoutLabel(sample) {
-  const lifecycles = sample.b2e && Array.isArray(sample.b2e.lifecycles) ? sample.b2e.lifecycles : [];
-  const latest = lifecycles.slice().sort((a, b) =>
-    (b.confirmation && b.confirmation.available_at_ms || b.breakout_available_at_ms || 0) -
-    (a.confirmation && a.confirmation.available_at_ms || a.breakout_available_at_ms || 0))[0];
-  if (latest) {
-    if (latest.status === 'RETEST_SUCCESSFUL') return 'SUCCESSFUL_RETEST';
-    if (latest.status === 'RETEST_FAILED') return latest.touch ? 'FAILED_RETEST' : 'FALSE_BREAKOUT';
-    if (latest.status === 'WAITING_RETEST' || latest.status === 'RETEST_PENDING_CONFIRMATION') return 'WAITING_RETEST';
-    if (latest.status === 'RETEST_EXPIRED' || latest.status === 'RETEST_UNRESOLVED') return 'UNCLEAR';
+  const b2e = sample.b2e || {};
+  const lifecycles = Array.isArray(b2e.lifecycles) ? b2e.lifecycles : [];
+  const unmatched = Array.isArray(b2e.unmatched_breakouts) ? b2e.unmatched_breakouts : [];
+  const events = [
+    ...lifecycles.map(item => ({
+      kind: 'LIFECYCLE', item,
+      time: item.confirmation && item.confirmation.available_at_ms || item.breakout_available_at_ms || 0
+    })),
+    ...unmatched.map(item => ({
+      kind: 'UNMATCHED', item,
+      time: item.break_close_time_ms || 0
+    }))
+  ].sort((a, b) => b.time - a.time);
+  const latest = events[0];
+  if (!latest) return 'NONE';
+  if (latest.kind === 'LIFECYCLE') {
+    const item = latest.item;
+    if (item.status === 'RETEST_SUCCESSFUL') return 'SUCCESSFUL_RETEST';
+    if (item.status === 'RETEST_FAILED') return item.touch ? 'FAILED_RETEST' : 'FALSE_BREAKOUT';
+    if (item.status === 'WAITING_RETEST' || item.status === 'RETEST_PENDING_CONFIRMATION') return 'WAITING_RETEST';
+    if (item.status === 'RETEST_EXPIRED' || item.status === 'RETEST_UNRESOLVED') return 'UNCLEAR';
   }
-  const unmatched = sample.b2e && Array.isArray(sample.b2e.unmatched_breakouts)
-    ? sample.b2e.unmatched_breakouts : [];
-  const lastBreakout = unmatched.slice().sort((a, b) =>
-    (b.available_at_ms || 0) - (a.available_at_ms || 0))[0];
-  if (lastBreakout) {
-    if (lastBreakout.direction === 'BULLISH' || lastBreakout.event_type === 'INITIAL_BULLISH_BREAK') return 'BULLISH_BREAKOUT';
-    if (lastBreakout.direction === 'BEARISH' || lastBreakout.event_type === 'INITIAL_BEARISH_BREAK') return 'BEARISH_BREAKOUT';
-  }
+  const eventType = latest.item.event_type;
+  if (eventType === 'INITIAL_BULLISH_BREAK' || eventType === 'BULLISH_BOS' || eventType === 'BULLISH_CHOCH') return 'BULLISH_BREAKOUT';
+  if (eventType === 'INITIAL_BEARISH_BREAK' || eventType === 'BEARISH_BOS' || eventType === 'BEARISH_CHOCH') return 'BEARISH_BREAKOUT';
   return 'NONE';
 }
 
@@ -186,10 +193,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     })).filter(event => event.index != null);
     const humanEvent = annotation.structure_event || '';
     if (humanEvent && humanEvent !== 'UNCLEAR') {
-      const match = predictedEvents.find(event => event.type === humanEvent &&
-        Math.abs(event.index - Number(annotation.structure_event_index)) <= toleranceBars);
-      events.push({ actual: humanEvent, predicted: match ? humanEvent :
-        (predictedEvents[0] ? predictedEvents[0].type : 'NONE') });
+      const latestEvent = predictedEvents.slice().sort((a, b) => b.index - a.index)[0] || null;
+      events.push({ actual: humanEvent, predicted: latestEvent ? latestEvent.type : 'NONE' });
     }
 
     const predictedSupport = (sample.b2d && sample.b2d.zones || [])
