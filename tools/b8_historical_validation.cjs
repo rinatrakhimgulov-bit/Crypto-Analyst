@@ -179,7 +179,7 @@ async function main() {
     generated_at: new Date().toISOString(),
     dataset: { repository: REPOSITORY, commit: DATASET_COMMIT,
       finality: 'TIME_DERIVED with fixed 500ms research lag; not observed provider finality' },
-    candidate_source: 'Deduplicated stable candidate IDs surfaced by causal 160-candle windows scanned every 80 bars (plus final endpoint) per symbol/timeframe. This is denser but not exhaustive; events shorter than the scan stride can still be missed.',
+    candidate_source: 'Deduplicated stable candidate IDs surfaced by causal 160-candle windows at the configured per-series stride (recorded in each series report), plus the final endpoint. This is sampled, not exhaustive; events shorter than the scan stride can still be missed.',
     candidate_count: candidates.length,
     invalidation_level_conflict_count: candidates.filter(c => c.invalidation_level_conflict).length,
     availability_time_conflict_count: candidates.filter(c => c.availability_time_conflict).length,
@@ -190,7 +190,7 @@ async function main() {
     metrics,
     caveats: [
       'B2 replay uses a synthetic B1-VALID wrapper; the real B1 validator is not executed on this archive.',
-      'The B7 candidate population is sampled from causal 160-candle windows every 80 bars; this is denser but not exhaustive, and shorter-lived events can still be missed.',
+      'The B7 candidate population is sampled from causal 160-candle windows at the configured per-series stride; this is denser than sparse checkpoints but not exhaustive, and shorter-lived events can still be missed.',
       'TRAIN and VALIDATION candidates whose 12-bar outcome endpoint crosses the next split boundary are purged; purged candidates are not reassigned.',
       'Overlapping candidates and common market moves are correlated; Wilson intervals are naive-independence descriptors. Weekly block bootstrap is reported within each symbol/timeframe subgroup; cross-series dependence is not captured.',
       'Entry is a bar-close proxy after candidate availability, not an executable exchange fill.',
