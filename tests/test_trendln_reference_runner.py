@@ -3,7 +3,10 @@ import unittest
 import numpy as np
 import trendln
 
-from tools.trendln_reference_runner import evaluate_line, filter_active_lines
+from tools.trendln_reference_runner import (
+    cutoff_macro_metrics, evaluate_line, filter_active_lines,
+    paired_cutoff_contact_comparison,
+)
 
 
 def candles(count=220):
@@ -24,6 +27,58 @@ def line(anchor_indices, slope=0.01, intercept=90.0, kind="RISING_SUPPORT"):
 
 
 class TrendlnAdmissionTests(unittest.TestCase):
+    def test_cutoff_macro_metrics_counts_zero_line_cutoffs_as_zero_yield(self):
+        samples = [
+            {"b2h": {"metrics": {
+                "line_count": 2, "lines_with_forward_touch": 1,
+                "forward_contact_rate": 0.5, "lines_with_close_through": 1,
+                "forward_close_through_rate": 0.5,
+                "close_through_before_first_touch_rate": 0.0,
+                "median_first_touch_mfe_5b_atr": 0.2,
+                "median_first_touch_mae_5b_atr": 0.1
+            }}},
+            {"b2h": {"metrics": {
+                "line_count": 0, "lines_with_forward_touch": 0,
+                "forward_contact_rate": None, "lines_with_close_through": 0,
+                "forward_close_through_rate": None,
+                "close_through_before_first_touch_rate": None,
+                "median_first_touch_mfe_5b_atr": None,
+                "median_first_touch_mae_5b_atr": None
+            }}}
+        ]
+
+        result = cutoff_macro_metrics(samples, "B2H")
+
+        self.assertEqual(result["cutoffs_total"], 2)
+        self.assertEqual(result["cutoff_coverage_rate"], 0.5)
+        self.assertEqual(result["mean_cutoff_contact_rate_all_cutoffs"], 0.25)
+        self.assertEqual(result["cutoff_contact_yield_rate"], 0.5)
+
+    def test_paired_contact_comparison_keeps_zero_line_cutoffs(self):
+        samples = [
+            {"b2h": {"metrics": {
+                "line_count": 2, "lines_with_forward_touch": 1,
+                "forward_contact_rate": 0.5
+            }}, "trendln": {"TEST": {"metrics": {
+                "line_count": 0, "lines_with_forward_touch": 0,
+                "forward_contact_rate": None
+            }}}},
+            {"b2h": {"metrics": {
+                "line_count": 0, "lines_with_forward_touch": 0,
+                "forward_contact_rate": None
+            }}, "trendln": {"TEST": {"metrics": {
+                "line_count": 2, "lines_with_forward_touch": 1,
+                "forward_contact_rate": 0.5
+            }}}}
+        ]
+
+        result = paired_cutoff_contact_comparison(samples, "TEST")
+
+        self.assertEqual(result["paired_cutoffs"], 2)
+        self.assertEqual(result["mean_b2h_minus_external_contact_rate"], 0.0)
+        self.assertEqual(result["b2h_higher_contact_cutoffs"], 1)
+        self.assertEqual(result["external_higher_contact_cutoffs"], 1)
+
     def test_filters_match_b2h_geometry_limits_and_caps_after_admission(self):
         rows = candles()
         candidates = [line([40 + i, 50 + i], intercept=99.5) for i in range(5)]
