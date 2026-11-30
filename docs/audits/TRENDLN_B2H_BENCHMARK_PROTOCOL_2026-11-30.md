@@ -19,7 +19,7 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 ## Algorithms
 
 - B2-H: current repository implementation, engine 1.0.0-b2h, frozen balanced policy.
-- trendln 0.1.15:
+- trendln 0.1.18:
   - METHOD_NSQUREDLOGN
   - METHOD_HOUGHPOINTS
   - METHOD_HOUGHLINES
