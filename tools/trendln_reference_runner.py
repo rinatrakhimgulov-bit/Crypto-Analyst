@@ -189,7 +189,9 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25,
                 support = line["type"] == "RISING_SUPPORT"
                 last_inter_touch = -10**9
                 inter_anchor_touch_episodes = 0
-                for i in range(left_anchor + 1, len(candles)):
+                # B2-H checks the full segment between anchors for prior
+                # close violations and requires at least one independent touch.
+                for i in range(left_anchor + 1, right_anchor):
                     atr = atr_values[i]
                     if not atr:
                         continue
@@ -200,14 +202,28 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25,
                     if broken:
                         reason = "PRIOR_CLOSE_THROUGH"
                         break
-                    if i < right_anchor:
-                        tolerance = atr * 0.35
-                        intersects = candle["low"] <= y + tolerance and candle["high"] >= y - tolerance
-                        if intersects and i - last_inter_touch >= 3:
-                            inter_anchor_touch_episodes += 1
-                            last_inter_touch = i
+                    tolerance = atr * 0.35
+                    intersects = candle["low"] <= y + tolerance and candle["high"] >= y - tolerance
+                    if intersects and i - last_inter_touch >= 3:
+                        inter_anchor_touch_episodes += 1
+                        last_inter_touch = i
                 if reason is None and inter_anchor_touch_episodes < 1:
                     reason = "INTER_ANCHOR_TOUCHES_INSUFFICIENT"
+
+                # B2-A pivots use right_strength=2, so B2-H does not begin
+                # lifecycle checks until the second candle after the right anchor
+                # has closed and the pivot is available.
+                if reason is None:
+                    for i in range(right_anchor + 2, len(candles)):
+                        atr = atr_values[i]
+                        if not atr:
+                            continue
+                        y = line["slope"] * i + line["intercept"]
+                        buffer = atr * break_buffer_atr
+                        broken = candles[i]["close"] < y - buffer if support else candles[i]["close"] > y + buffer
+                        if broken:
+                            reason = "PRIOR_CLOSE_THROUGH"
+                            break
         if reason:
             rejected[reason] = rejected.get(reason, 0) + 1
         else:
