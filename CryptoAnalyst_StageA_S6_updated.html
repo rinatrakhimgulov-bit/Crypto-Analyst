@@ -5625,7 +5625,7 @@
         const prices = cluster.map(p => p.price);
         const ids = cluster.map(p => p.pivot_id).sort();
         return {
-          historical_zone_id: ['B2E-ZONE', role, ids[0], ids[ids.length - 1]].join(':'),
+          historical_zone_id: ['B2E-ZONE', role, ...ids].join(':'),
           role,
           lower_bound: Math.min(...prices),
           upper_bound: Math.max(...prices),
