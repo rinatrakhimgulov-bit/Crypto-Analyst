@@ -187,6 +187,27 @@ run('waiting retest is pending and never confirmed', () => {
   assert.equal(result.diagnostics.pending_count, 1);
 });
 
+run('touched retest awaiting confirmation remains pending and is not backdated to breakout', () => {
+  const input = fixture();
+  const item = lifecycle('RETEST_PENDING_CONFIRMATION');
+  item.confirmation = null;
+  item.touch = {
+    candle_open_time_ms: 12 * STEP,
+    candle_close_time_ms: 13 * STEP,
+    candle_low: 99,
+    candle_high: 101,
+    candle_close: 100,
+    bars_after_break: 2
+  };
+  attachLifecycles(input, [item]);
+  const result = analyze(input);
+  assert.equal(result.setup_candidates.length, 1);
+  assert.equal(result.setup_candidates[0].status, 'PENDING');
+  assert.equal(result.setup_candidates[0].available_at_ms, 13 * STEP + LAG);
+  assert.equal(result.diagnostics.confirmed_count, 0);
+  assert.equal(result.diagnostics.pending_count, 1);
+});
+
 run('confirmation after analysis cutoff is excluded', () => {
   const input = fixture();
   const item = lifecycle();
