@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
 const { summarize, summarizeOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
-const { deduplicateCandidates, chronologicalSplit } = require('../src/research/b8-candidate-collection.js');
+const { deduplicateCandidates, chronologicalSplit, isEligibleNoSetupWindow } = require('../src/research/b8-candidate-collection.js');
 const { buildEmaSeries, directionAtAvailability } = require('../src/research/b8-ema-baseline.js');
 
 const REPOSITORY = 'mestoness/btc-eth-candles-history';
@@ -73,11 +73,15 @@ function collectSeriesEntries(replay) {
       const windows = dense && Array.isArray(dense.windows) && dense.windows.length
         ? dense.windows.map(window => ({
             quantile: null, end_time_ms: window.end_time_ms,
+            b7_status: window.b7_status || null,
+            b7_admission_status: window.b7_admission_status || null,
             candidates: Array.isArray(window.candidates) ? window.candidates : []
           }))
         : (history[timeframe]['160_candle_windows'] || []).map(window => ({
             quantile: window.quantile,
             end_time_ms: Date.parse(window.end),
+            b7_status: window.b7 && window.b7.status || null,
+            b7_admission_status: window.b7 && window.b7.admission_status || null,
             candidates: window.b7 && Array.isArray(window.b7.candidates) ? window.b7.candidates : []
           }));
       entries.push({ symbol, timeframe, windows, scan: dense ? {
@@ -186,8 +190,7 @@ async function main() {
       const seriesEntry = seriesEntries.find(entry => entry.symbol === symbol && entry.timeframe === timeframe);
       const seenControlCutoffs = new Set();
       for (const window of (seriesEntry && seriesEntry.windows) || []) {
-        const hasAnySetup = Array.isArray(window.candidates) && window.candidates.length > 0;
-        if (hasAnySetup || !Number.isSafeInteger(window.end_time_ms) || seenControlCutoffs.has(window.end_time_ms)) continue;
+        if (!isEligibleNoSetupWindow(window) || seenControlCutoffs.has(window.end_time_ms)) continue;
         seenControlCutoffs.add(window.end_time_ms);
         const availableAt = window.end_time_ms + LAG_MS;
         const direction = directionAtAvailability(rows, emaSeries, availableAt, { lagMs: LAG_MS });
