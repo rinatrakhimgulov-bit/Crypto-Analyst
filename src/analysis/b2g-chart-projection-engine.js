@@ -161,6 +161,7 @@
     if (!baseIdentity(b2d, policy.b2d_engine_version, policy.b2d_policy_version) ||
         b2d.zone_policy_version !== policy.b2d_zone_policy_version ||
         b2d.cluster_visibility_policy_version !== 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1' ||
+        b2d.zone_identity_scope !== 'MEMBERSHIP_DERIVED_V2' ||
         !isObject(b2d.admission) || b2d.admission.status !== 'ADMITTED' ||
         b2d.admission.snapshot_id !== snapshot.snapshot_id ||
         b2d.admission.b2c_engine_version !== policy.b2c_engine_version ||
@@ -415,7 +416,9 @@
           !Number.isSafeInteger(candidate.required_touch_count) || candidate.required_touch_count <= candidate.touch_count ||
           candidate.evidence_status !== 'INSUFFICIENT_INDEPENDENT_TOUCHES') return blocked('B2D_CANDIDATE_EVIDENCE_MISMATCH', meta);
       const candidatePivots = candidate.pivot_ids.map(id => b2c.raw_pivots.find(p => p.pivot_id === id));
-      if (candidatePivots.some(p => !p || (candidate.role === 'SUPPORT' ? p.type !== 'SWING_LOW' : p.type !== 'SWING_HIGH')) ||
+      const sortedCandidatePivotIds = candidatePivots.filter(Boolean).map(p => p.pivot_id).sort();
+      const expectedCandidateId = ['B2D-CANDIDATE', candidate.role, ...sortedCandidatePivotIds].join(':');
+      if (candidate.candidate_id !== expectedCandidateId || candidatePivots.some(p => !p || (candidate.role === 'SUPPORT' ? p.type !== 'SWING_LOW' : p.type !== 'SWING_HIGH')) ||
           Math.min(...candidatePivots.map(p => p.price)) !== candidate.lower_bound ||
           Math.max(...candidatePivots.map(p => p.price)) !== candidate.upper_bound ||
           Math.max(...candidatePivots.map(p => p.available_at_ms)) !== candidate.available_at_ms ||
