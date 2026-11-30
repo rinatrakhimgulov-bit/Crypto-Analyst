@@ -53,6 +53,8 @@ jobs:
         run: node --test tests/b2d-source-inline-parity.test.cjs
       - name: Test dense replay scoring helpers
         run: node --test tests/b2de-dense-historical-replay.test.cjs
+      - name: Test B2-G chart projection engine
+        run: node tests/b2g-chart-projection-engine.test.cjs
       - name: Run B2-A/B/C/D/E deterministic tests
         run: |
           node tests/b2a-causal-swing-engine.test.cjs
