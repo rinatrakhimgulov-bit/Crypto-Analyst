@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/analysis/expanded-context-engine.js'
+      - 'src/analysis/stage-b-context-adapter.js'
+      - 'tools/stage_b_context_adapter_replay.cjs'
       - 'tests/expanded-context-engine.test.cjs'
       - 'tools/expanded_context_historical_replay.cjs'
       - '.github/workflows/expanded-context-historical-replay.yml'
@@ -41,7 +43,13 @@ jobs:
         run: |
           node tools/expanded_context_historical_replay.cjs expanded_data > expanded-context-report.json
           node -e "const r=require('./expanded-context-report.json'); if(r.length!==6||r.some(s=>!s.cutoffs||s.independent_levels!==s.structural_events))process.exit(1); console.log(JSON.stringify(r,null,2))"
+      - name: Run context adapter integration checks
+        run: |
+          node tools/stage_b_context_adapter_replay.cjs expanded_data > stage-b-adapter-report.json
+          node -e "const r=require('./stage-b-adapter-report.json'); if(r.length!==6||r.some(s=>!s.cutoffs||s.valid!==s.cutoffs||s.parity!==s.cutoffs||s.benchmarkChecks!==s.cutoffs))process.exit(1); console.log(JSON.stringify(r,null,2))"
       - uses: actions/upload-artifact@v4
         with:
           name: expanded-context-historical-report
-          path: expanded-context-report.json
+          path: |
+            expanded-context-report.json
+            stage-b-adapter-report.json
