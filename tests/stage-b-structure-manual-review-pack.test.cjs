@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-test('blinded structure review workbench has a separate answer key and 32 unique samples', () => {
+test('blinded structure and trendline review workbench has separate answer key and 64 dual-venue samples', () => {
   const html = fs.readFileSync('stage_b_structure_manual_review_workbench.html', 'utf8');
   const key = JSON.parse(fs.readFileSync('stage_b_structure_manual_review_answer_key.json', 'utf8'));
   const meta = JSON.parse(fs.readFileSync('stage_b_structure_manual_review_metadata.json', 'utf8'));
