@@ -125,3 +125,54 @@ This document is a source-code/README-level research comparison, not a benchmark
 - https://github.com/kayasolomon/market-structure-engine
 - https://github.com/ednunezg/pytrendline
 - https://github.com/gabrielkoerich/smart-money-concepts
+
+
+## Additional candidate 4 — Khaymat/pyvsmc
+
+Repository: https://github.com/Khaymat/pyvsmc
+
+### Method observed
+
+- NumPy/Numba and Polars implementation of fractal swings, first-cross BOS/CHoCH, FVG, order blocks, liquidity sweeps and premium/discount zones.
+- The README emphasizes explicit stateful/first-passage scans rather than claiming that all time-series logic is loop-free.
+- The project reports 92 tests and a low-asymptotic-complexity design.
+
+### Potential value
+
+- A useful performance-oriented comparison for batch calculations and event scanning.
+- Its explicit first-cross terminology is worth comparing with B2-C/B2-E event consumption and duplicate-break handling.
+- May help distinguish algorithmic correctness from data-frame implementation performance.
+
+### Limitations / risks
+
+- The repository is small (15 commits and two visible stars at review time).
+- Published speed claims are not independently reproduced here.
+- Numba/Polars architecture is not directly portable to the current browser-first JavaScript application.
+- Passing its own 92 tests would not establish prefix causality or trading utility on our pinned exchange datasets.
+
+### Disposition
+
+**Performance and implementation reference only.** No port or dependency change is proposed.
+
+## Source-level caution — joshyattridge/smart-money-concepts (Python)
+
+Repository: https://github.com/joshyattridge/smart-money-concepts
+Source inspected: `smartmoneyconcepts/smc.py`.
+
+This source-level inspection found an important reason not to treat a popular SMC library as a causal oracle:
+
+- Its documented swing routine uses a forward window ("before and after") to identify a pivot. That is a legitimate retrospective pivot definition, but the pivot is not knowable at its pivot candle; its availability must be delayed until the right-side window has closed.
+- The routine then resolves consecutive same-type pivots using later extrema and explicitly forces the first/last positions to alternating high/low labels. A full-history output must therefore not be copied to historical decision timestamps without prefix replay and availability correction.
+- Its BOS/CHoCH routine scans candles from `i + 2` onward to find a later break index, removes signals that are not eventually broken, and can delete earlier overlapping signals based on later events. These are retrospective lifecycle labels, not a clean event stream available at the original signal time.
+- Its FVG routine uses `shift(-1)`, so the third candle is part of the detection definition. The gap cannot be treated as known before that third candle closes. It also scans forward to populate a later mitigation index.
+
+These are not necessarily defects for a chart annotation library that describes a completed historical chart. They are a material look-ahead risk if its final labels are interpreted as signals available at the timestamp where they are drawn.
+
+**Disposition:** do not use this package as ground truth for B2-A/B/C or as a live signal source. It may supply retrospective definitions and test fixtures only after every event is converted into an explicit `known_at` / `available_at` lifecycle and verified by prefix replay.
+
+## Updated research priority
+
+1. **Causality reference:** compare B2-A/B/C against the small streaming/prefix-oriented market-structure engine (Candidate 1), not against retrospective final-chart labels.
+2. **Trendline reference:** compare B2-H against a bounded pytrendline-style candidate scan, keeping candidate generation separate from line selection and lifecycle.
+3. **Performance reference:** profile pyvsmc-style first-passage scans only if current Stage B runtime is a measured bottleneck.
+4. **SMC taxonomy:** use the broader SMC implementations to enumerate possible event types, but do not import their aggregate confluence scores or retrospective labels.
