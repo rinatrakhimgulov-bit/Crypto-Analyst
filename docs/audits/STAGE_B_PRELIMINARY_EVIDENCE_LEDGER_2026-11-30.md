@@ -112,3 +112,5 @@ The workflow uploads two separate artifacts:
 - `stage-b-structure-manual-review-answer-key` — model outputs and provenance; keep sealed until manual annotations are frozen.
 
 The pack generator and HTML script have a CI test. The pilot is not a sufficient statistical sample for module acceptance, and no manual annotations have been supplied yet.
+
+A deterministic annotation evaluator is also included. After a reviewer exports the CSV and the separately stored answer key is intentionally unsealed, run `node tools/evaluate_stage_b_structure_annotations.cjs <answer-key.json> <annotations.csv>`. It scores swing-index precision/recall (±2 bars), structure/event category agreement and event timing, support/resistance interval IoU, and breakout/retest labels. Its report explicitly measures agreement with the engine answer key, not independent ground truth; it cannot by itself approve a module.
