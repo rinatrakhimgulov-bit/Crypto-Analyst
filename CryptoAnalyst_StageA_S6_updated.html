@@ -1170,6 +1170,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
           if (active === 'structure') {
             [b2Card, technicalVisionCard].filter(Boolean).forEach(card => structurePanel.appendChild(card));
+            moveTo('#avwapCard', structurePanel);
           } else if (active === 'scenarios') {
             [b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
           } else if (active === 'data') {
