@@ -825,6 +825,17 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 340px); min-height:420px; }
 }
 
+/* Compact phone landscape: keep the full chart width rather than a desktop sidebar. */
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) {
+  .ca-shell { display:flex; flex-direction:column; }
+  .ca-main { order:1; width:100%; min-width:0; padding:6px 10px 10px; }
+  .ca-sidebar { order:2; position:static; width:100%; height:auto; padding:5px 8px; border-right:0; border-top:1px solid #2a3550; }
+  .ca-sidebar .brand, .ca-nav-caption, .ca-sidebar-foot { display:none; }
+  .ca-sidebar .app-tabs { flex-direction:row; justify-content:space-around; gap:4px; }
+  .ca-sidebar .app-tab { flex:1 1 0; width:auto; min-width:0; min-height:32px; justify-content:center; padding:5px 3px; font-size:11px; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 125px); min-height:220px; }
+}
+
 </style>
 </head>
 <body>
