@@ -1,0 +1,73 @@
+name: Stage B B7 current-source historical validation
+
+on:
+  pull_request:
+    branches:
+      - feature/technical-vision-integration-2026-11-29
+    paths:
+      - 'src/analysis/b7-explainable-setup-engine.js'
+      - 'src/analysis/b2-causal-swing-engine.js'
+      - 'src/analysis/b2b-swing-sequence-engine.js'
+      - 'src/analysis/b2c-swing-structure-engine.js'
+      - 'src/analysis/b2d-support-resistance-engine.js'
+      - 'src/analysis/b2e-breakout-retest-engine.js'
+      - 'tools/b2_historical_replay.cjs'
+      - 'tools/b8_historical_validation.cjs'
+      - 'src/research/b8-outcome-evaluator.js'
+      - 'src/research/b8-statistics.js'
+      - 'src/research/b8-candidate-collection.js'
+      - 'tests/b7-explainable-setup-engine.test.cjs'
+      - 'tests/b8-outcome-evaluator.test.cjs'
+      - '.github/workflows/stage-b-b7-historical-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage-b-b7-historical-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  b7-historical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check src/analysis/b7-explainable-setup-engine.js
+          node --check tools/b2_historical_replay.cjs
+          node --check tools/b8_historical_validation.cjs
+          node --check src/research/b8-outcome-evaluator.js
+          node --check src/research/b8-statistics.js
+          node --check src/research/b8-candidate-collection.js
+      - name: B7 deterministic regression tests
+        run: node tests/b7-explainable-setup-engine.test.cjs
+      - name: B8 evaluator and statistics regression tests
+        run: |
+          node tests/b8-outcome-evaluator.test.cjs
+          node tests/b8-journal-adapter.test.cjs
+          node tests/b8-journal-report.test.cjs
+          node tests/b8-candidate-collection.test.cjs
+          node tests/b8-statistics.test.cjs
+      - name: Generate causal B2 and current-source B7 candidate replay
+        run: node tools/b2_historical_replay.cjs
+      - name: Evaluate current-source B7 candidate outcomes
+        run: node tools/b8_historical_validation.cjs
+      - name: Upload B7 historical validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-b7-current-source-validation
+          path: |
+            b2_historical_replay_report.json
+            b8_historical_validation_report.json
+            b8_historical_validation_report.md
+          if-no-files-found: warn
+          retention-days: 30
