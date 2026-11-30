@@ -66,3 +66,15 @@ The full six-series dense replay has not yet finished. No numerical B2-D/B2-E re
 ## Stage B completion rule
 
 Do not start Stage C or AI work. Stage B can close only after each module has a complete evidence report, independent annotation evidence where applicable, a clear practical-utility result, and an explicit acceptance status. If the required annotation or current-provider evidence is unavailable, the module remains NOT YET VALIDATED and Stage B remains open.
+
+
+## Existing independent validation work already present in repository
+
+Do not duplicate these studies or confuse their scopes:
+
+- PR #97 ([R1–R3 baseline validation](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/97)) contains the production baseline audit, 71,520-snapshot Binance USD-M replay and next-open execution-cost sensitivity. It found the existing production baseline did not establish a stable edge and that EMA200 was a stronger simple comparator in the aggregate. This is a production-baseline study, not validation of B2 feature detectors.
+- PR #104 ([Market Regime and blinded RANGE review](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/104)) contains the same-snapshot Market Regime comparison and the R4 blinded manual review pack.
+- R4 workbench artifact: workflow run [46282737283](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46282737283), artifact ID `15318523652`. It contains 240 blinded charts: 20 predicted RANGE and 20 predicted non-RANGE per BTC/ETH × 1H/4H/1D series. The separate answer-key artifact is ID `15318862142`; it must remain sealed until manual annotations are frozen.
+- The R4 workbench has been downloaded into this working session for owner review. The HTML has local autosave attempts and exports a CSV. No manual labels have yet been supplied, so Market Regime precision/recall/F1 remain unmeasured.
+
+These PRs are research-only and draft. They do not authorize production decision changes or Stage C.
