@@ -373,16 +373,20 @@ run('BOS marker anchors to breaking candle but is visible only after close final
   assert.equal(result.structure_events[0].anchor_time_ms, STEP * 8);
   assert.equal(result.structure_events[0].visible_at_ms, STEP * 9 + LAG);
 });
-run('confirmed zone begins at availability rather than first touch', () => {
+run('confirmed zone projection begins at current cutoff and preserves evidence availability separately', () => {
   const result = analyze(makeInput());
   const zone = result.zones[0];
-  assert.equal(zone.visible_from_ms, STEP * 8 + LAG);
+  assert.equal(zone.visible_from_ms, AS_OF);
+  assert.equal(zone.membership_first_observed_at_ms, STEP * 8 + LAG);
+  assert.equal(zone.evidence_available_at_ms, STEP * 8 + LAG);
+  assert.equal(zone.visibility_history_complete, false);
   assert.notEqual(zone.visible_from_ms, zone.source_first_touch_time_ms);
   assert.equal(zone.visibility_rule, 'DO_NOT_BACKDATE_CONFIRMED_ZONE');
 });
 run('candidate levels remain distinct from confirmed zones', () => {
   const result = analyze(makeInput());
   assert.ok(result.candidate_levels.every(x => x.kind === 'CANDIDATE_LEVEL'));
+  assert.ok(result.candidate_levels.every(x => x.visible_at_ms === AS_OF));
   assert.ok(result.zones.every(x => x.kind === 'CONFIRMED_ZONE'));
 });
 run('successful retest becomes visible at confirmation availability', () => {
