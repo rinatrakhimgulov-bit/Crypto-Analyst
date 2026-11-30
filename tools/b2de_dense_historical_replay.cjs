@@ -11,6 +11,8 @@ const {
 const WINDOW = 260;
 const HORIZONS = [5, 10, 20];
 const REPORT = 'b2de_dense_historical_replay_report.json';
+const BINANCE_DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
+const BINANCE_FILES = { '1h': '60', '4h': '240', '1d': 'D' };
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 function median(values) {
@@ -22,6 +24,45 @@ function median(values) {
 function mean(values) {
   const a = values.filter(Number.isFinite);
   return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+}
+function parseNormalizedCsv(csv, timeframe) {
+  const step = STEP[timeframe];
+  assert(step, 'UNSUPPORTED_TIMEFRAME:' + timeframe);
+  const lines = csv.trim().split(/\\r?\\n/);
+  assert(lines.length > 1, 'BINANCE_SERIES_EMPTY:' + timeframe);
+  const rows = lines.slice(1).filter(Boolean).map((line, index) => {
+    const p = line.split(',').map(Number);
+    assert(p.length >= 7 && p.every(Number.isFinite), 'BINANCE_ROW_INVALID:' + index);
+    const [open_time_ms, open, high, low, close, volume_base, volume_quote] = p;
+    return { open_time_ms, close_time_ms: open_time_ms + step,
+      open, high, low, close, volume_base, volume_quote };
+  });
+  let invalid = 0, duplicates = 0, gaps = 0, offGrid = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!Number.isSafeInteger(r.open_time_ms) || r.open_time_ms <= 0 ||
+        ![r.open, r.high, r.low, r.close, r.volume_base, r.volume_quote].every(Number.isFinite) ||
+        r.open <= 0 || r.low <= 0 || r.high < Math.max(r.open, r.close, r.low) ||
+        r.low > Math.min(r.open, r.close, r.high) || r.volume_base < 0 || r.volume_quote < 0) invalid++;
+    if (r.open_time_ms % step !== 0) offGrid++;
+    if (i) {
+      const delta = r.open_time_ms - rows[i - 1].open_time_ms;
+      if (delta === 0) duplicates++;
+      else if (delta !== step) gaps++;
+    }
+  }
+  assert(rows.length > 260, 'BINANCE_HISTORY_TOO_SHORT:' + timeframe);
+  assert(!invalid && !duplicates && !gaps && !offGrid,
+    'BINANCE_INTEGRITY_FAILED:' + JSON.stringify({ invalid, duplicates, gaps, offGrid }));
+  return { rows, integrity: { rows: rows.length, invalid, duplicates, gaps, offGrid,
+    start: new Date(rows[0].open_time_ms).toISOString(),
+    end: new Date(rows[rows.length - 1].open_time_ms).toISOString() } };
+}
+function loadBinanceRows(symbol, timeframe) {
+  const filename = symbol + '_' + BINANCE_FILES[timeframe] + '.csv';
+  const file = require('node:path').join(BINANCE_DATA_DIR, filename);
+  assert(fs.existsSync(file), 'BINANCE_SERIES_FILE_MISSING:' + file);
+  return parseNormalizedCsv(fs.readFileSync(file, 'utf8'), timeframe);
 }
 function firstIndexAfter(rows, timestamp) {
   let lo = 0, hi = rows.length;
@@ -97,10 +138,13 @@ function countBy(items, key) {
   return out;
 }
 
-async function replaySeries(symbol, timeframe) {
-  const file = FILES[symbol][timeframe];
-  const loaded = await loadRows(file, timeframe);
+async function replaySeries(symbol, timeframe, source = 'bybit') {
+  const file = source === 'bybit' ? FILES[symbol][timeframe] :
+    symbol + '_' + BINANCE_FILES[timeframe] + '.csv';
+  const loaded = source === 'bybit' ? await loadRows(file, timeframe) : loadBinanceRows(symbol, timeframe);
   const rows = loaded.rows;
+  const providerId = source === 'bybit' ? 'bybit-v5-rest-archive' : 'binance-um-archive';
+  const venue = source === 'bybit' ? 'bybit' : 'binance';
   const zonesById = new Map();
   const lifecyclesById = new Map();
   const breakoutsById = new Map();
@@ -112,7 +156,8 @@ async function replaySeries(symbol, timeframe) {
     const windowRows = rows.slice(end - WINDOW + 1, end + 1);
     const cutoff = rows[end].close_time_ms + LAG;
     const structure = runStructure(windowRows, symbol, timeframe, cutoff,
-      'dense-b2de:' + symbol + ':' + timeframe + ':' + rows[end].open_time_ms);
+      'dense-b2de:' + source + ':' + symbol + ':' + timeframe + ':' + rows[end].open_time_ms,
+      2, providerId, venue);
     const zones = runZones(structure, symbol, timeframe);
     snapshots++;
     if (zones.d.status !== 'VALID' || zones.e.status !== 'VALID') {
@@ -223,7 +268,7 @@ async function replaySeries(symbol, timeframe) {
   }
 
   return {
-    symbol, timeframe, dataset_file: file,
+    source, symbol, timeframe, dataset_file: file,
     coverage: loaded.integrity,
     replay: {
       rolling_window_candles: WINDOW, stride_candles: 1,
@@ -254,8 +299,10 @@ async function replaySeries(symbol, timeframe) {
     },
     provenance: {
       engine_source: 'repository candidate commit; recorded by workflow metadata',
-      dataset_repository: 'mestoness/btc-eth-candles-history',
-      dataset_commit: '9ca04178df06ce649f00779a49e11094fe5b1c70',
+      dataset_repository: source === 'bybit' ? 'mestoness/btc-eth-candles-history' : 'Binance official USD-M futures archive',
+      dataset_commit: source === 'bybit' ? '9ca04178df06ce649f00779a49e11094fe5b1c70' : null,
+      provider_id: providerId,
+      venue,
       finality_lag_ms: LAG,
       synthetic_b1_wrapper: true,
       interpretation: 'dense causal event census; not independent ground truth and not a profitability test'
@@ -276,14 +323,20 @@ async function main() {
       'Repeated rolling appearances are deduplicated by stable engine event/zone/lifecycle IDs.',
       'Late-discovered events are reported and are not treated as timely detections.'
     ],
-    series: {}
+    series: {},
+    binance_usdm_series: {},
+    binance_metadata: null
   };
   for (const symbol of Object.keys(FILES)) {
     output.series[symbol] = {};
+    output.binance_usdm_series[symbol] = {};
     for (const timeframe of ['1h', '4h', '1d']) {
-      output.series[symbol][timeframe] = await replaySeries(symbol, timeframe);
+      output.series[symbol][timeframe] = await replaySeries(symbol, timeframe, 'bybit');
+      output.binance_usdm_series[symbol][timeframe] = await replaySeries(symbol, timeframe, 'binance');
     }
   }
+  const metadataPath = require('node:path').join(BINANCE_DATA_DIR, 'metadata.json');
+  if (fs.existsSync(metadataPath)) output.binance_metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
   fs.writeFileSync(REPORT, JSON.stringify(output, null, 2) + '\n');
   console.log(JSON.stringify(output, null, 2));
 }
@@ -291,4 +344,4 @@ if (require.main === module) main().catch(error => {
   console.error(error && error.stack ? error.stack : error);
   process.exitCode = 1;
 });
-module.exports = { firstIndexAfter, summarize, summarizeZoneOutcome, directionalReturns };
+module.exports = { firstIndexAfter, parseNormalizedCsv, summarize, summarizeZoneOutcome, directionalReturns };
