@@ -130,6 +130,13 @@ async function main() {
   if (child.error) throw child.error;
   assert(child.status === 0, 'trendln runner failed: ' + (child.stderr || child.stdout));
   const report = JSON.parse(child.stdout);
+  assert(report.summary && report.summary.cutoff_count === series.length * SAMPLE_COUNT,
+    'Unexpected benchmark cutoff count');
+  for (const method of ['NSQUAREDLOGN', 'HOUGHPOINTS', 'HOUGHLINES']) {
+    assert(report.method_failures && report.method_failures[method] === 0,
+      'trendln method failed at one or more cutoffs: ' + method + ' failures=' +
+      (report.method_failures && report.method_failures[method]));
+  }
   report.metadata = { ...request.metadata, ...report.metadata };
   report.dataset = series.map(s => ({
     symbol: s.symbol, timeframe: s.timeframe, integrity: s.integrity,
