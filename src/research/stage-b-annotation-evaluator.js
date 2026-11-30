@@ -230,13 +230,15 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [],
     risingRays = [], fallingRays = [], trendlineStatus = [], breakout = [];
   const sampleResults = [];
-  let reviewed = 0, missing = 0;
+  let reviewed = 0, missing = 0, incomplete = 0;
   for (const sample of answerKey.samples) {
     const annotation = byId.get(sample.sample_id);
     if (!annotation) { missing++; continue; }
-    if (['structure','reviewer','swing_high_indices','swing_low_indices','structure_event',
-      'support_zones','resistance_zones','rising_support_rays','falling_resistance_rays','trendline_status','breakout_retest'].some(key =>
-      annotation[key] != null && String(annotation[key]).trim() !== '')) reviewed++;
+    const requiredReviewFields = ['structure', 'confidence', 'reviewer',
+      'trendline_status', 'trendline_confidence'];
+    if (requiredReviewFields.every(key => annotation[key] != null &&
+        String(annotation[key]).trim() !== '')) reviewed++;
+    else incomplete++;
     const maxIndex = Array.isArray(sample.bar_times) ? sample.bar_times.length - 1 : 259;
     const annotatedHighs = parseIndices(annotation.swing_high_indices, maxIndex);
     const annotatedLows = parseIndices(annotation.swing_low_indices, maxIndex);
@@ -327,7 +329,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   return {
     version: 'stage-b-annotation-evaluation-v1',
     annotation_count: annotations.length, expected_sample_count: answerKey.samples.length,
-    reviewed_sample_count: reviewed, missing_sample_count: missing,
+    reviewed_sample_count: reviewed, incomplete_sample_count: incomplete, missing_sample_count: missing,
     swing_highs: aggregate(pivotHigh), swing_lows: aggregate(pivotLow),
     structure_state: categoryMetrics(structure), structure_events: categoryMetrics(events),
     structure_event_timing: (() => { const values = events.map(x => x.index_error_bars).filter(Number.isFinite); return { n: values.length, mean_absolute_error_bars: values.length ? values.reduce((a,b)=>a+b,0)/values.length : null, within_tolerance_count: values.filter(x=>x<=toleranceBars).length, within_tolerance_rate: values.length ? values.filter(x=>x<=toleranceBars).length/values.length : null }; })(),
