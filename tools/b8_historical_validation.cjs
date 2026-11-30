@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
-const { summarizeOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
+const { summarize, summarizeOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
 const { deduplicateCandidates, chronologicalSplit } = require('../src/research/b8-candidate-collection.js');
 
 const REPOSITORY = 'mestoness/btc-eth-candles-history';
@@ -257,6 +257,47 @@ async function main() {
   ).map(group => ({ ...group,
     ...summarizeOutcomes(group.results.map(row => row.outcome), group.horizon),
     ...summarizeClusteredOutcomes(group.results, group.horizon), results: undefined }));
+  const candidateById = new Map(results.map(row => [row.setup_id, row]));
+  const pairedValues = new Map();
+  for (const baseline of baselineResults) {
+    if (baseline.setup_type !== 'EMA20_50_MATCHED_BASELINE' || !baseline.paired_setup_id) continue;
+    const candidate = candidateById.get(baseline.paired_setup_id);
+    if (!candidate || candidate.split !== baseline.split) continue;
+    for (const horizon of [5, 10, 20]) {
+      const candidateHorizon = candidate.outcome && candidate.outcome.horizons && candidate.outcome.horizons[horizon];
+      const baselineHorizon = baseline.outcome && baseline.outcome.horizons && baseline.outcome.horizons[horizon];
+      if (!candidateHorizon || candidateHorizon.status !== 'AVAILABLE' ||
+          !baselineHorizon || baselineHorizon.status !== 'AVAILABLE') continue;
+      const key = [candidate.symbol, candidate.timeframe, candidate.split,
+        candidate.setup_type, horizon].join('|');
+      if (!pairedValues.has(key)) pairedValues.set(key, {
+        symbol: candidate.symbol, timeframe: candidate.timeframe, split: candidate.split,
+        setup_type: candidate.setup_type, horizon, deltas: [], candidate_returns: [],
+        ema_returns: [], candidate_direction_matches_ema: 0
+      });
+      const group = pairedValues.get(key);
+      group.deltas.push(candidateHorizon.forward_return_pct - baselineHorizon.forward_return_pct);
+      group.candidate_returns.push(candidateHorizon.forward_return_pct);
+      group.ema_returns.push(baselineHorizon.forward_return_pct);
+      if (candidate.direction === baseline.direction) group.candidate_direction_matches_ema++;
+    }
+  }
+  const pairedBaselineComparison = Array.from(pairedValues.values()).map(group => {
+    const wins = group.deltas.filter(value => value > 1e-12).length;
+    const losses = group.deltas.filter(value => value < -1e-12).length;
+    return {
+      symbol: group.symbol, timeframe: group.timeframe, split: group.split,
+      setup_type: group.setup_type, horizon: group.horizon, n: group.deltas.length,
+      candidate_minus_ema_return_pct: summarize(group.deltas),
+      candidate_return_pct: summarize(group.candidate_returns),
+      ema20_50_return_pct: summarize(group.ema_returns),
+      candidate_beats_ema_count: wins, candidate_loses_to_ema_count: losses,
+      ties: group.deltas.length - wins - losses,
+      direction_match_rate: group.deltas.length
+        ? group.candidate_direction_matches_ema / group.deltas.length : null
+    };
+  }).sort((a, b) => a.symbol.localeCompare(b.symbol) || a.timeframe.localeCompare(b.timeframe) ||
+    a.split.localeCompare(b.split) || a.setup_type.localeCompare(b.setup_type) || a.horizon - b.horizon);
 
   const report = {
     report_version: 'b8-historical-validation-v1',
@@ -267,6 +308,7 @@ async function main() {
     candidate_source: 'Deduplicated stable candidate IDs surfaced by causal 160-candle windows at the configured per-series stride (recorded in each series report), plus the final endpoint. This is sampled, not exhaustive; events shorter than the scan stride can still be missed.',
     candidate_count: candidates.length,
     baseline_sample_count: baselineResults.length,
+    paired_baseline_comparison: pairedBaselineComparison,
     invalidation_level_conflict_count: candidates.filter(c => c.invalidation_level_conflict).length,
     availability_time_conflict_count: candidates.filter(c => c.availability_time_conflict).length,
     candidate_status_counts: candidates.reduce((acc,c) => {
@@ -315,6 +357,7 @@ async function main() {
     report: 'b8_historical_validation_report.json',
     candidate_count: report.candidate_count,
     baseline_sample_count: report.baseline_sample_count,
+    paired_baseline_groups: report.paired_baseline_comparison.length,
     candidate_status_counts: report.candidate_status_counts,
     series: seriesSummary,
     metric_groups: metrics.length,
