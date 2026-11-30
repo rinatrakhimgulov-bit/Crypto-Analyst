@@ -11,8 +11,8 @@ Research branch: `research/b2-module-validation-2026-11-30`
 | B2-A swing extrema | Full BTC/ETH 1H/4H/1D archive replay; causal finality; 18/18 prefix checks across A/B/C | NOT YET VALIDATED | Blinded human pivot labels; precision/recall, missed/false extrema and availability delay |
 | B2-B HH/HL/LH/LL | Deterministic sequence tests; full archive execution; ambiguity/supersession handling | NOT YET VALIDATED | Independent sequence annotations and transition error rates |
 | B2-C BOS/CHoCH | Full archive execution; close-confirmed events; prefix checks | NOT YET VALIDATED | Independent event labels; false/missed/late break rates; separate forward utility |
-| B2-D zones | Deterministic tests; previous sampled-window replay; new dense 1-candle-step replay is running in Actions | NOT YET VALIDATED | Inspect dense report; blind level/zone labels; zone hold/break utility |
-| B2-E breakout/retest | Deterministic lifecycle tests; dense Bybit baseline in run 46345943410 | NEEDS IMPROVEMENT | Raw breakout-direction forward medians are negative at all 18 series/horizon pairs; score returns after successful/failed retest confirmation; independent event labels still required |
+| B2-D zones | Dense Bybit baseline exposed 5,098 late exact-membership appearances; candidate v2.1 fix adds membership first-visible provenance and conservative no-backdate projection | NEEDS IMPROVEMENT | Re-run dense Bybit + Binance; verify zero backdated B2-G projections; blind zone annotations and utility |
+| B2-E breakout/retest | Deterministic lifecycle tests; dense Bybit baseline in run 46345943410; updated replay scores after retest confirmation | NEEDS IMPROVEMENT | Raw breakout-direction forward medians are negative at all 18 series/horizon pairs; inspect post-confirmation score from the rerun; independent event labels still required |
 | B2-F MTF confluence | Deterministic tests and one synthetic synchronized 1D/4H/1H fixture per asset | NOT YET VALIDATED | Dense multi-boundary replay; observed provider timestamp spread and stale/missing-feed cases |
 | B2-G chart projection | Deterministic tests and one historical projection per asset | NOT YET VALIDATED | Dense projection parity and browser-render correctness at historical cutoffs |
 | B2-H trendlines/rays | Dense rolling replay across all six BTC/ETH series; 18/18 future-pivot prefix checks | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Blinded manual-ray annotations; geometry deviation and contact classification; cap/lifetime censoring |
@@ -40,18 +40,25 @@ All 18 prefix checks passed. Median second-anchor confirmation lag was approxima
 
 **Status decision:** no APPROVED accuracy claim. Keep B2-H as descriptive geometry only, with break/reclaim state visible and no directional trade authority.
 
-## B2-D/B2-E dense replay currently in progress
+## B2-D cluster visibility defect and correction candidate
 
-GitHub Actions run: `46345943410`.  
-The run has already passed:
-- dense replay scoring helper tests;
-- B2-A deterministic tests;
-- B2-B deterministic tests;
-- B2-C deterministic tests;
-- B2-D deterministic tests;
-- B2-E deterministic tests.
+See [B2D_CLUSTER_VISIBILITY_CORRECTION_2026-11-30.md](B2D_CLUSTER_VISIBILITY_CORRECTION_2026-11-30.md).
 
-The full six-series dense replay has not yet finished. No numerical B2-D/B2-E result is published here until its artifact is uploaded and independently inspected.
+The dense Bybit baseline found 5,098 first appearances where exact zone membership appeared after its constituent evidence availability. This was a real cluster-membership visibility defect, not an incorrect pivot timestamp. B2-D v2.1 now reconstructs membership visibility within the current pivot window and B2-G projects zones conservatively from the current cutoff because the input does not contain a complete lifetime history. The exact-membership ID was also strengthened.
+
+The correction is not accepted yet. It requires the updated dense Bybit/Binance replay and independent annotation before B2-D can be approved.
+
+## B2-D/B2-E/B2-F/B2-G dense rerun
+
+The current research branch workflow is `46348112050` (head `223535d8188cc102e4aebf256d1b7bc84e900846` at the time this ledger was edited). It:
+- runs deterministic B2-A/B/C/D/E tests and B2-D membership-split regression tests;
+- downloads checksum-verified Binance USD-M archives separately from the pinned Bybit archive;
+- replays B2-D/B2-E at every closed-candle cutoff on all six BTC/ETH × 1H/4H/1D series for both data sources;
+- scores B2-E after retest confirmation separately from raw breakout outcomes;
+- validates B2-F at every common daily boundary and checks B2-G projected IDs against source evidence;
+- records synthetic zero provider-time spread and synthetic B1 wrappers as limitations.
+
+The run and artifact are still pending. No new numeric result is published until the final head's workflow passes and its artifact is inspected.
 
 ## Shared limitations
 
@@ -83,3 +90,13 @@ These PRs are research-only and draft. They do not authorize production decision
 ## B2-D/B2-E dense baseline record
 
 See [B2DE_DENSE_BYBIT_REPLAY_BASELINE_2026-11-30.md](B2DE_DENSE_BYBIT_REPLAY_BASELINE_2026-11-30.md). This is a pinned Bybit-only baseline from run `46345943410`. A separate rerun is in progress to keep Bybit and Binance USD-M datasets physically isolated, add retest-confirmation outcome scoring, and validate B2-F/B2-G on common daily boundaries. A prior mixed-directory run was rejected and is not evidence.
+
+
+## B2-D v2.1 visibility semantics
+
+The current B2-D/B2-G contract deliberately distinguishes:
+- `available_at_ms`: latest availability of the pivots that make up the zone;
+- `first_visible_at_ms`: first time the exact membership is reconstructed from pivots inside the current snapshot window;
+- `projection_visible_from_ms`: current analysis cutoff, used conservatively because full lifetime membership history is not available in a rolling snapshot.
+
+This means the chart may show the current zone from the present cutoff rather than drawing it backwards across history. That is a deliberate safety limitation, not a claim that the zone itself only became economically relevant at that moment.
