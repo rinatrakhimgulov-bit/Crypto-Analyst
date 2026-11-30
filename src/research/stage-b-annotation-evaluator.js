@@ -76,19 +76,22 @@ function matchRayPairs(predicted, annotated, toleranceBars = 2) {
 function expectedTrendlineStatus(sample) {
   const lines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
   if (!lines.length) return 'NONE';
-  const latestEvent = lines.flatMap(line => (line.events || []).map(event => ({
-    type: event.type, available_at_ms: event.available_at_ms
-  }))).filter(event => Number.isSafeInteger(event.available_at_ms))
-    .sort((a, b) => b.available_at_ms - a.available_at_ms)[0];
-  if (latestEvent && latestEvent.type === 'RECLAIM') return 'RECLAIMED';
-  if (latestEvent && ['CLOSE_THROUGH', 'INVALIDATED'].includes(latestEvent.type)) return 'CLOSE_BREAK';
-  if (latestEvent && latestEvent.type === 'WICK_TOUCH') return 'WICK_ONLY_TEST';
+  const activeLines = lines.filter(line =>
+    line.state === 'ACTIVE' || line.state === 'THIRD_TOUCH_CONFIRMED');
+  if (activeLines.length) {
+    const hasConfirmedContact = activeLines.some(line =>
+      (line.events || []).some(event =>
+        ['LINE_CONTACT', 'CLOSE_HOLD', 'THIRD_TOUCH_CONFIRMED'].includes(event.type)));
+    const hasWickTouch = activeLines.some(line =>
+      (line.events || []).some(event => event.type === 'WICK_TOUCH'));
+    if (hasWickTouch && !hasConfirmedContact) return 'WICK_ONLY_TEST';
+    const types = new Set(activeLines.map(line => line.type));
+    if (types.has('RISING_SUPPORT') && types.has('FALLING_RESISTANCE')) return 'BOTH';
+    if (types.has('RISING_SUPPORT')) return 'VALID_SUPPORT';
+    if (types.has('FALLING_RESISTANCE')) return 'VALID_RESISTANCE';
+  }
   if (lines.some(line => line.state === 'RECLAIMED')) return 'RECLAIMED';
   if (lines.some(line => line.state === 'BROKEN' || line.state === 'BROKEN_AGAIN')) return 'CLOSE_BREAK';
-  const types = new Set(lines.map(line => line.type));
-  if (types.has('RISING_SUPPORT') && types.has('FALLING_RESISTANCE')) return 'BOTH';
-  if (types.has('RISING_SUPPORT')) return 'VALID_SUPPORT';
-  if (types.has('FALLING_RESISTANCE')) return 'VALID_RESISTANCE';
   return 'NONE';
 }
 
