@@ -97,7 +97,7 @@ function firstCandleAvailableAfter(rows, timestamp) {
 }
 function summarizeZoneOutcome(zone, rows, availableIndex) {
   const first = availableIndex;
-  const end = Math.min(rows.length - 1, availableIndex + 20);
+  const end = Math.min(rows.length - 1, availableIndex + 19);
   let touch = null;
   for (let i = first; i <= end; i++) {
     const c = rows[i];
@@ -231,7 +231,9 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
           breaking_candle_close_time_ms: event.breaking_candle_close_time_ms,
           available_at_ms: event.available_at_ms,
           first_seen_cutoff_ms: cutoff,
-          returns_pct: directionalReturns(event, rows, eventIndex)
+          late_discovery: event.available_at_ms < cutoff,
+          returns_pct: directionalReturns(event, rows, eventIndex),
+          first_observed_returns_pct: directionalReturns({ direction: event.direction, breaking_candle_close: rows[end].close }, rows, end)
         });
       }
     }
@@ -250,6 +252,7 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
           role_transition_status: lifecycle.role_transition_status,
           breakout_available_at_ms: lifecycle.breakout_available_at_ms,
           confirmation: lifecycle.confirmation || null,
+          confirmation_first_seen_cutoff_ms: lifecycle.confirmation ? (prior && prior.confirmation && prior.confirmation.available_at_ms === lifecycle.confirmation.available_at_ms && prior.status === lifecycle.status ? prior.confirmation_first_seen_cutoff_ms : cutoff) : null,
           touch: lifecycle.touch || null,
           first_seen_cutoff_ms: prior ? prior.first_seen_cutoff_ms : cutoff,
           late_discovery: prior ? prior.late_discovery : lifecycle.breakout_available_at_ms < cutoff,
@@ -266,8 +269,11 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
   const lifecycles = [...lifecyclesById.values()];
   const breakouts = [...breakoutsById.values()];
   const finalLifecycleCounts = countBy(lifecycles, 'status');
-  const returnSummary = {};
-  for (const h of HORIZONS) returnSummary[h] = summarize(breakouts.map(x => x.returns_pct[h]));
+  const returnSummary = {}, observedReturnSummary = {};
+  for (const h of HORIZONS) {
+    returnSummary[h] = summarize(breakouts.map(x => x.returns_pct[h]));
+    observedReturnSummary[h] = summarize(breakouts.map(x => x.first_observed_returns_pct[h]));
+  }
   const zoneOutcomes = zones.filter(z => z.outcome && z.outcome.first_touch);
   const zoneOutcomeCounts = countBy(zoneOutcomes.map(z => z.outcome.first_touch), 'outcome');
   const unmatchedReasonCounts = countBy([...unmatchedById.values()], 'reason');
@@ -277,7 +283,7 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
         !lifecycle.confirmation || !Number.isSafeInteger(lifecycle.confirmation.available_at_ms)) continue;
     // Confirmation is not an executable entry. Enter at the close of the first
     // candle whose finality is strictly later than the confirmation availability.
-    const confirmationEntryIndex = firstCandleAvailableAfter(rows, lifecycle.confirmation.available_at_ms);
+    const confirmationEntryIndex = firstCandleAvailableAfter(rows, Math.max(lifecycle.confirmation.available_at_ms, lifecycle.confirmation_first_seen_cutoff_ms));
     if (confirmationEntryIndex >= rows.length) continue;
     const pseudoEvent = {
       direction: lifecycle.direction,
@@ -327,11 +333,14 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
     b2e: {
       final_lifecycle_statuses: finalLifecycleCounts,
       forward_directional_close_returns_pct_from_breakout: returnSummary,
+      breakout_event_return_note: 'Retrospective event-close statistics, including late discoveries; not a timely signal score.',
+      forward_directional_close_returns_pct_from_first_observation: observedReturnSummary,
+      late_breakout_discoveries: breakouts.filter(x => x.late_discovery).length,
       forward_directional_close_returns_pct_after_retest_confirmation: retestConfirmationSummary,
       late_lifecycle_discoveries_excluded_from_confirmation_scoring: lifecycles.filter(x => x.late_discovery).length,
       lifecycle_sample: lifecycles.length,
       unmatched_breakout_reasons: unmatchedReasonCounts,
-      confirmation_entry_convention: 'First candle close whose finality availability is strictly later than confirmation.available_at_ms; confirmation candle is never reused as entry.'
+      confirmation_entry_convention: 'First candle close whose finality availability is strictly later than both confirmation availability and first observed confirmation cutoff; confirmation candle is never reused as entry.'
     },
     provenance: {
       engine_source: 'repository candidate commit; recorded by workflow metadata',
@@ -348,7 +357,7 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
 
 async function main() {
   const output = {
-    report_version: 'b2deh-dense-historical-replay-v3',
+    report_version: 'b2deh-dense-historical-replay-v4',
     generated_at: new Date().toISOString(),
     scope: 'BTCUSDT/ETHUSDT x 1H/4H/1D; one cutoff per completed candle',
     limitations: [
