@@ -36,8 +36,8 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 - After the first forward contact, five-bar favorable and adverse excursions are measured in ATR.
 - The report includes candidate counts, contact rate, close-through rate, anchor span/age, and median post-contact excursions.
 - Primary B2-H metrics include only lines in ACTIVE or THIRD_TOUCH_CONFIRMED state at cutoff. BROKEN, BROKEN_AGAIN, EXPIRED, RECLAIMED and missing-state lines are counted separately and excluded from the clean-active comparison.
-- To avoid comparing B2-H active lines against stale external geometry, trendln candidates also pass a common as-of-cutoff lifecycle filter: any prior close-through after the rightmost anchor (rolling ATR(14) × 0.25) or age of 200 bars excludes the line. Raw candidate counts and rejection reasons remain in the report.
-- Median touch episodes is reported both across all eligible lines and among lines that received at least one forward touch, so a zero overall median is not mistaken for a broken counter.
+- To avoid comparing B2-H active lines against stale external geometry, trendln candidates pass an as-of-cutoff admission filter: prior close-through after the rightmost anchor (rolling ATR(14) × 0.25), anchor separation outside 5–160 bars, age of 200 bars, unavailable anchor ATR, or slope above 0.10 ATR/bar excludes the line. The four-line-per-side cap is applied after admission, not before it. This approximates B2-H constraints but does not make the underlying pivot-generation methods identical. Raw candidate counts and rejection reasons remain in the report.
+- Median touch episodes is reported both across all eligible lines and among lines that received at least one forward touch, so a zero overall median is not mistaken for a broken counter. Favorable/adverse excursions are non-negative distances; a side that does not move in the measured direction is recorded as zero.
 
 ## Interpretation limits
 
@@ -51,7 +51,7 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 
 ## Acceptance
 
-1. Exact-head workflow succeeds and uploads the machine-readable report.
+1. Exact-head workflow succeeds, passes the admission regression tests, and uploads the machine-readable report.
 2. All six series pass archive integrity checks and have the expected cutoff count.
 3. All methods are evaluated on the same cutoff windows; method-specific failures are reported, not silently dropped.
 4. B2-H state filtering is verified; invalid and reclaimed lines are not mixed into clean-active metrics.
