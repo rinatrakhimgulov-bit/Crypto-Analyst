@@ -11132,7 +11132,26 @@
    frozenRetests.push({lifecycleId:key,...v});
    if(v.state==='RETEST_SUCCESSFUL'&&v.availableAt===now){const boundary=record.direction==='BULLISH'?record.upper:record.lower;anchors.push(base('ZONE_RETEST','B2E',key,v.touchAt,now,boundary,record.direction,v.touchClose));}
   }
-  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,available_at:now,limitations:['Default: only newly available events; explicit bootstrap reconstructs verified structural anchors, not historical zones','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
+  // Context is read-only. Report the volume on the actual event candle rather than today's volume.
+  const rel=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>0?a/b:null;
+  const median=a=>{const x=a.slice().sort((a,b)=>a-b),i=Math.floor(x.length/2);return x.length%2?x[i]:(x[i-1]+x[i])/2;};
+  const activityAt=at=>{
+   const i=rows.findIndex(c=>c.close_time_ms+lag===at);
+   if(i<20)return null;
+   const bar=rows[i],prior=rows.slice(i-20,i);
+   return {at,base_ratio:rel(bar.volume_base,median(prior.map(c=>c.volume_base))),quote_ratio:rel(bar.volume_quote,median(prior.map(c=>c.volume_quote)))};
+  };
+  const lastBreak=breaks.slice().sort((a,b)=>b.available_at_ms-a.available_at_ms)[0];
+  const latestRetest=frozenRetests.filter(r=>r.state==='RETEST_SUCCESSFUL').sort((a,b)=>b.availableAt-a.availableAt)[0];
+  let retestVolume=null;
+  if(latestRetest){
+   const rec=[...(input.priorZoneRecords||[]),...zoneRecords].find(r=>r.lifecycleId===latestRetest.lifecycleId);
+   const get=at=>rows.find(c=>c.close_time_ms+lag===at);
+   const b=get(rec.breakAt),t=get(latestRetest.touchAt),c=get(latestRetest.availableAt);
+   if(b&&t&&c)retestVolume={lifecycleId:rec.lifecycleId,breakAt:rec.breakAt,touchAt:latestRetest.touchAt,confirmedAt:latestRetest.availableAt,touch_base_ratio:rel(t.volume_base,b.volume_base),touch_quote_ratio:rel(t.volume_quote,b.volume_quote),confirm_base_ratio:rel(c.volume_base,b.volume_base),confirm_quote_ratio:rel(c.volume_quote,b.volume_quote)};
+  }
+  const context={squeeze:checked.modules.squeeze,volume:checked.modules.volume,profile:checked.modules.profile,latest_break_volume:lastBreak?{event_id:lastBreak.event_id,event_type:lastBreak.event_type,metrics:activityAt(lastBreak.available_at_ms)}:null,retest_volume:retestVolume};
+  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,context,available_at:now,limitations:['Default: only newly available events; explicit bootstrap reconstructs verified structural anchors, not historical zones','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
  }
  function replay(input){
   const r=collect(input);if(r.status!=='VALID')return r;
@@ -11146,7 +11165,6 @@
  }
  return Object.freeze({VERSION,collect,replay});
 });
-
 
 /* Stage B research: anchored-vwap-session */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./anchored-vwap-orchestrator.js'),require('./anchored-vwap-engine.js'));else if(root)root.AnchoredVwapSession=factory(root.AnchoredVwapOrchestrator,root.AnchoredVwapEngine);})(typeof globalThis!=='undefined'?globalThis:this,function createSession(O,E){
@@ -11170,12 +11188,12 @@
    const prior=bootstrap?null:state, repeated=prior&&now===prior.now;
    const r=O.collect({...input,bootstrapStructure:bootstrap,priorZoneRecords:prior?.records||[]});
    if(r.status!=='VALID')return fail(r.reason||'COLLECT_BLOCKED');
-   if(repeated)return {...prior.result,snapshot_id:s.snapshot_id};
+   if(repeated)return {...prior.result,snapshot_id:s.snapshot_id,context:r.context};
    const retained=prior?prior.rows.concat(rows.filter(c=>c.close_time_ms+lag>prior.now)):rows.slice();
    const anchors=[...(prior?.anchors||[]),...r.anchors],records=[...(prior?.records||[]),...r.zoneRecords];
    const v=E.analyze({candles:retained.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors,cutoff:s.analysis_as_of_ms,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
    if(!['VALID','PARTIAL'].includes(v.status))return fail(v.reason||'VWAP_BLOCKED');
-   const result={...v,session_mode:'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','In-memory session, resets on symbol/timeframe change or gaps; no journal storage','Current selection is not a historical as-of chart replay']};
+   const result={...v,context:r.context,session_mode:'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','In-memory session, resets on symbol/timeframe change or gaps; no journal storage','Current selection is not a historical as-of chart replay']};
    state={key,now,rows:retained,anchors,records,result};return result;
   }
   return {update,reset};
@@ -13565,6 +13583,15 @@
         rows.push({k:'Источник / доступность UTC',v:fmtUtc(l.sourceAt-500)+' / '+fmtUtc(l.availableAt)});
         rows.push({k:'Дистанция / объём',v:(Number.isFinite(l.distanceAtr)?l.distanceAtr.toFixed(2)+' ATR':'—')+' · '+(Number.isFinite(l.distancePct)?l.distancePct.toFixed(2)+'%':'—')+' · '+l.volumeBase.toFixed(2)+' base'});
         rows.push({k:'Событие / статус',v:l.sourceId+' · '+l.statusReason+' · '+(l.volumeStable?'VOLUME_STABLE':'VOLUME_UNVERIFIED')});
+      }
+      const c=a.context,number=x=>Number.isFinite(x)?x.toFixed(2):'—';
+      if(c){
+        const s=c.squeeze,v=c.volume,p=c.profile,b=c.latest_break_volume,r=c.retest_volume;
+        rows.push({k:'Волатильность Squeeze',v:s?.status==='VALID'?s.state+' · '+s.duration_bars+' баров'+(s.duration_left_censored?' (неполная история)':'')+' · '+(s.event||'нет перехода')+' · направление не определено':s?.reason||'Нет данных'});
+        rows.push({k:'Текущая активность объёма',v:v?.status==='VALID'?v.activity+' · '+number(v.base_volume_ratio)+'x base / '+number(v.quote_volume_ratio)+'x quote · '+v.price_response:v?.reason||'Нет данных'});
+        rows.push({k:'Объём последнего структурного пробоя',v:b?.metrics?b.event_type+' · '+fmtUtc(b.metrics.at)+' · '+number(b.metrics.base_ratio)+'x base / '+number(b.metrics.quote_ratio)+'x quote (к медиане предыдущих 20)': 'Нет доступного события'});
+        rows.push({k:'Ретест / объём пробоя',v:r?'Касание '+number(r.touch_base_ratio)+'x / '+number(r.touch_quote_ratio)+'x; подтверждение '+number(r.confirm_base_ratio)+'x / '+number(r.confirm_quote_ratio)+'x · '+fmtUtc(r.confirmedAt):'Нет подтверждённого ретеста исходной зоны в доступной истории'});
+        rows.push({k:'Volume Profile (приближение)',v:p?.status==='VALID'?'POC '+fmtPrice(p.poc)+' · OHLC-оценка, не точный объём по ценам':p?.reason||'Нет данных'});
       }
       renderKvRows(list,rows);
     }
