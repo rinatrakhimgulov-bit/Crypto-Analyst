@@ -72,5 +72,31 @@
   const result=E.analyze({candles:rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:[...(input.priorAnchors||[]),...r.anchors],cutoff:t,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID',policy:input.vwapPolicy});
   return {status:result.status,engine_version:VERSION,collection:r,vwap:result};
  }
- return Object.freeze({VERSION,collect,replay});
+ // Local checkpoints are not authenticated; require internal consistency of frozen zone evidence.
+ function validateCheckpointLedger({records,anchors,rows,now,step,scope}){
+  const ids=new Map(),byTime=new Map(rows.map(c=>[c.close_time_ms+lag,c]));
+  for(const r of records){
+   if(!r||ids.has(r.lifecycleId)||!byTime.has(r.breakAt))return 'CHECKPOINT_RECORD_ID_OR_TIME';
+   const prefix=rows.filter(c=>c.close_time_ms+lag<=r.breakAt);
+   if(F.evaluate(r,prefix,r.breakAt,step,scope).status!=='VALID')return 'CHECKPOINT_RECORD_GEOMETRY';
+   ids.set(r.lifecycleId,r);
+  }
+  const breaks=new Set(),retests=new Set();
+  for(const a of anchors){
+   if(!a||!['ZONE_BREAK','ZONE_RETEST'].includes(a.type))continue;
+   const r=ids.get(a.sourceId),seen=a.type==='ZONE_BREAK'?breaks:retests;
+   if(!r||seen.has(a.sourceId)||a.sourceModule!=='B2E'||a.direction!==r.direction||a.referencePrice!==(r.direction==='BULLISH'?r.upper:r.lower)||a.anchorId!==JSON.stringify([scope.venue,scope.marketType,scope.symbol,scope.timeframe,a.type,a.sourceId]))return 'CHECKPOINT_ZONE_ANCHOR_LINK';
+   if(a.type==='ZONE_BREAK'){
+    if(a.sourceAt!==r.breakAt||a.availableAt!==r.breakAt||a.sourceClose!==r.breakClose)return 'CHECKPOINT_ZONE_BREAK_LINK';
+   }else{
+    if(!Number.isSafeInteger(a.availableAt)||a.availableAt>now)return 'CHECKPOINT_ZONE_RETEST_TIME';
+    const v=F.evaluate(r,rows,a.availableAt,step,scope);
+    if(v.status!=='VALID'||v.state!=='RETEST_SUCCESSFUL'||v.availableAt!==a.availableAt||v.touchAt!==a.sourceAt||v.touchClose!==a.sourceClose)return 'CHECKPOINT_ZONE_RETEST_LINK';
+   }
+   seen.add(a.sourceId);
+  }
+  if(breaks.size!==ids.size)return 'CHECKPOINT_ZONE_BREAK_MISSING';
+  return null;
+ }
+ return Object.freeze({VERSION,collect,replay,validateCheckpointLedger});
 });

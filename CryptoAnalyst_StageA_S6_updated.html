@@ -915,7 +915,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         <section class="card" id="avwapCard">
           <div class="card-header"><span class="card-title">Anchored VWAP</span><span class="meta status-warn" id="avwapStatus">Ожидание данных</span></div>
           <div class="kv-list" id="avwapList"></div>
-          <div class="note-box">Исследовательские линии от подтверждённых событий. Локальная контрольная точка последнего инструмента и таймфрейма восстанавливается после сверки закрытых свечей. При пропуске данных история начинается заново; старые зоны без записи не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
+          <div class="note-box">Исследовательские линии от подтверждённых событий. Локальные контрольные точки по инструменту и таймфрейму восстанавливаются после сверки закрытых свечей и связей исходных зон с якорями. При пропуске данных история начинается заново; старые зоны без записи не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
         </section>
         <section class="card" id="stageBAvwapCard">
           <div class="card-header"><span class="card-title">Anchored VWAP · объёмный контекст</span></div>
@@ -11742,7 +11742,33 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   const result=E.analyze({candles:rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:[...(input.priorAnchors||[]),...r.anchors],cutoff:t,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID',policy:input.vwapPolicy});
   return {status:result.status,engine_version:VERSION,collection:r,vwap:result};
  }
- return Object.freeze({VERSION,collect,replay});
+ // Local checkpoints are not authenticated; require internal consistency of frozen zone evidence.
+ function validateCheckpointLedger({records,anchors,rows,now,step,scope}){
+  const ids=new Map(),byTime=new Map(rows.map(c=>[c.close_time_ms+lag,c]));
+  for(const r of records){
+   if(!r||ids.has(r.lifecycleId)||!byTime.has(r.breakAt))return 'CHECKPOINT_RECORD_ID_OR_TIME';
+   const prefix=rows.filter(c=>c.close_time_ms+lag<=r.breakAt);
+   if(F.evaluate(r,prefix,r.breakAt,step,scope).status!=='VALID')return 'CHECKPOINT_RECORD_GEOMETRY';
+   ids.set(r.lifecycleId,r);
+  }
+  const breaks=new Set(),retests=new Set();
+  for(const a of anchors){
+   if(!a||!['ZONE_BREAK','ZONE_RETEST'].includes(a.type))continue;
+   const r=ids.get(a.sourceId),seen=a.type==='ZONE_BREAK'?breaks:retests;
+   if(!r||seen.has(a.sourceId)||a.sourceModule!=='B2E'||a.direction!==r.direction||a.referencePrice!==(r.direction==='BULLISH'?r.upper:r.lower)||a.anchorId!==JSON.stringify([scope.venue,scope.marketType,scope.symbol,scope.timeframe,a.type,a.sourceId]))return 'CHECKPOINT_ZONE_ANCHOR_LINK';
+   if(a.type==='ZONE_BREAK'){
+    if(a.sourceAt!==r.breakAt||a.availableAt!==r.breakAt||a.sourceClose!==r.breakClose)return 'CHECKPOINT_ZONE_BREAK_LINK';
+   }else{
+    if(!Number.isSafeInteger(a.availableAt)||a.availableAt>now)return 'CHECKPOINT_ZONE_RETEST_TIME';
+    const v=F.evaluate(r,rows,a.availableAt,step,scope);
+    if(v.status!=='VALID'||v.state!=='RETEST_SUCCESSFUL'||v.availableAt!==a.availableAt||v.touchAt!==a.sourceAt||v.touchClose!==a.sourceClose)return 'CHECKPOINT_ZONE_RETEST_LINK';
+   }
+   seen.add(a.sourceId);
+  }
+  if(breaks.size!==ids.size)return 'CHECKPOINT_ZONE_BREAK_MISSING';
+  return null;
+ }
+ return Object.freeze({VERSION,collect,replay,validateCheckpointLedger});
 });
 
 /* Stage B research: anchored-vwap-session */
@@ -11769,6 +11795,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
    if(overlap<100)return fail('CHECKPOINT_OVERLAP');
    if(p.rows.some((c,i)=>!c||c.canonical_symbol!==s.canonical_symbol||c.timeframe!==tf||c.market_type!==s.market_type||!['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.close_time_ms-c.open_time_ms!==step||i>0&&c.open_time_ms-p.rows[i-1].open_time_ms!==step))return fail('CHECKPOINT_ROWS');
    if(p.records.some(r=>!r||r.symbol!==s.canonical_symbol||r.timeframe!==tf||r.venue!==s.provider_metadata.venue||r.marketType!==s.market_type||r.breakAt>p.now))return fail('CHECKPOINT_RECORD_SCOPE');
+   if(p.records.length||p.anchors.some(a=>a&&['ZONE_BREAK','ZONE_RETEST'].includes(a.type))){
+    const error=O.validateCheckpointLedger({records:p.records,anchors:p.anchors,rows:p.rows,now:p.now,step,scope:{symbol:s.canonical_symbol,timeframe:tf,venue:s.provider_metadata.venue,marketType:s.market_type}});
+    if(error)return fail(error);
+   }
    const copy=clone(p),v=E.analyze({candles:copy.rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:copy.anchors,cutoff:copy.now,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
    if(!['VALID','PARTIAL'].includes(v.status))return fail('CHECKPOINT_ENGINE_'+v.reason);
    state={key:copy.key,now:copy.now,rows:copy.rows,anchors:copy.anchors,records:copy.records,result:{...v,bootstrap_at:copy.bootstrap_at,bootstrap_reason:copy.bootstrap_reason,session_mode:'RESEARCH_RESTORED_LOCAL',limitations:[...v.limitations,'Restored local checkpoint: not cryptographically authenticated; chart context only']}};
@@ -14664,6 +14694,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       }
       status.textContent=a.status+' · '+a.display.length+' линий';status.className='meta status-ok';
       const rows=[{k:'Режим',v:(a.session_mode==='RESEARCH_RESTORED_LOCAL'?'Восстановлен локально':'Сессионный')+' · '+a.bootstrap_reason},{k:'Контрольная точка',v:({SAVED_LOCAL:'Сохранена',SIZE_LIMIT:'Лимит размера',WRITE_FAILED:'Хранилище недоступно или переполнено',UNAVAILABLE:'Хранилище недоступно',NEWER_CHECKPOINT_PRESENT:'Есть более новая запись',NO_CHECKPOINT:'Нет записи'}[a.checkpoint_storage]||'—')+(a.checkpoint_restore?' · '+a.checkpoint_restore:'')},{k:'Активных / история',v:a.active.length+' / '+a.history.length},{k:'Начало сессии UTC',v:fmtUtc(a.bootstrap_at)}];
+      if(a.bootstrap_reason==='GAP_REBOOTSTRAP'||a.bootstrap_reason==='BOUNDED_HISTORY_REBOOTSTRAP'||(a.checkpoint_restore&&a.checkpoint_restore!=='RESTORED'&&a.checkpoint_restore!=='OTHER_SCOPE'))rows.push({k:'Неполная история',v:'Непрерывность якорей не подтверждена; прежние зоны не восстановлены',cls:'status-warn'});
       for(const id of a.display){const l=a.active.find(x=>x.anchorId===id);if(!l)continue;
         rows.push({k:l.type+' · '+l.sourceModule,v:fmtPrice(l.vwap)+' · '+l.direction+' · '+l.status});
         rows.push({k:'Источник / доступность UTC',v:fmtUtc(l.sourceAt-500)+' / '+fmtUtc(l.availableAt)});

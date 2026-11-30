@@ -31,6 +31,7 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+          node tests/anchored-vwap-ledger.test.cjs
           node tests/analytical-engine-integration.test.cjs
           node tests/b2-inline-source-parity.test.cjs
           node tests/b2h-source-inline-parity.test.cjs

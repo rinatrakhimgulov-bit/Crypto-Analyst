@@ -21,6 +21,10 @@
    if(overlap<100)return fail('CHECKPOINT_OVERLAP');
    if(p.rows.some((c,i)=>!c||c.canonical_symbol!==s.canonical_symbol||c.timeframe!==tf||c.market_type!==s.market_type||!['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.close_time_ms-c.open_time_ms!==step||i>0&&c.open_time_ms-p.rows[i-1].open_time_ms!==step))return fail('CHECKPOINT_ROWS');
    if(p.records.some(r=>!r||r.symbol!==s.canonical_symbol||r.timeframe!==tf||r.venue!==s.provider_metadata.venue||r.marketType!==s.market_type||r.breakAt>p.now))return fail('CHECKPOINT_RECORD_SCOPE');
+   if(p.records.length||p.anchors.some(a=>a&&['ZONE_BREAK','ZONE_RETEST'].includes(a.type))){
+    const error=O.validateCheckpointLedger({records:p.records,anchors:p.anchors,rows:p.rows,now:p.now,step,scope:{symbol:s.canonical_symbol,timeframe:tf,venue:s.provider_metadata.venue,marketType:s.market_type}});
+    if(error)return fail(error);
+   }
    const copy=clone(p),v=E.analyze({candles:copy.rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:copy.anchors,cutoff:copy.now,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
    if(!['VALID','PARTIAL'].includes(v.status))return fail('CHECKPOINT_ENGINE_'+v.reason);
    state={key:copy.key,now:copy.now,rows:copy.rows,anchors:copy.anchors,records:copy.records,result:{...v,bootstrap_at:copy.bootstrap_at,bootstrap_reason:copy.bootstrap_reason,session_mode:'RESEARCH_RESTORED_LOCAL',limitations:[...v.limitations,'Restored local checkpoint: not cryptographically authenticated; chart context only']}};
