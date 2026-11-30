@@ -10,6 +10,8 @@ const { analyze: analyzeD } = require('../src/analysis/b2d-support-resistance-en
 const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engine.js');
 const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.js');
 const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.js');
+const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
+const { analyze: analyzeI } = require('../src/analysis/b2i-chart-pattern-engine.js');
 const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.js');
 
 const { analyze: analyzeRegime } = require('../src/analysis/market-regime-engine.js');
@@ -162,7 +164,59 @@ function runStructure(rows, symbol, timeframe, asOf, id, strength = 2, providerI
   const c = analyzeC({ policy: POLICY_C, snapshot, quality_report: quality,
     b2a_result: a, b2b_result: b, analysis_as_of_ms: asOf, timeframe });
   assert(c.status === 'VALID', 'B2-C blocked: ' + JSON.stringify(c.admission.reasons));
-  return { snapshot, quality, a, b, c };
+  const policyH = {
+    version: 'b2h-stage-b-v1.1.0',
+    b1_contract_version: snapshot.contract_version,
+    b1_validator_version: quality.validator_version,
+    b1_quality_policy_version: quality.policy_version,
+    b2a_engine_version: a.engine_version, b2a_policy_version: a.policy_version,
+    b2b_engine_version: b.engine_version, b2b_policy_version: b.policy_version,
+    atr_period: 14, max_pivots_per_side: 16, max_anchor_age_bars: 160,
+    min_anchor_separation_bars: 5, max_active_lines_per_side: 4,
+    min_touch_episode_bars: 3, min_inter_anchor_touch_episodes: 1,
+    max_line_lifetime_bars: 200, max_slope_atr_per_bar: 0.10,
+    touch_tolerance_atr: 0.35, break_buffer_atr: 0.25, near_line_atr: 0.75,
+    finality_safety_lag_ms: LAG
+  };
+  let h;
+  try {
+    h = analyzeH({ policy: policyH, snapshot, quality_report: quality,
+      b2a_result: a, b2b_result: b, timeframe, analysis_as_of_ms: asOf });
+  } catch (error) {
+    h = { status: 'BLOCKED', engine_version: B2H_ENGINE_VERSION,
+      policy_version: policyH.version,
+      admission: { status: 'BLOCKED', reasons: [{ code: 'B2H_RUNTIME_ERROR', detail: error && error.message || 'Unknown error' }] },
+      lines: [], diagnostics: { candidate_count: 0, selected_line_count: 0 } };
+  }
+  let i;
+  if (h.status === 'VALID') {
+    try {
+      i = analyzeI({
+        policy: {
+          version: 'b2i-geometric-patterns-v1',
+          b1_quality_policy_version: quality.policy_version,
+          b2h_engine_version: h.engine_version, b2h_policy_version: h.policy_version,
+          finality_safety_lag_ms: LAG,
+          parallel_slope_tolerance_atr_per_bar: 0.02,
+          flat_slope_threshold_atr_per_bar: 0.015,
+          min_channel_width_atr: 2, max_channel_width_atr: 20,
+          max_channel_width_drift_ratio: 0.25, max_formation_width_ratio: 0.70,
+          min_common_observation_bars: 5, min_apex_bars: 5, max_apex_bars: 80,
+          break_buffer_atr: 0.25
+        },
+        snapshot, quality_report: quality, b2h_result: h,
+        analysis_as_of_ms: asOf, timeframe
+      });
+    } catch (error) {
+      i = { status: 'BLOCKED', admission: { status: 'BLOCKED',
+        reasons: [{ code: 'B2I_RUNTIME_ERROR', detail: error && error.message || 'Unknown error' }] },
+        channels: [], formations: [], patterns: [] };
+    }
+  } else {
+    i = { status: 'BLOCKED', admission: { status: 'BLOCKED',
+      reasons: [{ code: 'B2H_UNAVAILABLE' }] }, channels: [], formations: [], patterns: [] };
+  }
+  return { snapshot, quality, a, b, c, h, i };
 }
 function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio = 0.0005) {
   const priceScale = median(structure.snapshot.candles_by_timeframe[timeframe].map(c => c.close));
