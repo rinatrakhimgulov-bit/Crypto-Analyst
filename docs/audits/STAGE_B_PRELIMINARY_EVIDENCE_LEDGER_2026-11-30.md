@@ -12,7 +12,7 @@ Research branch: `research/b2-module-validation-2026-11-30`
 | B2-B HH/HL/LH/LL | Deterministic sequence tests; full archive execution; ambiguity/supersession handling | NOT YET VALIDATED | Independent sequence annotations and transition error rates |
 | B2-C BOS/CHoCH | Full archive execution; close-confirmed events; prefix checks | NOT YET VALIDATED | Independent event labels; false/missed/late break rates; separate forward utility |
 | B2-D zones | Deterministic tests; previous sampled-window replay; new dense 1-candle-step replay is running in Actions | NOT YET VALIDATED | Inspect dense report; blind level/zone labels; zone hold/break utility |
-| B2-E breakout/retest | Deterministic lifecycle tests; previous sampled-window replay; new dense replay is running | NOT YET VALIDATED | Inspect dense report; independent breakout/retest labels; outcome stability |
+| B2-E breakout/retest | Deterministic lifecycle tests; dense Bybit baseline in run 46345943410 | NEEDS IMPROVEMENT | Raw breakout-direction forward medians are negative at all 18 series/horizon pairs; score returns after successful/failed retest confirmation; independent event labels still required |
 | B2-F MTF confluence | Deterministic tests and one synthetic synchronized 1D/4H/1H fixture per asset | NOT YET VALIDATED | Dense multi-boundary replay; observed provider timestamp spread and stale/missing-feed cases |
 | B2-G chart projection | Deterministic tests and one historical projection per asset | NOT YET VALIDATED | Dense projection parity and browser-render correctness at historical cutoffs |
 | B2-H trendlines/rays | Dense rolling replay across all six BTC/ETH series; 18/18 future-pivot prefix checks | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Blinded manual-ray annotations; geometry deviation and contact classification; cap/lifetime censoring |
@@ -78,3 +78,8 @@ Do not duplicate these studies or confuse their scopes:
 - The R4 workbench has been downloaded into this working session for owner review. The HTML has local autosave attempts and exports a CSV. No manual labels have yet been supplied, so Market Regime precision/recall/F1 remain unmeasured.
 
 These PRs are research-only and draft. They do not authorize production decision changes or Stage C.
+
+
+## B2-D/B2-E dense baseline record
+
+See [B2DE_DENSE_BYBIT_REPLAY_BASELINE_2026-11-30.md](B2DE_DENSE_BYBIT_REPLAY_BASELINE_2026-11-30.md). This is a pinned Bybit-only baseline from run `46345943410`. A separate rerun is in progress to keep Bybit and Binance USD-M datasets physically isolated, add retest-confirmation outcome scoring, and validate B2-F/B2-G on common daily boundaries. A prior mixed-directory run was rejected and is not evidence.
