@@ -900,6 +900,12 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные. MTF-контекст не участвует в торговом решении.
           </div>
         </section>
+        <section class="card" id="stageBHeatmapCard">
+          <div class="card-header"><span class="card-title">Концентрация экстремумов · B2-D</span></div>
+          <div class="meta" id="stageBHeatmapStatus" role="status">Ожидание данных</div>
+          <div id="stageBHeatmapRows" style="display:grid;gap:4px;padding:8px 0"></div>
+          <div class="note-box">120 закрытых свечей · шаг 0,5 ATR · до 6 ATR от последнего закрытия. Яркость = разнесённые во времени экстремумы. Поддержка/сопротивление не гарантированы. Не карта ликвидаций или объёмов.</div>
+        </section>
         <section class="card" id="stageBMtfCard">
           <div class="card-header"><span class="card-title">MTF · проверка 1D / 4H / 1H</span></div>
           <div class="meta" id="stageBMtfStatus" role="status">Диагностика по запросу. Не влияет на LONG/SHORT/WAIT.</div>
@@ -8779,6 +8785,82 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   return Object.freeze({analyze,VERSION,SCALES});
 });
 
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBLevelHeatmap=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='stage-b-pivot-density-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const POLICY=Object.freeze({width_atr:0.5,bins_per_side:12,lookback_bars:120,min_episode_gap_bars:3,min_episodes:2});
+  function episodes(times,step){
+    let n=0,last=-Infinity;
+    for(const t of [...new Set(times)].sort((a,b)=>a-b)){
+      if(t-last>=POLICY.min_episode_gap_bars*step){n++;last=t;}
+    }
+    return n;
+  }
+  function analyze(snapshot,pivots,context,lag=500){
+    const fail=reason=>({status:'BLOCKED',version:VERSION,authority:'DISPLAY_ONLY',reason,bins:[],strongest:[],nearest:[]});
+    const tf=pivots?.timeframe,step=STEP[tf],asOf=snapshot?.analysis_as_of_ms,atr=context?.atr,close=context?.current_close;
+    const candles=snapshot?.candles_by_timeframe?.[tf];
+    if(!step||!Number.isSafeInteger(asOf)||!Number.isSafeInteger(lag)||lag<0||
+      pivots?.status!=='VALID'||pivots.engine_version!=='2.0.0-b2a'||pivots.admission?.status!=='ADMITTED'||
+      pivots.snapshot_id!==snapshot?.snapshot_id||pivots.symbol!==snapshot?.canonical_symbol||pivots.analysis_as_of_ms!==asOf||
+      context?.status!=='VALID'||context.engine_version!=='1.0.0-b2d-zone-context'||context.snapshot_id!==snapshot?.snapshot_id||
+      context.symbol!==snapshot?.canonical_symbol||context.timeframe!==tf||context.analysis_as_of_ms!==asOf||
+      !Number.isFinite(atr)||atr<=0||!Number.isFinite(close)||close<=0||!Array.isArray(candles)||!candles.length||
+      close!==candles.at(-1).close||!Array.isArray(pivots.pivots))return fail('INPUT_IDENTITY_OR_QUALITY');
+    const byTime=new Map();
+    for(let i=0;i<candles.length;i++){
+      const c=candles[i];
+      if(!Number.isSafeInteger(c.open_time_ms)||c.close_time_ms!==c.open_time_ms+step||c.close_time_ms+lag>asOf||
+        !['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.canonical_symbol!==snapshot.canonical_symbol||
+        c.timeframe!==tf||!Number.isFinite(c.high)||!Number.isFinite(c.low)||c.high<c.low||c.low<=0||
+        (i&&c.open_time_ms!==candles[i-1].open_time_ms+step))return fail('CANDLE_PROVENANCE');
+      byTime.set(c.open_time_ms,c);
+    }
+    const width=atr*POLICY.width_atr,groups=new Map(),ids=new Set(),sourceKeys=new Set();
+    if(!(width>0)||!Number.isFinite(width)||close+width===close)return fail('PRICE_GRID_INVALID');
+    const minTime=candles.at(-1).open_time_ms-(POLICY.lookback_bars-1)*step;
+    for(const p of pivots.pivots){
+      const c=byTime.get(p?.source_time_ms),key=p?.type+':'+p?.source_time_ms;
+      if(!p||typeof p.pivot_id!=='string'||ids.has(p.pivot_id)||sourceKeys.has(key)||
+        !['SWING_HIGH','SWING_LOW'].includes(p.type)||!c||p.price!==(p.type==='SWING_HIGH'?c.high:c.low)||
+        !Number.isSafeInteger(p.confirmed_at_ms)||!Number.isSafeInteger(p.available_at_ms)||
+        p.confirmed_at_ms<c.close_time_ms||p.available_at_ms!==p.confirmed_at_ms+lag||p.available_at_ms>asOf)return fail('PIVOT_PROVENANCE');
+      ids.add(p.pivot_id);sourceKeys.add(key);
+      if(p.source_time_ms<minTime)continue;
+      const idx=Math.floor((p.price-close)/width);
+      if(idx< -POLICY.bins_per_side||idx>=POLICY.bins_per_side)continue;
+      if(!groups.has(idx))groups.set(idx,[]);
+      groups.get(idx).push(p);
+    }
+    const bins=[];
+    for(const [idx,ps] of groups){
+      const lower=close+idx*width,upper=close+(idx+1)*width;
+      if(lower<=0||upper<=lower)continue;
+      const side=idx<0?'BELOW':'ABOVE',role=side==='BELOW'?'SUPPORT':'RESISTANCE',type=side==='BELOW'?'SWING_LOW':'SWING_HIGH';
+      const n=episodes(ps.map(p=>p.source_time_ms),step);
+      const roleEpisodes=episodes(ps.filter(p=>p.type===type).map(p=>p.source_time_ms),step);
+      bins.push({index:idx,lower_bound:lower,upper_bound:upper,side,role,episodes:n,role_episodes:roleEpisodes,
+        highs:ps.filter(p=>p.type==='SWING_HIGH').length,lows:ps.filter(p=>p.type==='SWING_LOW').length,
+        source_pivot_ids:ps.map(p=>p.pivot_id).sort(),distance_atr:Math.abs(idx+0.5)*POLICY.width_atr,
+        visible_at_ms:asOf,eligible:roleEpisodes>=POLICY.min_episodes});
+    }
+    bins.sort((a,b)=>b.index-a.index);
+    const strongest=[],nearest=[];
+    for(const role of ['SUPPORT','RESISTANCE']){
+      const pool=bins.filter(b=>b.eligible&&b.role===role);
+      if(!pool.length)continue;
+      strongest.push(pool.slice().sort((a,b)=>b.role_episodes-a.role_episodes||a.distance_atr-b.distance_atr)[0]);
+      nearest.push(pool.slice().sort((a,b)=>a.distance_atr-b.distance_atr)[0]);
+    }
+    return {status:'VALID',version:VERSION,authority:'DISPLAY_ONLY',policy:POLICY,snapshot_id:snapshot.snapshot_id,
+      analysis_as_of_ms:asOf,symbol:snapshot.canonical_symbol,timeframe:tf,close,atr,bins,strongest,nearest};
+  }
+  return Object.freeze({analyze,VERSION,POLICY});
+});
+
     const B2_POLICY_A = Object.freeze({
       version: 'b2a-causal-swing-v1',
       b1_contract_version: B1DataContract.VERSION,
@@ -11235,6 +11317,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       let zoneRelevance;
       try{zoneRelevance=StageBZoneRelevance.analyze(zoneContext,snapshot,B1_QUALITY_POLICY.finality_safety_lag_ms);}
       catch(error){zoneRelevance={status:'BLOCKED',reason:'ZONE_RELEVANCE_RUNTIME',selected:[]};}
+      let levelHeatmap;
+      try{levelHeatmap=StageBLevelHeatmap.analyze(snapshot,a,zoneContext,B1_QUALITY_POLICY.finality_safety_lag_ms);}
+      catch(error){levelHeatmap={status:'BLOCKED',reason:'HEATMAP_RUNTIME',bins:[]};}
       const breakoutQuality = B2EBreakoutQualityEngine.analyze({
         policy: B2E_BREAKOUT_QUALITY_POLICY, snapshot, quality_report: quality,
         b2e_result: e, analysis_as_of_ms: asOf, timeframe
@@ -11326,7 +11411,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         stage: null,
         reasons: [],
         timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e, trendlines: h,
-        projection, setups, regime, zoneContext, zoneRelevance, multiScaleSwings, breakoutQuality, impulse, shadowDecision,
+        projection, setups, regime, zoneContext, zoneRelevance, multiScaleSwings, levelHeatmap, breakoutQuality, impulse, shadowDecision,
         entryReadiness, causalEvidence, technicalVision,
         thresholds: { zone_span_pct: 0.1, retest_tolerance_pct: 0.05 }
       };
@@ -13677,6 +13762,30 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       finally{if(generation===stageBMtfGeneration){button.disabled=false;stageBMtfController=null;}}
     }
 
+    function renderStageBHeatmap(result){
+      const status=document.getElementById('stageBHeatmapStatus'),rows=document.getElementById('stageBHeatmapRows');
+      if(!status||!rows)return;
+      rows.replaceChildren();
+      if(result?.status!=='VALID'){status.textContent='Недоступно · '+(result?.reason||'ожидание данных');return;}
+      status.textContent=result.symbol+' · '+result.timeframe.toUpperCase()+' · закрытие '+fmtPrice(result.close)+' · '+result.bins.length+' полос';
+      const max=Math.max(1,...result.bins.map(b=>b.episodes));
+      const addText=(s)=>{const div=document.createElement('div');div.textContent=s;div.style.fontSize='12px';return div;};
+      for(const side of ['ABOVE','BELOW']){
+        if(side==='BELOW'){
+          const marker=addText('Последнее закрытие: '+fmtPrice(result.close));marker.style.fontWeight='bold';rows.append(marker);
+        }
+        const bins=result.bins.filter(b=>b.side===side);
+        if(!bins.length){rows.append(addText(side==='ABOVE'?'Выше: нет экстремумов в диапазоне':'Ниже: нет экстремумов в диапазоне'));continue;}
+        for(const b of bins){
+          const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px;align-items:center;font-size:12px';
+          const label=addText(fmtPrice(b.lower_bound)+'–'+fmtPrice(b.upper_bound)+' · H'+b.highs+'/L'+b.lows+' · эп. '+b.episodes);
+          const track=document.createElement('div');track.style.cssText='height:9px;border-radius:3px;background:rgba(127,127,127,.15);overflow:hidden';
+          const fill=document.createElement('div');fill.style.cssText='height:100%;background:#c59b4e;width:'+Math.round(b.episodes/max*100)+'%';
+          track.append(fill);line.append(label,track);rows.append(line);
+        }
+      }
+    }
+
     function resetB2Panel(message = 'Ожидание данных') {
       const status = document.getElementById('b2Status');
       const list = document.getElementById('b2StructureList');
@@ -13691,6 +13800,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         { k: 'Ретесты', v: '—' },
         { k: 'MTF', v: 'Диагностика отдельно · без торговых полномочий' }
       ]);
+      renderStageBHeatmap(null);
       resetAdvancedAnalyticsPanel(message);
       resetTechnicalVisionPanel(message);
     }
@@ -13708,9 +13818,11 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           { k: 'Причина', v: reasons, cls: 'status-warn' },
           { k: 'MTF', v: 'Диагностика отдельно · без торговых полномочий' }
         ]);
+        renderStageBHeatmap(null);
         renderTechnicalVisionPanel(result);
         return;
       }
+      renderStageBHeatmap(result.levelHeatmap);
       const p = result.projection;
       const lastEvent = (p.structure_events || []).slice().sort((a, b) => b.visible_at_ms - a.visible_at_ms)[0];
       const retestCounts = {};

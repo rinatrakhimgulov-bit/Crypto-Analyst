@@ -1,0 +1,3 @@
+# Stage B multiscale swing results
+
+Exact head 1702f92d9364142c84d3439fc3b6cdb7f2add67e; run https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46425897172; job 141872625729. Pinned Bybit, synthetic B1, 400 candles, stride 40. 2,896 cutoffs; 292/292 fixed-left prefix checks; appearances: local only 179,147; intermediate only 54,477; major 92,248. Repeated appearances are not unique events. Major labels require six extra bars of confirmation compared with local. No independent accuracy or utility validation. Diagnostic only. Preview deployment and integration checks completed successfully.

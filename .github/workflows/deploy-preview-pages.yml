@@ -36,6 +36,7 @@ jobs:
           node tests/journal-capture-policy.test.cjs
           node tests/journal-cloud-push.test.cjs
           node tests/journal-indexeddb-browser.test.cjs
+          node tests/stage-b-level-heatmap.test.cjs
           node tests/stage-b-multiscale-swings.test.cjs
           node tests/stage-b-zone-relevance.test.cjs
           node tests/stage-b-mtf-probe.test.cjs
