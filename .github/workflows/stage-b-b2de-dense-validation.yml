@@ -8,6 +8,20 @@ on:
       - 'tools/b2de_dense_historical_replay.cjs'
       - 'tools/b2fg_dense_mtf_projection_replay.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tools/stage-b-structure-manual-review-pack.cjs'
+      - 'tests/stage-b-structure-manual-review-pack.test.cjs'
+      - 'tests/b2d-source-inline-parity.test.cjs'
+      - 'tests/b2de-dense-historical-replay.test.cjs'
+      - 'tests/b2fg-dense-mtf-projection.test.cjs'
+      - 'tests/b2d-support-resistance-engine.test.cjs'
+      - 'tests/b2e-breakout-retest-engine.test.cjs'
+      - 'tests/b2g-chart-projection-engine.test.cjs'
+      - 'tests/b2d-zone-context-engine.test.cjs'
+      - 'tests/b7-explainable-setup-engine.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - 'src/analysis/b2g-chart-projection-engine.js'
+      - 'src/analysis/b2d-zone-context-engine.js'
+      - 'src/analysis/b7-explainable-setup-engine.js'
       - 'tools/shadow_context_replay_base.cjs'
       - 'src/analysis/b2-causal-swing-engine.js'
       - 'src/analysis/b2b-swing-sequence-engine.js'
@@ -52,6 +66,12 @@ jobs:
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Generate blinded Stage B structure annotation pack
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/stage-b-structure-manual-review-pack.cjs
+      - name: Validate blinded structure annotation pack
+        run: node --test tests/stage-b-structure-manual-review-pack.test.cjs
       - name: Test dense MTF window and B2-G projection parity helpers
         run: node --test tests/b2fg-dense-mtf-projection.test.cjs
       - name: Run dense causal B2-D/B2-E replay on separate Bybit and Binance datasets
@@ -62,6 +82,24 @@ jobs:
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/b2fg_dense_mtf_projection_replay.cjs
+      - name: Upload blinded structure workbench
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-workbench
+          path: |
+            stage_b_structure_manual_review_workbench.html
+            stage_b_structure_manual_review_metadata.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload blinded structure answer key separately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-answer-key
+          path: stage_b_structure_manual_review_answer_key.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload dense replay report
         if: always()
         uses: actions/upload-artifact@v4
