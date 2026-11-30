@@ -334,9 +334,9 @@ def run_method(sample, method_name, constant_name):
     method = getattr(trendln, constant_name)
     np.random.seed(0)
     # trendln 0.1.18's image-based make_image() adds only 0.01 price units
-    # before integer conversion. ATR-scaled pixels can still place the maximum
-    # extremum exactly at image.shape[0], raising IndexError. Use its 0.01
-    # default for HOUGHLINES; retain ATR scaling for the point-based variant.
+    # before integer conversion. A scale of 0.0099 makes that padding exceed
+    # one pixel and leaves a safety margin at both capped and uncapped heights.
+    # Retain ATR scaling for the point-based Hough variant.
     hough_scale = 0.0099 if method_name == "HOUGHLINES" else max(0.01, atr * 0.10)
     mins, maxs = trendln.calc_support_resistance(
         (lows, highs),
