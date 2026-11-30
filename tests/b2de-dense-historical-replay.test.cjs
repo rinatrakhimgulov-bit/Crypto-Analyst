@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  firstIndexAfter, parseNormalizedCsv, summarize, summarizeZoneOutcome, directionalReturns
+  firstIndexAfter, firstCandleAvailableAfter, parseNormalizedCsv, summarize, summarizeZoneOutcome, directionalReturns
 } = require('../tools/b2de_dense_historical_replay.cjs');
 
 test('firstIndexAfter returns the first candle opening at or after the cutoff', () => {
@@ -10,6 +10,12 @@ test('firstIndexAfter returns the first candle opening at or after the cutoff', 
   assert.equal(firstIndexAfter(rows, 2000), 1);
   assert.equal(firstIndexAfter(rows, 2500), 2);
   assert.equal(firstIndexAfter(rows, 4000), 3);
+});
+
+test('retest confirmation entry is the next candle after confirmation finality', () => {
+  const rows = [1000, 2000, 3000, 4000].map(close_time_ms => ({ close_time_ms }));
+  // Confirmation is available at 2500; candle 2000 is the confirmation candle.
+  assert.equal(firstCandleAvailableAfter(rows, 2500), 2);
 });
 
 test('zone outcome uses only candles after the availability index', () => {
