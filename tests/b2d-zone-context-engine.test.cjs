@@ -8,8 +8,8 @@ const LAG = 500;
 const AS_OF = 40 * STEP + STEP + LAG;
 const POLICY = Object.freeze({
   version: 'b2d-zone-context-v1',
-  b2d_engine_version: '2.0.0-b2d',
-  b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d',
+  b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b1_contract_version: '1.1.0',
   b1_validator_version: '1.1.0',
@@ -87,8 +87,8 @@ function fixture(options = {}) {
     makeZone('resistance-far', 'RESISTANCE', 130, 131, 30, 2)
   ];
   const b2d = {
-    status: 'VALID', engine_version: '2.0.0-b2d',
-    policy_version: 'b2d-zone-engine-v1',
+    status: 'VALID', engine_version: '2.1.0-b2d',
+    policy_version: 'b2d-zone-engine-v2',
     zone_policy_version: 'b2d-absolute-span-v1',
     snapshot_id: snapshot.snapshot_id, symbol: snapshot.canonical_symbol,
     timeframe: '1h', analysis_as_of_ms: asOf,
