@@ -4,6 +4,8 @@ on:
     paths:
       - 'src/analysis/anchored-vwap-engine.js'
       - 'src/analysis/anchored-vwap-orchestrator.js'
+      - 'src/analysis/frozen-zone-retest-engine.js'
+      - 'tests/frozen-zone-retest-engine.test.cjs'
       - 'tests/anchored-vwap-engine.test.cjs'
       - 'tools/anchored_vwap_historical_replay.cjs'
       - '.github/workflows/anchored-vwap-historical-replay.yml'
@@ -20,7 +22,9 @@ jobs:
         with:
           node-version: '22'
       - name: Unit checks
-        run: node tests/anchored-vwap-engine.test.cjs
+        run: |
+          node tests/anchored-vwap-engine.test.cjs
+          node tests/frozen-zone-retest-engine.test.cjs
       - name: Download and verify immutable six-series archive
         shell: bash
         run: |
