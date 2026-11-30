@@ -7,6 +7,10 @@ on:
       - 'src/analysis/frozen-zone-retest-engine.js'
       - 'tests/frozen-zone-retest-engine.test.cjs'
       - 'tests/anchored-vwap-engine.test.cjs'
+      - 'src/analysis/anchored-vwap-session.js'
+      - 'tests/anchored-vwap-session.test.cjs'
+      - 'tests/anchored-vwap-chart.test.cjs'
+      - 'CryptoAnalyst_StageA_S6_updated.html'
       - 'tools/anchored_vwap_historical_replay.cjs'
       - '.github/workflows/anchored-vwap-historical-replay.yml'
   workflow_dispatch:
@@ -25,6 +29,8 @@ jobs:
         run: |
           node tests/anchored-vwap-engine.test.cjs
           node tests/frozen-zone-retest-engine.test.cjs
+          node tests/anchored-vwap-session.test.cjs
+          node tests/anchored-vwap-chart.test.cjs
       - name: Download and verify immutable six-series archive
         shell: bash
         run: |
