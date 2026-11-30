@@ -599,9 +599,242 @@
       .journal-toolbar .btn { flex: 1 1 calc(50% - 8px); }
       .journal-list { grid-template-columns: 1fr; }
     }
-  </style>
+  
+/* === Full dashboard rebuild: structural layout, not a palette-only refresh === */
+:root {
+  --bg:#080d18; --panel:#101827; --panel-2:#151f32; --border:#26334d;
+  --text:#e8eef9; --muted:#91a0b8; --accent:#9b8cff;
+}
+body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transparent 42%),#080d18; }
+.app { max-width:none; width:100%; margin:0; padding:0; display:block; }
+.ca-shell { min-height:100vh; display:grid; grid-template-columns:224px minmax(0,1fr); gap:0; }
+.ca-sidebar { position:sticky; top:0; height:100vh; align-self:start; display:flex; flex-direction:column; gap:28px; padding:26px 16px; background:#0b1220; border-right:1px solid #202c43; z-index:30; }
+.ca-sidebar .brand { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:0 10px 22px; border-bottom:1px solid #202c43; }
+.ca-sidebar .brand-title { font-size:19px; letter-spacing:-.4px; }
+.ca-sidebar .badge { font-size:9px; letter-spacing:1.1px; background:rgba(155,140,255,.12); border-color:rgba(155,140,255,.28); color:#b9adff; }
+.ca-nav-caption { padding:0 11px; color:#62718b; font-size:10px; font-weight:800; letter-spacing:1.5px; }
+.ca-sidebar .app-tabs { display:flex; flex-direction:column; gap:6px; width:100%; padding:0; overflow:visible; border:0; background:transparent; }
+.ca-sidebar .app-tab { display:flex; align-items:center; gap:12px; width:100%; min-height:46px; padding:10px 12px; text-align:left; border:1px solid transparent; border-radius:10px; color:#91a0b8; font-size:13px; font-weight:650; }
+.ca-sidebar .app-tab::before { width:7px; height:7px; flex:0 0 7px; border-radius:50%; content:""; background:#52617a; }
+.ca-sidebar .app-tab.active { color:#eeeaff; background:linear-gradient(100deg,rgba(139,121,255,.2),rgba(139,121,255,.06)); border-color:rgba(155,140,255,.2); }
+.ca-sidebar .app-tab.active::before { background:#a99aff; box-shadow:0 0 12px rgba(169,154,255,.7); }
+.ca-sidebar-foot { margin-top:auto; padding:14px 10px 0; border-top:1px solid #202c43; color:#6f7d95; font-size:11px; line-height:1.5; }
+.ca-main { min-width:0; padding:20px 24px 28px; display:flex; flex-direction:column; gap:16px; }
+.topbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(180px,.7fr); align-items:center; gap:18px; padding:14px 18px; border:1px solid #26334d; border-radius:15px; background:linear-gradient(115deg,#121c2d,#101827 62%,#171c31); box-shadow:0 12px 32px rgba(0,0,0,.18); }
+.topbar > .brand { display:none; }
+.controls { justify-content:center; gap:10px; }
+.controls .seg { background:#0a1220; border-color:#2b3852; border-radius:10px; padding:3px; }
+.controls .seg button { min-width:44px; padding:8px 11px; }
+.controls .seg button.active { background:#8d7cff; color:#0d1020; box-shadow:0 3px 12px rgba(141,124,255,.25); }
+.price-box { align-items:flex-end; gap:3px; text-align:right; }
+.price { font-size:23px; letter-spacing:-.4px; color:#f2f4ff; }
+.price-box .meta { font-size:10px; }
+.stale-banner { margin:0; }
+.grid-main.tab-panel { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+.chart-card { padding:17px; border-radius:15px; background:linear-gradient(155deg,#121c2d,#0f1726 72%); border-color:#293650; box-shadow:0 14px 36px rgba(0,0,0,.17); }
+.chart-card .card-header { align-items:flex-start; margin-bottom:14px; }
+.chart-card .card-title { font-size:16px; letter-spacing:-.2px; }
+.chart-card #chartHint { flex-basis:100%; order:3; font-size:11px; }
+.chart-card #resetViewBtn { margin-left:auto; }
+.chart-toolbar { flex-direction:row; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.chart-mode-controls { background:#0a1220; border-color:#293650; }
+.chart-mode-btn.active { background:#8d7cff; color:#0b1020; }
+.chart-layer-details { margin-left:auto; }
+.chart-wrap { height: min(58vw,610px); min-height:440px; border-radius:11px; background:#080f1c; border-color:#27344e; }
+.chart-legend { padding-top:11px; }
+.tiles { margin-top:14px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.tile { background:linear-gradient(145deg,#172238,#111a2a); border:1px solid #293650; border-radius:11px; padding:12px; }
+.tile-label { font-size:10px; letter-spacing:.2px; }
+.tile-val { font-size:17px; }
+.side-stack { gap:12px; }
+.side-stack > .card { border-radius:13px; background:linear-gradient(150deg,#121d2e,#101827); border-color:#293650; padding:14px; }
+.side-stack > .card:first-child { border-color:rgba(155,140,255,.35); box-shadow:0 8px 26px rgba(80,65,150,.12); }
+.side-stack .card-title { font-size:13px; }
+.tab-card-grid { gap:14px; }
+.journal-card, #analysisRoadmap { border-radius:14px; }
+.ca-main > .disclaimer { padding:12px 4px; }
+@media (min-width:1500px) { .ca-main { padding-left:32px; padding-right:32px; } .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 350px; } }
+@media (max-width:1050px) {
+  .ca-shell { grid-template-columns:184px minmax(0,1fr); }
+  .ca-main { padding:15px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 285px; }
+  .topbar { grid-template-columns:1fr; gap:10px; }
+  .price-box { align-items:flex-start; text-align:left; flex-direction:row; flex-wrap:wrap; }
+}
+@media (max-width:760px) {
+  .ca-shell { display:flex; flex-direction:column; }
+  .ca-main { order:1; padding:10px 10px 86px; gap:10px; }
+  .ca-sidebar { order:2; position:fixed; top:auto; bottom:0; left:0; right:0; z-index:50; width:100%; height:auto; padding:7px 8px calc(7px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid #2a3550; background:rgba(9,15,27,.97); backdrop-filter:blur(16px); }
+  .ca-sidebar .brand, .ca-nav-caption, .ca-sidebar-foot { display:none; }
+  .ca-sidebar .app-tabs { position:static; top:auto; z-index:auto; flex-direction:row; justify-content:space-around; gap:4px; }
+  .ca-sidebar .app-tab { flex:1 1 0; min-width:0; min-height:54px; padding:7px 3px; justify-content:center; flex-direction:column; gap:4px; font-size:10px; }
+  .ca-sidebar .app-tab::before { width:5px; height:5px; flex-basis:5px; }
+  .topbar { display:flex; flex-direction:column; align-items:stretch; padding:12px; gap:10px; }
+  .controls { width:100%; justify-content:space-between; flex-wrap:wrap; }
+  .controls .seg { max-width:100%; }
+  .controls .seg button { min-width:39px; padding:8px 9px; font-size:12px; }
+  .price-box { display:grid; grid-template-columns:1fr 1fr; align-items:center; text-align:left; }
+  .price { grid-column:1/-1; font-size:25px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .chart-card { padding:11px; }
+  .chart-card .card-header { display:grid; grid-template-columns:1fr auto; }
+  .chart-card #chartHint { grid-column:1/-1; }
+  .chart-toolbar { flex-direction:column; align-items:stretch; }
+  .chart-layer-details { margin-left:0; }
+  .chart-wrap { height:clamp(390px,56svh,570px); min-height:390px; }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .side-stack { display:grid; grid-template-columns:1fr; }
+  .ca-main > .disclaimer { font-size:10px; }
+}
+@media (max-width:380px) {
+  .ca-main { padding-left:7px; padding-right:7px; }
+  .controls .seg button { min-width:34px; padding:7px 6px; }
+  .chart-wrap { height:390px; }
+}
+
+
+/* TradingView-inspired chart workspace: preserve the existing analytical canvas. */
+.ca-main { gap:14px; }
+.topbar {
+  min-height:76px;
+  grid-template-columns:minmax(0,1fr) auto minmax(220px,.65fr);
+  padding:12px 18px;
+  border-radius:12px;
+  background:linear-gradient(105deg,#111b2b 0%,#0d1726 68%,#171b31 100%);
+}
+.topbar .controls { justify-content:flex-start; }
+.controls .seg button { font-weight:700; letter-spacing:.15px; }
+.price-box { border-left:1px solid #27334b; padding-left:18px; }
+.grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 348px; gap:12px; }
+.chart-card { padding:14px; border-radius:12px; background:#0e1726; }
+.chart-card .card-header { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.chart-card .card-title { font-size:15px; font-weight:750; }
+.chart-card #chartHint { flex-basis:auto; order:0; margin-left:auto; text-align:right; }
+.chart-card #resetViewBtn { display:none; }
+.chart-toolbar { min-height:38px; margin:0 0 8px; padding:5px 7px; border:1px solid #202d43; border-radius:8px; background:#0a1321; }
+.chart-mode-controls { border:0; background:transparent; }
+.chart-mode-btn { min-height:28px; padding:5px 10px; border-radius:6px; color:#8292ad; }
+.chart-mode-btn.active { background:#262345; color:#c9c0ff; }
+.chart-layer-details { font-size:11px; }
+.chart-layer-details > summary { padding:6px 9px; border:1px solid #2a3852; border-radius:7px; background:#111c2d; color:#aebbd0; }
+.chart-wrap.ca-chart-stage {
+  position:relative;
+  height:clamp(520px,66vh,790px);
+  min-height:520px;
+  overflow:hidden;
+  border:1px solid #27354d;
+  border-radius:8px;
+  background:linear-gradient(180deg,#091321 0%,#08111e 100%);
+  isolation:isolate;
+}
+.chart-wrap.ca-chart-stage canvas { display:block; width:100%; height:100%; min-height:0; }
+.ca-chart-tools {
+  position:absolute; z-index:5; top:12px; left:12px;
+  display:flex; flex-direction:column; gap:5px;
+  padding:6px; border:1px solid rgba(64,82,111,.75); border-radius:8px;
+  background:rgba(12,22,37,.94); box-shadow:0 8px 24px rgba(0,0,0,.24);
+  backdrop-filter:blur(10px);
+}
+.ca-chart-tool {
+  width:32px; height:32px; display:grid; place-items:center;
+  padding:0; border:1px solid transparent; border-radius:6px;
+  background:transparent; color:#9aaac1; font-size:18px; line-height:1;
+  cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.ca-chart-tool:hover,.ca-chart-tool.active {
+  color:#d8d2ff; background:rgba(145,126,255,.17); border-color:rgba(145,126,255,.28);
+}
+.ca-tool-divider { width:20px; height:1px; margin:2px auto; background:#34435c; }
+.ca-chart-watermark {
+  position:absolute; right:16px; bottom:12px; z-index:2; pointer-events:none;
+  color:rgba(142,161,190,.2); font-size:10px; font-weight:800; letter-spacing:1.7px;
+}
+.ca-chart-watermark span { color:rgba(142,161,190,.14); font-weight:600; }
+.chart-legend { display:flex; flex-wrap:wrap; gap:8px 16px; color:#7889a4; font-size:10px; }
+.tiles { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.tile { min-height:86px; }
+.side-stack { gap:10px; }
+.side-stack > .card { border-radius:10px; background:#101a2a; }
+.side-stack > .card:first-child { border-color:rgba(145,126,255,.38); }
+.side-stack .card-header { gap:8px; }
+.side-stack .card-title { letter-spacing:.05px; }
+@media (min-width:1500px) {
+  .ca-main { padding:18px 22px 26px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 370px; }
+}
+@media (max-width:1050px) {
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 300px; }
+  .chart-wrap.ca-chart-stage { height:clamp(470px,62vh,680px); min-height:470px; }
+}
+@media (max-width:760px) {
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .topbar { gap:8px; padding:10px; }
+  .price-box { border:0; border-top:1px solid #27334b; padding:8px 0 0; }
+  .chart-card { padding:9px; }
+  .chart-card .card-header { display:flex; flex-wrap:wrap; align-items:center; }
+  .chart-card #chartHint { order:3; flex-basis:100%; margin:0; text-align:left; }
+  .chart-toolbar { flex-direction:row; align-items:center; gap:6px; overflow:visible; }
+  .chart-mode-controls { max-width:100%; overflow-x:auto; }
+  .chart-mode-btn { white-space:nowrap; padding:5px 7px; font-size:10px; }
+  .chart-layer-details { margin-left:auto; flex:0 0 auto; }
+  .chart-layer-details > summary { font-size:0; }
+  .chart-layer-details > summary::after { content:"Слои"; font-size:10px; }
+  .chart-wrap.ca-chart-stage { height:clamp(430px,58svh,620px); min-height:430px; }
+  .ca-chart-tools { top:8px; left:8px; flex-direction:row; gap:3px; padding:4px; }
+  .ca-chart-tool { width:29px; height:29px; font-size:16px; }
+  .ca-tool-divider { width:1px; height:18px; margin:auto 2px; }
+  .ca-chart-watermark { right:8px; bottom:8px; font-size:8px; letter-spacing:1px; }
+  .chart-legend { gap:6px 10px; font-size:9px; }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:380px) {
+  .chart-wrap.ca-chart-stage { height:430px; min-height:430px; }
+  .ca-chart-tool { width:26px; height:28px; }
+}
+
+
+/* User-directed workspace: graph first, all analysis in dedicated tabs. */
+#analysisTabContent { display:block; }
+#analysisTabContent .side-stack { display:none !important; }
+#analysisTabContent .chart-card { width:100%; min-width:0; }
+#analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 300px); min-height:420px; }
+.tab-card-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+.tab-card-grid > .card { min-width:0; }
+#dataTabContent > .card:first-child { grid-column:1 / -1; }
+#decisionTabContent { grid-template-columns:minmax(0,1fr); }
+@media (orientation:landscape) and (max-width:1100px) {
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .ca-main { padding:6px 10px 10px; gap:6px; }
+  .ca-main .topbar { min-height:48px; padding:5px 10px; }
+  .ca-main .app-tabs { min-height:34px; margin:0; overflow-x:auto; }
+  .ca-main .stale-banner { display:none; }
+  #analysisTabContent .chart-card { padding:6px; }
+  #analysisTabContent .chart-card .card-header { margin:0 0 4px; }
+  #analysisTabContent .chart-toolbar { margin:0 0 4px; padding:3px 5px; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 155px); min-height:250px; }
+  #analysisTabContent .chart-legend, #analysisTabContent .tiles { display:none !important; }
+  #analysisTabContent .ca-chart-tools { top:6px; left:6px; flex-direction:column; }
+}
+@media (orientation:landscape) and (max-width:900px) {
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 125px); min-height:220px; }
+  .ca-main .topbar .price-box { display:none; }
+}
+@media (max-width:760px) {
+  .tab-card-grid { grid-template-columns:minmax(0,1fr); }
+  #dataTabContent > .card:first-child { grid-column:auto; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 340px); min-height:420px; }
+}
+
+</style>
 </head>
 <body>
+  <!-- Hidden compatibility targets retained for legacy metric renderers after the dashboard cards moved to dedicated tabs. -->
+  <div id="legacyMetricTargets" hidden aria-hidden="true">
+    <span id="tileTrend"></span><span id="tileTrendSub"></span>
+    <span id="tileAtr"></span><span id="tileAtrSub"></span>
+    <span id="tileVol"></span><span id="tileVolSub"></span>
+    <span id="tileLevels"></span><span id="tileLevelsSub"></span>
+  </div>
   <div class="app">
     <!-- Верхняя панель -->
     <header class="topbar">
@@ -636,11 +869,54 @@
     <!-- Предупреждение об устаревших данных при ошибке обновления -->
     <nav class="app-tabs" role="tablist" aria-label="Разделы приложения">
       <button type="button" class="app-tab active" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">График</button>
-      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">Структура</button>
-      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">Сценарии</button>
+      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">B2 · Структура</button>
+      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">B7 · Сценарии</button>
+      <button type="button" class="app-tab" id="dataTabBtn" role="tab" aria-selected="false" aria-controls="dataTabContent">Данные</button>
+      <button type="button" class="app-tab" id="decisionTabBtn" role="tab" aria-selected="false" aria-controls="decisionTabContent">Решение</button>
       <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
     </nav>
     <div class="stale-banner" id="staleBanner"></div>
+    <section class="tab-panel tab-card-grid" id="structureTabContent" role="tabpanel" aria-labelledby="structureTabBtn" hidden>
+      <section class="card" id="b2StructureCard">
+          <div class="card-header">
+            <span class="card-title">Рыночная структура B2</span>
+            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b2StructureList">
+            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные. MTF-контекст отключён до калибровки времени провайдера.
+          </div>
+        </section>
+        <section class="card" id="technicalVisionCard">
+          <div class="card-header">
+            <span class="card-title">Техническое зрение</span>
+            <span class="meta status-warn" id="technicalVisionStatus">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="technicalVisionList">
+            <div class="kv-row"><span class="kv-k">Решение</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский агрегатор B2/B7/режима/импульса/Shadow. Требует точной причинной привязки сценария. Не меняет LONG/SHORT/WAIT основного ядра и не является командой на сделку.
+          </div>
+        </section>
+
+    </section>
+    <section class="tab-panel tab-card-grid" id="scenarioTabContent" role="tabpanel" aria-labelledby="scenariosTabBtn" hidden>
+      <section class="card" id="b7SetupCard">
+          <div class="card-header">
+            <span class="card-title">Рыночные сценарии B7</span>
+            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b7SetupList">
+            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
+          </div>
+        </section>
+    </section>
 
     <!-- Основной блок: график + решение + контроль данных -->
     <div class="grid-main tab-panel" id="analysisTabContent" role="tabpanel" aria-labelledby="analysisTabBtn">
@@ -672,44 +948,47 @@
           </details>
         </div>
 
-        <div class="chart-wrap">
+        <div class="chart-wrap ca-chart-stage">
+          <div class="ca-chart-tools" role="toolbar" aria-label="Инструменты графика">
+            <button type="button" class="ca-chart-tool active" data-ca-chart-action="cursor" title="Курсор" aria-label="Курсор">⌖</button>
+            <span class="ca-tool-divider"></span>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="zoom-in" title="Увеличить" aria-label="Увеличить">＋</button>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="zoom-out" title="Уменьшить" aria-label="Уменьшить">−</button>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="fit" title="Сбросить масштаб" aria-label="Сбросить масштаб">⤢</button>
+            <span class="ca-tool-divider"></span>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="layers" title="Слои и индикаторы" aria-label="Слои и индикаторы">◫</button>
+          </div>
           <canvas id="chartCanvas"></canvas>
+          <div class="ca-chart-watermark" aria-hidden="true">CRYPTO ANALYST <span>· MARKET STRUCTURE</span></div>
         </div>
 
-        <div class="chart-legend">
-          <span><i class="dot" style="background:#22c55e"></i>Бычья свеча / <i class="dot" style="background:#ef4444"></i>Медвежья свеча</span>
-          <span><i class="dot" style="background:rgba(34, 197, 94, 0.62)"></i>Объём</span>
-          <span><i class="dot" style="background:#94a3b8"></i>Текущая свеча формируется до закрытия</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Восходящая поддержка B2-H</span>
-          <span><i class="dot" style="background:#f59e0b"></i>Нисходящее сопротивление B2-H</span>
-        </div>
-
-        <div class="tiles">
-          <div class="tile">
-            <div class="tile-label">Направление (EMA20/50)</div>
-            <div class="tile-val" id="tileTrend">—</div>
-            <div class="tile-sub" id="tileTrendSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Волатильность ATR(14)</div>
-            <div class="tile-val" id="tileAtr">—</div>
-            <div class="tile-sub" id="tileAtrSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Объём к пред. 20</div>
-            <div class="tile-val" id="tileVol">—</div>
-            <div class="tile-sub" id="tileVolSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Ближайшие экстремумы</div>
-            <div class="tile-val" id="tileLevels">—</div>
-            <div class="tile-sub" id="tileLevelsSub">—</div>
-          </div>
-        </div>
       </section>
 
-      <div class="side-stack">
-        <!-- Аналитическое решение -->
+      <div class="side-stack" aria-hidden="true"></div>
+    </div>
+
+    <section class="tab-panel tab-card-grid" id="dataTabContent" role="tabpanel" aria-labelledby="dataTabBtn" hidden>
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">Качество и статус данных</span>
+            <span class="meta" id="connStatus">Подключение...</span>
+          </div>
+          <div class="kv-list" id="dataQualityList"></div>
+        </section>
+        <section class="card" id="advancedAnalyticsCard">
+          <div class="card-header">
+            <span class="card-title">Аналитические признаки рынка</span>
+            <span class="meta status-warn" id="advancedAnalyticsStatus">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="advancedAnalyticsList">
+            <div class="kv-row"><span class="kv-k">Режим</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Режим, зоны, качество пробоя и импульс оцениваются отдельными исследовательскими модулями. Они пока не меняют LONG/SHORT/WAIT. Пороговые значения не откалиброваны на исторической выборке.
+          </div>
+        </section>
+    </section>
+    <section class="tab-panel tab-card-grid" id="decisionTabContent" role="tabpanel" aria-labelledby="decisionTabBtn" hidden>
         <section class="card">
           <div class="card-header">
             <span class="card-title">Аналитическое решение (базовое)</span>
@@ -723,70 +1002,7 @@
             <strong>Важно:</strong> это базовый эвристический разбор Этапа 1. Решение строится только по закрытым свечам при наличии EMA(20) и EMA(50); экстремумы SH/SL не являются полноценными зонами поддержки/сопротивления.
           </div>
         </section>
-
-        <!-- Контроль качества данных -->
-        <section class="card">
-          <div class="card-header">
-            <span class="card-title">Качество и статус данных</span>
-            <span class="meta" id="connStatus">Подключение...</span>
-          </div>
-          <div class="kv-list" id="dataQualityList"></div>
-        </section>
-
-        <!-- B2 Market Structure research layer -->
-        <section class="card" id="b2StructureCard">
-          <div class="card-header">
-            <span class="card-title">Рыночная структура B2</span>
-            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="b2StructureList">
-            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные. MTF-контекст отключён до калибровки времени провайдера.
-          </div>
-        </section>
-        <section class="card" id="b7SetupCard">
-          <div class="card-header">
-            <span class="card-title">Рыночные сценарии B7</span>
-            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="b7SetupList">
-            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
-          </div>
-        </section>
-
-        <section class="card" id="technicalVisionCard">
-          <div class="card-header">
-            <span class="card-title">Техническое зрение</span>
-            <span class="meta status-warn" id="technicalVisionStatus">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="technicalVisionList">
-            <div class="kv-row"><span class="kv-k">Решение</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Исследовательский агрегатор B2/B7/режима/импульса/Shadow. Требует точной причинной привязки сценария. Не меняет LONG/SHORT/WAIT основного ядра и не является командой на сделку.
-          </div>
-        </section>
-
-        <section class="card" id="advancedAnalyticsCard">
-          <div class="card-header">
-            <span class="card-title">Аналитические признаки рынка</span>
-            <span class="meta status-warn" id="advancedAnalyticsStatus">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="advancedAnalyticsList">
-            <div class="kv-row"><span class="kv-k">Режим</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Режим, зоны, качество пробоя и импульс оцениваются отдельными исследовательскими модулями. Они пока не меняют LONG/SHORT/WAIT. Пороговые значения не откалиброваны на исторической выборке.
-          </div>
-        </section>
-      </div>
-    </div>
-
+    </section>
     <section class="card journal-card" id="journalCard" role="tabpanel" aria-labelledby="journalTabBtn" hidden>
       <div class="card-header">
         <span class="card-title">Журнал наблюдений</span>
@@ -891,53 +1107,50 @@
       (function initAppTabs() {
         const chartPanel = document.getElementById('analysisTabContent');
         const journalPanel = document.getElementById('journalCard');
-        const staleBanner = document.getElementById('staleBanner');
-        const structurePanel = document.createElement('section');
-        structurePanel.id = 'structureTabContent';
-        structurePanel.className = 'tab-panel tab-card-grid';
-        structurePanel.setAttribute('role', 'tabpanel');
-        structurePanel.setAttribute('aria-labelledby', 'structureTabBtn');
-        const scenariosPanel = document.createElement('section');
-        scenariosPanel.id = 'scenarioTabContent';
-        scenariosPanel.className = 'tab-panel tab-card-grid';
-        scenariosPanel.setAttribute('role', 'tabpanel');
-        scenariosPanel.setAttribute('aria-labelledby', 'scenariosTabBtn');
-        staleBanner.after(structurePanel, scenariosPanel);
+        const structurePanel = document.getElementById('structureTabContent');
+        const scenariosPanel = document.getElementById('scenarioTabContent');
 
-        const sideStack = chartPanel.querySelector('.side-stack');
-        const chartCard = chartPanel.querySelector('.chart-card');
+        const dataPanel = document.getElementById('dataTabContent');
+        const decisionPanel = document.getElementById('decisionTabContent');
         const moveTo = (selector, target) => {
           const node = document.querySelector(selector);
           if (node) target.appendChild(node);
           return node;
         };
-        if (chartCard) chartCard.classList.add('tab-chart-card');
+        // Each analytical module has one live DOM node. Cards are moved, never cloned.
         const dataCard = document.getElementById('connStatus')?.closest('.card');
-        if (dataCard) structurePanel.appendChild(dataCard);
-        moveTo('#b2StructureCard', structurePanel);
-        moveTo('#advancedAnalyticsCard', structurePanel);
-        moveTo('#technicalVisionCard', structurePanel);
-        moveTo('#analysisRoadmap', structurePanel);
-        moveTo('#analysisDisclaimer', structurePanel);
+        const b2Card = document.getElementById('b2StructureCard');
+        const technicalVisionCard = document.getElementById('technicalVisionCard');
+        const advancedCard = document.getElementById('advancedAnalyticsCard');
         const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
-        if (decisionCard) scenariosPanel.appendChild(decisionCard);
-        moveTo('#b7SetupCard', scenariosPanel);
-        if (sideStack) sideStack.remove();
-
+        const b7Card = document.getElementById('b7SetupCard');
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
           structure: document.getElementById('structureTabBtn'),
           scenarios: document.getElementById('scenariosTabBtn'),
+          data: document.getElementById('dataTabBtn'),
+          decision: document.getElementById('decisionTabBtn'),
           journal: document.getElementById('journalTabBtn')
         };
         const panels = {
           analysis: [chartPanel],
           structure: [structurePanel],
           scenarios: [scenariosPanel],
+          data: [dataPanel],
+          decision: [decisionPanel],
           journal: [journalPanel]
         };
         function activateTab(name) {
           const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
+          if (active === 'structure') {
+            [b2Card, technicalVisionCard].filter(Boolean).forEach(card => structurePanel.appendChild(card));
+          } else if (active === 'scenarios') {
+            [b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
+          } else if (active === 'data') {
+            [dataCard, advancedCard].filter(Boolean).forEach(card => dataPanel.appendChild(card));
+          } else if (active === 'decision') {
+            [decisionCard].filter(Boolean).forEach(card => decisionPanel.appendChild(card));
+          }
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
             if (buttons[key]) {
@@ -945,7 +1158,10 @@
               buttons[key].classList.toggle('active', key === active);
             }
           });
-          if (active === 'analysis') window.dispatchEvent(new Event('resize'));
+          if (active === 'analysis') {
+            window.dispatchEvent(new Event('resize'));
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          }
         }
         Object.keys(buttons).forEach(key => buttons[key]?.addEventListener('click', () => activateTab(key)));
         activateTab('analysis');
@@ -11237,6 +11453,14 @@
         this.lastTouchMidX = null;
 
         this.bindEvents();
+        // A canvas created inside a hidden tab initially measures 0x0. Observe
+        // its actual chart stage so it is resized as soon as its tab is shown.
+        if (typeof ResizeObserver !== 'undefined') {
+          this.resizeObserver = new ResizeObserver(() => {
+            if (this.canvas.clientWidth > 1 && this.canvas.clientHeight > 1) this.render();
+          });
+          this.resizeObserver.observe(this.canvas.parentElement || this.canvas);
+        }
       }
 
       setDisplayMode(mode) {
@@ -12442,6 +12666,30 @@
     }
 
     const chart = new CandleChart(document.getElementById('chartCanvas'));
+
+    // Compact TradingView-style chart controls. These operate on the existing
+    // CandleChart instance and do not create a second data/rendering pipeline.
+    document.querySelectorAll('[data-ca-chart-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.caChartAction;
+        if (action === 'zoom-in' || action === 'zoom-out') {
+          const canvas = document.getElementById('chartCanvas');
+          const rect = canvas.getBoundingClientRect();
+          chart.zoomAt(action === 'zoom-in' ? 0.82 : 1.22, rect.right - 76);
+        } else if (action === 'fit') {
+          chart.resetView();
+        } else if (action === 'layers') {
+          const details = document.querySelector('.chart-layer-details');
+          if (details) {
+            details.open = !details.open;
+            if (details.open) details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        } else if (action === 'cursor') {
+          document.querySelectorAll('[data-ca-chart-action]').forEach((item) => item.classList.remove('active'));
+          button.classList.add('active');
+        }
+      });
+    });
 
     function syncChartDisplayControls() {
       document.querySelectorAll('[data-chart-mode]').forEach(button => {
@@ -15507,5 +15755,70 @@
     startPeriodicPoll();
     BybitWsClient.start(state.symbol, state.interval);
   </script>
+
+<script>
+(function rebuildDashboardShell() {
+  const app = document.querySelector('.app');
+  if (!app || app.querySelector('.ca-shell')) return;
+  const topbar = app.querySelector('.topbar');
+  const tabs = app.querySelector('.app-tabs');
+  if (!topbar || !tabs) return;
+  const brand = topbar.querySelector('.brand');
+  const shell = document.createElement('div');
+  shell.className = 'ca-shell';
+  const sidebar = document.createElement('aside');
+  sidebar.className = 'ca-sidebar';
+  sidebar.setAttribute('aria-label','Главная навигация');
+  const caption = document.createElement('div');
+  caption.className = 'ca-nav-caption';
+  caption.textContent = 'РАБОЧЕЕ ПРОСТРАНСТВО';
+  const foot = document.createElement('div');
+  foot.className = 'ca-sidebar-foot';
+  foot.textContent = 'Рыночная аналитика · Данные и сигналы требуют проверки';
+  const main = document.createElement('main');
+  main.className = 'ca-main';
+  if (brand) sidebar.appendChild(brand);
+  sidebar.append(caption, tabs, foot);
+  const existing = Array.from(app.childNodes);
+  app.appendChild(shell);
+  shell.append(sidebar, main);
+  existing.forEach(node => {
+    if (node !== shell && node.parentNode === app) main.appendChild(node);
+  });
+  const tabLabels = [
+    ['analysisTabBtn','График'],
+    ['structureTabBtn','Структура'],
+    ['scenariosTabBtn','Сценарии'],
+    ['journalTabBtn','Журнал']
+  ];
+  tabLabels.forEach(([id,label]) => {
+    const button = document.getElementById(id);
+    if (button) button.textContent = label;
+  });
+  const chartTitle = document.getElementById('chartTitle');
+  if (chartTitle) chartTitle.textContent = 'Технический график';
+  const chartHint = document.getElementById('chartHint');
+  if (chartHint) chartHint.textContent = 'Свечи, структура и уровни рынка · Перетаскивание для прокрутки · Масштабирование жестом';
+
+  // Retain the existing right-hand card rail as the second grid column.
+  // All analytics cards already live inside it; reusing it avoids an empty
+  // grid column and preserves the original nodes and their event handlers.
+  const chartPanel = document.getElementById('analysisTabContent');
+  const insightRail = chartPanel?.querySelector(':scope > .side-stack');
+  if (insightRail) {
+    insightRail.classList.add('ca-insight-rail');
+    insightRail.setAttribute('aria-label','Панель рыночной аналитики');
+  }
+
+  const title = document.createElement('div');
+  title.className = 'ca-section-kicker';
+  title.textContent = 'MARKET WORKSPACE';
+  title.style.cssText = 'display:none';
+  main.insertBefore(title, topbar);
+  window.dispatchEvent(new Event('resize'));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+})();
+</script>
+
 </body>
 </html>
