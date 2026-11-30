@@ -1,0 +1,48 @@
+{
+  "status": "DESCRIPTIVE_RESEARCH_ONLY",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "period": "2024 weekly cutoffs",
+  "limits": "1d/4h initial run; upstream source checked by replay, no true trade-by-price benchmark; difference not accuracy claim. Reject aggregate inconsistencies. No decision or UI integration.",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "tf": "1d",
+      "lowerTf": "4h",
+      "attempts": 52,
+      "valid": 52,
+      "skippedNoEvent": 0,
+      "blocked": {},
+      "maxBaseDiff": 5.820766091346741e-11,
+      "maxQuoteDiff": 0.000003814697265625,
+      "pocAbsPct": {
+        "median": 0.43224039729836927,
+        "max": 3.8982493886161302
+      },
+      "rangeBars": {
+        "median": 9,
+        "max": 29
+      },
+      "prefixChecks": 52
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "1d",
+      "lowerTf": "4h",
+      "attempts": 52,
+      "valid": 52,
+      "skippedNoEvent": 0,
+      "blocked": {},
+      "maxBaseDiff": 4.656612873077393e-10,
+      "maxQuoteDiff": 0.0000019073486328125,
+      "pocAbsPct": {
+        "median": 1.1044151762891874,
+        "max": 5.65720216817975
+      },
+      "rangeBars": {
+        "median": 10,
+        "max": 34
+      },
+      "prefixChecks": 52
+    }
+  ]
+}
