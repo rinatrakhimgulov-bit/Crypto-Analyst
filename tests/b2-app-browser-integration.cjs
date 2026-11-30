@@ -489,14 +489,18 @@ async function main() {
     await page.locator('#mtfReadOnlyBtn').click();
     await page.waitForFunction(()=>document.getElementById('mtfReadOnlyStatus').textContent.includes('исследовательский срез, не сигнал'),{timeout:10000});
     const mtfText=await page.locator('#mtfReadOnlyStatus').textContent();
+    const profileText=await page.locator('#mtfProfileList').textContent();
+    if(!profileText.includes('1D / 4H')||!profileText.includes('4H / 1H'))throw new Error('Missing profile pair diagnostics: '+profileText);
     await page.evaluate(()=>{window.__mtfFixtureSpread=4000});
     await page.locator('#mtfReadOnlyBtn').click();
     await page.waitForFunction(()=>document.getElementById('mtfReadOnlyStatus').textContent.includes('Нет допуска'),{timeout:10000});
     const mtfBlocked=await page.locator('#mtfReadOnlyStatus').textContent();
+    const profileBlocked=await page.locator('#mtfProfileList').textContent();
+    if(!profileBlocked.includes('Нет допуска MTF')||profileBlocked.includes('POC '))throw new Error('Stale profile after rejected MTF: '+profileBlocked);
     const mtfAfter=await page.evaluate(()=>{window.__restoreMtfFixture();return document.getElementById('decisionBadge').textContent});
     if(!['1D:','4H:','1H:'].every(x=>mtfText.includes(x))||!mtfBlocked.includes('MTF_PROVIDER_TIME_SPREAD_EXCEEDED')||mtfBefore!==mtfAfter)throw new Error('MTF read-only browser assertions failed: '+JSON.stringify({mtfText,mtfBlocked,mtfBefore,mtfAfter}));
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
-    console.log(JSON.stringify({ b2: result, mobileLayout: layout, checkpointRestart:restored, mtfReadOnly:{mtfText,mtfBlocked,decisionUnchanged:mtfBefore===mtfAfter}, pageErrors }, null, 2));
+    console.log(JSON.stringify({ b2: result, mobileLayout: layout, checkpointRestart:restored, mtfReadOnly:{mtfText,mtfBlocked,profileText,profileBlocked,decisionUnchanged:mtfBefore===mtfAfter}, pageErrors }, null, 2));
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
