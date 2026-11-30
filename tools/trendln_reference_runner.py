@@ -116,7 +116,10 @@ def aggregate(records):
         return {
             "line_count": 0, "lines_with_forward_touch": 0,
             "forward_contact_rate": None, "lines_with_close_through": 0,
-            "forward_close_through_rate": None, "median_touch_episodes": None,
+            "forward_close_through_rate": None,
+            "lines_with_close_through_before_first_touch": 0,
+            "close_through_before_first_touch_rate": None,
+            "median_touch_episodes": None,
             "median_first_touch_mfe_5b_atr": None, "median_first_touch_mae_5b_atr": None,
             "median_rightmost_anchor_age_bars": None,
         }
@@ -130,6 +133,8 @@ def aggregate(records):
         "forward_contact_rate": round(len(touched) / len(records), 6),
         "lines_with_close_through": sum(r["close_through_20b"] for r in records),
         "forward_close_through_rate": round(sum(r["close_through_20b"] for r in records) / len(records), 6),
+        "lines_with_close_through_before_first_touch": sum(r["close_through_before_first_touch"] for r in records),
+        "close_through_before_first_touch_rate": round(sum(r["close_through_before_first_touch"] for r in records) / len(records), 6),
         "median_touch_episodes": med([r["touch_episodes_20b"] for r in records]),
         "median_touch_episodes_among_touched": med([r["touch_episodes_20b"] for r in touched]),
         "median_first_touch_mfe_5b_atr": med(mfe),
@@ -262,6 +267,7 @@ def main():
         "total_line_observations": {name: metrics["line_count"] for name, metrics in output["methods"].items()},
         "forward_contact_rate": {name: metrics["forward_contact_rate"] for name, metrics in output["methods"].items()},
         "forward_close_through_rate": {name: metrics["forward_close_through_rate"] for name, metrics in output["methods"].items()},
+        "close_through_before_first_touch_rate": {name: metrics["close_through_before_first_touch_rate"] for name, metrics in output["methods"].items()},
         "median_touch_episodes_among_touched": {name: metrics["median_touch_episodes_among_touched"] for name, metrics in output["methods"].items()},
         "median_first_touch_mfe_5b_atr": {name: metrics["median_first_touch_mfe_5b_atr"] for name, metrics in output["methods"].items()},
         "median_first_touch_mae_5b_atr": {name: metrics["median_first_touch_mae_5b_atr"] for name, metrics in output["methods"].items()},
