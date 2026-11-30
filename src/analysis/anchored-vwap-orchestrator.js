@@ -1,0 +1,51 @@
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./anchored-vwap-engine.js'),require('./stage-b-context-adapter.js'));else if(root)root.AnchoredVwapOrchestrator=factory(root.AnchoredVwapEngine,root.StageBContextAdapter);})(typeof globalThis!=='undefined'?globalThis:this,function createOrchestrator(E,A){
+ 'use strict';
+ const VERSION='0.1.0-vwap-orchestrator',lag=500,steps={'1h':3600000,'4h':14400000,'1d':86400000};
+ const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION});
+ const types=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
+ // Only current-bar arrivals; the caller must retain prior immutable anchors and original zone records.
+ function collect(input){
+  const checked=A.analyze(input);
+  if(checked.status!=='VALID')return fail('UPSTREAM_'+checked.reason);
+  const s=input.snapshot,tf=input.timeframe,c=input.structure,t=s.analysis_as_of_ms,step=steps[tf],rows=s.candles_by_timeframe[tf],last=rows.at(-1),now=last.close_time_ms+lag;
+  const byOpen=new Map(rows.map(x=>[x.open_time_ms,x])),byClose=new Map(rows.map(x=>[x.close_time_ms,x])),anchors=[],zoneRecords=[],excluded=[];
+  const base=(type,module,id,sourceAt,availableAt,price,direction,sourceClose)=>({anchorId:JSON.stringify([s.provider_metadata.venue,s.market_type,s.canonical_symbol,tf,type,id]),type,sourceModule:module,sourceId:id,symbol:s.canonical_symbol,timeframe:tf,sourceAt,availableAt,referencePrice:price,direction,sourceClose});
+  for(const p of c.sequence_history){if(p.available_at_ms!==now)continue;const bar=byOpen.get(p.source_time_ms);if(!bar)return fail('PIVOT_SOURCE');anchors.push(base('SIGNIFICANT_SWING','B2B',p.pivot_id,bar.close_time_ms+lag,p.available_at_ms,p.price,p.type==='SWING_LOW'?'BULLISH':'BEARISH',bar.close));}
+  const breaks=c.events.filter(e=>types.has(e.event_type)),byId=new Map(breaks.map(e=>[e.event_id,e]));
+  for(const e of breaks){if(e.available_at_ms!==now)continue;anchors.push(base('STRUCTURAL_BREAK','B2C',e.event_id,now,now,e.level_price,e.direction,e.breaking_candle_close));}
+  const z=input.zone_lifecycles;
+  if(z!==undefined){
+   if(z.status!=='VALID'||z.engine_version!=='2.0.0-b2e'||z.policy_version!=='b2e-retest-engine-v1'||z.snapshot_id!==s.snapshot_id||z.symbol!==s.canonical_symbol||z.timeframe!==tf||z.analysis_as_of_ms!==t||z.admission?.snapshot_id!==s.snapshot_id||!Array.isArray(z.lifecycles))return fail('ZONE_SCOPE');
+   const previous=new Map((input.priorZoneRecords||[]).map(r=>[r.lifecycleId,r]));
+   for(const l of z.lifecycles){
+    const confirm=l.confirmation,atBreak=l.breakout_available_at_ms===now,atRetest=l.status==='RETEST_SUCCESSFUL'&&confirm?.available_at_ms===now;
+    if(!atBreak&&!atRetest)continue;
+    const e=byId.get(l.breakout_event_id),h=l.historical_zone;
+    if(!e||!h||l.direction!==e.direction||l.breakout_available_at_ms!==e.available_at_ms||l.breakout_candle_close_time_ms!==e.breaking_candle_close_time_ms||!Number.isFinite(h.lower_bound)||!Number.isFinite(h.upper_bound)||h.lower_bound>h.upper_bound||!h.pivot_ids?.includes(e.source_pivot_id)||l.lifecycle_id!==['B2E',e.event_id,h.historical_zone_id].join(':'))return fail('ZONE_EVENT_PROVENANCE');
+    const bull=e.direction==='BULLISH',boundary=bull?h.upper_bound:h.lower_bound;
+    if(bull?e.breaking_candle_close<=boundary:e.breaking_candle_close>=boundary)return fail('ZONE_BOUNDARY');
+    const record={lifecycleId:l.lifecycle_id,eventId:e.event_id,lower:h.lower_bound,upper:h.upper_bound,breakAt:e.available_at_ms,touchTolerance:l.touch_tolerance_price,successBuffer:l.success_buffer_price,failureBuffer:l.failure_buffer_price,retestWindow:l.retest_window_bars,confirmationWindow:l.confirmation_window_bars};
+    if(atBreak){zoneRecords.push(record);anchors.push(base('ZONE_BREAK','B2E',l.lifecycle_id,now,now,boundary,e.direction,e.breaking_candle_close));}
+    if(atRetest){
+     const old=previous.get(l.lifecycle_id);
+     if(!old||Object.keys(record).some(k=>record[k]!==old[k])){excluded.push({id:l.lifecycle_id,reason:'ORIGINAL_ZONE_NOT_RETAINED_OR_CHANGED'});continue;}
+     const touch=l.touch,bar=byClose.get(touch?.candle_close_time_ms);
+     if(!bar||touch.candle_close!==bar.close||touch.candle_open_time_ms!==bar.open_time_ms||touch.candle_low!==bar.low||touch.candle_high!==bar.high||bar.close_time_ms<=e.breaking_candle_close_time_ms||confirm.outcome!=='SUCCESS'||confirm.candle_close_time_ms!==last.close_time_ms||confirm.candle_close!==last.close||!(bull?last.close>h.upper_bound+l.success_buffer_price:last.close<h.lower_bound-l.success_buffer_price)||bar.low>h.upper_bound+l.touch_tolerance_price||bar.high<h.lower_bound-l.touch_tolerance_price)return fail('RETEST_PROVENANCE');
+     anchors.push(base('ZONE_RETEST','B2E',l.lifecycle_id,bar.close_time_ms+lag,now,boundary,e.direction,bar.close));
+    }
+   }
+  }
+  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,available_at:now,limitations:['Only events newly available on last closed candle','Swing candidate means B2B accepted pivot, significance threshold not calibrated','B2E retest requires immutable original zone record; changed zone withheld','Caller must use genuine upstream outputs']};
+ }
+ function replay(input){
+  const r=collect(input);if(r.status!=='VALID')return r;
+  const s=input.snapshot,tf=input.timeframe,t=s.analysis_as_of_ms,rows=input.retainedCandles||s.candles_by_timeframe[tf],step=steps[tf];
+  if(!Array.isArray(rows)||!rows.length)return fail('RETAINED_HISTORY');
+  const actual=s.candles_by_timeframe[tf],byOpen=new Map(rows.map(c=>[c.open_time_ms,c]));
+  for(const c of actual){const x=byOpen.get(c.open_time_ms);if(!x||['open_time_ms','close_time_ms','open','high','low','close','volume_base','volume_quote','canonical_symbol','timeframe','market_type','closed_state'].some(k=>x[k]!==c[k]))return fail('RETAINED_OVERLAP');}
+  if(rows.some(c=>c.canonical_symbol!==s.canonical_symbol||c.timeframe!==tf||c.market_type!==s.market_type||!['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.close_time_ms+lag>t||c.close_time_ms-c.open_time_ms!==step||c.open_time_ms%step))return fail('RETAINED_SCOPE');
+  const result=E.analyze({candles:rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:[...(input.priorAnchors||[]),...r.anchors],cutoff:t,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID',policy:input.vwapPolicy});
+  return {status:result.status,engine_version:VERSION,collection:r,vwap:result};
+ }
+ return Object.freeze({VERSION,collect,replay});
+});
