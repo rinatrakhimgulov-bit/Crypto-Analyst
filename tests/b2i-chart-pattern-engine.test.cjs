@@ -76,6 +76,8 @@ run('detects a rising parallel channel', () => {
   assert.equal(r.channels[0].pattern_type, 'RISING_CHANNEL');
   assert.equal(r.channels[0].current_state, 'INSIDE');
   assert.equal(r.channels[0].visible_at_ms, 30 * HOUR + 500);
+  assert.equal(r.channels[0].common_observation_start_index, 7);
+  assert.equal(r.channels[0].common_observation_bars, 22);
 });
 run('detects a falling parallel channel', () => {
   const r = analyze([
@@ -150,13 +152,60 @@ run('blocks B2-H provenance from another snapshot', () => {
   assert.equal(r.status, 'BLOCKED');
   assert.equal(r.admission.reasons[0].code, 'B2H_LINE_PROVENANCE_MISMATCH');
 });
-run('ignores broken and expired lines', () => {
+run('retains a broken resistance to report a confirmed close break', () => {
+  const brokenAt = 30 * HOUR + 500;
   const r = analyze([
-    line('RISING_SUPPORT', 100, 0.5, 'SUP', { state: 'BROKEN' }),
+    line('RISING_SUPPORT', 100, 0.5, 'SUP'),
+    line('RISING_RESISTANCE', 110, 0.5, 'RES', {
+      state: 'BROKEN', last_event_available_at_ms: brokenAt,
+      events: [{ type: 'CLOSE_THROUGH', available_at_ms: brokenAt }]
+    })
+  ]);
+  assert.equal(r.channels.length, 1);
+  assert.equal(r.channels[0].current_state, 'CLOSE_BREAK_ABOVE');
+  assert.equal(r.channels[0].resistance_line_state, 'BROKEN');
+  assert.equal(r.channels[0].evidence_available_at_ms, brokenAt);
+});
+run('ignores expired B2-H lines', () => {
+  const r = analyze([
+    line('RISING_SUPPORT', 100, 0.5, 'SUP'),
     line('RISING_RESISTANCE', 110, 0.5, 'RES', { state: 'EXPIRED' })
   ]);
   assert.equal(r.status, 'VALID');
   assert.equal(r.patterns.length, 0);
+});
+run('reports a reclaimed line state instead of hiding the channel', () => {
+  const r = analyze([
+    line('RISING_SUPPORT', 100, 0.5, 'SUP', {
+      state: 'RECLAIMED', last_event_available_at_ms: 25 * HOUR + 500,
+      events: [
+        { type: 'CLOSE_THROUGH', available_at_ms: 20 * HOUR + 500 },
+        { type: 'RECLAIM', available_at_ms: 25 * HOUR + 500 }
+      ]
+    }),
+    line('RISING_RESISTANCE', 110, 0.5, 'RES')
+  ]);
+  assert.equal(r.channels.length, 1);
+  assert.equal(r.channels[0].current_state, 'RECLAIMED');
+});
+run('does not count candles before both lines are fully observable', () => {
+  const late = 27 * HOUR + 500;
+  const r = analyze([
+    line('RISING_SUPPORT', 100, 0.5, 'SUP', { available_at_ms: late }),
+    line('RISING_RESISTANCE', 110, 0.5, 'RES', { available_at_ms: late })
+  ]);
+  assert.equal(r.status, 'VALID');
+  assert.equal(r.channels.length, 0);
+  assert.equal(r.diagnostics.rejected_pairs.INSUFFICIENT_COMMON_HISTORY, 1);
+});
+run('blocks a B2-H line event that becomes available after the cutoff', () => {
+  const r = analyze([
+    line('RISING_SUPPORT', 100, 0.5, 'SUP', {
+      events: [{ type: 'CLOSE_THROUGH', available_at_ms: 30 * HOUR + 501 }]
+    })
+  ]);
+  assert.equal(r.status, 'BLOCKED');
+  assert.equal(r.admission.reasons[0].code, 'B2H_LINE_EVENT_FUTURE_OR_INVALID_AVAILABILITY');
 });
 run('pattern ID is stable and evidence visibility is not backdated', () => {
   const lines = [
@@ -170,5 +219,5 @@ run('pattern ID is stable and evidence visibility is not backdated', () => {
   assert.equal(first.channels[0].visible_at_ms, 30 * HOUR + 500);
 });
 
-console.log('B2-I tests: ' + passed + '/14 PASS');
-if (passed !== 14) process.exitCode = 1;
+console.log('B2-I tests: ' + passed + '/18 PASS');
+if (passed !== 18) process.exitCode = 1;
