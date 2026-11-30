@@ -6,6 +6,8 @@ on:
       - 'src/analysis/technical-vision-engine.js'
       - 'tests/technical-vision-engine.test.cjs'
       - 'tests/technical-vision-html-integration.test.cjs'
+      - 'src/analysis/b2i-chart-pattern-engine.js'
+      - 'tests/b2i-chart-pattern-engine.test.cjs'
       - 'CryptoAnalyst_StageA_S6_updated.html'
       - '.github/workflows/technical-vision-engine.yml'
   push:
@@ -36,5 +38,7 @@ jobs:
         run: node --check src/analysis/technical-vision-engine.js
       - name: Run Technical Vision engine tests
         run: node tests/technical-vision-engine.test.cjs
+      - name: Run B2-I geometric pattern tests
+        run: node tests/b2i-chart-pattern-engine.test.cjs
       - name: Run Technical Vision HTML integration tests
         run: node tests/technical-vision-html-integration.test.cjs
