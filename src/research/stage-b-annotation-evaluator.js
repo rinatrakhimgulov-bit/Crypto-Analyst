@@ -71,7 +71,7 @@ function matchRayPairs(predicted, annotated, toleranceBars = 2, options = {}) {
     if (!Number.isFinite(line.anchor_price_1) || !Number.isFinite(line.slope_per_bar) ||
         !Number.isFinite(line.atr_at_second_anchor) || line.atr_at_second_anchor <= 0 ||
         !barOhlc.length) return pair;
-    const field = line.type === 'RISING_SUPPORT' ? 'low' : 'high';
+    const field = line.type.endsWith('_SUPPORT') ? 'low' : 'high';
     const indices = [manual.anchor_index_1, manual.anchor_index_2];
     const errors = indices.map(index => {
       const candle = barOhlc[index];
@@ -114,10 +114,11 @@ function expectedTrendlineStatus(sample) {
     const hasWickTouch = activeLines.some(line =>
       (line.events || []).some(event => event.type === 'WICK_TOUCH'));
     if (hasWickTouch && !hasConfirmedContact) return 'WICK_ONLY_TEST';
-    const types = new Set(activeLines.map(line => line.type));
-    if (types.has('RISING_SUPPORT') && types.has('FALLING_RESISTANCE')) return 'BOTH';
-    if (types.has('RISING_SUPPORT')) return 'VALID_SUPPORT';
-    if (types.has('FALLING_RESISTANCE')) return 'VALID_RESISTANCE';
+    const hasSupport = activeLines.some(line => line.type.endsWith('_SUPPORT'));
+    const hasResistance = activeLines.some(line => line.type.endsWith('_RESISTANCE'));
+    if (hasSupport && hasResistance) return 'BOTH';
+    if (hasSupport) return 'VALID_SUPPORT';
+    if (hasResistance) return 'VALID_RESISTANCE';
   }
   if (lines.some(line => line.state === 'RECLAIMED')) return 'RECLAIMED';
   if (lines.some(line => line.state === 'BROKEN' || line.state === 'BROKEN_AGAIN')) return 'CLOSE_BREAK';
@@ -320,13 +321,20 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     resistance.push(matchZones(predictedResistance, annotatedResistance, zoneIouThreshold));
 
     const predictedLines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
-    const predictedRising = predictedLines.filter(line => line.type === 'RISING_SUPPORT');
-    const predictedFalling = predictedLines.filter(line => line.type === 'FALLING_RESISTANCE');
-    const annotatedRising = parseRayPairs(annotation.rising_support_rays, maxIndex);
-    const annotatedFalling = parseRayPairs(annotation.falling_resistance_rays, maxIndex);
-    const risingMetric = matchRayPairs(predictedRising, annotatedRising, toleranceBars, { barOhlc: sample.bar_ohlc });
-    const fallingMetric = matchRayPairs(predictedFalling, annotatedFalling, toleranceBars, { barOhlc: sample.bar_ohlc });
-    risingRays.push(risingMetric); fallingRays.push(fallingMetric);
+    const predictedRisingSupport = predictedLines.filter(line => line.type === 'RISING_SUPPORT');
+    const predictedFallingSupport = predictedLines.filter(line => line.type === 'FALLING_SUPPORT');
+    const predictedRisingResistance = predictedLines.filter(line => line.type === 'RISING_RESISTANCE');
+    const predictedFallingResistance = predictedLines.filter(line => line.type === 'FALLING_RESISTANCE');
+    const annotatedRisingSupport = parseRayPairs(annotation.rising_support_rays, maxIndex);
+    const annotatedFallingSupport = parseRayPairs(annotation.falling_support_rays, maxIndex);
+    const annotatedRisingResistance = parseRayPairs(annotation.rising_resistance_rays, maxIndex);
+    const annotatedFallingResistance = parseRayPairs(annotation.falling_resistance_rays, maxIndex);
+    const risingSupportMetric = matchRayPairs(predictedRisingSupport, annotatedRisingSupport, toleranceBars, { barOhlc: sample.bar_ohlc });
+    const fallingSupportMetric = matchRayPairs(predictedFallingSupport, annotatedFallingSupport, toleranceBars, { barOhlc: sample.bar_ohlc });
+    const risingResistanceMetric = matchRayPairs(predictedRisingResistance, annotatedRisingResistance, toleranceBars, { barOhlc: sample.bar_ohlc });
+    const fallingResistanceMetric = matchRayPairs(predictedFallingResistance, annotatedFallingResistance, toleranceBars, { barOhlc: sample.bar_ohlc });
+    risingRays.push(risingSupportMetric); fallingSupportRays.push(fallingSupportMetric);
+    risingResistanceRays.push(risingResistanceMetric); fallingResistanceRays.push(fallingResistanceMetric);
     const humanTrendlineStatus = annotation.trendline_status || '';
     if (humanTrendlineStatus && humanTrendlineStatus !== 'UNCLEAR') {
       trendlineStatus.push({ actual: humanTrendlineStatus, predicted: expectedTrendlineStatus(sample) });
@@ -343,7 +351,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       predicted_structure_events: predictedEvents,
       zone_metrics: { support: matchZones(predictedSupport, annotatedSupport, zoneIouThreshold),
         resistance: matchZones(predictedResistance, annotatedResistance, zoneIouThreshold) },
-      trendlines: { rising_support: risingMetric, falling_resistance: fallingMetric,
+      trendlines: { rising_support: risingSupportMetric, falling_support: fallingSupportMetric,
+        rising_resistance: risingResistanceMetric, falling_resistance: fallingResistanceMetric,
         human_status: humanTrendlineStatus || null, engine_status: expectedTrendlineStatus(sample) },
       breakout_retest: { human: humanBreakout || null, engine: expectedBreakoutLabel(sample) }
     });
@@ -373,7 +382,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     structure_state: categoryMetrics(structure), structure_events: categoryMetrics(events),
     structure_event_timing: (() => { const values = events.map(x => x.index_error_bars).filter(Number.isFinite); return { n: values.length, mean_absolute_error_bars: values.length ? values.reduce((a,b)=>a+b,0)/values.length : null, within_tolerance_count: values.filter(x=>x<=toleranceBars).length, within_tolerance_rate: values.length ? values.filter(x=>x<=toleranceBars).length/values.length : null }; })(),
     support_zones: aggregate(support), resistance_zones: aggregate(resistance),
-    rising_support_rays: aggregate(risingRays), falling_resistance_rays: aggregate(fallingRays),
+    rising_support_rays: aggregate(risingRays), falling_support_rays: aggregate(fallingSupportRays),
+    rising_resistance_rays: aggregate(risingResistanceRays), falling_resistance_rays: aggregate(fallingRays),
     trendline_status: categoryMetrics(trendlineStatus),
     breakout_retest: categoryMetrics(breakout), samples: sampleResults,
     limitations: [
