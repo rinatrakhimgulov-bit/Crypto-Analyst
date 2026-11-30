@@ -39,6 +39,12 @@ for (const index of [0, 48, 49, 50, 89, 90, 120, 179]) {
 }
 assert.equal(directionAtAvailability(rows, ema, rows[48].close_time_ms + 500), null,
   'EMA50 must not emit before its warm-up period');
+const causalCutoff = rows[120].close_time_ms + 500;
+const originalDirection = directionAtAvailability(rows, ema, causalCutoff);
+const futureMutated = rows.map((row, index) => index > 120 ? { ...row, close: row.close * 10 } : { ...row });
+const futureMutatedEma = buildEmaSeries(futureMutated);
+assert.equal(directionAtAvailability(futureMutated, futureMutatedEma, causalCutoff), originalDirection,
+  'future candle mutations must not change the EMA baseline at an earlier cutoff');
 assert.throws(() => buildEmaSeries([]), /B8_EMA_ROWS_INVALID/);
 assert.throws(() => lastAvailableIndex(rows, NaN), /B8_EMA_CUTOFF_INVALID/);
 console.log('B8 EMA baseline: precomputed causal direction assertions PASS');
