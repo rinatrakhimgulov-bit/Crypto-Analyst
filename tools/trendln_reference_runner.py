@@ -250,13 +250,18 @@ def run_method(sample, method_name, constant_name):
     highs = np.asarray([c["high"] for c in candles], dtype=float)
     method = getattr(trendln, constant_name)
     np.random.seed(0)
+    # trendln 0.1.18's image-based make_image() adds only 0.01 price units
+    # before integer conversion. ATR-scaled pixels can still place the maximum
+    # extremum exactly at image.shape[0], raising IndexError. Use its 0.01
+    # default for HOUGHLINES; retain ATR scaling for the point-based variant.
+    hough_scale = 0.01 if method_name == "HOUGHLINES" else max(0.01, atr * 0.10)
     mins, maxs = trendln.calc_support_resistance(
         (lows, highs),
         extmethod=trendln.METHOD_NUMDIFF,
         method=method,
         window=125,
         errpct=0.005,
-        hough_scale=max(0.01, atr * 0.10),
+        hough_scale=hough_scale,
         hough_prob_iter=10,
         sortError=False,
         accuracy=2,
