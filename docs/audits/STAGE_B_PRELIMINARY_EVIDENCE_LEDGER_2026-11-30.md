@@ -16,7 +16,7 @@ Research branch: `research/b2-module-validation-2026-11-30`
 | B2-F MTF confluence | Deterministic tests and one synthetic synchronized 1D/4H/1H fixture per asset | NOT YET VALIDATED | Dense multi-boundary replay; observed provider timestamp spread and stale/missing-feed cases |
 | B2-G chart projection | Deterministic tests and one historical projection per asset | NOT YET VALIDATED | Dense projection parity and browser-render correctness at historical cutoffs |
 | B7 setup candidates | Deterministic tests; current-source replay now targets separate Bybit/Binance datasets, with 5/10/20-bar outcomes and matched/no-setup EMA20/EMA50 controls; prior B8 study of 2,546 candidates used an older B7 revision | NEEDS IMPROVEMENT / NOT YET VALIDATED | Exact-head CI artifacts; current sampled 160-candle windows at 80-bar stride; unique lifecycle/late-discovery audit; post-availability utility by setup type and regime; blinded setup labels |
-| B2-H trendlines/rays | Dense rolling replay across all six BTC/ETH series; 18/18 future-pivot prefix checks; separate research-only 96-cutoff B2-H vs trendln benchmark candidate exists, but its report has not yet been inspected | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Inspect raw comparator artifact and recompute zero-line cutoff yield; blinded manual-ray annotations; geometry deviation and contact classification; cap/lifetime censoring |
+| B2-H trendlines/rays | Dense replay and 18/18 future-pivot prefix checks; inspected 576-cutoff Bybit comparator: B2-H coverage 81.4% and contact yield 47.1%, above trendln methods; 38.4% later close-through remains lifecycle context | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Blinded dual-venue manual-ray annotations; geometry deviation and contact classification; independent current-provider replay; cap/lifetime censoring |
 | Market Regime | Deterministic synthetic regime tests; regime is included in sampled Shadow research | NOT YET VALIDATED | Dense full-history classification; blinded regime labels; transition delay and false-flip rates |
 | Candle/volume features | Deterministic feature extraction in B7; candle anatomy and 20-bar volume ratio are emitted | NOT YET VALIDATED | Blinded candle-pattern labels; volume anomaly ground truth; incremental utility |
 
@@ -40,6 +40,10 @@ All 18 prefix checks passed. Median second-anchor confirmation lag was approxima
 **Interpretation:** B2-H is causally stable under the tested prefix conditions and produces substantial candidate geometry. However, roughly 78–85% of candidate lines eventually had a close-through event in this lifecycle accounting. This is not automatically an 80% false-positive rate: lines can be valid descriptive structures that later break. It does show that a line cannot be presented as durable support/resistance without state, age, break and reclaim context. The fixed line cap and rolling-window censoring also limit lifetime interpretation.
 
 **Status decision:** no APPROVED accuracy claim. Keep B2-H as descriptive geometry only, with break/reclaim state visible and no directional trade authority.
+
+## B2-H versus trendln exploratory benchmark
+
+See [TRENDLN_B2H_BENCHMARK_RESULTS_2026-11-30.md](TRENDLN_B2H_BENCHMARK_RESULTS_2026-11-30.md). The raw report is workflow run `46358100018`, artifact `15350740756`. It covers 96 cutoffs per series across six Bybit series. B2-H has the strongest coverage/contact yield, while trendln methods have somewhat lower later close-through rates and higher median post-touch MFE. The artifact's paired summary omitted zero-line cutoffs; the linked report recomputes all-cutoff metrics from the raw records. This remains descriptive research, not manual accuracy validation or trading-edge evidence.
 
 ## B2-D cluster visibility defect and correction candidate
 
