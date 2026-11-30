@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { runStructure, runZones, STEP, LAG, QUALITY } = require('./shadow_context_replay_base.cjs');
 const { analyze: analyzeH } = require('../src/analysis/b2h-trendline-engine.js');
+const B2I = require('../src/analysis/b2i-chart-pattern-engine.js');
 
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const BYBIT_REPOSITORY = 'mestoness/btc-eth-candles-history';
