@@ -140,7 +140,10 @@ function run() {
       regime: validRegime(meta, 'BULLISH'), impulse: validImpulse(meta, 'BULLISH'),
       setups: validSetups(meta, 'LONG'), shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
     };
-    const withoutPatterns = TechnicalVisionEngine.analyze(base);
+    const noPatterns = validPatterns(meta);
+    noPatterns.channels = [];
+    noPatterns.formations = [];
+    const withoutPatterns = TechnicalVisionEngine.analyze({ ...base, patterns: noPatterns });
     const withPatterns = TechnicalVisionEngine.analyze({ ...base, patterns: validPatterns(meta) });
     assert.equal(withPatterns.status, 'VALID');
     assert.equal(withPatterns.geometric_patterns.available, true);
