@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
-const { summarize, summarizeOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
+const { summarize, summarizeOutcomes, summarizeBarrierOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
 const { deduplicateCandidates, chronologicalSplit, isEligibleNoSetupWindow } = require('../src/research/b8-candidate-collection.js');
 const { buildEmaSeries, directionAtAvailability } = require('../src/research/b8-ema-baseline.js');
 
@@ -243,6 +243,22 @@ async function main() {
   ).map(group => ({ ...group,
     ...summarizeOutcomes(group.results.map(row => row.outcome), group.horizon),
     ...summarizeClusteredOutcomes(group.results, group.horizon), results: undefined }));
+  const barrierGroups = new Map();
+  for (const row of results) {
+    const key = [row.symbol, row.timeframe, row.split, row.setup_type, row.direction].join('|');
+    if (!barrierGroups.has(key)) barrierGroups.set(key, {
+      symbol: row.symbol, timeframe: row.timeframe, split: row.split,
+      setup_type: row.setup_type, direction: row.direction, rows: []
+    });
+    barrierGroups.get(key).rows.push(row);
+  }
+  const barrierMetrics = Array.from(barrierGroups.values()).map(group => ({
+    symbol: group.symbol, timeframe: group.timeframe, split: group.split,
+    setup_type: group.setup_type, direction: group.direction,
+    ...summarizeBarrierOutcomes(group.rows)
+  })).sort((a, b) => a.symbol.localeCompare(b.symbol) || a.timeframe.localeCompare(b.timeframe) ||
+    a.split.localeCompare(b.split) || a.setup_type.localeCompare(b.setup_type) || a.direction.localeCompare(b.direction));
+
   const candidateById = new Map(results.map(row => [row.setup_id, row]));
   const pairedValues = new Map();
   for (const baseline of baselineResults) {
@@ -302,6 +318,7 @@ async function main() {
     }, {}),
     series: seriesSummary,
     metrics,
+    barrier_metrics: barrierMetrics,
     caveats: [
       'B2 replay uses a synthetic B1-VALID wrapper; the real B1 validator is not executed on this archive.',
       'The B7 candidate population is sampled from causal 160-candle windows at the configured per-series stride; this is denser than sparse checkpoints but not exhaustive, and shorter-lived events can still be missed.',
@@ -332,6 +349,18 @@ async function main() {
   lines.push('', '## Metrics', '',
     '| Symbol | TF | Split | Setup | Side | Horizon bars | N | Positive close rate | Mean return % | Mean MFE % | Mean MAE % |',
     '|---|---:|---|---|---|---:|---:|---:|---:|---:|---:|');
+  lines.push('', '## Stop/target barrier outcomes', '',
+    'Research-only barrier simulations use candidate invalidation levels and 1R/2R targets. No fees, slippage, funding or executable fills are applied.',
+    '',
+    '| Symbol | TF | Split | Setup | Side | Target | N | Status counts | Positive gross rate | Mean gross R |',
+    '|---|---:|---|---|---|---|---:|---|---:|---:|');
+  for (const group of barrierMetrics) for (const target of ['1R', '2R']) {
+    const item = group[target];
+    lines.push('| ' + [group.symbol,group.timeframe,group.split,group.setup_type,group.direction,target,
+      item.barrier_available,JSON.stringify(item.status_counts),
+      item.positive_gross_return_rate == null ? '—' : (item.positive_gross_return_rate*100).toFixed(1)+'%',
+      item.gross_r.mean == null ? '—' : item.gross_r.mean.toFixed(3)].join(' | ') + ' |');
+  }
   for (const m of metrics) lines.push('| ' + [m.symbol,m.timeframe,m.split,m.setup_type,m.direction,m.horizon,m.n,
     m.positive_close_rate == null ? '—' : (m.positive_close_rate*100).toFixed(1)+'%',
     m.forward_return_pct.mean == null ? '—' : m.forward_return_pct.mean.toFixed(3),
@@ -347,6 +376,7 @@ async function main() {
     candidate_status_counts: report.candidate_status_counts,
     series: seriesSummary,
     metric_groups: metrics.length,
+    barrier_metric_groups: barrierMetrics.length,
     caveats: report.caveats
   }, null, 2));
 }
