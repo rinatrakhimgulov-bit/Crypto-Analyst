@@ -262,7 +262,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   for (const id of byId.keys()) if (!knownIds.has(id)) throw new Error('STAGE_B_ANNOTATION_UNKNOWN_SAMPLE:' + id);
 
   const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [],
-    risingRays = [], fallingRays = [], trendlineStatus = [], breakout = [];
+    risingRays = [], fallingSupportRays = [], risingResistanceRays = [], fallingRays = [], trendlineStatus = [], breakout = [];
   const sampleResults = [];
   let reviewed = 0, missing = 0, incomplete = 0;
   for (const sample of answerKey.samples) {
