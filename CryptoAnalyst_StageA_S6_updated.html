@@ -750,8 +750,12 @@
             <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
           </div>
           <div class="note-box">
-            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные. MTF-контекст отключён до калибровки времени провайдера.
+            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные.
           </div>
+          <div class="kv-list" id="mtfReadOnlyList">
+            <div class="kv-row"><span class="kv-k">MTF 1D / 4H / 1H</span><span class="kv-v" id="mtfReadOnlyStatus" aria-live="polite">По запросу · только анализ</span></div>
+          </div>
+          <button type="button" class="btn" id="mtfReadOnlyBtn">Проверить 1D / 4H / 1H</button>
         </section>
         <section class="card" id="b7SetupCard">
           <div class="card-header">
@@ -11251,6 +11255,37 @@
  return Object.freeze({VERSION,KEY,MAX_CHARS,create});
 });
 
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./b2-causal-swing-engine.js'),require('./b2b-swing-sequence-engine.js'),require('./b2c-swing-structure-engine.js'),require('./b2f-mtf-structure-confluence-engine.js'));else if(root)root.MtfReadOnlyContext=factory(root.B2CausalSwingEngine,root.B2BSwingSequenceEngine,root.B2CSwingStructureEngine,root.B2FMtfStructureConfluenceEngine);})(typeof globalThis!=='undefined'?globalThis:this,function createContext(A,B,C,F){
+ 'use strict';
+ const VERSION='0.1.0-read-only-mtf',TFS=['1d','4h','1h'],QUALITY='b1-quality-policy-2026-11-27-v1';
+ const PA={version:'b2a-causal-swing-v1',b1_contract_version:'1.1.0',b1_validator_version:'1.1.0',b1_quality_policy_version:QUALITY,left_strength:2,right_strength:2,finality_safety_lag_ms:500,price_equality_policy:'EXACT_PRICE_V1'};
+ const PB={version:'b2b-swing-sequence-v3',same_candle_dual_pivot_policy:'EXCLUDE_BOTH_FROM_SEQUENCE_V1',b2a_engine_version:'2.0.0-b2a',b2a_policy_version:PA.version,b1_validator_version:PA.b1_validator_version,b1_quality_policy_version:QUALITY,price_equality_policy:'EXACT_PRICE_V1'};
+ const PC={version:'b2c-state-v2',b2b_engine_version:'2.2.0-b2b',b2b_policy_version:PB.version,b2b_same_candle_dual_pivot_policy:PB.same_candle_dual_pivot_policy,b2a_engine_version:'2.0.0-b2a',b2a_policy_version:PA.version,b1_contract_version:PA.b1_contract_version,b1_validator_version:PA.b1_validator_version,b1_quality_policy_version:QUALITY,finality_safety_lag_ms:500,price_equality_policy:'EXACT_PRICE_V1',break_buffer_policy:'ZERO_BUFFER_V1'};
+ const blocked=(reason,details)=>({status:'BLOCKED',engine_version:VERSION,reason,details:details||null,decision_authority:'NONE',direction:null});
+ function analyze(input){
+  const m=input?.mtf_result,max=input?.maxProviderTimeSpreadMs;
+  if(!m||m.status!=='VALID'||m.directional_allowed!==true)return blocked('MTF_QUALITY',m?.reasons?.map(r=>r.code).slice(0,5));
+  if(!Number.isSafeInteger(max)||max<0||m.max_provider_time_spread_ms!==max||m.provider_time_spread_ms>max)return blocked('MTF_POLICY');
+  const at=m.analysis_as_of_ms;if(!Number.isSafeInteger(at)||at<=0)return blocked('MTF_TIME');
+  const scope=new Set(),structure={};
+  for(const tf of TFS){
+   const e=m.timeframes?.[tf],s=e?.snapshot,q=e?.quality_report;
+   if(e?.status!=='VALID'||!s||q?.status!=='VALID'||s.provider_metadata?.time_source!=='provider'||!s.provider_metadata?.provider_id||!s.provider_metadata?.venue||!s.canonical_symbol||!s.market_type||s.analysis_as_of_ms!==at||q.analysis_as_of_ms!==at)return blocked('TF_SCOPE',tf);
+   scope.add(JSON.stringify([s.provider_metadata.provider_id,s.provider_metadata.venue,s.canonical_symbol,s.market_type]));
+   const a=A.analyze({snapshot:s,quality_report:q,timeframe:tf,analysis_as_of_ms:at,policy:PA});if(a.status!=='VALID')return blocked('B2A',tf);
+   const b=B.analyze({b2a_result:a,policy:PB});if(b.status!=='VALID')return blocked('B2B',tf);
+   const c=C.analyze({snapshot:s,quality_report:q,timeframe:tf,analysis_as_of_ms:at,b2a_result:a,b2b_result:b,policy:PC});if(c.status!=='VALID')return blocked('B2C',tf);structure[tf]=c;
+  }
+  if(scope.size!==1)return blocked('MTF_CROSS_PROVIDER');
+  const policy={version:'b2f-mtf-confluence-v1',b1_mtf_contract_version:'1.0.0',b1_contract_version:'1.1.0',b1_validator_version:'1.1.0',b1_quality_policy_version:QUALITY,b2b_engine_version:PC.b2b_engine_version,b2b_policy_version:PB.version,b2b_same_candle_dual_pivot_policy:PB.same_candle_dual_pivot_policy,b2c_engine_version:'2.1.0-b2c',b2c_policy_version:PC.version,finality_safety_lag_ms:500,max_provider_time_spread_ms:max};
+  const f=F.analyze({mtf_result:m,b2c_by_timeframe:structure,policy});
+  if(f.status!=='VALID')return blocked('B2F',f.admission?.reasons?.map(r=>r.code));
+  const evidence=TFS.map(tf=>({timeframe:tf,state:f.timeframes[tf].structure_state,last_event:f.timeframes[tf].last_event,snapshot_id:f.timeframes[tf].snapshot_id,quality_status:f.timeframes[tf].quality_status}));
+  return {status:'VALID',engine_version:VERSION,decision_authority:'NONE',direction:null,symbol:f.symbol,market_type:f.market_type,analysis_as_of_ms:at,provider_time_spread_ms:m.provider_time_spread_ms,experimental_max_spread_ms:max,structure_pattern:f.structure_pattern,alignment_status:f.alignment_status,hierarchical_interpretation:f.hierarchical_interpretation,lower_timeframe_consensus:f.lower_timeframe_consensus,evidence,limitations:['Structure states are descriptive, not entry recommendations','Countertrend or pullback labels are hypotheses, not confirmed future outcomes','Provider spread threshold is an experimental engineering bound, not calibrated for production']};
+ }
+ return Object.freeze({VERSION,analyze});
+});
+
     const avwapChartSession = AnchoredVwapCheckpointStore.create(() => window.localStorage);
     function runB2Analysis(dataset) {
       const snapshot = dataset && dataset.canonicalSnapshot;
@@ -12772,6 +12807,40 @@
       lastCandleUpdate: { status: 'not-tested', atMs: null }
     };
 
+    // Read-only, on-demand MTF observation. Not a calibrated live decision gate.
+    const mtfReadOnlyCoordinator=B1MtfEngine.createCoordinator();
+    const MTF_DIAGNOSTIC_SPREAD_MS=2000;
+    let mtfReadOnlyExpiry=null,mtfReadOnlyGeneration=0;
+    function setMtfReadOnlyText(text){
+      const el=document.getElementById('mtfReadOnlyStatus');if(el)el.textContent=text;
+    }
+    function resetMtfReadOnly(){
+      mtfReadOnlyGeneration++;mtfReadOnlyCoordinator.cancel();
+      if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
+      const btn=document.getElementById('mtfReadOnlyBtn');if(btn)btn.disabled=false;
+      setMtfReadOnlyText('По запросу · только анализ');
+    }
+    async function runMtfReadOnlyObservation(){
+      const symbol=state.symbol,current=++mtfReadOnlyGeneration,btn=document.getElementById('mtfReadOnlyBtn');
+      if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
+      if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');
+      try{
+        const run=await mtfReadOnlyCoordinator.fetch(BybitAdapter,symbol,{maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS,closedCandleCount:260});
+        if(current!==mtfReadOnlyGeneration||run.superseded||state.symbol!==symbol)return;
+        const c=MtfReadOnlyContext.analyze({mtf_result:run.result,maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});
+        if(c.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+c.reason+(Array.isArray(c.details)?': '+c.details.join(', '):''));return c;}
+        const stateLabel={UP:'Вверх',DOWN:'Вниз',UNESTABLISHED:'Не определена'};
+        const alignmentLabel={FULL_BULLISH:'Структуры согласованы вверх',FULL_BEARISH:'Структуры согласованы вниз',MIXED:'Противоречие структур',PARTIAL_BULLISH:'Частичное совпадение вверх',PARTIAL_BEARISH:'Частичное совпадение вниз',UNESTABLISHED:'Структура не определена'};
+        const hierarchyLabel={'1H_PULLBACK_AGAINST_BULLISH_1D_4H':'Возможная коррекция 1H против восходящих 1D/4H','1H_BOUNCE_AGAINST_BEARISH_1D_4H':'Возможный отскок 1H против нисходящих 1D/4H','4H_1H_COUNTERTREND_BEARISH_VS_1D':'4H/1H направлены вниз против 1D','4H_1H_COUNTERTREND_BULLISH_VS_1D':'4H/1H направлены вверх против 1D'};
+        const label=c.evidence.map(e=>e.timeframe.toUpperCase()+': '+stateLabel[e.state]).join(' · ');
+        setMtfReadOnlyText(label+' · '+(alignmentLabel[c.alignment_status]||c.alignment_status)+(hierarchyLabel[c.hierarchical_interpretation]?' · '+hierarchyLabel[c.hierarchical_interpretation]:'')+' · '+fmtUtc(c.analysis_as_of_ms)+' UTC · разброс '+c.provider_time_spread_ms+' мс · исследовательский срез, не сигнал');
+        mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration)setMtfReadOnlyText('Срез устарел · обновите MTF');},30000);
+        return c;
+      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol)setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));}
+      finally{if(current===mtfReadOnlyGeneration&&btn)btn.disabled=false;}
+    }
+    document.getElementById('mtfReadOnlyBtn')?.addEventListener('click',runMtfReadOnlyObservation);
+
     // Единственное место создания 30-секундного REST-polling. Идемпотентна: повторный вызов
     // не создаёт второй интервал (сначала снимает существующий).
     const POLL_INTERVAL_MS = 30000;
@@ -13560,6 +13629,7 @@
       const tfText = tfLabel(interval);
       clearLiveDataState();
       avwapChartSession.reset();
+      resetMtfReadOnly();
       setStaleBanner(null);
       resetMetricsUi();
       resetB2Panel('Загрузка...');
@@ -13611,7 +13681,7 @@
         { k: 'BOS / CHoCH', v: '—' },
         { k: 'Зоны S/R', v: '—' },
         { k: 'Ретесты', v: '—' },
-        { k: 'MTF', v: 'Отключён до калибровки' }
+        { k: 'MTF', v: 'Исследовательская проверка по запросу' }
       ]);
       resetAdvancedAnalyticsPanel(message);
       resetTechnicalVisionPanel(message);
@@ -13657,7 +13727,7 @@
         renderKvRows(list, [
           { k: 'Допуск', v: 'Заблокирован', cls: 'status-err' },
           { k: 'Причина', v: reasons, cls: 'status-warn' },
-          { k: 'MTF', v: 'Отключён до калибровки' }
+          { k: 'MTF', v: 'Исследовательская проверка по запросу' }
         ]);
         renderTechnicalVisionPanel(result);
         return;
@@ -13690,7 +13760,7 @@
         { k: 'Кандидаты B2-H', v: h && h.status === 'VALID' ? String(h.diagnostics.candidate_count) + ' · ' + String(h.diagnostics.selected_line_count) + ' отобрано' : 'Не оценены' },
         { k: 'Ретесты', v: retestSummary },
         { k: 'Время меток', v: 'P — подтверждение pivot · E — доступность события' },
-        { k: 'MTF', v: 'Отключён: нужна live-калибровка provider-time spread', cls: 'status-warn' }
+        { k: 'MTF', v: 'Только анализ по запросу · без торгового допуска', cls: 'status-warn' }
       ]);
       renderTechnicalVisionPanel(result);
     }
