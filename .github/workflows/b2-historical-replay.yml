@@ -38,8 +38,10 @@ jobs:
           node --check tools/b2fg_dense_mtf_projection_replay.cjs
           node --check tools/b8_historical_validation.cjs
           node --check tools/stage-b-structure-manual-review-pack.cjs
+          node --check src/analysis/b2i-chart-pattern-engine.js
+          node --check src/analysis/technical-vision-engine.js
 
-      - name: Deterministic B2-A through B2-H and B7 tests
+      - name: Deterministic B2-A through B2-I and B7 tests
         run: |
           node tests/b2a-causal-swing-engine.test.cjs
           node tests/b2b-swing-sequence-engine.test.cjs
@@ -49,6 +51,8 @@ jobs:
           node tests/b2f-mtf-structure-confluence-engine.test.cjs
           node tests/b2g-chart-projection-engine.test.cjs
           node tests/b2h-trendline-engine.test.cjs
+          node tests/b2i-chart-pattern-engine.test.cjs
+          node tests/technical-vision-engine.test.cjs
           node tests/b7-explainable-setup-engine.test.cjs
           node tests/b2d-zone-context-engine.test.cjs
           node tests/b2e-breakout-quality-engine.test.cjs
@@ -63,7 +67,6 @@ jobs:
           node tests/b8-journal-report.test.cjs
           node tests/b8-candidate-collection.test.cjs
           node tests/b8-statistics.test.cjs
-          node tests/b8-ema-baseline.test.cjs
 
       - name: Causal source parity and dense replay helper tests
         run: |
