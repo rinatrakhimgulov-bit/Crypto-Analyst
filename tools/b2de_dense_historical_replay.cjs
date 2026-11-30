@@ -28,7 +28,7 @@ function mean(values) {
 function parseNormalizedCsv(csv, timeframe) {
   const step = STEP[timeframe];
   assert(step, 'UNSUPPORTED_TIMEFRAME:' + timeframe);
-  const lines = csv.trim().split(/\\r?\\n/);
+  const lines = csv.trim().split(/\r?\n/);
   assert(lines.length > 1, 'BINANCE_SERIES_EMPTY:' + timeframe);
   const rows = lines.slice(1).filter(Boolean).map((line, index) => {
     const p = line.split(',').map(Number);
