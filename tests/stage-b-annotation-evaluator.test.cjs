@@ -75,7 +75,7 @@ const annotations = [{
   channel_types: 'RISING_CHANNEL', geometric_patterns: 'SYMMETRICAL_TRIANGLE',
   falling_support_rays: '3-6', rising_resistance_rays: '4-9',
   trendline_status: 'BOTH', trendline_confidence: '5',
-  breakout_retest: 'SUCCESSFUL_RETEST'
+  breakout_retest: 'SUCCESSFUL_RETEST', breakout_retest_index: '4'
 }];
 const result = evaluateStageBAnnotations(answerKey, annotations, { pivotToleranceBars: 1, zoneIouThreshold: 0.8 });
 assert.equal(result.reviewed_sample_count, 1);
@@ -121,6 +121,39 @@ const incompleteResult = evaluateStageBAnnotations(answerKey, [{ sample_id: 'S1'
 assert.equal(incompleteResult.reviewed_sample_count, 0);
 assert.equal(incompleteResult.incomplete_sample_count, 1);
 assert.equal(incompleteResult.missing_sample_count, 0);
+
+const blankPivotAnnotation = [{ ...annotations[0], swing_high_indices: '', swing_low_indices: '' }];
+const blankPivotResult = evaluateStageBAnnotations(answerKey, blankPivotAnnotation);
+assert.equal(blankPivotResult.swing_highs.precision, null);
+assert.equal(blankPivotResult.swing_lows.precision, null);
+assert.equal(blankPivotResult.incomplete_sample_count, 1);
+
+const noneAnnotation = [{
+  ...annotations[0],
+  swing_high_indices: 'NONE', swing_low_indices: 'NONE',
+  support_zones: 'NONE', resistance_zones: 'NONE',
+  rising_support_rays: 'NONE', falling_support_rays: 'NONE',
+  rising_resistance_rays: 'NONE', falling_resistance_rays: 'NONE',
+  channel_types: 'NONE', geometric_patterns: 'NONE',
+  structure_event: 'NONE', structure_event_index: '',
+  breakout_retest: 'NONE', breakout_retest_index: ''
+}];
+const noneResult = evaluateStageBAnnotations(answerKey, noneAnnotation);
+assert.equal(noneResult.reviewed_sample_count, 1);
+assert.equal(noneResult.swing_highs.false_positive, 1);
+assert.equal(noneResult.channel_types.false_positive, 1);
+
+const unclearAnnotation = [{
+  ...annotations[0],
+  swing_high_indices: 'UNCLEAR', swing_low_indices: 'UNCLEAR',
+  channel_types: 'UNCLEAR', geometric_patterns: 'UNCLEAR',
+  structure_event: 'UNCLEAR', structure_event_index: '',
+  breakout_retest: 'UNCLEAR', breakout_retest_index: ''
+}];
+const unclearResult = evaluateStageBAnnotations(answerKey, unclearAnnotation);
+assert.equal(unclearResult.reviewed_sample_count, 1);
+assert.equal(unclearResult.swing_highs.precision, null);
+assert.equal(unclearResult.channel_types.accuracy, null);
 
 assert.throws(() => evaluateStageBAnnotations(answerKey, [...annotations, annotations[0]]),
   /STAGE_B_ANNOTATION_DUPLICATE_SAMPLE/);
