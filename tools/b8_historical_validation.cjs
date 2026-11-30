@@ -19,6 +19,24 @@ const TIMEFRAMES = {
   ETHUSDT: { '1h': ['ETHUSDT_60.csv', 3600000], '4h': ['ETHUSDT_240.csv', 14400000], '1d': ['ETHUSDT_D.csv', 86400000] }
 };
 function assert(condition, message) { if (!condition) throw new Error(message); }
+function emaAt(rows, endIndex, period) {
+  if (!Number.isSafeInteger(endIndex) || endIndex < period - 1) return null;
+  const alpha = 2 / (period + 1);
+  let value = rows[0].close;
+  for (let i = 1; i <= endIndex; i++) value = rows[i].close * alpha + value * (1 - alpha);
+  return value;
+}
+function emaDirectionAt(rows, availableAtMs) {
+  let index = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].close_time_ms + LAG_MS <= availableAtMs) index = i;
+    else break;
+  }
+  if (index < 49) return null;
+  const fast = emaAt(rows, index, 20);
+  const slow = emaAt(rows, index, 50);
+  return fast > slow ? 'LONG' : fast < slow ? 'SHORT' : null;
+}
 
 async function loadSeries(symbol, timeframe, file, step) {
   let csvText;
@@ -102,6 +120,7 @@ async function main() {
   const candidates = deduplicateCandidates(seriesEntries);
   const datasets = {};
   const results = [];
+  const baselineResults = [];
   const seriesSummary = [];
 
   for (const symbol of Object.keys(TIMEFRAMES)) {
@@ -157,6 +176,56 @@ async function main() {
           availability_time_conflict: candidate.availability_time_conflict === true,
           outcome
         });
+
+        // Matched simple directional baseline: EMA20/EMA50 at the exact same
+        // candidate cutoff, with the same next-available-close entry convention.
+        const baselineDirection = emaDirectionAt(rows, candidate.available_at_ms);
+        if (baselineDirection) {
+          const baselineCandidate = {
+            setup_id: 'EMA20_50_MATCHED:' + candidate.setup_id,
+            setup_type: 'EMA20_50_MATCHED_BASELINE',
+            status: 'CONFIRMED', direction: baselineDirection,
+            available_at_ms: candidate.available_at_ms
+          };
+          const baselineOutcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
+            evaluateCandidate({ candidate: baselineCandidate, candles: rows,
+              finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 });
+          baselineResults.push({ symbol, timeframe, split,
+            setup_type: 'EMA20_50_MATCHED_BASELINE', direction: baselineDirection,
+            candidate_setup_type: candidate.setup_type, candidate_direction: candidate.direction,
+            paired_setup_id: candidate.setup_id, setup_id: baselineCandidate.setup_id,
+            available_at_ms: candidate.available_at_ms, outcome: baselineOutcome });
+        }
+      }
+      // Unmatched control: sampled cutoffs where no confirmed B7 setup exists.
+      // Windows are already spaced by the replay stride; every control is scored
+      // with the same EMA20/EMA50 directional rule and next-available-close entry.
+      const seriesEntry = seriesEntries.find(entry => entry.symbol === symbol && entry.timeframe === timeframe);
+      const seenControlCutoffs = new Set();
+      for (const window of (seriesEntry && seriesEntry.windows) || []) {
+        const hasConfirmedSetup = (window.candidates || []).some(item => item && item.status === 'CONFIRMED');
+        if (hasConfirmedSetup || !Number.isSafeInteger(window.end_time_ms) || seenControlCutoffs.has(window.end_time_ms)) continue;
+        seenControlCutoffs.add(window.end_time_ms);
+        const availableAt = window.end_time_ms + LAG_MS;
+        const direction = emaDirectionAt(rows, availableAt);
+        if (!direction) continue;
+        const pseudoCandidate = {
+          setup_id: 'NO_SETUP_EMA20_50:' + symbol + ':' + timeframe + ':' + window.end_time_ms,
+          setup_type: 'NO_SETUP_EMA20_50_BASELINE',
+          status: 'CONFIRMED', direction, available_at_ms: availableAt
+        };
+        const entryIndex = rows.findIndex(row => row.close_time_ms + LAG_MS > availableAt);
+        const outcomeEndIndex = entryIndex < 0 ? -1 : entryIndex + 20;
+        const outcomeEndMs = outcomeEndIndex >= 0 && outcomeEndIndex < rows.length
+          ? rows[outcomeEndIndex].close_time_ms + LAG_MS : null;
+        const split = chronologicalSplit(pseudoCandidate, startMs, endMs, outcomeEndMs);
+        const outcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
+          evaluateCandidate({ candidate: pseudoCandidate, candles: rows,
+            finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 });
+        baselineResults.push({ symbol, timeframe, split,
+          setup_type: 'NO_SETUP_EMA20_50_BASELINE', direction,
+          setup_id: pseudoCandidate.setup_id, available_at_ms: availableAt,
+          source_window_end_ms: window.end_time_ms, outcome });
       }
       seriesSummary.push({
         symbol, timeframe, dataset_start: new Date(startMs).toISOString(),
@@ -173,7 +242,7 @@ async function main() {
   }
 
   const groups = new Map();
-  for (const row of results) {
+  for (const row of [...results, ...baselineResults]) {
     for (const horizon of [5, 10, 20]) {
       const key = [row.symbol, row.timeframe, row.split, row.setup_type, row.direction, horizon].join('|');
       if (!groups.has(key)) groups.set(key, { symbol: row.symbol, timeframe: row.timeframe,
@@ -197,6 +266,7 @@ async function main() {
       finality: 'TIME_DERIVED with fixed 500ms research lag; not observed provider finality' },
     candidate_source: 'Deduplicated stable candidate IDs surfaced by causal 160-candle windows at the configured per-series stride (recorded in each series report), plus the final endpoint. This is sampled, not exhaustive; events shorter than the scan stride can still be missed.',
     candidate_count: candidates.length,
+    baseline_sample_count: baselineResults.length,
     invalidation_level_conflict_count: candidates.filter(c => c.invalidation_level_conflict).length,
     availability_time_conflict_count: candidates.filter(c => c.availability_time_conflict).length,
     candidate_status_counts: candidates.reduce((acc,c) => {
@@ -214,7 +284,8 @@ async function main() {
       'Positive forward close returns are not trade wins. Barrier outcomes are research simulations only.',
       'No threshold tuning or profitability conclusion is performed.'
     ],
-    evaluations: results
+    evaluations: results,
+    baseline_evaluations: baselineResults
   };
   fs.writeFileSync('b8_historical_validation_report.json', JSON.stringify(report, null, 2) + '\n');
   const lines = [
@@ -243,6 +314,7 @@ async function main() {
   console.log(JSON.stringify({
     report: 'b8_historical_validation_report.json',
     candidate_count: report.candidate_count,
+    baseline_sample_count: report.baseline_sample_count,
     candidate_status_counts: report.candidate_status_counts,
     series: seriesSummary,
     metric_groups: metrics.length,
