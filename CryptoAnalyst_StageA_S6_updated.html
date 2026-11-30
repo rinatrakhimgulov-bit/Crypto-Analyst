@@ -505,6 +505,12 @@
     .kv-row:last-child { border-bottom: none; padding-bottom: 0; }
     .kv-k { color: var(--muted); }
     .kv-v { font-weight: 600; text-align: right; }
+    /* AVWAP provenance IDs can be long; keep them readable without overflowing the mobile tab. */
+    #avwapCard { min-width: 0; max-width: 100%; }
+    #avwapCard .kv-row, #avwapCard .kv-list { min-width: 0; max-width: 100%; }
+    #avwapCard .kv-v, #avwapCard .kv-k, #avwapCard .meta { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+    #avwapCard .kv-v { flex: 1 1 55%; }
+    #avwapCard .kv-k { flex: 0 1 45%; }
 
     .status-ok { color: var(--green); }
     .status-warn { color: var(--amber); }
