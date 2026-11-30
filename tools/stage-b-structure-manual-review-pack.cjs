@@ -177,6 +177,7 @@ async function main() {
         answerKey.push({
           sample_id:sampleId,source,symbol,timeframe,analysis_as_of_ms:cutoff,
           bar_times:bars.map(bar=>({open_time_ms:bar.open_time_ms,close_time_ms:bar.close_time_ms})),
+          bar_ohlc:bars.map(bar=>({open:bar.open,high:bar.high,low:bar.low,close:bar.close})),
           engine_versions:{b2a:structure.a.engine_version,b2c:structure.c.engine_version,b2d:zones.d.engine_version,b2e:zones.e.engine_version,b2h:trendlines.engine_version},
           statuses:{b2a:structure.a.status,b2c:structure.c.status,b2d:zones.d.status,b2e:zones.e.status,b2h:trendlines.status},
           b2a:{pivots:structure.a.pivots,admission:structure.a.admission},
