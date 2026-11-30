@@ -1,0 +1,32 @@
+'use strict';
+const assert=require('node:assert/strict');
+const engine=require('../src/analysis/volume-context-engine.js');
+function runTests(engine,assert){
+ const tests=[];const test=(n,f)=>{f();tests.push(n)};const step=3600000;
+ const make=(n=25)=>Array.from({length:n},(_,i)=>({open:100,high:102,low:98,close:101,volume_base:10,volume_quote:1000,closed:true,closeTime:(i+1)*step}));
+ const run=(a,extra={})=>engine.analyze({candles:a,cutoff:a.length*step,intervalMs:step,qualityStatus:'VALID',symbol:'BTCUSDT',timeframe:'1H',snapshotId:'s',...extra});
+ test('normal',()=>assert.equal(run(make()).activity,'NORMAL'));
+ test('high both',()=>{let a=make();a[24].volume_base=20;a[24].volume_quote=2000;assert.equal(run(a).activity,'HIGH');assert.equal(run(a).base_volume_ratio,2);});
+ test('low both',()=>{let a=make();a[24].volume_base=5;a[24].volume_quote=500;assert.equal(run(a).activity,'LOW');});
+ test('mixed denomination',()=>{let a=make();a[24].volume_quote=2000;assert.equal(run(a).activity,'MIXED');});
+ test('median resistant to old spike',()=>{let a=make();a[23].volume_base=10000;a[23].volume_quote=1000000;assert.equal(run(a).base_volume_median,10);});
+ test('zero baseline unavailable',()=>{let a=make();a.forEach(x=>{x.volume_base=0;x.volume_quote=0});assert.equal(run(a).activity,'UNAVAILABLE');});
+ test('zero current low',()=>{let a=make();a[24].volume_base=0;a[24].volume_quote=0;assert.equal(run(a).activity,'LOW');});
+ test('invalid volume',()=>{let a=make();a[24].volume_base=-1;assert.equal(run(a).reason,'VOLUME_INVALID');});
+ test('one zero invalid',()=>{let a=make();a[24].volume_base=0;assert.equal(run(a).reason,'VOLUME_INVALID');});
+ test('invalid quality',()=>assert.equal(run(make(),{qualityStatus:'STALE'}).status,'INVALID'));
+ test('warmup',()=>assert.equal(run(make(20)).status,'INSUFFICIENT_DATA'));
+ test('gap',()=>{let a=make();a.splice(5,1);assert.equal(run(a,{cutoff:25*step}).reason,'SEQUENCE_INVALID');});
+ test('stale',()=>assert.equal(run(make(),{cutoff:26*step}).reason,'STALE_SNAPSHOT'));
+ test('unclosed',()=>{let a=make();a[24].closed=false;assert.equal(run(a).reason,'CANDLE_NOT_FINAL');});
+ test('future excluded',()=>{let a=make(40);a[39].closed=false;for(let i=21;i<40;i++)assert.deepEqual(run(a,{cutoff:i*step}),run(a.slice(0,i)));});
+ test('high activity large body',()=>{let a=make();Object.assign(a[24],{high:110,close:109,volume_base:20,volume_quote:2000});assert.equal(run(a).price_response,'HIGH_ACTIVITY_LARGE_BODY');});
+ test('high activity small body',()=>{let a=make();Object.assign(a[24],{close:100,volume_base:20,volume_quote:2000});assert.equal(run(a).price_response,'HIGH_ACTIVITY_SMALL_BODY');});
+ const comparison={eventId:'b2e-id',symbol:'BTCUSDT',timeframe:'1H',snapshotId:'s',breakoutAvailableAt:22*step,retestAvailableAt:24*step};
+ test('retest comparison',()=>{let a=make();a[21].volume_base=20;a[21].volume_quote=2000;let r=run(a,{comparison}).event_comparison;assert.equal(r.activity,'LOWER');assert.equal(r.base_retest_breakout_ratio,.5);assert.equal(r.structure_verified,false);});
+ test('foreign event rejected',()=>assert.equal(run(make(),{comparison:{...comparison,symbol:'ETHUSDT'}}).reason,'COMPARISON_IDENTITY_INVALID'));
+ test('future retest rejected',()=>assert.equal(run(make(),{comparison:{...comparison,retestAvailableAt:26*step}}).reason,'COMPARISON_IDENTITY_INVALID'));
+ test('no trade direction',()=>assert.equal(run(make()).direction,null));
+ return tests;
+}
+const passed=runTests(engine,assert);console.log(`${passed.length}/${passed.length} PASS`);for(const n of passed)console.log(n);
