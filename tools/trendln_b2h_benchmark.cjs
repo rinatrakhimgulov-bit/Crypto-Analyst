@@ -116,7 +116,7 @@ async function main() {
       window_bars: WINDOW,
       forward_bars: FORWARD,
       sample_count_per_series: SAMPLE_COUNT,
-      sample_selection: '24 evenly spaced cutoffs per series; overlapping forward windows are descriptive and not independent observations',
+      sample_selection: '96 evenly spaced cutoffs per series; overlapping forward windows are descriptive and not independent observations',
       b2h_engine_version: '1.0.0-b2h',
       b2h_policy: POLICY
     },
