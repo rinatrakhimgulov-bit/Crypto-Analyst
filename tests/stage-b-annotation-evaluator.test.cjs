@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const {
-  parseIndices, parseZones, matchIndices, matchZones, evaluateStageBAnnotations
+  parseIndices, parseZones, parseRayPairs, matchIndices, matchZones, matchRayPairs, evaluateStageBAnnotations
 } = require('../src/research/stage-b-annotation-evaluator.js');
 
 assert.deepEqual(parseIndices('2, 4,4, 7'), [2, 4, 7]);
@@ -14,6 +14,19 @@ assert.deepEqual(parseZones('100-105; 110.5-112'), [
   { lower_bound: 110.5, upper_bound: 112 }
 ]);
 assert.throws(() => parseZones('105-100'), /STAGE_B_ANNOTATION_ZONE_RANGE_INVALID/);
+
+assert.deepEqual(parseRayPairs('2-7; 10-18'), [
+  { anchor_index_1: 2, anchor_index_2: 7 },
+  { anchor_index_1: 10, anchor_index_2: 18 }
+]);
+assert.throws(() => parseRayPairs('7-2'), /STAGE_B_ANNOTATION_RAY_RANGE_INVALID/);
+const rayMetric = matchRayPairs(
+  [{ anchor_index_1: 3, anchor_index_2: 8 }],
+  [{ anchor_index_1: 2, anchor_index_2: 7 }],
+  1
+);
+assert.equal(rayMetric.f1, 1);
+assert.equal(rayMetric.mean_anchor_error_bars, 1);
 
 const pivots = matchIndices([10, 30, 50], [11, 31, 80], 2);
 assert.equal(pivots.true_positive, 2);
@@ -43,13 +56,19 @@ const answerKey = { samples: [{
     { role: 'SUPPORT', lower_bound: 98, upper_bound: 100 },
     { role: 'RESISTANCE', lower_bound: 105, upper_bound: 108 }
   ] },
-  b2e: { lifecycles: [{ status: 'RETEST_SUCCESSFUL', breakout_available_at_ms: 4 * 3600000 + 500 }] }
+  b2e: { lifecycles: [{ status: 'RETEST_SUCCESSFUL', breakout_available_at_ms: 4 * 3600000 + 500 }] },
+  b2h: { lines: [
+    { type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7, state: 'THIRD_TOUCH_CONFIRMED' },
+    { type: 'FALLING_RESISTANCE', anchor_index_1: 1, anchor_index_2: 8, state: 'ACTIVE' }
+  ] }
 }] };
 const annotations = [{
   sample_id: 'S1', structure: 'UP', reviewer: 'R',
   swing_high_indices: '3', swing_low_indices: '5',
   structure_event: 'BULLISH_BOS', structure_event_index: '4',
   support_zones: '98-100', resistance_zones: '105-108',
+  rising_support_rays: '2-7', falling_resistance_rays: '1-8',
+  trendline_status: 'BOTH', trendline_confidence: '5',
   breakout_retest: 'SUCCESSFUL_RETEST'
 }];
 const result = evaluateStageBAnnotations(answerKey, annotations, { pivotToleranceBars: 1, zoneIouThreshold: 0.8 });
@@ -61,6 +80,9 @@ assert.equal(result.structure_events.accuracy, 1);
 assert.equal(result.support_zones.f1, 1);
 assert.equal(result.resistance_zones.f1, 1);
 assert.equal(result.breakout_retest.accuracy, 1);
+assert.equal(result.rising_support_rays.f1, 1);
+assert.equal(result.falling_resistance_rays.f1, 1);
+assert.equal(result.trendline_status.accuracy, 1);
 assert.throws(() => evaluateStageBAnnotations(answerKey, [...annotations, annotations[0]]),
   /STAGE_B_ANNOTATION_DUPLICATE_SAMPLE/);
 console.log('Stage B blinded annotation evaluator: deterministic assertions PASS');
