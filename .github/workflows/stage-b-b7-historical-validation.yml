@@ -4,41 +4,6 @@ on:
   push:
     branches:
       - research/b2-module-validation-2026-11-30
-  pull_request:
-    branches:
-      - feature/technical-vision-integration-2026-11-29
-    paths:
-      - 'src/analysis/b7-explainable-setup-engine.js'
-      - 'src/analysis/b2-causal-swing-engine.js'
-      - 'src/analysis/b2b-swing-sequence-engine.js'
-      - 'src/analysis/b2c-swing-structure-engine.js'
-      - 'src/analysis/b2d-support-resistance-engine.js'
-      - 'src/analysis/b2e-breakout-retest-engine.js'
-      - 'src/analysis/b2f-mtf-structure-confluence-engine.js'
-      - 'src/analysis/b2g-chart-projection-engine.js'
-      - 'src/analysis/market-regime-engine.js'
-      - 'src/analysis/market-impulse-event-engine.js'
-      - 'src/analysis/b2d-zone-context-engine.js'
-      - 'src/analysis/b2e-breakout-quality-engine.js'
-      - 'tools/fetch_binance_um_recent_history.cjs'
-      - 'tests/fetch-binance-um-recent-history.test.cjs'
-      - 'tools/b2_historical_replay.cjs'
-      - 'tools/b8_historical_validation.cjs'
-      - 'src/research/b8-outcome-evaluator.js'
-      - 'src/research/b8-statistics.js'
-      - 'src/research/b8-ema-baseline.js'
-      - 'src/research/b8-candidate-collection.js'
-      - 'src/research/b8-journal-adapter.js'
-      - 'src/research/b8-journal-report.js'
-      - 'tests/b7-explainable-setup-engine.test.cjs'
-      - 'tests/b8-outcome-evaluator.test.cjs'
-      - 'tests/b8-journal-adapter.test.cjs'
-      - 'tests/b8-journal-report.test.cjs'
-      - 'tests/b8-candidate-collection.test.cjs'
-      - 'tests/b8-statistics.test.cjs'
-      - 'tests/b8-ema-baseline.test.cjs'
-      - '.github/workflows/stage-b-b7-historical-validation.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
