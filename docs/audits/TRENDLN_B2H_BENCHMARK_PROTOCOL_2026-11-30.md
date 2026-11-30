@@ -2,6 +2,8 @@
 
 Status: research candidate; no production integration or algorithm promotion.
 
+Execution note: the expanded candidate uses 96 cutoffs per series; the workflow is defined on the isolated research base branch so the exact PR head can be replayed without merging into `main`.
+
 ## Question
 
 On identical closed-candle windows and identical decision cutoffs, does trendln produce trendlines that have better geometric and forward-reaction characteristics than the current causal B2-H engine?
