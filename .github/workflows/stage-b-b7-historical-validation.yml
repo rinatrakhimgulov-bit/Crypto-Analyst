@@ -23,6 +23,7 @@ on:
       - 'tools/b8_historical_validation.cjs'
       - 'src/research/b8-outcome-evaluator.js'
       - 'src/research/b8-statistics.js'
+      - 'src/research/b8-ema-baseline.js'
       - 'src/research/b8-candidate-collection.js'
       - 'src/research/b8-journal-adapter.js'
       - 'src/research/b8-journal-report.js'
@@ -32,6 +33,7 @@ on:
       - 'tests/b8-journal-report.test.cjs'
       - 'tests/b8-candidate-collection.test.cjs'
       - 'tests/b8-statistics.test.cjs'
+      - 'tests/b8-ema-baseline.test.cjs'
       - '.github/workflows/stage-b-b7-historical-validation.yml'
   workflow_dispatch:
 
@@ -60,6 +62,7 @@ jobs:
           node --check tools/b8_historical_validation.cjs
           node --check src/research/b8-outcome-evaluator.js
           node --check src/research/b8-statistics.js
+          node --check src/research/b8-ema-baseline.js
           node --check src/research/b8-candidate-collection.js
       - name: B7 deterministic regression tests
         run: node tests/b7-explainable-setup-engine.test.cjs
@@ -70,6 +73,7 @@ jobs:
           node tests/b8-journal-report.test.cjs
           node tests/b8-candidate-collection.test.cjs
           node tests/b8-statistics.test.cjs
+          node tests/b8-ema-baseline.test.cjs
       - name: Generate causal B2 and current-source B7 replay on pinned Bybit archive
         run: node tools/b2_historical_replay.cjs
       - name: Evaluate B7 outcomes on pinned Bybit archive
