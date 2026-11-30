@@ -1,5 +1,8 @@
 import unittest
 
+import numpy as np
+import trendln
+
 from tools.trendln_reference_runner import evaluate_line, filter_active_lines
 
 
@@ -49,6 +52,25 @@ class TrendlnAdmissionTests(unittest.TestCase):
 
         self.assertEqual(len(selected), 1)
         self.assertNotIn("PRIOR_CLOSE_THROUGH", rejected)
+
+    def test_houghlines_safe_pixel_scale_avoids_image_boundary_index_error(self):
+        x = np.arange(260, dtype=float)
+        mid = 100.0 + 0.02 * x + 2.0 * np.sin(x / 5.0)
+        lows = mid - 0.8
+        highs = mid + 0.8
+
+        result = trendln.calc_support_resistance(
+            (lows, highs),
+            extmethod=trendln.METHOD_NUMDIFF,
+            method=trendln.METHOD_HOUGHLINES,
+            window=125,
+            errpct=0.005,
+            hough_scale=0.01,
+            accuracy=2,
+            include_edge=False,
+        )
+
+        self.assertEqual(len(result), 2)
 
     def test_post_touch_excursions_are_never_negative(self):
         rows = candles(30)
