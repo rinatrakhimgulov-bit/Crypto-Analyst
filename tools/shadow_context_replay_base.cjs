@@ -187,7 +187,7 @@ function runStructure(rows, symbol, timeframe, asOf, id, strength = 2, providerI
       admission: { status: 'BLOCKED', reasons: [{ code: 'B2H_RUNTIME_ERROR', detail: error && error.message || 'Unknown error' }] },
       lines: [], diagnostics: { candidate_count: 0, selected_line_count: 0 } };
   }
-  return { snapshot, quality, a, b, c, h };  return { snapshot, quality, a, b, c, h, i };
+  return { snapshot, quality, a, b, c, h };
 }
 function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio = 0.0005) {
   const priceScale = median(structure.snapshot.candles_by_timeframe[timeframe].map(c => c.close));
