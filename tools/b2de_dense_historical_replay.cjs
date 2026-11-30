@@ -263,15 +263,16 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
   const retestConfirmationReturns = {};
   for (const lifecycle of lifecycles) {
     if (lifecycle.late_discovery || !['RETEST_SUCCESSFUL', 'RETEST_FAILED'].includes(lifecycle.status) ||
-        !lifecycle.confirmation || !Number.isSafeInteger(lifecycle.confirmation.candle_close_time_ms) ||
-        !Number.isFinite(lifecycle.confirmation.candle_close)) continue;
-    const confirmationOpen = lifecycle.confirmation.candle_close_time_ms - STEP[timeframe];
-    const confirmationIndex = firstIndexAfter(rows, confirmationOpen);
+        !lifecycle.confirmation || !Number.isSafeInteger(lifecycle.confirmation.available_at_ms)) continue;
+    // Confirmation is not an executable entry. Enter at the close of the first
+    // candle whose finality is strictly later than the confirmation availability.
+    const confirmationEntryIndex = firstCandleAvailableAfter(rows, lifecycle.confirmation.available_at_ms);
+    if (confirmationEntryIndex >= rows.length) continue;
     const pseudoEvent = {
       direction: lifecycle.direction,
-      breaking_candle_close: lifecycle.confirmation.candle_close
+      breaking_candle_close: rows[confirmationEntryIndex].close
     };
-    const returns = directionalReturns(pseudoEvent, rows, confirmationIndex);
+    const returns = directionalReturns(pseudoEvent, rows, confirmationEntryIndex);
     retestConfirmationReturns[lifecycle.status] ||= {};
     for (const h of HORIZONS) {
       retestConfirmationReturns[lifecycle.status][h] ||= [];
@@ -315,7 +316,8 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
       forward_directional_close_returns_pct_after_retest_confirmation: retestConfirmationSummary,
       late_lifecycle_discoveries_excluded_from_confirmation_scoring: lifecycles.filter(x => x.late_discovery).length,
       lifecycle_sample: lifecycles.length,
-      unmatched_breakout_reasons: unmatchedReasonCounts
+      unmatched_breakout_reasons: unmatchedReasonCounts,
+      confirmation_entry_convention: 'First candle close whose finality availability is strictly later than confirmation.available_at_ms; confirmation candle is never reused as entry.'
     },
     provenance: {
       engine_source: 'repository candidate commit; recorded by workflow metadata',
@@ -364,4 +366,4 @@ if (require.main === module) main().catch(error => {
   console.error(error && error.stack ? error.stack : error);
   process.exitCode = 1;
 });
-module.exports = { firstIndexAfter, parseNormalizedCsv, summarize, summarizeZoneOutcome, directionalReturns };
+module.exports = { firstIndexAfter, firstCandleAvailableAfter, parseNormalizedCsv, summarize, summarizeZoneOutcome, directionalReturns };
