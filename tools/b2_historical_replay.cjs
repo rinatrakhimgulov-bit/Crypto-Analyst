@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 
 // Research-only historical replay. The archive is fetched at runtime and is not committed.
 const { analyze: analyzeA } = require('../src/analysis/b2-causal-swing-engine.js');
@@ -17,6 +18,10 @@ const QUALITY = 'b1-quality-policy-2026-11-27-v1';
 const DATASET_REPOSITORY = 'mestoness/btc-eth-candles-history';
 const DATASET_COMMIT = '9ca04178df06ce649f00779a49e11094fe5b1c70';
 const RAW_BASE = 'https://raw.githubusercontent.com/' + DATASET_REPOSITORY + '/' + DATASET_COMMIT + '/';
+const LOCAL_DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || null;
+const LOCAL_DATASET_METADATA = LOCAL_DATA_DIR && fs.existsSync(path.join(LOCAL_DATA_DIR, 'metadata.json'))
+  ? JSON.parse(fs.readFileSync(path.join(LOCAL_DATA_DIR, 'metadata.json'), 'utf8')) : null;
+const DATASET_SOURCE = LOCAL_DATA_DIR ? 'Binance official public USD-M futures archive' : DATASET_REPOSITORY + ' (Bybit USDT-M perpetual archive)';
 const FILES = {
   BTCUSDT: { '1h': 'BTCUSDT_60.csv', '4h': 'BTCUSDT_240.csv', '1d': 'BTCUSDT_D.csv' },
   ETHUSDT: { '1h': 'ETHUSDT_60.csv', '4h': 'ETHUSDT_240.csv', '1d': 'ETHUSDT_D.csv' }
@@ -75,9 +80,17 @@ function median(values) {
   return a.length ? a[Math.floor(a.length / 2)] : 0;
 }
 async function loadRows(file, timeframe) {
-  const response = await fetch(RAW_BASE + file);
-  assert(response.ok, 'Dataset download failed: ' + file + ' HTTP ' + response.status);
-  const lines = (await response.text()).trim().split(/\r?\n/);
+  let csvText;
+  if (LOCAL_DATA_DIR) {
+    const localPath = path.join(LOCAL_DATA_DIR, file);
+    assert(fs.existsSync(localPath), 'Local dataset file missing: ' + localPath);
+    csvText = fs.readFileSync(localPath, 'utf8');
+  } else {
+    const response = await fetch(RAW_BASE + file);
+    assert(response.ok, 'Dataset download failed: ' + file + ' HTTP ' + response.status);
+    csvText = await response.text();
+  }
+  const lines = csvText.trim().split(/\r?\n/);
   const rows = lines.slice(1).filter(Boolean).map(line => {
     const p = line.split(',');
     const openTime = Number(p[0]);
@@ -123,7 +136,7 @@ function makeSnapshot(rows, symbol, timeframe, asOf, snapshotId) {
     canonical_symbol: symbol, market_type: 'linear_perpetual',
     analysis_as_of_ms: asOf, provider_server_time_ms: asOf, received_at_ms: asOf,
     provider_metadata: {
-      provider_id: 'bybit-v5-rest-archive', venue: 'bybit',
+      provider_id: LOCAL_DATA_DIR ? 'binance-usdm-public-archive' : 'bybit-v5-rest-archive', venue: LOCAL_DATA_DIR ? 'binance' : 'bybit',
       provider_symbol: symbol, market_type: 'linear_perpetual',
       host: 'archive-replay', time_source: 'provider'
     },
@@ -281,8 +294,9 @@ function summarizeZones(result) {
 async function main() {
   const datasets = {};
   const output = {
-    dataset_source: DATASET_REPOSITORY + ' (Bybit USDT-M perpetual archive)',
-    dataset_commit: DATASET_COMMIT,
+    dataset_source: DATASET_SOURCE,
+    dataset_commit: LOCAL_DATA_DIR ? null : DATASET_COMMIT,
+    dataset_metadata: LOCAL_DATASET_METADATA,
     replay_mode: 'synthetic B1-valid wrapper; full B2 engines; no live provider or trading-edge claim',
     replay_assumptions: {
       b1_quality: 'synthetic VALID wrapper after structural CSV integrity checks; actual B1 validator is not run',
