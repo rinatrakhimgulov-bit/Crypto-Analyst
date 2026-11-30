@@ -12752,6 +12752,61 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     });
     syncChartDisplayControls();
 
+    (function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.JournalLocalArchive=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  function open(factory){
+    return new Promise((resolve,reject)=>{
+      if(!factory)return reject(Error('IndexedDB недоступна'));
+      const request=factory.open('cryptoAnalyst.journalArchive.v1',1);
+      request.onupgradeneeded=()=>{request.result.createObjectStore('journal');};
+      request.onerror=()=>reject(request.error||Error('Не удалось открыть IndexedDB'));
+      request.onblocked=()=>reject(Error('IndexedDB заблокирована другой вкладкой'));
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db);};
+    });
+  }
+  function merge(old,incoming,same){
+    const base=old||{format:incoming.format,formatVersion:incoming.formatVersion,exportedAt:null,observations:[],followups:[],actualTrades:[]};
+    const out={...base,observations:[...base.observations],followups:[...base.followups],actualTrades:[...base.actualTrades]};
+    const seen=new Map();
+    for(const key of ['observations','followups','actualTrades'])for(const row of out[key])seen.set(row.id,row);
+    for(const key of ['observations','followups','actualTrades'])for(const row of incoming[key]){
+      if(seen.has(row.id)){if(!same(seen.get(row.id),row))throw Error('Конфликт ID '+row.id+' — архив не изменён');}
+      else{out[key].push(row);seen.set(row.id,row);}
+    }
+    return out;
+  }
+  function persist(db,incoming,validate,same){
+    return new Promise((resolve,reject)=>{
+      let tx,merged,reason;
+      try{tx=db.transaction('journal','readwrite');}catch(error){reject(error);return;}
+      const store=tx.objectStore('journal');
+      const fail=error=>{reason=error;try{tx.abort();}catch(_){}};
+      tx.onabort=()=>reject(reason||tx.error||Error('Транзакция IndexedDB отменена'));
+      tx.onerror=()=>{};
+      tx.oncomplete=()=>resolve(merged);
+      const read=store.get('archive');
+      read.onsuccess=()=>{
+        try{
+          if(read.result)validate(read.result);
+          validate(incoming);
+          merged=merge(read.result,incoming,same);
+          validate(merged);
+          const write=store.put(merged,'archive');
+          write.onsuccess=()=>{
+            const check=store.get('archive');
+            check.onsuccess=()=>{try{if(!same(check.result,merged))throw Error('Проверка IndexedDB не пройдена');}catch(error){fail(error);}};
+          };
+        }catch(error){fail(error);}
+      };
+    });
+  }
+  return Object.freeze({open,merge,persist});
+});
+
     const JOURNAL_STORAGE_KEY = 'cryptoAnalyst.marketJournal.v1';
     const JOURNAL_FORMAT = 'crypto-analyst-journal';
     const JOURNAL_FORMAT_VERSION = 1;
@@ -12764,8 +12819,13 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       envelope: { format: JOURNAL_FORMAT, formatVersion: JOURNAL_FORMAT_VERSION, exportedAt: null,
         observations: [], followups: [], actualTrades: [] },
       readOnly: false,
-      error: null
+      error: null,
+      ready: false,
+      saving: false,
+      storageMode: 'initializing'
     };
+    let journalDb=null;
+    let journalInitTask=null;
     function journalDeepFreeze(value) {
       if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
       Object.keys(value).forEach((key) => journalDeepFreeze(value[key]));
@@ -12897,38 +12957,58 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       copy.actualTrades = copy.actualTrades.map(journalDeepFreeze);
       return journalDeepFreeze(copy);
     }
-    function journalWriteEnvelope(envelope) {
-      if (journalState.readOnly) throw new Error('Журнал открыт только для чтения: источник повреждён. Существующие данные не перезаписаны.');
+    async function journalWriteEnvelope(envelope) {
+      if (!journalState.ready || journalState.saving) throw new Error('Журнал занят сохранением. Повторите после завершения.');
+      if (journalState.readOnly) throw new Error('Журнал только для чтения. Существующие данные не перезаписаны.');
       journalValidateEnvelope(envelope);
-      const serialized = JSON.stringify(envelope);
-      if (serialized.length > 3800000) throw new Error('Журнал близок к лимиту браузерного хранилища. Сначала экспортируйте резервную копию.');
-      try {
-        window.localStorage.setItem(JOURNAL_STORAGE_KEY, serialized);
-        if (window.localStorage.getItem(JOURNAL_STORAGE_KEY) !== serialized) throw new Error('Проверка сохранения не пройдена.');
-      } catch (error) {
-        throw new Error('Не удалось сохранить журнал в браузере: ' + (error && error.message ? error.message : error));
-      }
-      journalState.envelope = journalFreezeEnvelope(envelope);
-      journalState.error = null;
-      journalRender();
-      cloudPushSchedule();
-    }
-    function journalInitialize() {
-      journalState.readOnly = false;
-      journalState.error = null;
-      try {
-        const raw = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          journalValidateEnvelope(parsed);
-          journalState.envelope = journalFreezeEnvelope(parsed);
-        } else journalState.envelope = journalFreezeEnvelope(journalEmptyEnvelope());
-      } catch (error) {
-        journalState.readOnly = true;
-        journalState.error = error && error.message ? error.message : String(error);
-      }
-      journalRender();
+      journalState.saving=true;
       journalUpdateCaptureAvailability();
+      try {
+        const saved=await JournalLocalArchive.persist(journalDb,envelope,journalValidateEnvelope,journalSameRecord);
+        journalState.envelope=journalFreezeEnvelope(saved);
+        journalState.error=null;
+        journalRender();
+        cloudPushSchedule();
+      } catch(error) {
+        throw Error('Не удалось сохранить журнал: '+(error?.message||String(error)));
+      } finally {
+        journalState.saving=false;
+        journalUpdateCaptureAvailability();
+      }
+    }
+    async function journalInitialize() {
+      if(journalInitTask)return journalInitTask;
+      journalInitTask=(async()=>{
+        journalState.ready=false;
+        journalState.readOnly=false;
+        journalState.error=null;
+        journalUpdateCaptureAvailability();
+        let legacy=journalEmptyEnvelope();
+        try{
+          const raw=window.localStorage.getItem(JOURNAL_STORAGE_KEY);
+          if(raw){legacy=JSON.parse(raw);journalValidateEnvelope(legacy);}
+          journalState.envelope=journalFreezeEnvelope(legacy);
+          try{
+            journalDb=await JournalLocalArchive.open(window.indexedDB);
+            const saved=await JournalLocalArchive.persist(journalDb,legacy,journalValidateEnvelope,journalSameRecord);
+            journalState.envelope=journalFreezeEnvelope(saved);
+            journalState.storageMode='indexeddb';
+          }catch(error){
+            journalState.storageMode='blocked';
+            journalState.readOnly=true;
+            journalState.error='IndexedDB: '+(error?.message||String(error))+'; исходная копия сохранена';
+          }
+        }catch(error){
+          journalState.readOnly=true;
+          journalState.storageMode='blocked';
+          journalState.error=error?.message||String(error);
+        }finally{
+          journalState.ready=true;
+          journalRender();
+          journalUpdateCaptureAvailability();
+        }
+      })();
+      return journalInitTask;
     }
     function journalSetStatus(message, kind = '') {
       const el = document.getElementById('journalStatus');
@@ -12944,7 +13024,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       if (countEl) countEl.textContent = count + ' наблюдений';
       if (exportBtn) exportBtn.disabled = journalState.readOnly || count === 0;
       if (journalState.error) journalSetStatus('Ошибка журнала: ' + journalState.error, 'error');
-      else if (!journalState.readOnly) journalSetStatus('Локальное хранение · ' + journalState.envelope.followups.length +
+      else if (!journalState.readOnly) journalSetStatus((journalState.storageMode==='indexeddb'?'IndexedDB · ':'Локальное хранение · ') + journalState.envelope.followups.length +
         ' отметок · ' + journalState.envelope.actualTrades.length + ' фактических сделок');
       if (!list) return;
       journalRenderSelectors();
@@ -13004,7 +13084,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const cached = state.snapshotsByKey.get(makeKey(state.symbol, state.interval));
       const dataset = cached && cached.dataset;
       const report = dataset && dataset.qualityReport;
-      return Boolean(!journalState.readOnly && journalState.envelope.observations.length < JOURNAL_MAX_OBSERVATIONS &&
+      return Boolean(journalState.ready && !journalState.saving && !journalState.readOnly && journalState.envelope.observations.length < JOURNAL_MAX_OBSERVATIONS &&
         dataset && cached.analysis && report && report.status && report.status !== 'UNASSESSED' && report.status !== 'STALE' &&
         Array.isArray(dataset.allCandles) && dataset.allCandles.length > 0 && Number.isSafeInteger(dataset.fetchedAtLocalMs));
     }
@@ -13020,7 +13100,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       return JSON.stringify([dataset.symbol, dataset.interval, report.status,
         analysis.decision, Boolean(analysis.qualityGate && analysis.qualityGate.blocked), tail]);
     }
-    function journalCaptureObservation(captureMode = 'MANUAL') {
+    async function journalCaptureObservation(captureMode = 'MANUAL') {
       if (!journalCanCapture()) throw new Error('Нет согласованного снимка с оценённым качеством данных. Обновите рынок и дождитесь результата.');
       const cached = state.snapshotsByKey.get(makeKey(state.symbol, state.interval));
       const dataset = cached.dataset;
@@ -13081,15 +13161,15 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         exportedAt: journalState.envelope.exportedAt,
         observations: journalState.envelope.observations.concat([record]),
         followups: journalState.envelope.followups.slice(), actualTrades: journalState.envelope.actualTrades.slice() };
-      journalWriteEnvelope(next);
+      await journalWriteEnvelope(next);
       journalSetStatus('Наблюдение сохранено. Исходный снимок больше не изменяется.', 'success');
       journalUpdateCaptureAvailability();
       return record;
     }
-    function journalAutoCaptureObservation() {
+    async function journalAutoCaptureObservation() {
       if (!journalCanCapture()) return false;
       try {
-        const record = journalCaptureObservation('AUTO');
+        const record = await journalCaptureObservation('AUTO');
         if (record && record.captureMode === 'AUTO') {
           const setups = record.analysisSnapshot.b2 && record.analysisSnapshot.b2.setups;
           const count = setups && Array.isArray(setups.setup_candidates) ? setups.setup_candidates.length : 0;
@@ -13118,7 +13198,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       journalSetStatus('JSON-резервная копия подготовлена.', 'success');
     }
-    function journalImportEnvelope(incoming) {
+    async function journalImportEnvelope(incoming) {
       journalValidateEnvelope(incoming);
       if (journalState.readOnly) throw new Error('Импорт запрещён: сначала устраните ошибку чтения текущего журнала.');
       const merged = journalClone(journalState.envelope);
@@ -13137,12 +13217,12 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       add(merged.followups, incoming.followups);
       add(merged.actualTrades, incoming.actualTrades);
       journalValidateEnvelope(merged);
-      journalWriteEnvelope(merged);
+      await journalWriteEnvelope(merged);
       journalSetStatus('Импорт завершён. Добавлено новых наблюдений: ' + (merged.observations.length - beforeCount) + '.', 'success');
     }
     async function journalImportFile(file) {
       if (!file) return;
-      journalImportEnvelope(JSON.parse(await file.text()));
+      await journalImportEnvelope(JSON.parse(await file.text()));
     }
     function journalRenderSelectors() {
       const observations = journalState.envelope.observations.slice().sort((a, b) => b.capturedAtMs - a.capturedAtMs);
@@ -13168,7 +13248,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       if (followupButton) followupButton.disabled = !hasObservations || journalState.readOnly;
       if (tradeButton) tradeButton.disabled = !hasObservations || journalState.readOnly;
     }
-    function journalAddFollowup(input) {
+    async function journalAddFollowup(input) {
       if (!input || typeof input.observationId !== 'string' ||
           !journalState.envelope.observations.some((record) => record.id === input.observationId)) {
         throw new Error('Выберите существующее наблюдение.');
@@ -13187,11 +13267,11 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       };
       const next = journalClone(journalState.envelope);
       next.followups.push(record);
-      journalWriteEnvelope(next);
+      await journalWriteEnvelope(next);
       journalSetStatus('Отметка добавлена. Исходное наблюдение не изменено.', 'success');
       return record;
     }
-    function journalAddActualTrade(input) {
+    async function journalAddActualTrade(input) {
       if (!input || typeof input.observationId !== 'string' ||
           !journalState.envelope.observations.some((record) => record.id === input.observationId)) {
         throw new Error('Выберите наблюдение, к которому относится сделка.');
@@ -13228,7 +13308,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       };
       const next = journalClone(journalState.envelope);
       next.actualTrades.push(record);
-      journalWriteEnvelope(next);
+      await journalWriteEnvelope(next);
       journalSetStatus('Фактическая сделка добавлена отдельно от аналитического наблюдения.', 'success');
       return record;
     }
@@ -13831,7 +13911,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         });
         renderSuccess(dataset, analysis);
         // Capture only a completed, current REST analysis cycle; stale/error paths never auto-record.
-        journalAutoCaptureObservation();
+        await journalAutoCaptureObservation();
 
         const syncToken = state.pendingSyncToken;
         if (syncToken && syncToken.reqId === reqId) {
@@ -15467,8 +15547,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       });
     });
 
-    document.getElementById('journalSaveBtn').addEventListener('click', () => {
-      try { journalCaptureObservation(); }
+    document.getElementById('journalSaveBtn').addEventListener('click', async () => {
+      try { await journalCaptureObservation(); }
       catch (error) { journalSetStatus(error && error.message ? error.message : String(error), 'error'); }
     });
     document.getElementById('journalExportBtn').addEventListener('click', () => {
@@ -15482,9 +15562,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       catch (error) { journalSetStatus('Импорт отменён: ' + (error && error.message ? error.message : error), 'error'); }
       finally { event.target.value = ''; }
     });
-    document.getElementById('journalAddFollowup').addEventListener('click', () => {
+    document.getElementById('journalAddFollowup').addEventListener('click', async () => {
       try {
-        journalAddFollowup({
+        await journalAddFollowup({
           observationId: document.getElementById('journalFollowupObservation').value,
           status: document.getElementById('journalFollowupStatus').value,
           observedPrice: document.getElementById('journalFollowupPrice').value,
@@ -15494,9 +15574,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         document.getElementById('journalFollowupNote').value = '';
       } catch (error) { journalSetStatus(error && error.message ? error.message : String(error), 'error'); }
     });
-    document.getElementById('journalAddTrade').addEventListener('click', () => {
+    document.getElementById('journalAddTrade').addEventListener('click', async () => {
       try {
-        journalAddActualTrade({
+        await journalAddActualTrade({
           observationId: document.getElementById('journalTradeObservation').value,
           side: document.getElementById('journalTradeSide').value,
           entryPrice: document.getElementById('journalTradeEntry').value,
@@ -15731,6 +15811,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     async function cloudPushRun(manual){
       if(cloudPushBusy||!cloudSupabaseClient||!cloudPushOwner)return;
       const owner=cloudPushOwner;
+      if(!journalState.ready){cloudPushStatus('Дождитесь чтения локального архива.');return;}
       if(journalState.readOnly){cloudPushStatus('Локальный журнал повреждён; отправка заблокирована.','error');return;}
       if(manual){
         if(cloudPushConsent!==owner&&!window.confirm('Разрешить отправку существующих и новых записей локального журнала в текущий облачный аккаунт?'))return;
@@ -15881,7 +15962,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     driveInitialize();
     cloudAuthInitialize();
 
-    journalInitialize();
+    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));
 
     document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));
     document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());
