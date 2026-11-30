@@ -13,7 +13,7 @@ test('blinded structure and trendline review workbench has separate answer key a
   assert.ok(key.samples.every(x => x.engine_versions.b2h));
   assert.ok(key.samples.every(x => x.bar_ohlc.length === 260 && Number.isFinite(x.bar_ohlc[0].low) && Number.isFinite(x.bar_ohlc[0].high)));
   assert.ok(key.samples.every(x => x.b2h.lines.every(line => Number.isFinite(line.anchor_price_1) && Number.isFinite(line.slope_per_bar) && Number.isFinite(line.atr_at_second_anchor))));
-  assert.ok(html.includes('rising_support_rays') && html.includes('falling_resistance_rays'));
+  assert.ok(html.includes('rising_support_rays') && html.includes('falling_resistance_rays') && html.includes('falling_support_rays') && html.includes('rising_resistance_rays'));
   assert.ok(html.includes('data-source=') && html.includes('cols=["sample_id","source"'));
   assert.equal(key.samples.length, 64);
   assert.equal(key.version, 'stage-b-blind-answer-key-v1');
