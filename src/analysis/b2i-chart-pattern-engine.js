@@ -136,6 +136,10 @@
           !finite(line.slope_per_bar) || !finite(line.atr_at_second_anchor) || line.atr_at_second_anchor <= 0) {
         return blocked('B2H_LINE_GEOMETRY_INVALID', { line_id: line.line_id || null });
       }
+      const risingType = line.type.startsWith('RISING_');
+      if ((risingType && line.slope_per_bar <= 0) || (!risingType && line.slope_per_bar >= 0)) {
+        return blocked('B2H_LINE_ORIENTATION_MISMATCH', { line_id: line.line_id || null, type: line.type });
+      }
       const anchorFinality = Math.max(
         candles[line.anchor_index_1].close_time_ms + policy.finality_safety_lag_ms,
         candles[line.anchor_index_2].close_time_ms + policy.finality_safety_lag_ms
