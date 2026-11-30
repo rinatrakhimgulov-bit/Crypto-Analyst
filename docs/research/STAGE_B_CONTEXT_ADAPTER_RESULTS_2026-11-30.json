@@ -1,0 +1,64 @@
+{
+  "status": "RESEARCH_INTEGRATION_TEST",
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "period": "2024",
+  "cadence": "weekly; 260 closed bars; BTC/ETH 1D and 4H",
+  "adapter_commit": "c2ca61e85d3ddf550c8a5c222bd0f3cfbdd2b7f3",
+  "test_commit": "c76077fbfc579e1b9a0b0f5970f7c392a6b22157",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "tf": "1d",
+      "eventProjections": 102,
+      "cutoffs": 52,
+      "valid": 52,
+      "parity": 52,
+      "negativeChecks": 156,
+      "eventTamperChecks": 52,
+      "pivotTamperChecks": 52,
+      "benchmarkChecks": 52,
+      "benchmarkTamperChecks": 52
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "1d",
+      "eventProjections": 86,
+      "cutoffs": 52,
+      "valid": 52,
+      "parity": 52,
+      "negativeChecks": 156,
+      "eventTamperChecks": 52,
+      "pivotTamperChecks": 52,
+      "benchmarkChecks": 52,
+      "benchmarkTamperChecks": 52
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tf": "4h",
+      "eventProjections": 106,
+      "cutoffs": 52,
+      "valid": 52,
+      "parity": 52,
+      "negativeChecks": 156,
+      "eventTamperChecks": 52,
+      "pivotTamperChecks": 52,
+      "benchmarkChecks": 52,
+      "benchmarkTamperChecks": 52
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "4h",
+      "eventProjections": 115,
+      "cutoffs": 52,
+      "valid": 52,
+      "parity": 52,
+      "negativeChecks": 156,
+      "eventTamperChecks": 52,
+      "pivotTamperChecks": 52,
+      "benchmarkChecks": 52,
+      "benchmarkTamperChecks": 52
+    }
+  ],
+  "limitations": "Synthetic B1 reports, genuine B2-C outputs; Technical Vision structure-only parity; no live feed, UI, complete MTF evidence or trade testing; 1H pending CI; event projections may repeat; relative strength unavailable without benchmark and valid on all 208 benchmark checks."
+}
