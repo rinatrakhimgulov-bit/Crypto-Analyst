@@ -1,7 +1,7 @@
 'use strict';
 const R=require('./b2_historical_replay.cjs'),O=require('../src/analysis/anchored-vwap-orchestrator.js'),E=require('../src/analysis/anchored-vwap-engine.js');
 function study(rows,symbol,tf,R,O,E){
- const step=R.STEP[tf],lag=R.LAG,start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1),anchors=[],records=[],collected=new Set(),stats={symbol,tf,cutoffs:0,types:{},excluded:{},replayChecks:0,referenceChecks:0,prefixChecks:0,displayMax:0,activeMax:0,terminal:{},futurePointErrors:0};
+ const step=R.STEP[tf],lag=R.LAG,start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1),anchors=[],records=[],collected=new Set(),stats={symbol,tf,cutoffs:0,types:{},excluded:{},replayChecks:0,referenceChecks:0,prefixChecks:0,displayMax:0,activeMax:0,terminal:{},futurePointErrors:0,contextChecks:0,breakVolumeChecks:0,retestVolumeChecks:0};
  let first=-1,last=-1,previous=null;
  const check=(v,m)=>{if(!v)throw Error(m)};
  const c=(row)=>({...row,canonical_symbol:symbol,timeframe:tf,market_type:'linear_perpetual',closed_state:'TIME_DERIVED'});
@@ -9,6 +9,26 @@ function study(rows,symbol,tf,R,O,E){
   const t=rows[i].close_time_ms;if(t<start||t>=end)continue;if(first<0)first=i-259;last=i;
   const r=R.runStructure(rows.slice(i-259,i+1),symbol,tf,t+lag,`avwap-${symbol}-${tf}-${t}`),z=R.runZones(r,symbol,tf),input={snapshot:r.snapshot,quality_report:r.quality,timeframe:tf,structure:r.c,zone_lifecycles:z.e,priorZoneRecords:records};
   const v=O.collect(input);check(v.status==='VALID','collect '+v.reason);stats.cutoffs++;
+  const ctx=v.context;
+  check(ctx.squeeze.status==='VALID'&&ctx.squeeze.direction===null&&ctx.squeeze.available_at===t+lag,'squeeze context');
+  check(ctx.volume.status==='VALID'&&ctx.volume.direction===null&&ctx.volume.available_at===t+lag,'volume context');
+  check(ctx.profile.status==='VALID'&&ctx.profile.method==='UNIFORM_OHLC_RANGE_ESTIMATE_NOT_TRADE_PROFILE','profile disclosure');
+  stats.contextChecks++;
+  if(ctx.latest_break_volume?.metrics){
+   const b=ctx.latest_break_volume.metrics,j=rows.findIndex(x=>x.close_time_ms+lag===b.at);
+   const med=key=>{const a=rows.slice(j-20,j).map(x=>x[key]).sort((a,b)=>a-b);return(a[9]+a[10])/2;};
+   for(const [key,field] of [['volume_base','base_ratio'],['volume_quote','quote_ratio']]){const m=med(key);check(m>0?Math.abs(b[field]-rows[j][key]/m)<1e-10:b[field]===null,'event volume ratio');}
+   check(b.at<=t+lag,'future volume context');stats.breakVolumeChecks++;
+  }
+  if(ctx.retest_volume){
+   const q=ctx.retest_volume,at=x=>rows.find(y=>y.close_time_ms+lag===x),b=at(q.breakAt),touch=at(q.touchAt),confirm=at(q.confirmedAt);
+   check(q.breakAt<q.touchAt&&q.touchAt<=q.confirmedAt&&q.confirmedAt<=t+lag,'retest volume time');
+   for(const [key,touchKey,confirmKey] of [['volume_base','touch_base_ratio','confirm_base_ratio'],['volume_quote','touch_quote_ratio','confirm_quote_ratio']]){
+    check(b[key]>0?Math.abs(q[touchKey]-touch[key]/b[key])<1e-10:q[touchKey]===null,'touch volume');
+    check(b[key]>0?Math.abs(q[confirmKey]-confirm[key]/b[key])<1e-10:q[confirmKey]===null,'confirmation volume');
+   }
+   stats.retestVolumeChecks++;
+  }
   for(const a of v.anchors){check(!collected.has(a.anchorId),'duplicate collected anchor');collected.add(a.anchorId);anchors.push(a);stats.types[a.type]=(stats.types[a.type]||0)+1;}
   records.push(...v.zoneRecords);for(const x of v.excluded)stats.excluded[x.reason]=(stats.excluded[x.reason]||0)+1;
   if(stats.cutoffs%5!==0&&i+1<rows.length&&rows[i+1].close_time_ms<end)continue;
