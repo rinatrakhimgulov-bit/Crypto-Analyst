@@ -50,7 +50,7 @@ test('blinded structure and trendline review workbench has separate answer key a
   assert.equal(bySeries.size, 12);
   for (const [group, cutoffs] of bySeries) {
     cutoffs.sort((a, b) => a - b);
-    assert.equal(cutoffs.length, 4 === (group.endsWith('|1d') ? 4 : 6) ? cutoffs.length : -1);
+    assert.equal(cutoffs.length, group.endsWith('|1d') ? 4 : 6);
     for (let i = 1; i < cutoffs.length; i++) {
       assert.ok(cutoffs[i] - cutoffs[i - 1] >= 260 * ({ '1h': 3600000, '4h': 14400000, '1d': 86400000 }[group.split('|')[2]]),
         'review windows must not overlap: ' + group);
