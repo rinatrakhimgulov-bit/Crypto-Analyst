@@ -63,7 +63,7 @@ const answerKey = { samples: [{
   ] }
 }] };
 const annotations = [{
-  sample_id: 'S1', structure: 'UP', reviewer: 'R',
+  sample_id: 'S1', structure: 'UP', confidence: '5', reviewer: 'R',
   swing_high_indices: '3', swing_low_indices: '5',
   structure_event: 'BULLISH_BOS', structure_event_index: '4',
   support_zones: '98-100', resistance_zones: '105-108',
@@ -83,6 +83,11 @@ assert.equal(result.breakout_retest.accuracy, 1);
 assert.equal(result.rising_support_rays.f1, 1);
 assert.equal(result.falling_resistance_rays.f1, 1);
 assert.equal(result.trendline_status.accuracy, 1);
+const incompleteResult = evaluateStageBAnnotations(answerKey, [{ sample_id: 'S1', reviewer: 'R' }]);
+assert.equal(incompleteResult.reviewed_sample_count, 0);
+assert.equal(incompleteResult.incomplete_sample_count, 1);
+assert.equal(incompleteResult.missing_sample_count, 0);
+
 assert.throws(() => evaluateStageBAnnotations(answerKey, [...annotations, annotations[0]]),
   /STAGE_B_ANNOTATION_DUPLICATE_SAMPLE/);
 console.log('Stage B blinded annotation evaluator: deterministic assertions PASS');
