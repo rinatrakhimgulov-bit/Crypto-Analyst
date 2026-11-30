@@ -130,11 +130,12 @@ async function main() {
         answerKey.push({
           sample_id:sampleId,symbol,timeframe,analysis_as_of_ms:cutoff,
           engine_versions:{b2a:structure.a.engine_version,b2c:structure.c.engine_version,b2d:zones.d.engine_version,b2e:zones.e.engine_version},
-          b2a:{pivots:structure.a.pivots},
+          statuses:{b2a:structure.a.status,b2c:structure.c.status,b2d:zones.d.status,b2e:zones.e.status},
+          b2a:{pivots:structure.a.pivots,admission:structure.a.admission},
           b2b:{raw_pivots:structure.c.raw_pivots,active_pivots:structure.c.pivots},
-          b2c:{structure_state:structure.c.structure_state,events:structure.c.events},
-          b2d:{zones:zones.d.zones,candidate_levels:zones.d.candidate_levels},
-          b2e:{lifecycles:zones.e.lifecycles,unmatched_breakouts:zones.e.unmatched_breakouts},
+          b2c:{structure_state:structure.c.structure_state,events:structure.c.events,admission:structure.c.admission},
+          b2d:{zones:zones.d.zones,candidate_levels:zones.d.candidate_levels,admission:zones.d.admission},
+          b2e:{lifecycles:zones.e.lifecycles,unmatched_breakouts:zones.e.unmatched_breakouts,admission:zones.e.admission},
           provenance:{synthetic_b1_wrapper:true,provider_id:'binance-um-archive',venue:'binance',source_file:loaded.filename,source_sha256:loaded.sha256}
         });
       }
