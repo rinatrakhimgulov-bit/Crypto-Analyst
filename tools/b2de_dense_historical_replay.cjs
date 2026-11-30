@@ -316,7 +316,7 @@ async function main() {
     generated_at: new Date().toISOString(),
     scope: 'BTCUSDT/ETHUSDT x 1H/4H/1D; one cutoff per completed candle',
     limitations: [
-      'The pinned archive ends 2025-12-05 and is not a current-market test.',
+      'The Bybit pinned archive ends 2025-12-05; Binance USD-M is a separate later sample and must not be pooled as if it were the same provider.',
       'Historical B1 admission uses a synthetic valid wrapper, not the live validator.',
       'The replay measures engine event behavior and descriptive forward outcomes, not independent annotation accuracy.',
       'No fees, slippage, funding, executable fills, or trading profitability are modelled.',
