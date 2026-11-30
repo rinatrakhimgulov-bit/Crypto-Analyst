@@ -34,7 +34,8 @@ async function main() {
       avwap: document.getElementById('avwapCard')?.closest('#structureTabContent') !== null,
       scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
         document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
-      journal: document.getElementById('journalCard') !== null
+      journal: document.getElementById('journalCard') !== null,
+      obsoleteRoadmapRemoved: !document.getElementById('analysisRoadmap')
     }));
     if (Object.values(placement).some(value => !value)) {
       throw new Error('Workspace panel placement failed: ' + JSON.stringify(placement));
@@ -82,6 +83,7 @@ async function main() {
       dataset.canonicalSnapshot = B1DataContract.toSnapshot(dataset);
       dataset.qualityReport = B1QualityValidator.validate(dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
       const analysis = hooks.runB2Analysis(dataset);
+      window.__avwapRestartFixture = {rows, providerTime, count, series: analysis.avwap?.series, display: analysis.avwap?.display};
       hooks.renderB2Panel(analysis);
       renderAvwapPanel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
@@ -442,8 +444,31 @@ async function main() {
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }
+    const fixture = await page.evaluate(() => window.__avwapRestartFixture);
+    const cached = await page.evaluate(() => {
+      const raw=localStorage.getItem('crypto-analyst:avwap:checkpoint:v1');
+      return {length:raw?.length||0,key:raw?JSON.parse(raw).key:null};
+    });
+    if(!cached.length||cached.length>384*1024||!fixture.series)throw new Error('VWAP checkpoint missing or too large');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => window.__CryptoAnalystTestHooks?.runB2Analysis, {timeout:15000});
+    const restored=await page.evaluate(f=>{
+      const dataset=BybitAdapter.normalize(f.rows,{
+        symbol:'BTCUSDT',interval:'60',hostUsed:'api.bybit.com',
+        serverTimeMs:f.providerTime,providerServerTimeMs:f.providerTime,
+        timeSource:'provider',clockSkewMs:0,requestedCount:f.count,
+        tickerStatus:{available:false,price:null,timeMs:null,hostUsed:'api.bybit.com',error:'Restart fixture'}
+      });
+      dataset.canonicalSnapshot=B1DataContract.toSnapshot(dataset);
+      dataset.qualityReport=B1QualityValidator.validate(dataset.canonicalSnapshot,B1_QUALITY_POLICY,Date.now()).report;
+      const a=window.__CryptoAnalystTestHooks.runB2Analysis(dataset).avwap;
+      return {status:a?.status,reason:a?.reason,restore:a?.checkpoint_restore,mode:a?.session_mode,
+        storage:a?.checkpoint_storage,seriesEqual:JSON.stringify(a?.series)===JSON.stringify(f.series),
+        displayEqual:JSON.stringify(a?.display)===JSON.stringify(f.display)};
+    },fixture);
+    if(!['VALID','PARTIAL'].includes(restored.status)||restored.restore!=='RESTORED'||restored.mode!=='RESEARCH_RESTORED_LOCAL'||!restored.seriesEqual||!restored.displayEqual)throw new Error('VWAP restart mismatch: '+JSON.stringify(restored));
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
-    console.log(JSON.stringify({ b2: result, mobileLayout: layout, pageErrors }, null, 2));
+    console.log(JSON.stringify({ b2: result, mobileLayout: layout, checkpointRestart:restored, pageErrors }, null, 2));
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
