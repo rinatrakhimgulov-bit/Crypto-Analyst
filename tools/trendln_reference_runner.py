@@ -57,8 +57,9 @@ def normalize_trend_lines(result, kind):
             "fit_ssr": float(fit[2]) if len(fit) > 2 and np.isfinite(fit[2]) else None,
             "fit_slope_error": float(fit[3]) if len(fit) > 3 and np.isfinite(fit[3]) else None,
         })
-    # trendln's returned order is its own quality ordering; retain top N.
-    return records[:MAX_LINES_PER_SIDE]
+    # Preserve the library's ranking here. Apply lifecycle/geometry admission first,
+    # then cap admitted candidates per side, matching B2-H's post-admission cap.
+    return records
 
 
 def evaluate_line(line, candles, future, atr):
@@ -96,7 +97,9 @@ def evaluate_line(line, candles, future, atr):
             else:
                 mfe = y - min(c["low"] for c in window)
                 mae = max(c["high"] for c in window) - y
-            mfe, mae = mfe / atr, mae / atr
+            # Excursions are distances, never negative. A move that never
+            # becomes favorable/adverse within the horizon is recorded as zero.
+            mfe, mae = max(0.0, mfe / atr), max(0.0, mae / atr)
     return {
         "touch_episodes_20b": touches,
         "touched": first_touch is not None,
@@ -144,8 +147,10 @@ def aggregate(records):
 
 
 
-def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25, max_line_lifetime_bars=200):
-    """Apply B2-H-equivalent as-of-cutoff lifecycle admission to external lines."""
+def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25,
+                       max_line_lifetime_bars=200, min_anchor_separation_bars=5,
+                       max_anchor_separation_bars=160, max_slope_atr_per_bar=0.10):
+    """Approximate B2-H's as-of-cutoff geometry and lifecycle admission."""
     tr = []
     atr_values = [None] * len(candles)
     for i, candle in enumerate(candles):
@@ -162,16 +167,25 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25, ma
     last_index = len(candles) - 1
     for line in lines:
         anchors = line.get("anchor_indices") or []
-        if not anchors:
+        reason = None
+        if len(anchors) < 2:
             reason = "MISSING_ANCHORS"
         else:
-            right_anchor = max(anchors)
-            if right_anchor < 0 or right_anchor >= len(candles):
+            left_anchor, right_anchor = min(anchors), max(anchors)
+            span = right_anchor - left_anchor
+            if left_anchor < 0 or right_anchor >= len(candles):
                 reason = "ANCHOR_OUT_OF_RANGE"
+            elif span < min_anchor_separation_bars:
+                reason = "ANCHOR_SEPARATION_TOO_SMALL"
+            elif span > max_anchor_separation_bars:
+                reason = "ANCHOR_SEPARATION_TOO_LARGE"
             elif last_index - right_anchor >= max_line_lifetime_bars:
                 reason = "EXPIRED_BY_AGE"
+            elif not atr_values[right_anchor]:
+                reason = "ANCHOR_ATR_UNAVAILABLE"
+            elif abs(line["slope"]) / atr_values[right_anchor] > max_slope_atr_per_bar:
+                reason = "SLOPE_TOO_STEEP"
             else:
-                reason = None
                 support = line["type"] == "RISING_SUPPORT"
                 for i in range(right_anchor + 1, len(candles)):
                     atr = atr_values[i]
@@ -187,7 +201,17 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25, ma
             rejected[reason] = rejected.get(reason, 0) + 1
         else:
             accepted.append(line)
-    return accepted, rejected
+
+    # B2-H applies its active-line cap after candidate admission and ranking.
+    # trendln supplies a ranked list; retain its order but cap each direction only
+    # after invalid/expired candidates have been removed.
+    by_type = {"RISING_SUPPORT": [], "FALLING_RESISTANCE": []}
+    for line in accepted:
+        by_type[line["type"]].append(line)
+    selected = []
+    for kind in ("RISING_SUPPORT", "FALLING_RESISTANCE"):
+        selected.extend(by_type[kind][:MAX_LINES_PER_SIDE])
+    return selected, rejected
 
 
 def run_method(sample, method_name, constant_name):
