@@ -9666,9 +9666,9 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.B2IChartPatternEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createB2IChartPatternEngine() {
-  const ENGINE_VERSION = '1.0.0-b2i';
+  const ENGINE_VERSION = '1.0.1-b2i';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
-  const ACTIVE_LINE_STATES = new Set(['ACTIVE', 'THIRD_TOUCH_CONFIRMED']);
+  const GEOMETRY_LINE_STATES = new Set(['ACTIVE', 'THIRD_TOUCH_CONFIRMED', 'BROKEN', 'BROKEN_AGAIN', 'RECLAIMED']);
   const LINE_TYPES = new Set(['RISING_SUPPORT', 'FALLING_SUPPORT', 'RISING_RESISTANCE', 'FALLING_RESISTANCE']);
 
   const freezeDeep = value => {
@@ -9693,11 +9693,34 @@
     return line.anchor_price_1 + line.slope_per_bar * (index - line.anchor_index_1);
   }
 
-  function pairState(supportPrice, resistancePrice, candle, buffer) {
+  function pairState(support, resistance, supportPrice, resistancePrice, candle, buffer) {
+    const supportBroken = ['BROKEN', 'BROKEN_AGAIN'].includes(support.state);
+    const resistanceBroken = ['BROKEN', 'BROKEN_AGAIN'].includes(resistance.state);
+    if (supportBroken && resistanceBroken) return 'CLOSE_BREAK_BOTH';
+    if (resistanceBroken) return 'CLOSE_BREAK_ABOVE';
+    if (supportBroken) return 'CLOSE_BREAK_BELOW';
+    if (support.state === 'RECLAIMED' || resistance.state === 'RECLAIMED') return 'RECLAIMED';
     if (candle.close > resistancePrice + buffer) return 'CLOSE_BREAK_ABOVE';
     if (candle.close < supportPrice - buffer) return 'CLOSE_BREAK_BELOW';
     if (candle.high > resistancePrice || candle.low < supportPrice) return 'WICK_TEST';
     return 'INSIDE';
+  }
+
+  function firstFullCandleAfter(candles, availableAtMs) {
+    let low = 0, high = candles.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (candles[middle].open_time_ms >= availableAtMs) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+
+  function latestLineEvidenceAt(line) {
+    const eventTimes = (line.events || []).map(event => event.available_at_ms)
+      .filter(Number.isSafeInteger);
+    return Math.max(line.available_at_ms, Number.isSafeInteger(line.last_event_available_at_ms)
+      ? line.last_event_available_at_ms : 0, ...eventTimes);
   }
 
   function analyze(input) {
@@ -9771,18 +9794,37 @@
           !finite(line.slope_per_bar) || !finite(line.atr_at_second_anchor) || line.atr_at_second_anchor <= 0) {
         return blocked('B2H_LINE_GEOMETRY_INVALID', { line_id: line.line_id || null });
       }
-      const anchor2Finality = candles[line.anchor_index_2].close_time_ms + policy.finality_safety_lag_ms;
-      if (line.available_at_ms < anchor2Finality) {
+      const risingType = line.type.startsWith('RISING_');
+      if ((risingType && line.slope_per_bar <= 0) || (!risingType && line.slope_per_bar >= 0)) {
+        return blocked('B2H_LINE_ORIENTATION_MISMATCH', { line_id: line.line_id || null, type: line.type });
+      }
+      const anchorFinality = Math.max(
+        candles[line.anchor_index_1].close_time_ms + policy.finality_safety_lag_ms,
+        candles[line.anchor_index_2].close_time_ms + policy.finality_safety_lag_ms
+      );
+      if (line.available_at_ms < anchorFinality) {
         return blocked('B2H_LINE_AVAILABILITY_BEFORE_ANCHOR_FINALITY', { line_id: line.line_id || null });
+      }
+      if (line.events != null && !Array.isArray(line.events)) {
+        return blocked('B2H_LINE_EVENTS_INVALID', { line_id: line.line_id || null });
+      }
+      for (const event of line.events || []) {
+        if (!isObject(event) || !Number.isSafeInteger(event.available_at_ms) || event.available_at_ms > asOf) {
+          return blocked('B2H_LINE_EVENT_FUTURE_OR_INVALID_AVAILABILITY', { line_id: line.line_id || null });
+        }
+      }
+      if (line.last_event_available_at_ms != null &&
+          (!Number.isSafeInteger(line.last_event_available_at_ms) || line.last_event_available_at_ms > asOf)) {
+        return blocked('B2H_LINE_LAST_EVENT_FUTURE_AVAILABILITY', { line_id: line.line_id || null });
       }
     }
 
     const currentIndex = candles.length - 1;
     const currentCandle = candles[currentIndex];
-    const activeLines = b2h.lines.filter(line => isObject(line) && ACTIVE_LINE_STATES.has(line.state) &&
+    const geometryLines = b2h.lines.filter(line => isObject(line) && GEOMETRY_LINE_STATES.has(line.state) &&
       LINE_TYPES.has(line.type) && line.selection_status !== 'NOT_SELECTED');
-    const supports = activeLines.filter(line => line.type.endsWith('_SUPPORT'));
-    const resistances = activeLines.filter(line => line.type.endsWith('_RESISTANCE'));
+    const supports = geometryLines.filter(line => line.type.endsWith('_SUPPORT'));
+    const resistances = geometryLines.filter(line => line.type.endsWith('_RESISTANCE'));
     const channels = [], formations = [], rejected = {};
     let candidatePairCount = 0;
     const reject = code => { rejected[code] = (rejected[code] || 0) + 1; };
@@ -9790,8 +9832,13 @@
     for (const support of supports) {
       for (const resistance of resistances) {
         candidatePairCount++;
-        const commonStart = Math.max(support.anchor_index_2, resistance.anchor_index_2);
-        if (currentIndex - commonStart < policy.min_common_observation_bars) { reject('INSUFFICIENT_COMMON_HISTORY'); continue; }
+        const pairAvailableAt = Math.max(support.available_at_ms, resistance.available_at_ms);
+        const firstFullyObservableIndex = firstFullCandleAfter(candles, pairAvailableAt);
+        const commonStart = Math.max(support.anchor_index_2, resistance.anchor_index_2, firstFullyObservableIndex);
+        const commonObservationBars = Math.max(0, currentIndex - commonStart);
+        if (commonStart >= currentIndex || commonObservationBars < policy.min_common_observation_bars) {
+          reject('INSUFFICIENT_COMMON_HISTORY'); continue;
+        }
         const supportStart = linePrice(support, commonStart);
         const resistanceStart = linePrice(resistance, commonStart);
         const supportNow = linePrice(support, currentIndex);
@@ -9809,16 +9856,20 @@
         const widthNowAtr = widthNow / atrScale;
         const widthRatio = widthNow / widthStart;
         const averageSlope = (supportSlope + resistanceSlope) / 2;
-        const state = pairState(supportNow, resistanceNow, currentCandle, atrScale * policy.break_buffer_atr);
+        const state = pairState(support, resistance, supportNow, resistanceNow, currentCandle, atrScale * policy.break_buffer_atr);
         const common = {
           support_line_id: support.line_id, resistance_line_id: resistance.line_id,
           support_line_type: support.type, resistance_line_type: resistance.type,
+          support_line_state: support.state, resistance_line_state: resistance.state,
+          support_line_last_event_available_at_ms: latestLineEvidenceAt(support),
+          resistance_line_last_event_available_at_ms: latestLineEvidenceAt(resistance),
           support_slope_atr_per_bar: supportSlope, resistance_slope_atr_per_bar: resistanceSlope,
           slope_delta_atr_per_bar: slopeDelta, width_atr: widthNowAtr,
           width_at_common_start_atr: widthStartAtr, width_ratio: widthRatio,
+          common_observation_start_index: commonStart, common_observation_bars: commonObservationBars,
           current_state: state, current_close: currentCandle.close,
           support_price_at_cutoff: supportNow, resistance_price_at_cutoff: resistanceNow,
-          evidence_available_at_ms: Math.max(support.available_at_ms, resistance.available_at_ms),
+          evidence_available_at_ms: Math.max(latestLineEvidenceAt(support), latestLineEvidenceAt(resistance)),
           visible_at_ms: asOf, input_snapshot_id: snapshot.snapshot_id,
           symbol: snapshot.canonical_symbol, timeframe, engine_version: ENGINE_VERSION,
           policy_version: policy.version
@@ -9876,16 +9927,14 @@
           policy_version: quality.policy_version, checked_at_ms: quality.checked_at_ms } },
       snapshot_id: snapshot.snapshot_id, symbol: snapshot.canonical_symbol, timeframe,
       analysis_as_of_ms: asOf, channels, formations, patterns,
-      diagnostics: { active_line_count: activeLines.length, support_line_count: supports.length,
+      diagnostics: { geometry_line_count: geometryLines.length, support_line_count: supports.length,
         resistance_line_count: resistances.length, candidate_pair_count: candidatePairCount,
         channel_count: channels.length, formation_count: formations.length, rejected_pairs: rejected }
     });
   }
 
   return Object.freeze({ ENGINE_VERSION, TIMEFRAME_MS, analyze, linePrice });
-});
-
-    function runB2Analysis(dataset) {
+});    function runB2Analysis(dataset) {
       const snapshot = dataset && dataset.canonicalSnapshot;
       const quality = dataset && dataset.qualityReport;
       const timeframe = dataset && ({ '60': '1h', '240': '4h', D: '1d' })[dataset.interval];
