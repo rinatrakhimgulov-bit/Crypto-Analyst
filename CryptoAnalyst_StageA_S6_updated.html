@@ -782,7 +782,7 @@
         <section class="card" id="avwapCard">
           <div class="card-header"><span class="card-title">Anchored VWAP</span><span class="meta status-warn" id="avwapStatus">Ожидание данных</span></div>
           <div class="kv-list" id="avwapList"></div>
-          <div class="note-box">Исследовательские линии от подтверждённых событий. История сессии хранится в памяти; при запуске восстанавливаются только структурные якоря, прошлые зоны не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
+          <div class="note-box">Исследовательские линии от подтверждённых событий. Локальная контрольная точка последнего инструмента и таймфрейма восстанавливается после сверки закрытых свечей. При пропуске данных история начинается заново; старые зоны без записи не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
         </section>
         <section class="card" id="advancedAnalyticsCard">
           <div class="card-header">
@@ -11146,15 +11146,36 @@
 /* Stage B research: anchored-vwap-session */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./anchored-vwap-orchestrator.js'),require('./anchored-vwap-engine.js'));else if(root)root.AnchoredVwapSession=factory(root.AnchoredVwapOrchestrator,root.AnchoredVwapEngine);})(typeof globalThis!=='undefined'?globalThis:this,function createSession(O,E){
  'use strict';
- const VERSION='0.1.0-avwap-chart-session',steps={'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
+ const VERSION='0.2.0-avwap-chart-session',steps={'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
  function create(){
   let state=null;
   const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION});
   function reset(){state=null;}
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  const scopeKey=(s,tf)=>JSON.stringify([s.provider_metadata?.provider_id,s.provider_metadata?.venue,s.market_type,s.canonical_symbol,tf]);
+  const candleKeys=['open','high','low','close','volume_base','volume_quote','close_time_ms','canonical_symbol','timeframe','market_type','closed_state'];
+  function checkpoint(){if(!state)return null;return clone({schema:'avwap-checkpoint-v1',engine:E.VERSION,orchestrator:O.VERSION,key:state.key,now:state.now,rows:state.rows,anchors:state.anchors,records:state.records,bootstrap_at:state.result.bootstrap_at,bootstrap_reason:state.result.bootstrap_reason});}
+  function restore(input,saved){
+   if(state)return fail('SESSION_ALREADY_ACTIVE');
+   const s=input?.snapshot,tf=input?.timeframe,step=steps[tf],rows=s?.candles_by_timeframe?.[tf],p=saved;
+   if(!s||!step||!Array.isArray(rows)||!rows.length||input.quality_report?.status!=='VALID')return fail('NO_VALID_SNAPSHOT');
+   if(!p||p.schema!=='avwap-checkpoint-v1'||p.engine!==E.VERSION||p.orchestrator!==O.VERSION||p.key!==scopeKey(s,tf)||!Number.isSafeInteger(p.now)||!Number.isSafeInteger(p.bootstrap_at)||p.bootstrap_at>p.now||!Array.isArray(p.rows)||!p.rows.length||p.rows.length>=2000||!Array.isArray(p.anchors)||!Array.isArray(p.records)||p.anchors.length>8000||p.records.length>2000)return fail('CHECKPOINT_SCOPE');
+   const now=rows.at(-1).close_time_ms+lag;
+   if(now<p.now||now>p.now+step||p.rows.at(-1).close_time_ms+lag!==p.now)return fail('CHECKPOINT_GAP_OR_FUTURE');
+   const old=new Map(p.rows.map(c=>[c.open_time_ms,c]));let overlap=0;
+   for(const c of rows){const x=old.get(c.open_time_ms);if(!x)continue;overlap++;if(candleKeys.some(k=>x[k]!==c[k]))return fail('CHECKPOINT_CANDLE_REVISION');}
+   if(overlap<100)return fail('CHECKPOINT_OVERLAP');
+   if(p.rows.some((c,i)=>!c||c.canonical_symbol!==s.canonical_symbol||c.timeframe!==tf||c.market_type!==s.market_type||!['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.close_time_ms-c.open_time_ms!==step||i>0&&c.open_time_ms-p.rows[i-1].open_time_ms!==step))return fail('CHECKPOINT_ROWS');
+   if(p.records.some(r=>!r||r.symbol!==s.canonical_symbol||r.timeframe!==tf||r.venue!==s.provider_metadata.venue||r.marketType!==s.market_type||r.breakAt>p.now))return fail('CHECKPOINT_RECORD_SCOPE');
+   const copy=clone(p),v=E.analyze({candles:copy.rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:copy.anchors,cutoff:copy.now,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
+   if(!['VALID','PARTIAL'].includes(v.status))return fail('CHECKPOINT_ENGINE_'+v.reason);
+   state={key:copy.key,now:copy.now,rows:copy.rows,anchors:copy.anchors,records:copy.records,result:{...v,bootstrap_at:copy.bootstrap_at,bootstrap_reason:copy.bootstrap_reason,session_mode:'RESEARCH_RESTORED_LOCAL',limitations:[...v.limitations,'Restored local checkpoint: not cryptographically authenticated; chart context only']}};
+   const r=update(input);if(!['VALID','PARTIAL'].includes(r.status)){state=null;return r;}return {...r,session_mode:'RESEARCH_RESTORED_LOCAL'};
+  }
   function update(input){
    const s=input?.snapshot,tf=input?.timeframe,step=steps[tf],rows=s?.candles_by_timeframe?.[tf];
    if(!s||!step||!Array.isArray(rows)||!rows.length||input.quality_report?.status!=='VALID'){reset();return fail('NO_VALID_SNAPSHOT');}
-   const key=JSON.stringify([s.provider_metadata?.provider_id,s.provider_metadata?.venue,s.market_type,s.canonical_symbol,tf]),now=rows.at(-1).close_time_ms+lag;
+   const key=scopeKey(s,tf),now=rows.at(-1).close_time_ms+lag;
    let bootstrap=!state||state.key!==key,reason=bootstrap?'SESSION_START':null;
    if(!bootstrap){
     if(now<state.now)return fail('OUT_OF_ORDER_SNAPSHOT');
@@ -11170,15 +11191,67 @@
    const anchors=[...(prior?.anchors||[]),...r.anchors],records=[...(prior?.records||[]),...r.zoneRecords];
    const v=E.analyze({candles:retained.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors,cutoff:s.analysis_as_of_ms,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
    if(!['VALID','PARTIAL'].includes(v.status))return fail(v.reason||'VWAP_BLOCKED');
-   const result={...v,context:r.context,session_mode:'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','In-memory session, resets on symbol/timeframe change or gaps; no journal storage','Current selection is not a historical as-of chart replay']};
+   const result={...v,context:r.context,session_mode:prior?.result.session_mode==='RESEARCH_RESTORED_LOCAL'?'RESEARCH_RESTORED_LOCAL':'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','Session resets on symbol/timeframe change or gaps; checkpoint is local and unauthenticated','Current selection is not a historical as-of chart replay']};
    state={key,now,rows:retained,anchors,records,result};return result;
   }
-  return {update,reset};
+  return {update,reset,checkpoint,restore};
  }
  return Object.freeze({VERSION,create});
 });
 
-    const avwapChartSession = AnchoredVwapSession.create();
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./anchored-vwap-session.js'));else if(root)root.AnchoredVwapCheckpointStore=factory(root.AnchoredVwapSession);})(typeof globalThis!=='undefined'?globalThis:this,function createCheckpointStore(S){
+ 'use strict';
+ const VERSION='0.1.0-local-checkpoint',KEY='crypto-analyst:avwap:checkpoint:v1',MAX_CHARS=384*1024;
+ const rowFields=['open_time_ms','close_time_ms','open','high','low','close','volume_base','volume_quote','canonical_symbol','timeframe','market_type','closed_state'];
+ const scope=(s,tf)=>JSON.stringify([s.provider_metadata?.provider_id,s.provider_metadata?.venue,s.market_type,s.canonical_symbol,tf]);
+ function create(getStorage){
+  const session=S.create();let activeKey=null,lastSaved=null,storageStatus='NOT_ATTEMPTED',restoreReason=null;
+  function read(){
+   try{const store=getStorage();if(!store)return {status:'UNAVAILABLE'};
+    const raw=store.getItem(KEY);if(raw===null)return {status:'EMPTY'};
+    if(typeof raw!=='string'||raw.length>MAX_CHARS)return {status:'INVALID_SIZE'};
+    const p=JSON.parse(raw);if(!p||p.schema!=='avwap-checkpoint-v1'||typeof p.key!=='string'||!Number.isSafeInteger(p.now))return {status:'INVALID_FORMAT'};
+    return {status:'FOUND',p};
+   }catch{return {status:'UNAVAILABLE_OR_CORRUPT'};}
+  }
+  function save(key){
+   const p=session.checkpoint();if(!p)return 'NO_CHECKPOINT';
+   if(lastSaved===key+':'+p.now)return storageStatus;
+   try{
+    p.rows=p.rows.map(c=>Object.fromEntries(rowFields.map(k=>[k,c[k]])));
+    const raw=JSON.stringify(p);if(raw.length>MAX_CHARS)return 'SIZE_LIMIT';
+    const store=getStorage();if(!store)return 'UNAVAILABLE';
+    const existing=read();if(existing.status==='FOUND'&&existing.p.key===key&&existing.p.now>p.now)return 'NEWER_CHECKPOINT_PRESENT';
+    store.setItem(KEY,raw);lastSaved=key+':'+p.now;return 'SAVED_LOCAL';
+   }catch{return 'WRITE_FAILED';}
+  }
+  function reset(){session.reset();activeKey=null;lastSaved=null;storageStatus='NOT_ATTEMPTED';restoreReason=null;}
+  function update(input){
+   const s=input?.snapshot,tf=input?.timeframe;
+   if(!s||input.quality_report?.status!=='VALID'){reset();return session.update(input);}
+   const key=scope(s,tf);let result;
+   if(activeKey!==key){
+    reset();activeKey=key;const previous=read();storageStatus=previous.status;
+    if(previous.status==='FOUND'&&previous.p.key===key){
+     try{result=session.restore(input,previous.p);}catch{session.reset();result={status:'BLOCKED',reason:'CHECKPOINT_EXCEPTION'};}
+     if(!['VALID','PARTIAL'].includes(result.status)){restoreReason=result.reason||'CHECKPOINT_REJECTED';session.reset();result=null;}
+     else {restoreReason='RESTORED';lastSaved=key+':'+previous.p.now;storageStatus='SAVED_LOCAL';}
+    }else if(previous.status==='FOUND')restoreReason='OTHER_SCOPE';
+   }
+   if(!result)result=session.update(input);
+   if(!['VALID','PARTIAL'].includes(result.status)){
+    if(result.reason==='CLOSED_CANDLE_REVISION'){reset();try{const p=read();if(p.status==='FOUND'&&p.p.key===key)getStorage().removeItem(KEY);}catch{}}
+    return result;
+   }
+   storageStatus=save(key);
+   return {...result,checkpoint_storage:storageStatus,checkpoint_restore:restoreReason,limitations:[...(result.limitations||[]),'Local last-scope checkpoint only; no authenticated history, no gap backfill, no journal changes']};
+  }
+  return {update,reset};
+ }
+ return Object.freeze({VERSION,KEY,MAX_CHARS,create});
+});
+
+    const avwapChartSession = AnchoredVwapCheckpointStore.create(() => window.localStorage);
     function runB2Analysis(dataset) {
       const snapshot = dataset && dataset.canonicalSnapshot;
       const quality = dataset && dataset.qualityReport;
@@ -13554,7 +13627,7 @@
         renderKvRows(list,[{k:'Якоря',v:'Нет допущенных данных'}]);return;
       }
       status.textContent=a.status+' · '+a.display.length+' линий';status.className='meta status-ok';
-      const rows=[{k:'Режим',v:'Сессионный · '+a.bootstrap_reason},{k:'Активных / история',v:a.active.length+' / '+a.history.length},{k:'Начало сессии UTC',v:fmtUtc(a.bootstrap_at)}];
+      const rows=[{k:'Режим',v:(a.session_mode==='RESEARCH_RESTORED_LOCAL'?'Восстановлен локально':'Сессионный')+' · '+a.bootstrap_reason},{k:'Контрольная точка',v:({SAVED_LOCAL:'Сохранена',SIZE_LIMIT:'Лимит размера',WRITE_FAILED:'Хранилище недоступно или переполнено',UNAVAILABLE:'Хранилище недоступно',NEWER_CHECKPOINT_PRESENT:'Есть более новая запись',NO_CHECKPOINT:'Нет записи'}[a.checkpoint_storage]||'—')+(a.checkpoint_restore?' · '+a.checkpoint_restore:'')},{k:'Активных / история',v:a.active.length+' / '+a.history.length},{k:'Начало сессии UTC',v:fmtUtc(a.bootstrap_at)}];
       for(const id of a.display){const l=a.active.find(x=>x.anchorId===id);if(!l)continue;
         rows.push({k:l.type+' · '+l.sourceModule,v:fmtPrice(l.vwap)+' · '+l.direction+' · '+l.status});
         rows.push({k:'Источник / доступность UTC',v:fmtUtc(l.sourceAt-500)+' / '+fmtUtc(l.availableAt)});
