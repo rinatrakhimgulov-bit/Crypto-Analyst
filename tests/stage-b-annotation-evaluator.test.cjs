@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const {
-  parseIndices, parseZones, parseRayPairs, matchIndices, matchZones, matchRayPairs, evaluateStageBAnnotations
+  parseIndices, parseZones, parseRayPairs, parseCategorySet, matchCategorySets, matchIndices, matchZones, matchRayPairs, evaluateStageBAnnotations
 } = require('../src/research/stage-b-annotation-evaluator.js');
 
 assert.deepEqual(parseIndices('2, 4,4, 7'), [2, 4, 7]);
