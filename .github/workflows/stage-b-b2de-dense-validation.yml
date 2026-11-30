@@ -1,0 +1,51 @@
+name: Stage B dense B2-D B2-E historical validation
+
+on:
+  pull_request:
+    branches:
+      - feature/technical-vision-integration-2026-11-29
+    paths:
+      - 'tools/b2de_dense_historical_replay.cjs'
+      - 'tools/shadow_context_replay_base.cjs'
+      - 'src/analysis/b2-causal-swing-engine.js'
+      - 'src/analysis/b2b-swing-sequence-engine.js'
+      - 'src/analysis/b2c-swing-structure-engine.js'
+      - 'src/analysis/b2d-support-resistance-engine.js'
+      - 'src/analysis/b2e-breakout-retest-engine.js'
+      - '.github/workflows/stage-b-b2de-dense-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage-b-b2de-dense-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  dense-historical-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run B2-A/B/C/D/E deterministic tests
+        run: |
+          node tests/b2a-causal-swing-engine.test.cjs
+          node tests/b2b-swing-sequence-engine.test.cjs
+          node tests/b2c-swing-structure-engine.test.cjs
+          node tests/b2d-support-resistance-engine.test.cjs
+          node tests/b2e-breakout-retest-engine.test.cjs
+      - name: Run dense causal B2-D/B2-E historical replay
+        run: node tools/b2de_dense_historical_replay.cjs
+      - name: Upload dense replay report
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-b2de-dense-historical-report
+          path: b2de_dense_historical_replay_report.json
+          if-no-files-found: error
+          retention-days: 30
