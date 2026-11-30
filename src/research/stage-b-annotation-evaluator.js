@@ -288,7 +288,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   for (const id of byId.keys()) if (!knownIds.has(id)) throw new Error('STAGE_B_ANNOTATION_UNKNOWN_SAMPLE:' + id);
 
   const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [],
-    risingRays = [], fallingSupportRays = [], risingResistanceRays = [], fallingRays = [], trendlineStatus = [], breakout = [],
+    risingRays = [], fallingSupportRays = [], risingResistanceRays = [], fallingResistanceRays = [], trendlineStatus = [], breakout = [],
     channelTypes = [], geometricPatterns = [];
   const sampleResults = [];
   let reviewed = 0, missing = 0, incomplete = 0;
@@ -423,7 +423,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     structure_event_timing: (() => { const values = events.map(x => x.index_error_bars).filter(Number.isFinite); return { n: values.length, mean_absolute_error_bars: values.length ? values.reduce((a,b)=>a+b,0)/values.length : null, within_tolerance_count: values.filter(x=>x<=toleranceBars).length, within_tolerance_rate: values.length ? values.filter(x=>x<=toleranceBars).length/values.length : null }; })(),
     support_zones: aggregate(support), resistance_zones: aggregate(resistance),
     rising_support_rays: aggregate(risingRays), falling_support_rays: aggregate(fallingSupportRays),
-    rising_resistance_rays: aggregate(risingResistanceRays), falling_resistance_rays: aggregate(fallingRays),
+    rising_resistance_rays: aggregate(risingResistanceRays), falling_resistance_rays: aggregate(fallingResistanceRays),
     channel_types: aggregate(channelTypes), geometric_patterns: aggregate(geometricPatterns),
     trendline_status: categoryMetrics(trendlineStatus),
     breakout_retest: categoryMetrics(breakout), samples: sampleResults,
