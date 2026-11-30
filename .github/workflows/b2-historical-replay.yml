@@ -36,11 +36,6 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install pinned trendline reference dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install trendln==0.1.18 scikit-image==0.25.2
-
       - name: Syntax checks
         run: |
           node --check tools/b2_historical_replay.cjs
@@ -48,8 +43,6 @@ jobs:
           node --check tools/b2fg_dense_mtf_projection_replay.cjs
           node --check tools/b8_historical_validation.cjs
           node --check tools/stage-b-structure-manual-review-pack.cjs
-          node --check tools/trendln_b2h_benchmark.cjs
-          python -m py_compile tools/trendln_reference_runner.py tests/test_trendln_reference_runner.py
 
       - name: Deterministic B2-A through B2-H and B7 tests
         run: |
@@ -66,9 +59,6 @@ jobs:
           node tests/b2e-breakout-quality-engine.test.cjs
           node tests/market-regime-engine.test.cjs
           node tests/market-impulse-event-engine.test.cjs
-
-      - name: B2-H reference runner tests
-        run: python -m unittest discover -s tests -p 'test_trendln_reference_runner.py'
 
       - name: B8 evaluator and research statistics tests
         run: |
@@ -89,9 +79,6 @@ jobs:
 
       - name: Test Binance USD-M archive parser and coverage planner
         run: node tests/fetch-binance-um-recent-history.test.cjs
-
-      - name: Run B2-H versus trendln same-cutoff benchmark
-        run: node tools/trendln_b2h_benchmark.cjs
 
       - name: Generate causal B2 and current-source B7 replay on pinned Bybit archive
         run: node tools/b2_historical_replay.cjs
@@ -125,7 +112,7 @@ jobs:
           cp b8_historical_validation_report.md stage_b_b7_reports/binance/
           cp shadow_recent_data/metadata.json stage_b_b7_reports/binance/
 
-      - name: Generate 64-chart blinded dual-venue structure and trendline review pack
+      - name: Generate 64-chart blinded dual-venue structure and existing B2-H ray review pack
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/stage-b-structure-manual-review-pack.cjs
@@ -169,7 +156,6 @@ jobs:
         with:
           name: stage-b-full-historical-evidence
           path: |
-            trendln_b2h_benchmark_report.json
             stage_b_b7_reports/
             b2de_dense_historical_replay_report.json
             b2fg_dense_mtf_projection_report.json
