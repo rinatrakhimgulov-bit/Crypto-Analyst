@@ -13,6 +13,12 @@ on:
       - 'src/analysis/b2e-breakout-retest-engine.js'
       - 'src/analysis/b2f-mtf-structure-confluence-engine.js'
       - 'src/analysis/b2g-chart-projection-engine.js'
+      - 'src/analysis/market-regime-engine.js'
+      - 'src/analysis/market-impulse-event-engine.js'
+      - 'src/analysis/b2d-zone-context-engine.js'
+      - 'src/analysis/b2e-breakout-quality-engine.js'
+      - 'tools/fetch_binance_um_recent_history.cjs'
+      - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tools/b2_historical_replay.cjs'
       - 'tools/b8_historical_validation.cjs'
       - 'src/research/b8-outcome-evaluator.js'
@@ -64,18 +70,42 @@ jobs:
           node tests/b8-journal-report.test.cjs
           node tests/b8-candidate-collection.test.cjs
           node tests/b8-statistics.test.cjs
-      - name: Generate causal B2 and current-source B7 candidate replay
+      - name: Generate causal B2 and current-source B7 replay on pinned Bybit archive
         run: node tools/b2_historical_replay.cjs
-      - name: Evaluate current-source B7 candidate outcomes
+      - name: Evaluate B7 outcomes on pinned Bybit archive
         run: node tools/b8_historical_validation.cjs
+      - name: Preserve Bybit reports before switching provider
+        run: |
+          mkdir -p stage_b_b7_reports/bybit
+          cp b2_historical_replay_report.json stage_b_b7_reports/bybit/
+          cp b8_historical_validation_report.json stage_b_b7_reports/bybit/
+          cp b8_historical_validation_report.md stage_b_b7_reports/bybit/
+      - name: Test Binance USD-M archive parser
+        run: node tests/fetch-binance-um-recent-history.test.cjs
+      - name: Download and verify official Binance USD-M archive
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Generate causal B2 and current-source B7 replay on Binance archive
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2_historical_replay.cjs
+      - name: Evaluate B7 outcomes on Binance archive
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b8_historical_validation.cjs
+      - name: Preserve Binance reports and archive provenance
+        run: |
+          mkdir -p stage_b_b7_reports/binance
+          cp b2_historical_replay_report.json stage_b_b7_reports/binance/
+          cp b8_historical_validation_report.json stage_b_b7_reports/binance/
+          cp b8_historical_validation_report.md stage_b_b7_reports/binance/
+          cp shadow_recent_data/metadata.json stage_b_b7_reports/binance/
       - name: Upload B7 historical validation artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: stage-b-b7-current-source-validation
-          path: |
-            b2_historical_replay_report.json
-            b8_historical_validation_report.json
-            b8_historical_validation_report.md
+          path: stage_b_b7_reports/
           if-no-files-found: warn
           retention-days: 30
