@@ -19,12 +19,12 @@
    const prior=bootstrap?null:state, repeated=prior&&now===prior.now;
    const r=O.collect({...input,bootstrapStructure:bootstrap,priorZoneRecords:prior?.records||[]});
    if(r.status!=='VALID')return fail(r.reason||'COLLECT_BLOCKED');
-   if(repeated)return {...prior.result,snapshot_id:s.snapshot_id};
+   if(repeated)return {...prior.result,snapshot_id:s.snapshot_id,context:r.context};
    const retained=prior?prior.rows.concat(rows.filter(c=>c.close_time_ms+lag>prior.now)):rows.slice();
    const anchors=[...(prior?.anchors||[]),...r.anchors],records=[...(prior?.records||[]),...r.zoneRecords];
    const v=E.analyze({candles:retained.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors,cutoff:s.analysis_as_of_ms,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
    if(!['VALID','PARTIAL'].includes(v.status))return fail(v.reason||'VWAP_BLOCKED');
-   const result={...v,session_mode:'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','In-memory session, resets on symbol/timeframe change or gaps; no journal storage','Current selection is not a historical as-of chart replay']};
+   const result={...v,context:r.context,session_mode:'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','In-memory session, resets on symbol/timeframe change or gaps; no journal storage','Current selection is not a historical as-of chart replay']};
    state={key,now,rows:retained,anchors,records,result};return result;
   }
   return {update,reset};
