@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.B2IChartPatternEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createB2IChartPatternEngine() {
-  const ENGINE_VERSION = '1.0.0-b2i';
+  const ENGINE_VERSION = '1.0.1-b2i';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const GEOMETRY_LINE_STATES = new Set(['ACTIVE', 'THIRD_TOUCH_CONFIRMED', 'BROKEN', 'BROKEN_AGAIN', 'RECLAIMED']);
   const LINE_TYPES = new Set(['RISING_SUPPORT', 'FALLING_SUPPORT', 'RISING_RESISTANCE', 'FALLING_RESISTANCE']);
