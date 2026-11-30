@@ -1,0 +1,248 @@
+'use strict';
+
+function parseIndices(value, maxIndex = 259) {
+  if (value == null || String(value).trim() === '') return [];
+  const values = String(value).split(',').map(part => part.trim());
+  const result = values.map(part => {
+    if (!/^\d+$/.test(part)) throw new Error('STAGE_B_ANNOTATION_INDEX_INVALID:' + part);
+    const number = Number(part);
+    if (!Number.isSafeInteger(number) || number < 0 || number > maxIndex) {
+      throw new Error('STAGE_B_ANNOTATION_INDEX_OUT_OF_RANGE:' + part);
+    }
+    return number;
+  });
+  return [...new Set(result)].sort((a, b) => a - b);
+}
+
+function parseZones(value) {
+  if (value == null || String(value).trim() === '') return [];
+  return String(value).split(';').map(part => {
+    const match = part.trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*-\s*([0-9]+(?:\.[0-9]+)?)$/);
+    if (!match) throw new Error('STAGE_B_ANNOTATION_ZONE_INVALID:' + part);
+    const lower = Number(match[1]), upper = Number(match[2]);
+    if (!Number.isFinite(lower) || !Number.isFinite(upper) || lower <= 0 || upper < lower) {
+      throw new Error('STAGE_B_ANNOTATION_ZONE_RANGE_INVALID:' + part);
+    }
+    return { lower_bound: lower, upper_bound: upper };
+  });
+}
+
+function matchIndices(predicted, annotated, toleranceBars = 2) {
+  if (!Number.isSafeInteger(toleranceBars) || toleranceBars < 0) {
+    throw new Error('STAGE_B_INDEX_TOLERANCE_INVALID');
+  }
+  const p = [...new Set(predicted)].sort((a, b) => a - b);
+  const a = [...new Set(annotated)].sort((x, y) => x - y);
+  const pairs = [];
+  const used = new Set();
+  for (const prediction of p) {
+    let best = -1, distance = Infinity;
+    for (let i = 0; i < a.length; i++) {
+      if (used.has(i)) continue;
+      const delta = Math.abs(prediction - a[i]);
+      if (delta <= toleranceBars && delta < distance) {
+        best = i;
+        distance = delta;
+      }
+    }
+    if (best >= 0) {
+      used.add(best);
+      pairs.push({ predicted_index: prediction, annotated_index: a[best], absolute_error_bars: distance });
+    }
+  }
+  const tp = pairs.length, fp = p.length - tp, fn = a.length - tp;
+  const precision = tp + fp ? tp / (tp + fp) : (fn === 0 ? 1 : 0);
+  const recall = tp + fn ? tp / (tp + fn) : (fp === 0 ? 1 : 0);
+  return {
+    predicted_count: p.length, annotated_count: a.length, true_positive: tp,
+    false_positive: fp, false_negative: fn, precision, recall,
+    f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0,
+    mean_absolute_index_error_bars: tp
+      ? pairs.reduce((sum, pair) => sum + pair.absolute_error_bars, 0) / tp : null,
+    matched_pairs: pairs
+  };
+}
+
+function intervalIoU(a, b) {
+  const intersection = Math.max(0, Math.min(a.upper_bound, b.upper_bound) -
+    Math.max(a.lower_bound, b.lower_bound));
+  const union = Math.max(a.upper_bound, b.upper_bound) - Math.min(a.lower_bound, b.lower_bound);
+  if (union === 0) return a.lower_bound === b.lower_bound ? 1 : 0;
+  return intersection / union;
+}
+
+function matchZones(predicted, annotated, threshold = 0.5) {
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+    throw new Error('STAGE_B_ZONE_IOU_THRESHOLD_INVALID');
+  }
+  const candidates = [];
+  predicted.forEach((p, pi) => annotated.forEach((a, ai) => {
+    const iou = intervalIoU(p, a);
+    if (iou >= threshold) candidates.push({ predicted_index: pi, annotated_index: ai, iou });
+  }));
+  candidates.sort((a, b) => b.iou - a.iou || a.predicted_index - b.predicted_index ||
+    a.annotated_index - b.annotated_index);
+  const usedPredicted = new Set(), usedAnnotated = new Set(), pairs = [];
+  for (const candidate of candidates) {
+    if (usedPredicted.has(candidate.predicted_index) || usedAnnotated.has(candidate.annotated_index)) continue;
+    usedPredicted.add(candidate.predicted_index);
+    usedAnnotated.add(candidate.annotated_index);
+    pairs.push(candidate);
+  }
+  const tp = pairs.length, fp = predicted.length - tp, fn = annotated.length - tp;
+  const precision = tp + fp ? tp / (tp + fp) : (fn === 0 ? 1 : 0);
+  const recall = tp + fn ? tp / (tp + fn) : (fp === 0 ? 1 : 0);
+  return {
+    predicted_count: predicted.length, annotated_count: annotated.length,
+    true_positive: tp, false_positive: fp, false_negative: fn,
+    precision, recall, f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0,
+    mean_iou: tp ? pairs.reduce((sum, pair) => sum + pair.iou, 0) / tp : null,
+    matched_pairs: pairs
+  };
+}
+
+function categoryMetrics(pairs) {
+  const confusion = {};
+  let correct = 0;
+  for (const pair of pairs) {
+    confusion[pair.actual] ||= {};
+    confusion[pair.actual][pair.predicted] = (confusion[pair.actual][pair.predicted] || 0) + 1;
+    if (pair.actual === pair.predicted) correct++;
+  }
+  return { n: pairs.length, correct, accuracy: pairs.length ? correct / pairs.length : null, confusion };
+}
+
+function eventIndex(event, barTimes, finalityLagMs = 500) {
+  if (!Number.isSafeInteger(event.available_at_ms)) return null;
+  const targetClose = event.available_at_ms - finalityLagMs;
+  const index = barTimes.findIndex(bar => bar.close_time_ms === targetClose);
+  return index >= 0 ? index : null;
+}
+
+function expectedBreakoutLabel(sample) {
+  const lifecycles = sample.b2e && Array.isArray(sample.b2e.lifecycles) ? sample.b2e.lifecycles : [];
+  const latest = lifecycles.slice().sort((a, b) =>
+    (b.confirmation && b.confirmation.available_at_ms || b.breakout_available_at_ms || 0) -
+    (a.confirmation && a.confirmation.available_at_ms || a.breakout_available_at_ms || 0))[0];
+  if (latest) {
+    if (latest.status === 'RETEST_SUCCESSFUL') return 'SUCCESSFUL_RETEST';
+    if (latest.status === 'RETEST_FAILED') return latest.touch ? 'FAILED_RETEST' : 'FALSE_BREAKOUT';
+    if (latest.status === 'WAITING_RETEST' || latest.status === 'RETEST_PENDING_CONFIRMATION') return 'WAITING_RETEST';
+    if (latest.status === 'RETEST_EXPIRED' || latest.status === 'RETEST_UNRESOLVED') return 'UNCLEAR';
+  }
+  const unmatched = sample.b2e && Array.isArray(sample.b2e.unmatched_breakouts)
+    ? sample.b2e.unmatched_breakouts : [];
+  const lastBreakout = unmatched.slice().sort((a, b) =>
+    (b.available_at_ms || 0) - (a.available_at_ms || 0))[0];
+  if (lastBreakout) {
+    if (lastBreakout.direction === 'BULLISH' || lastBreakout.event_type === 'INITIAL_BULLISH_BREAK') return 'BULLISH_BREAKOUT';
+    if (lastBreakout.direction === 'BEARISH' || lastBreakout.event_type === 'INITIAL_BEARISH_BREAK') return 'BEARISH_BREAKOUT';
+  }
+  return 'NONE';
+}
+
+function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
+  if (!answerKey || !Array.isArray(answerKey.samples) || !Array.isArray(annotations)) {
+    throw new Error('STAGE_B_ANNOTATION_INPUT_INVALID');
+  }
+  const toleranceBars = options.pivotToleranceBars == null ? 2 : options.pivotToleranceBars;
+  const zoneIouThreshold = options.zoneIouThreshold == null ? 0.5 : options.zoneIouThreshold;
+  const byId = new Map();
+  for (const row of annotations) {
+    if (!row || typeof row.sample_id !== 'string' || !row.sample_id) throw new Error('STAGE_B_ANNOTATION_SAMPLE_ID_INVALID');
+    if (byId.has(row.sample_id)) throw new Error('STAGE_B_ANNOTATION_DUPLICATE_SAMPLE:' + row.sample_id);
+    byId.set(row.sample_id, row);
+  }
+  const knownIds = new Set(answerKey.samples.map(sample => sample.sample_id));
+  for (const id of byId.keys()) if (!knownIds.has(id)) throw new Error('STAGE_B_ANNOTATION_UNKNOWN_SAMPLE:' + id);
+
+  const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [], breakout = [];
+  const sampleResults = [];
+  let reviewed = 0, missing = 0;
+  for (const sample of answerKey.samples) {
+    const annotation = byId.get(sample.sample_id);
+    if (!annotation) { missing++; continue; }
+    if (annotation.structure || annotation.reviewer) reviewed++;
+    const maxIndex = Array.isArray(sample.bar_times) ? sample.bar_times.length - 1 : 259;
+    const annotatedHighs = parseIndices(annotation.swing_high_indices, maxIndex);
+    const annotatedLows = parseIndices(annotation.swing_low_indices, maxIndex);
+    const predictedHighs = (sample.b2a && sample.b2a.pivots || [])
+      .filter(p => p.type === 'SWING_HIGH').map(p => p.source_index);
+    const predictedLows = (sample.b2a && sample.b2a.pivots || [])
+      .filter(p => p.type === 'SWING_LOW').map(p => p.source_index);
+    const highMetric = matchIndices(predictedHighs, annotatedHighs, toleranceBars);
+    const lowMetric = matchIndices(predictedLows, annotatedLows, toleranceBars);
+    pivotHigh.push(highMetric); pivotLow.push(lowMetric);
+
+    const engineState = sample.b2c && sample.b2c.structure_state || 'UNKNOWN';
+    if (annotation.structure && annotation.structure !== 'UNCLEAR') {
+      structure.push({ actual: annotation.structure, predicted:
+        engineState === 'UP' || engineState === 'DOWN' || engineState === 'RANGE' ||
+        engineState === 'UNESTABLISHED' ? engineState : 'UNKNOWN' });
+    }
+
+    const predictedEvents = (sample.b2c && sample.b2c.events || []).map(event => ({
+      type: event.event_type, index: eventIndex(event, sample.bar_times || [], options.finalityLagMs == null ? 500 : options.finalityLagMs)
+    })).filter(event => event.index != null);
+    const humanEvent = annotation.structure_event || '';
+    if (humanEvent && humanEvent !== 'UNCLEAR') {
+      const match = predictedEvents.find(event => event.type === humanEvent &&
+        Math.abs(event.index - Number(annotation.structure_event_index)) <= toleranceBars);
+      events.push({ actual: humanEvent, predicted: match ? humanEvent :
+        (predictedEvents[0] ? predictedEvents[0].type : 'NONE') });
+    }
+
+    const predictedSupport = (sample.b2d && sample.b2d.zones || [])
+      .filter(zone => zone.role === 'SUPPORT').map(zone => ({
+        lower_bound: zone.lower_bound, upper_bound: zone.upper_bound
+      }));
+    const predictedResistance = (sample.b2d && sample.b2d.zones || [])
+      .filter(zone => zone.role === 'RESISTANCE').map(zone => ({
+        lower_bound: zone.lower_bound, upper_bound: zone.upper_bound
+      }));
+    const annotatedSupport = parseZones(annotation.support_zones);
+    const annotatedResistance = parseZones(annotation.resistance_zones);
+    support.push(matchZones(predictedSupport, annotatedSupport, zoneIouThreshold));
+    resistance.push(matchZones(predictedResistance, annotatedResistance, zoneIouThreshold));
+
+    const humanBreakout = annotation.breakout_retest || '';
+    if (humanBreakout && humanBreakout !== 'UNCLEAR') {
+      breakout.push({ actual: humanBreakout, predicted: expectedBreakoutLabel(sample) });
+    }
+    sampleResults.push({
+      sample_id: sample.sample_id, symbol: sample.symbol, timeframe: sample.timeframe,
+      swing_highs: highMetric, swing_lows: lowMetric,
+      structure_state: { human: annotation.structure || null, engine: engineState },
+      predicted_structure_events: predictedEvents,
+      zone_metrics: { support: matchZones(predictedSupport, annotatedSupport, zoneIouThreshold),
+        resistance: matchZones(predictedResistance, annotatedResistance, zoneIouThreshold) },
+      breakout_retest: { human: humanBreakout || null, engine: expectedBreakoutLabel(sample) }
+    });
+  }
+  const aggregate = metrics => {
+    const total = metrics.reduce((acc, metric) => ({
+      tp: acc.tp + metric.true_positive, fp: acc.fp + metric.false_positive,
+      fn: acc.fn + metric.false_negative
+    }), { tp: 0, fp: 0, fn: 0 });
+    const precision = total.tp + total.fp ? total.tp / (total.tp + total.fp) : (total.fn === 0 ? 1 : 0);
+    const recall = total.tp + total.fn ? total.tp / (total.tp + total.fn) : (total.fp === 0 ? 1 : 0);
+    return { ...total, precision, recall, f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0 };
+  };
+  return {
+    version: 'stage-b-annotation-evaluation-v1',
+    annotation_count: annotations.length, expected_sample_count: answerKey.samples.length,
+    reviewed_sample_count: reviewed, missing_sample_count: missing,
+    swing_highs: aggregate(pivotHigh), swing_lows: aggregate(pivotLow),
+    structure_state: categoryMetrics(structure), structure_events: categoryMetrics(events),
+    support_zones: aggregate(support), resistance_zones: aggregate(resistance),
+    breakout_retest: categoryMetrics(breakout), samples: sampleResults,
+    limitations: [
+      'The answer key is an engine output, not human ground truth; this report measures agreement with the engine only.',
+      'Pivot matching uses a fixed bar tolerance and does not score price-distance error.',
+      'Zone matching uses interval intersection-over-union, not a volatility-normalized price-distance metric.',
+      'Unreviewed and UNCLEAR labels are excluded from categorical agreement metrics.'
+    ]
+  };
+}
+
+module.exports = { parseIndices, parseZones, matchIndices, matchZones, evaluateStageBAnnotations };
