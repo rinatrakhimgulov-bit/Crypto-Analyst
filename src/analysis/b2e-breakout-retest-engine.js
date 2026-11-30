@@ -329,6 +329,8 @@
         !Array.isArray(b2c.raw_pivots) || !Array.isArray(b2c.sequence_history) || !Array.isArray(b2c.events) || b2c.events.some(e => !isObject(e))) return blocked('INVALID', 'B2C_ADMISSION_IDENTITY_MISMATCH', meta);
 
     if (b2d.status !== 'VALID' || b2d.engine_version !== policy.b2d_engine_version ||
+        b2d.cluster_visibility_policy_version !== 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1' ||
+        b2d.zone_identity_scope !== 'MEMBERSHIP_DERIVED_V2' ||
         b2d.policy_version !== policy.b2d_policy_version ||
         b2d.zone_policy_version !== policy.b2d_zone_policy_version ||
         b2d.snapshot_id !== snapshot.snapshot_id || b2d.symbol !== snapshot.canonical_symbol ||
