@@ -389,10 +389,12 @@ run('candidate levels remain distinct from confirmed zones', () => {
   assert.ok(result.candidate_levels.every(x => x.visible_at_ms === AS_OF));
   assert.ok(result.zones.every(x => x.kind === 'CONFIRMED_ZONE'));
 });
-run('successful retest becomes visible at confirmation availability', () => {
+run('successful retest preserves evidence time but is not backdated before current projection cutoff', () => {
   const result = analyze(makeInput());
   assert.equal(result.retest_lifecycles[0].status, 'RETEST_SUCCESSFUL');
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 11 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 11 + LAG);
+  assert.equal(result.retest_lifecycles[0].visibility_history_complete, false);
 });
 run('pending retest becomes visible at touch finality', () => {
   const input = makeInput();
@@ -402,7 +404,8 @@ run('pending retest becomes visible at touch finality', () => {
   life.effective_role = life.original_role;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 10 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 10 + LAG);
 });
 run('expired retest becomes visible at the end of its configured window', () => {
   const input = makeInput();
@@ -413,7 +416,8 @@ run('expired retest becomes visible at the end of its configured window', () => 
   life.touch = null;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 12 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
 run('unresolved retest becomes visible at the end of confirmation window', () => {
   const input = makeInput();
@@ -434,7 +438,8 @@ run('waiting retest is visible once the breakout itself is available', () => {
   life.touch = null;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, life.breakout_available_at_ms);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, life.breakout_available_at_ms);
 });
 run('failed retest is visible only after failure confirmation', () => {
   const input = makeInput();
