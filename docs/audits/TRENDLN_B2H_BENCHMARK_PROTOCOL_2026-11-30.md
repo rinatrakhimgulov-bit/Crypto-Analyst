@@ -35,6 +35,8 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 - A forward close-through occurs when a future close crosses the projected line by 0.25 x cutoff ATR.
 - After the first forward contact, five-bar favorable and adverse excursions are measured in ATR.
 - The report includes candidate counts, contact rate, close-through rate, anchor span/age, and median post-contact excursions.
+- Primary B2-H metrics include only lines in ACTIVE or THIRD_TOUCH_CONFIRMED state at cutoff. BROKEN, BROKEN_AGAIN, EXPIRED, RECLAIMED and missing-state lines are counted separately and excluded from the clean-active comparison.
+- Median touch episodes is reported both across all eligible lines and among lines that received at least one forward touch, so a zero overall median is not mistaken for a broken counter.
 
 ## Interpretation limits
 
@@ -51,4 +53,5 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 1. Exact-head workflow succeeds and uploads the machine-readable report.
 2. All six series pass archive integrity checks and have the expected cutoff count.
 3. All methods are evaluated on the same cutoff windows; method-specific failures are reported, not silently dropped.
-4. The report's provenance, caveats and per-series breakdown are reviewed before any conclusion.
+4. B2-H state filtering is verified; invalid and reclaimed lines are not mixed into clean-active metrics.
+5. The report's provenance, caveats and per-series breakdown are reviewed before any conclusion.
