@@ -206,6 +206,9 @@
           zone.lower_bound <= 0 || zone.upper_bound < zone.lower_bound ||
           !Number.isSafeInteger(zone.last_touch_time_ms) || zone.last_touch_time_ms > asOf ||
           !Number.isSafeInteger(zone.available_at_ms) || zone.available_at_ms > asOf ||
+          !Number.isSafeInteger(zone.first_visible_at_ms) || zone.first_visible_at_ms < zone.available_at_ms ||
+          zone.first_visible_at_ms > asOf || zone.visibility_history_complete !== false ||
+          zone.visibility_history_scope !== 'CURRENT_SNAPSHOT_PIVOTS_ONLY' || zone.projection_visible_from_ms !== asOf ||
           !Array.isArray(zone.touches) || zone.touches.length < 2) return blocked('B2D_ZONE_EVIDENCE_INVALID', meta);
       const touchTimes = new Set();
       let latestTouch = -1;
