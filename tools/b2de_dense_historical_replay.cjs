@@ -1,6 +1,6 @@
 'use strict';
 
-// Dense causal B2-D/B2-E historical replay.
+// Dense causal B2-D/B2-E/B2-H/B2-I historical replay.
 // One completed-candle cutoff per step. Forward candles are used only by the
 // outcome scorer, never passed to the engines at the historical cutoff.
 const fs = require('node:fs');
@@ -363,10 +363,11 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
 
 async function main() {
   const output = {
-    report_version: 'b2de-dense-historical-replay-v1',
+    report_version: 'b2dehi-dense-historical-replay-v2',
     generated_at: new Date().toISOString(),
     scope: 'BTCUSDT/ETHUSDT x 1H/4H/1D; one cutoff per completed candle',
     limitations: [
+      'B2-H and B2-I appearance counts are descriptive, not manual accuracy or trading-edge evidence.',
       'The Bybit pinned archive ends 2025-12-05; Binance USD-M is a separate later sample and must not be pooled as if it were the same provider.',
       'Historical B1 admission uses a synthetic valid wrapper, not the live validator.',
       'The replay measures engine event behavior and descriptive forward outcomes, not independent annotation accuracy.',
