@@ -142,9 +142,11 @@ Measure:
 
 A large share of lines eventually breaking is not itself a defect: lines are descriptive geometry. The meaningful questions are whether the line was a defensible structure at the time, whether contacts/breaks are correctly classified, and whether the representation helps interpretation.
 
-### B2-I — channels and geometric formations
+### B2-I — deferred from current Stage B scope
 
-B2-I consumes only admitted, active B2-H rays and closed candles. It identifies RISING_CHANNEL, FALLING_CHANNEL, RANGE_CHANNEL, SYMMETRICAL_TRIANGLE, ASCENDING_TRIANGLE, DESCENDING_TRIANGLE, RISING_WEDGE and FALLING_WEDGE. A projected apex is a geometric extrapolation of already-visible rays, not a future observation or a directional forecast.
+B2-I is preserved as a standalone research candidate but is not executed, displayed, manually annotated, or scored in the current Stage B work. The following criteria are retained only as a future reactivation checklist and do not gate the current Stage B completion decision.
+
+When reactivated, B2-I should consume only admitted, active B2-H rays and closed candles. It identifies RISING_CHANNEL, FALLING_CHANNEL, RANGE_CHANNEL, SYMMETRICAL_TRIANGLE, ASCENDING_TRIANGLE, DESCENDING_TRIANGLE, RISING_WEDGE and FALLING_WEDGE. A projected apex is a geometric extrapolation of already-visible rays, not a future observation or a directional forecast.
 
 Measure:
 - channel/formation precision, recall and false/missed classifications against blinded manual labels;
@@ -203,7 +205,7 @@ The current 64-chart pilot is stratified across Bybit and Binance, BTC/ETH and 1
 - uses identical candle scaling and indicator visibility for every annotator;
 - is assigned a random opaque ID.
 
-Annotators mark extrema, structure transitions, meaningful zones, close-confirmed breaks, retests, all four trendline/ray orientations, channels, triangles, wedges, candle patterns, volume anomalies, and regime labels using a written annotation guide. Ambiguous cases are explicitly labelled AMBIGUOUS/UNSCORABLE, not forced into a class. Freeze annotations before revealing model output. Use two independent annotations for a subset and report inter-annotator agreement. Resolve disagreements through a documented adjudication step.
+Annotators mark extrema, structure transitions, meaningful zones, close-confirmed breaks, retests, all four trendline/ray orientations, candle patterns, volume anomalies, and regime labels using a written annotation guide. Channel and formation labels are excluded while B2-I remains deferred. Ambiguous cases are explicitly labelled AMBIGUOUS/UNSCORABLE, not forced into a class. Freeze annotations before revealing model output. Use two independent annotations for a subset and report inter-annotator agreement. Resolve disagreements through a documented adjudication step.
 
 Machine hindsight labels (e.g. local extrema over 3/5/8 future candles) are diagnostic secondary labels only and must be clearly distinguished from human ground truth.
 
@@ -240,7 +242,7 @@ No module may receive APPROVED based only on unit tests, successful CI, event co
 ## 8. Stage B completion gate
 
 Stage B is complete only when:
-1. Every module in scope has an individual report and explicit status.
+1. Every module in the active scope has an individual report and explicit status. B2-I is currently deferred and is excluded from this gate.
 2. Every predictive/descriptive detection module has independent annotation evidence or is honestly marked NOT YET VALIDATED.
 3. The full BTC/ETH × 1H/4H/1D matrix is covered with per-series and per-regime results.
 4. Historical replay is causal, reproducible, provenance-complete, and reports missing/blocked cases.
