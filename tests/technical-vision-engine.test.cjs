@@ -61,6 +61,19 @@ function validSetups(meta, direction) {
     }]
   };
 }
+function validPatterns(meta) {
+  return {
+    status: 'VALID', engine_version: '1.0.0-b2i', policy_version: 'b2i-geometric-patterns-v1',
+    admission: { status: 'ADMITTED', snapshot_id: meta.snapshot_id },
+    snapshot_id: meta.snapshot_id, symbol: meta.symbol, timeframe: meta.timeframe,
+    analysis_as_of_ms: meta.analysis_as_of_ms,
+    channels: [{ pattern_id: 'p1', pattern_type: 'RISING_CHANNEL', current_state: 'INSIDE',
+      width_atr: 8, visible_at_ms: meta.analysis_as_of_ms, evidence_available_at_ms: meta.analysis_as_of_ms - 1000 }],
+    formations: [{ pattern_id: 'p2', pattern_type: 'SYMMETRICAL_TRIANGLE', current_state: 'INSIDE',
+      width_atr: 3, bars_to_projected_apex: 12, visible_at_ms: meta.analysis_as_of_ms,
+      evidence_available_at_ms: meta.analysis_as_of_ms - 1000 }]
+  };
+}
 function validShadow(meta, direction, state) {
   return {
     status: 'VALID', engine_version: '1', policy_version: 'p',
@@ -118,6 +131,32 @@ function run() {
     assert.strictEqual(r.vision_decision, 'LONG');
     assert.ok(r.invalidation && r.invalidation.level === 100);
     assert.ok(r.arguments_long.length >= 2);
+  });
+
+  test('B2-I geometric patterns are exposed as descriptive context without changing direction scores', () => {
+    const meta = baseMeta();
+    const base = {
+      ...meta, structure: validStructure(meta, 'UPTREND'),
+      regime: validRegime(meta, 'BULLISH'), impulse: validImpulse(meta, 'BULLISH'),
+      setups: validSetups(meta, 'LONG'), shadow_decision: validShadow(meta, 'LONG', 'ALIGNED')
+    };
+    const withoutPatterns = TechnicalVisionEngine.analyze(base);
+    const withPatterns = TechnicalVisionEngine.analyze({ ...base, patterns: validPatterns(meta) });
+    assert.equal(withPatterns.status, 'VALID');
+    assert.equal(withPatterns.geometric_patterns.available, true);
+    assert.equal(withPatterns.geometric_patterns.channel_count, 1);
+    assert.equal(withPatterns.geometric_patterns.formation_count, 1);
+    assert.equal(withPatterns.vision_decision, withoutPatterns.vision_decision);
+    assert.deepStrictEqual(withPatterns.scores, withoutPatterns.scores);
+  });
+
+  test('blocks future B2-I geometric pattern evidence', () => {
+    const meta = baseMeta();
+    const patterns = validPatterns(meta);
+    patterns.channels[0].evidence_available_at_ms = meta.analysis_as_of_ms + 1;
+    const r = TechnicalVisionEngine.analyze({ ...meta, structure: validStructure(meta), patterns });
+    assert.equal(r.status, 'BLOCKED');
+    assert.equal(r.admission.reasons[0].code, 'FUTURE_EVIDENCE_AFTER_CUTOFF');
   });
 
   test('WAIT on shadow conflict', () => {
