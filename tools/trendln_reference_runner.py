@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Research-only, same-cutoff trendln comparison against B2-H."""
+
+import json
+import statistics
+import sys
+from importlib.metadata import version
+
+import numpy as np
+import trendln
+
+
+METHODS = [
+    ("NSQUAREDLOGN", "METHOD_NSQUREDLOGN"),
+    ("HOUGHPOINTS", "METHOD_HOUGHPOINTS"),
+    ("HOUGHLINES", "METHOD_HOUGHLINES"),
+]
+ATR_PERIOD = 14
+TOUCH_ATR = 0.35
+BREAK_ATR = 0.25
+MIN_EPISODE_GAP = 3
+MAX_LINES_PER_SIDE = 4
+
+
+def atr_value(candles):
+    trs = []
+    for i in range(max(1, len(candles) - ATR_PERIOD), len(candles)):
+        c, prev = candles[i], candles[i - 1]
+        trs.append(max(c["high"] - c["low"],
+                       abs(c["high"] - prev["close"]),
+                       abs(c["low"] - prev["close"])))
+    return float(sum(trs) / len(trs)) if trs else 0.0
+
+
+def normalize_trend_lines(result, kind):
+    """Convert trendln's (points, regression tuple) records to y=m*x+b."""
+    records = []
+    if not result or len(result) < 3:
+        return records
+    for points, fit in result[2]:
+        if not points or not fit or len(fit) < 2:
+            continue
+        slope, intercept = float(fit[0]), float(fit[1])
+        if not np.isfinite(slope) or not np.isfinite(intercept):
+            continue
+        if kind == "RISING_SUPPORT" and slope <= 0:
+            continue
+        if kind == "FALLING_RESISTANCE" and slope >= 0:
+            continue
+        point_indices = [int(x) for x in points if isinstance(x, (int, np.integer))]
+        if len(point_indices) < 2:
+            continue
+        records.append({
+            "type": kind, "slope": slope, "intercept": intercept,
+            "anchor_indices": [min(point_indices), max(point_indices)],
+            "point_count": len(point_indices),
+            "fit_ssr": float(fit[2]) if len(fit) > 2 and np.isfinite(fit[2]) else None,
+            "fit_slope_error": float(fit[3]) if len(fit) > 3 and np.isfinite(fit[3]) else None,
+        })
+    # trendln's returned order is its own quality ordering; retain top N.
+    return records[:MAX_LINES_PER_SIDE]
+
+
+def evaluate_line(line, candles, future, atr):
+    support = line["type"] == "RISING_SUPPORT"
+    slope, intercept = line["slope"], line["intercept"]
+    tolerance, buffer = atr * TOUCH_ATR, atr * BREAK_ATR
+    touches, last_touch = 0, -10**9
+    first_touch = None
+    broke = False
+    broke_before_touch = False
+    for i, candle in enumerate(future):
+        x = len(candles) + i
+        y = slope * x + intercept
+        intersects = candle["low"] <= y + tolerance and candle["high"] >= y - tolerance
+        if intersects and i - last_touch >= MIN_EPISODE_GAP:
+            touches += 1
+            last_touch = i
+            if first_touch is None:
+                first_touch = i
+        through = candle["close"] < y - buffer if support else candle["close"] > y + buffer
+        if through:
+            broke = True
+            if first_touch is None:
+                broke_before_touch = True
+    mfe, mae = None, None
+    if first_touch is not None:
+        start = first_touch
+        end = min(len(future), start + 5)
+        window = future[start:end]
+        y = slope * (len(candles) + start) + intercept
+        if window:
+            if support:
+                mfe = max(c["high"] for c in window) - y
+                mae = y - min(c["low"] for c in window)
+            else:
+                mfe = y - min(c["low"] for c in window)
+                mae = max(c["high"] for c in window) - y
+            mfe, mae = mfe / atr, mae / atr
+    return {
+        "touch_episodes_20b": touches,
+        "touched": first_touch is not None,
+        "close_through_20b": broke,
+        "close_through_before_first_touch": broke_before_touch,
+        "first_touch_bar": first_touch,
+        "first_touch_mfe_5b_atr": mfe,
+        "first_touch_mae_5b_atr": mae,
+        "anchor_span_bars": line["anchor_indices"][1] - line["anchor_indices"][0],
+        "rightmost_anchor_age_bars": len(candles) - 1 - line["anchor_indices"][1],
+        "anchor_point_count": line.get("point_count", 2),
+    }
+
+
+def aggregate(records):
+    if not records:
+        return {
+            "line_count": 0, "lines_with_forward_touch": 0,
+            "forward_contact_rate": None, "lines_with_close_through": 0,
+            "forward_close_through_rate": None, "median_touch_episodes": None,
+            "median_first_touch_mfe_5b_atr": None, "median_first_touch_mae_5b_atr": None,
+            "median_rightmost_anchor_age_bars": None,
+        }
+    touched = [r for r in records if r["touched"]]
+    mfe = [r["first_touch_mfe_5b_atr"] for r in touched if r["first_touch_mfe_5b_atr"] is not None]
+    mae = [r["first_touch_mae_5b_atr"] for r in touched if r["first_touch_mae_5b_atr"] is not None]
+    med = lambda xs: round(float(statistics.median(xs)), 6) if xs else None
+    return {
+        "line_count": len(records),
+        "lines_with_forward_touch": len(touched),
+        "forward_contact_rate": round(len(touched) / len(records), 6),
+        "lines_with_close_through": sum(r["close_through_20b"] for r in records),
+        "forward_close_through_rate": round(sum(r["close_through_20b"] for r in records) / len(records), 6),
+        "median_touch_episodes": med([r["touch_episodes_20b"] for r in records]),
+        "median_first_touch_mfe_5b_atr": med(mfe),
+        "median_first_touch_mae_5b_atr": med(mae),
+        "median_rightmost_anchor_age_bars": med([r["rightmost_anchor_age_bars"] for r in records]),
+    }
+
+
+def run_method(sample, method_name, constant_name):
+    candles, future = sample["candles"], sample["future"]
+    atr = atr_value(candles)
+    if atr <= 0:
+        raise ValueError("ATR unavailable")
+    lows = np.asarray([c["low"] for c in candles], dtype=float)
+    highs = np.asarray([c["high"] for c in candles], dtype=float)
+    method = getattr(trendln, constant_name)
+    np.random.seed(0)
+    mins, maxs = trendln.calc_support_resistance(
+        (lows, highs),
+        extmethod=trendln.METHOD_NUMDIFF,
+        method=method,
+        window=125,
+        errpct=0.005,
+        hough_scale=max(0.01, atr * 0.10),
+        hough_prob_iter=10,
+        sortError=False,
+        accuracy=2,
+        include_edge=False,
+    )
+    lines = normalize_trend_lines(mins, "RISING_SUPPORT")
+    lines += normalize_trend_lines(maxs, "FALLING_RESISTANCE")
+    evaluated = []
+    for line in lines:
+        evaluated.append(evaluate_line(line, candles, future, atr))
+    return {
+        "method": method_name,
+        "candidate_lines": lines,
+        "evaluations": evaluated,
+        "metrics": aggregate(evaluated),
+    }
+
+
+def run_b2h(sample):
+    candles, future = sample["candles"], sample["future"]
+    atr = atr_value(candles)
+    evaluated = [evaluate_line(line, candles, future, atr) for line in sample["b2h"]]
+    return {
+        "method": "B2H",
+        "candidate_lines": sample["b2h"],
+        "evaluations": evaluated,
+        "metrics": aggregate(evaluated),
+    }
+
+
+def main():
+    request = json.load(sys.stdin)
+    output = {
+        "metadata": {
+            "trendln_version": version("trendln"),
+            "numpy_version": np.__version__,
+            "evaluation": "Forward-only 20-candle evaluation after each frozen cutoff; touch and close-through thresholds are shared across methods and ATR-normalized.",
+            "touch_rule": f"Range intersects projected line +/- {TOUCH_ATR} x cutoff ATR; independent episodes separated by at least {MIN_EPISODE_GAP} bars.",
+            "break_rule": f"Close crosses projected line by {BREAK_ATR} x cutoff ATR.",
+            "reaction_rule": "After first forward touch, measure 5-bar favorable/adverse excursion in ATR; descriptive, not PnL.",
+            "selection_rule": f"B2-H selected lines as returned (cap {MAX_LINES_PER_SIDE}/side); trendln top returned positive-slope minima and negative-slope maxima (cap {MAX_LINES_PER_SIDE}/side).",
+            "trendln_extrema": "METHOD_NUMDIFF, accuracy=2, include_edge=False; no forming or post-cutoff candles passed.",
+            "limitations": [
+                "B1 admission in the existing replay helper is synthetic VALID, not execution of live B1.",
+                "Trendln is recalculated independently on each 260-candle cutoff window; its output is not wired into the application.",
+                "Twenty-bar forward windows may overlap; line observations are not statistically independent.",
+                "No fees, funding, slippage, fills, leverage, position sizing, stop/target execution or PnL.",
+                "The benchmark tests trendline geometry and forward reactions only; it does not establish a trading edge."
+            ],
+        },
+        "series": [],
+        "methods": {},
+    }
+    method_records = {"B2H": []}
+    for _, method_name in METHODS:
+        method_records[method_name] = []
+    for series in request["series"]:
+        series_result = {
+            "symbol": series["symbol"], "timeframe": series["timeframe"],
+            "samples": [], "method_summary": {},
+        }
+        local = {"B2H": []}
+        for method_name, _ in METHODS:
+            local[method_name] = []
+        for sample in series["samples"]:
+            sample_result = {
+                "cutoff_ms": sample["cutoff_ms"],
+                "window_start_ms": sample["window_start_ms"],
+                "window_end_ms": sample["window_end_ms"],
+                "b2h": run_b2h(sample),
+                "trendln": {},
+            }
+            local["B2H"].extend(sample_result["b2h"]["evaluations"])
+            for method_name, constant_name in METHODS:
+                try:
+                    result = run_method(sample, method_name, constant_name)
+                    sample_result["trendln"][method_name] = result
+                    local[method_name].extend(result["evaluations"])
+                except Exception as exc:
+                    sample_result["trendln"][method_name] = {
+                        "error": f"{type(exc).__name__}: {exc}"
+                    }
+            series_result["samples"].append(sample_result)
+        for method_name, records in local.items():
+            series_result["method_summary"][method_name] = aggregate(records)
+            method_records[method_name].extend(records)
+        output["series"].append(series_result)
+    for method_name, records in method_records.items():
+        output["methods"][method_name] = aggregate(records)
+    output["summary"] = {
+        "series_count": len(output["series"]),
+        "cutoff_count": sum(len(s["samples"]) for s in output["series"]),
+        "total_line_observations": {name: metrics["line_count"] for name, metrics in output["methods"].items()},
+        "forward_contact_rate": {name: metrics["forward_contact_rate"] for name, metrics in output["methods"].items()},
+        "forward_close_through_rate": {name: metrics["forward_close_through_rate"] for name, metrics in output["methods"].items()},
+        "median_first_touch_mfe_5b_atr": {name: metrics["median_first_touch_mfe_5b_atr"] for name, metrics in output["methods"].items()},
+        "median_first_touch_mae_5b_atr": {name: metrics["median_first_touch_mae_5b_atr"] for name, metrics in output["methods"].items()},
+    }
+    print(json.dumps(output, separators=(",", ":"), allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
