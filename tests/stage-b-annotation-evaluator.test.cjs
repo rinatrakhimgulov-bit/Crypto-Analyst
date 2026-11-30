@@ -72,7 +72,6 @@ const annotations = [{
   structure_event: 'BULLISH_BOS', structure_event_index: '4',
   support_zones: '98-100', resistance_zones: '105-108',
   rising_support_rays: '2-7', falling_resistance_rays: '1-8',
-  channel_types: 'RISING_CHANNEL', geometric_patterns: 'SYMMETRICAL_TRIANGLE',
   falling_support_rays: '3-6', rising_resistance_rays: '4-9',
   trendline_status: 'BOTH', trendline_confidence: '5',
   breakout_retest: 'SUCCESSFUL_RETEST', breakout_retest_index: '4'
@@ -95,8 +94,9 @@ assert.equal(result.falling_support_rays.f1, 1);
 assert.equal(result.rising_resistance_rays.f1, 1);
 assert.equal(result.falling_support_rays.mean_anchor_price_error_atr, 0);
 assert.equal(result.rising_resistance_rays.mean_anchor_price_error_pct, 0);
-assert.equal(result.channel_types.f1, 1);
-assert.equal(result.geometric_patterns.f1, 1);
+assert.equal(Object.hasOwn(result, 'channel_types'), false);
+assert.equal(Object.hasOwn(result, 'geometric_patterns'), false);
+assert.ok(result.scope_exclusions.includes('B2-I channel and geometric-formation metrics are deferred and do not affect Stage B acceptance.'));
 assert.equal(result.trendline_status.accuracy, 1);
 const wickKey = structuredClone(answerKey);
 wickKey.samples[0].b2h.lines = [{
@@ -134,26 +134,22 @@ const noneAnnotation = [{
   support_zones: 'NONE', resistance_zones: 'NONE',
   rising_support_rays: 'NONE', falling_support_rays: 'NONE',
   rising_resistance_rays: 'NONE', falling_resistance_rays: 'NONE',
-  channel_types: 'NONE', geometric_patterns: 'NONE',
   structure_event: 'NONE', structure_event_index: '',
   breakout_retest: 'NONE', breakout_retest_index: ''
 }];
 const noneResult = evaluateStageBAnnotations(answerKey, noneAnnotation);
 assert.equal(noneResult.reviewed_sample_count, 1);
 assert.equal(noneResult.swing_highs.false_positive, 1);
-assert.equal(noneResult.channel_types.false_positive, 1);
 
 const unclearAnnotation = [{
   ...annotations[0],
   swing_high_indices: 'UNCLEAR', swing_low_indices: 'UNCLEAR',
-  channel_types: 'UNCLEAR', geometric_patterns: 'UNCLEAR',
   structure_event: 'UNCLEAR', structure_event_index: '',
   breakout_retest: 'UNCLEAR', breakout_retest_index: ''
 }];
 const unclearResult = evaluateStageBAnnotations(answerKey, unclearAnnotation);
 assert.equal(unclearResult.reviewed_sample_count, 1);
 assert.equal(unclearResult.swing_highs.precision, null);
-assert.equal(unclearResult.channel_types.precision, null);
 
 assert.throws(() => evaluateStageBAnnotations(answerKey, [...annotations, annotations[0]]),
   /STAGE_B_ANNOTATION_DUPLICATE_SAMPLE/);
