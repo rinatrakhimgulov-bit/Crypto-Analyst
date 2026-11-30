@@ -1,0 +1,93 @@
+{
+  "status": "DESCRIPTIVE_ARITHMETIC_AND_COVERAGE",
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "period": "2024",
+  "scope": "260 candles; 1D every bar, 4H every third bar; only closed candles, synthetic B1; no independent holdout; no predictive performance claims; Raindrop half-VWAP only, profile approximate",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "tf": "1d",
+      "cutoffs": 366,
+      "profile": 366,
+      "profile_conservation_errors": 0,
+      "profile_sensitivity_median_atr": 0.12525809411832353,
+      "avwap": 366,
+      "fib": 366,
+      "rs": 366,
+      "scan": 366,
+      "structural_events": 29,
+      "zone_events": 0,
+      "independent_levels": 29,
+      "retest_states": {
+        "RETEST_FAILED": 9,
+        "RETEST_SUCCESSFUL": 15,
+        "EXPIRED": 5
+      },
+      "raindrop_proxy": 0
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "1d",
+      "cutoffs": 366,
+      "profile": 366,
+      "profile_conservation_errors": 0,
+      "profile_sensitivity_median_atr": 0.11208506938650478,
+      "avwap": 366,
+      "fib": 366,
+      "rs": 366,
+      "scan": 366,
+      "structural_events": 25,
+      "zone_events": 0,
+      "independent_levels": 25,
+      "retest_states": {
+        "RETEST_SUCCESSFUL": 14,
+        "RETEST_FAILED": 6,
+        "EXPIRED": 5
+      },
+      "raindrop_proxy": 0
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tf": "4h",
+      "cutoffs": 732,
+      "profile": 732,
+      "profile_conservation_errors": 0,
+      "profile_sensitivity_median_atr": 0.1367534236574914,
+      "avwap": 732,
+      "fib": 729,
+      "rs": 732,
+      "scan": 732,
+      "structural_events": 41,
+      "zone_events": 13,
+      "independent_levels": 41,
+      "retest_states": {
+        "RETEST_SUCCESSFUL": 26,
+        "EXPIRED": 5,
+        "RETEST_FAILED": 10
+      },
+      "raindrop_proxy": 366
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "4h",
+      "cutoffs": 732,
+      "profile": 732,
+      "profile_conservation_errors": 0,
+      "profile_sensitivity_median_atr": 0.12775392948380565,
+      "avwap": 732,
+      "fib": 731,
+      "rs": 732,
+      "scan": 732,
+      "structural_events": 53,
+      "zone_events": 12,
+      "independent_levels": 53,
+      "retest_states": {
+        "EXPIRED": 7,
+        "RETEST_FAILED": 18,
+        "RETEST_SUCCESSFUL": 28
+      },
+      "raindrop_proxy": 366
+    }
+  ]
+}
