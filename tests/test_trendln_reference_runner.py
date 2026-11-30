@@ -42,6 +42,18 @@ class TrendlnAdmissionTests(unittest.TestCase):
         self.assertEqual(rejected.get("SLOPE_TOO_STEEP"), 1)
         self.assertEqual(rejected.get("ANCHOR_CONTACTS_INSUFFICIENT"), 1)
 
+    def test_lifecycle_checks_first_candle_after_pivot_becomes_available(self):
+        rows = candles()
+        # With right_strength=2, index 52 is the first candle at which the
+        # pivot from index 50 is available. A close-through here must invalidate.
+        rows[52]["close"] = 99.0
+        selected, rejected = filter_active_lines(
+            [line([40, 50], intercept=99.5)], rows
+        )
+
+        self.assertEqual(len(selected), 0)
+        self.assertEqual(rejected.get("PRIOR_CLOSE_THROUGH"), 1)
+
     def test_requires_an_independent_inter_anchor_contact(self):
         rows = candles()
         for i in range(41, 50):
@@ -69,9 +81,10 @@ class TrendlnAdmissionTests(unittest.TestCase):
 
     def test_houghlines_safe_pixel_scale_avoids_image_boundary_index_error(self):
         x = np.arange(260, dtype=float)
-        mid = 100.0 + 0.02 * x + 2.0 * np.sin(x / 5.0)
-        lows = mid - 0.8
-        highs = mid + 0.8
+        # Large price span forces trendln's Hough raster to hit its 1146-row cap.
+        mid = 10000.0 + 0.2 * x + 2000.0 * np.sin(x / 5.0)
+        lows = mid - 80.0
+        highs = mid + 80.0
 
         result = trendln.calc_support_resistance(
             (lows, highs),
@@ -79,7 +92,7 @@ class TrendlnAdmissionTests(unittest.TestCase):
             method=trendln.METHOD_HOUGHLINES,
             window=125,
             errpct=0.005,
-            hough_scale=0.01,
+            hough_scale=0.0099,
             accuracy=2,
             include_edge=False,
         )
