@@ -1,0 +1,25 @@
+name: Stage B ray relevance comparison
+on:
+  push:
+    branches:
+      - research/b2h-relevance-validation-2026-11-30
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/b2h_relevance_candidate.test.cjs
+      - run: node tests/b2h-trendline-engine.test.cjs
+      - run: node tools/b2h_relevance_replay.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-ray-relevance-report
+          path: b2h_relevance_report.json
+          if-no-files-found: error

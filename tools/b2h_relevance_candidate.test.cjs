@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {selectCurrent,inspect}=require('./b2h_relevance_candidate.cjs');
+const c=(id,type,state)=>({line_id:id,type,state});
+const rows=[c('a','RISING_SUPPORT','BROKEN'),c('b','FALLING_SUPPORT','ACTIVE'),c('c','RISING_SUPPORT','THIRD_TOUCH_CONFIRMED'),c('d','RISING_RESISTANCE','EXPIRED'),c('e','FALLING_RESISTANCE','RECLAIMED')];
+assert.deepEqual(selectCurrent(rows,1).map(x=>x.line_id),['b','e']);
+assert.equal(inspect(rows,[rows[0],rows[3]],1).recovered,2);
+assert.equal(inspect(rows,[rows[0],rows[3]],1).stale,2);
+assert.equal(inspect(rows,[rows[1],rows[4]],1).recovered,0);
+assert.deepEqual(selectCurrent([c('x','RISING_SUPPORT','BROKEN_AGAIN')]),[]);
+assert.deepEqual(selectCurrent([]),[]);
+assert.deepEqual(selectCurrent(rows,2).map(x=>x.line_id),['b','c','e']);
+console.log('7 selector assertions passed');
