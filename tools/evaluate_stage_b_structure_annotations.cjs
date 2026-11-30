@@ -63,6 +63,9 @@ function main() {
     structure_events: report.structure_events,
     support_zones: report.support_zones,
     resistance_zones: report.resistance_zones,
+    rising_support_rays: report.rising_support_rays,
+    falling_resistance_rays: report.falling_resistance_rays,
+    trendline_status: report.trendline_status,
     breakout_retest: report.breakout_retest
   }, null, 2) + '\n');
 }
