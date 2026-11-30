@@ -53,6 +53,7 @@ def normalize_trend_lines(result, kind):
         records.append({
             "type": kind, "slope": slope, "intercept": intercept,
             "anchor_indices": [min(point_indices), max(point_indices)],
+            "point_indices": point_indices,
             "point_count": len(point_indices),
             "fit_ssr": float(fit[2]) if len(fit) > 2 and np.isfinite(fit[2]) else None,
             "fit_slope_error": float(fit[3]) if len(fit) > 3 and np.isfinite(fit[3]) else None,
@@ -199,6 +200,22 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25,
                 reason = "SLOPE_TOO_STEEP"
             else:
                 support = line["type"] == "RISING_SUPPORT"
+                point_indices = line.get("point_indices") or [left_anchor, right_anchor]
+                # trendln fits a regression through several extrema; unlike B2-H,
+                # its fitted line is not guaranteed to pass through its endpoint
+                # extrema. Require both outer extrema to lie within the same
+                # ATR-normalized contact band used by the shared evaluator.
+                for anchor_index in (left_anchor, right_anchor):
+                    anchor_atr = atr_values[anchor_index]
+                    if not anchor_atr:
+                        reason = "ANCHOR_ATR_UNAVAILABLE"
+                        break
+                    anchor_price = (candles[anchor_index]["low"] if support
+                                    else candles[anchor_index]["high"])
+                    anchor_line_price = line["slope"] * anchor_index + line["intercept"]
+                    if abs(anchor_price - anchor_line_price) > anchor_atr * 0.35:
+                        reason = "ANCHOR_CONTACTS_INSUFFICIENT"
+                        break
                 last_inter_touch = -10**9
                 inter_anchor_touch_episodes = 0
                 # B2-H checks the full segment between anchors for prior
