@@ -31,7 +31,7 @@ class TrendlnAdmissionTests(unittest.TestCase):
             line([40, 50], intercept=110.0),       # prior close-through
             line([1, 170], intercept=99.5),        # anchor separation > 160
             line([40, 50], slope=0.5, intercept=90.0),  # slope > 0.10 ATR/bar
-            line([40, 50], intercept=80.0),       # no inter-anchor contact
+            line([40, 50], intercept=80.0),       # fitted line misses endpoint extrema
         ]
 
         selected, rejected = filter_active_lines(candidates, rows)
@@ -40,6 +40,20 @@ class TrendlnAdmissionTests(unittest.TestCase):
         self.assertEqual(rejected.get("PRIOR_CLOSE_THROUGH"), 1)
         self.assertEqual(rejected.get("ANCHOR_SEPARATION_TOO_LARGE"), 1)
         self.assertEqual(rejected.get("SLOPE_TOO_STEEP"), 1)
+        self.assertEqual(rejected.get("ANCHOR_CONTACTS_INSUFFICIENT"), 1)
+
+    def test_requires_an_independent_inter_anchor_contact(self):
+        rows = candles()
+        for i in range(44, 48):
+            rows[i]["open"] += 8.0
+            rows[i]["high"] += 8.0
+            rows[i]["low"] += 8.0
+            rows[i]["close"] += 8.0
+        candidate = line([40, 50], slope=0.02, intercept=99.0)
+
+        selected, rejected = filter_active_lines([candidate], rows)
+
+        self.assertEqual(len(selected), 0)
         self.assertEqual(rejected.get("INTER_ANCHOR_TOUCHES_INSUFFICIENT"), 1)
 
     def test_lifecycle_starts_after_two_candle_pivot_confirmation(self):
