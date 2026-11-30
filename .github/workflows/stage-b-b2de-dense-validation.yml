@@ -20,6 +20,10 @@ on:
       - 'tests/b2f-mtf-structure-confluence-engine.test.cjs'
       - 'tests/b2d-support-resistance-engine.test.cjs'
       - 'tests/b2e-breakout-retest-engine.test.cjs'
+      - 'tests/b2e-breakout-quality-engine.test.cjs'
+      - 'tests/b2h-trendline-engine.test.cjs'
+      - 'tests/market-regime-engine.test.cjs'
+      - 'tests/market-impulse-event-engine.test.cjs'
       - 'tests/b2g-chart-projection-engine.test.cjs'
       - 'tests/b2d-zone-context-engine.test.cjs'
       - 'tests/b7-explainable-setup-engine.test.cjs'
@@ -34,6 +38,10 @@ on:
       - 'src/analysis/b2c-swing-structure-engine.js'
       - 'src/analysis/b2d-support-resistance-engine.js'
       - 'src/analysis/b2e-breakout-retest-engine.js'
+      - 'src/analysis/b2e-breakout-quality-engine.js'
+      - 'src/analysis/b2h-trendline-engine.js'
+      - 'src/analysis/market-regime-engine.js'
+      - 'src/analysis/market-impulse-event-engine.js'
       - '.github/workflows/stage-b-b2de-dense-validation.yml'
   workflow_dispatch:
 
@@ -69,6 +77,10 @@ jobs:
           node tests/b2d-support-resistance-engine.test.cjs
           node tests/b2e-breakout-retest-engine.test.cjs
           node tests/b2f-mtf-structure-confluence-engine.test.cjs
+          node tests/b2e-breakout-quality-engine.test.cjs
+          node tests/b2h-trendline-engine.test.cjs
+          node tests/market-regime-engine.test.cjs
+          node tests/market-impulse-event-engine.test.cjs
       - name: Test Binance USD-M archive parsing and coverage planner
         run: node tests/fetch-binance-um-recent-history.test.cjs
       - name: Download and verify official Binance USD-M archives
