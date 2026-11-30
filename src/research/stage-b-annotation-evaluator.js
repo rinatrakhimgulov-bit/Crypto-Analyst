@@ -42,6 +42,9 @@ function parseRayPairs(value, maxIndex = 259) {
 }
 
 function matchRayPairs(predicted, annotated, toleranceBars = 2) {
+  if (!Number.isSafeInteger(toleranceBars) || toleranceBars < 0) {
+    throw new Error('STAGE_B_RAY_TOLERANCE_INVALID');
+  }
   const candidates = [];
   predicted.forEach((p, pi) => annotated.forEach((a, ai) => {
     const error1 = Math.abs(p.anchor_index_1 - a.anchor_index_1);
@@ -73,6 +76,12 @@ function matchRayPairs(predicted, annotated, toleranceBars = 2) {
 function expectedTrendlineStatus(sample) {
   const lines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
   if (!lines.length) return 'NONE';
+  const latestEvent = lines.flatMap(line => (line.events || []).map(event => ({
+    type: event.type, available_at_ms: event.available_at_ms
+  }))).filter(event => Number.isSafeInteger(event.available_at_ms))
+    .sort((a, b) => b.available_at_ms - a.available_at_ms)[0];
+  if (latestEvent && latestEvent.type === 'RECLAIM') return 'RECLAIMED';
+  if (latestEvent && ['CLOSE_THROUGH', 'INVALIDATED'].includes(latestEvent.type)) return 'CLOSE_BREAK';
   if (lines.some(line => line.state === 'RECLAIMED')) return 'RECLAIMED';
   if (lines.some(line => line.state === 'BROKEN' || line.state === 'BROKEN_AGAIN')) return 'CLOSE_BREAK';
   const types = new Set(lines.map(line => line.type));
@@ -330,6 +339,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       'The answer key is an engine output, not human ground truth; this report measures agreement with the engine only.',
       'Pivot matching uses a fixed bar tolerance and does not score price-distance error.',
       'Zone matching uses interval intersection-over-union, not a volatility-normalized price-distance metric.',
+      'B2-H ray matching scores anchor-index pairs within the configured bar tolerance; it does not score line-price or slope error.',
       'Unreviewed and UNCLEAR labels are excluded from categorical agreement metrics.'
     ]
   };
