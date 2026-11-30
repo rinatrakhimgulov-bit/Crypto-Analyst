@@ -169,7 +169,9 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   for (const sample of answerKey.samples) {
     const annotation = byId.get(sample.sample_id);
     if (!annotation) { missing++; continue; }
-    if (annotation.structure || annotation.reviewer) reviewed++;
+    if (['structure','reviewer','swing_high_indices','swing_low_indices','structure_event',
+      'support_zones','resistance_zones','breakout_retest'].some(key =>
+      annotation[key] != null && String(annotation[key]).trim() !== '')) reviewed++;
     const maxIndex = Array.isArray(sample.bar_times) ? sample.bar_times.length - 1 : 259;
     const annotatedHighs = parseIndices(annotation.swing_high_indices, maxIndex);
     const annotatedLows = parseIndices(annotation.swing_low_indices, maxIndex);
@@ -193,8 +195,15 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     })).filter(event => event.index != null);
     const humanEvent = annotation.structure_event || '';
     if (humanEvent && humanEvent !== 'UNCLEAR') {
-      const latestEvent = predictedEvents.slice().sort((a, b) => b.index - a.index)[0] || null;
-      events.push({ actual: humanEvent, predicted: latestEvent ? latestEvent.type : 'NONE' });
+      const annotatedEventIndex = annotation.structure_event_index == null ||
+        String(annotation.structure_event_index).trim() === '' ? null : Number(annotation.structure_event_index);
+      const nearestEvent = annotatedEventIndex != null && Number.isSafeInteger(annotatedEventIndex)
+        ? predictedEvents.slice().sort((a, b) =>
+            Math.abs(a.index - annotatedEventIndex) - Math.abs(b.index - annotatedEventIndex))[0] || null
+        : predictedEvents.slice().sort((a, b) => b.index - a.index)[0] || null;
+      events.push({ actual: humanEvent, predicted: nearestEvent ? nearestEvent.type : 'NONE',
+        index_error_bars: nearestEvent && annotatedEventIndex != null
+          ? Math.abs(nearestEvent.index - annotatedEventIndex) : null });
     }
 
     const predictedSupport = (sample.b2d && sample.b2d.zones || [])
@@ -239,6 +248,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     reviewed_sample_count: reviewed, missing_sample_count: missing,
     swing_highs: aggregate(pivotHigh), swing_lows: aggregate(pivotLow),
     structure_state: categoryMetrics(structure), structure_events: categoryMetrics(events),
+    structure_event_timing: (() => { const values = events.map(x => x.index_error_bars).filter(Number.isFinite); return { n: values.length, mean_absolute_error_bars: values.length ? values.reduce((a,b)=>a+b,0)/values.length : null, within_tolerance_count: values.filter(x=>x<=toleranceBars).length, within_tolerance_rate: values.length ? values.filter(x=>x<=toleranceBars).length/values.length : null }; })(),
     support_zones: aggregate(support), resistance_zones: aggregate(resistance),
     breakout_retest: categoryMetrics(breakout), samples: sampleResults,
     limitations: [
