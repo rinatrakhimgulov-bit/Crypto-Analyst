@@ -80,5 +80,7 @@ jobs:
         run: node tests/journal-cloud-push.test.cjs
       - name: Journal IndexedDB migration browser test
         run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Stage B MTF diagnostic contract
+        run: node tests/stage-b-mtf-probe.test.cjs && node tests/stage-b-mtf-browser.test.cjs
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs
