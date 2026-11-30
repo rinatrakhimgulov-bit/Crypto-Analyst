@@ -83,6 +83,14 @@ assert.equal(result.breakout_retest.accuracy, 1);
 assert.equal(result.rising_support_rays.f1, 1);
 assert.equal(result.falling_resistance_rays.f1, 1);
 assert.equal(result.trendline_status.accuracy, 1);
+const wickKey = structuredClone(answerKey);
+wickKey.samples[0].b2h.lines = [{
+  type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7,
+  state: 'ACTIVE', events: [{ type: 'WICK_TOUCH', available_at_ms: 8 * 3600000 }]
+}];
+const wickAnnotation = [{ ...annotations[0], falling_resistance_rays: '', trendline_status: 'WICK_ONLY_TEST' }];
+const wickResult = evaluateStageBAnnotations(wickKey, wickAnnotation);
+assert.equal(wickResult.trendline_status.accuracy, 1);
 const incompleteResult = evaluateStageBAnnotations(answerKey, [{ sample_id: 'S1', reviewer: 'R' }]);
 assert.equal(incompleteResult.reviewed_sample_count, 0);
 assert.equal(incompleteResult.incomplete_sample_count, 1);
