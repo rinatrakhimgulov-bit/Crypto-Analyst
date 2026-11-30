@@ -7,6 +7,7 @@ on:
     paths:
       - tools/trendln_b2h_benchmark.cjs
       - tools/trendln_reference_runner.py
+      - tests/test_trendln_reference_runner.py
       - tools/shadow_context_replay_base.cjs
       - src/analysis/b2h-trendline-engine.js
       - src/analysis/b2-causal-swing-engine.js
@@ -54,7 +55,8 @@ jobs:
       - name: Static syntax checks
         run: |
           node --check tools/trendln_b2h_benchmark.cjs
-          python -m py_compile tools/trendln_reference_runner.py
+          python -m py_compile tools/trendln_reference_runner.py tests/test_trendln_reference_runner.py
+          python -m unittest tests.test_trendln_reference_runner
       - name: Run same-cutoff historical benchmark
         run: node tools/trendln_b2h_benchmark.cjs
       - name: Upload benchmark report
