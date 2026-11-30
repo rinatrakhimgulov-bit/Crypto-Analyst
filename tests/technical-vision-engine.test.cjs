@@ -63,7 +63,7 @@ function validSetups(meta, direction) {
 }
 function validPatterns(meta) {
   return {
-    status: 'VALID', engine_version: '1.0.0-b2i', policy_version: 'b2i-geometric-patterns-v1',
+    status: 'VALID', engine_version: '1.0.1-b2i', policy_version: 'b2i-geometric-patterns-v1',
     admission: { status: 'ADMITTED', snapshot_id: meta.snapshot_id },
     snapshot_id: meta.snapshot_id, symbol: meta.symbol, timeframe: meta.timeframe,
     analysis_as_of_ms: meta.analysis_as_of_ms,
