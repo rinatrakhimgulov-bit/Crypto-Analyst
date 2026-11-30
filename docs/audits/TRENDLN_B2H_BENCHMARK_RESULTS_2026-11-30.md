@@ -7,6 +7,7 @@
 - Workflow run: `46358100018`
 - Artifact: `trendln-b2h-benchmark-report`, ID `15350740756`
 - Benchmark head: `f957d746d03ded463ff7c315ce25b0d55b35ff2b`
+- B2-H version in this run: `1.0.0-b2h` (rising-support and falling-resistance candidates only; it does not cover the four-orientation expansion in `1.1.0-b2h`)
 - Dataset: pinned Bybit USDT-M archive, commit `9ca04178df06ce649f00779a49e11094fe5b1c70`, ending 2025-12-05
 - Series: BTC/ETH × 1H/4H/1D
 - Actual evaluated cutoffs: **96 per series, 576 total**
@@ -59,6 +60,7 @@ The all-cutoff contact-yield advantage was +21.0 pp versus NSQUAREDLOGN, +22.2 p
 ## Decision
 
 - Keep B2-H as the primary descriptive trendline/ray candidate generator for now.
+- Treat these metrics as a v1.0.0 baseline only. The new falling-support and rising-resistance orientations in v1.1.0 require a fresh historical replay and blinded annotations before their quality can be assessed.
 - Do not replace it with a trendln method on this evidence.
 - A sensible next research test is to mark independent trendln agreement as a separate confluence/quality annotation, not a hard filter that suppresses B2-H-only lines.
 - Preserve explicit ACTIVE, THIRD_TOUCH_CONFIRMED, BROKEN, RECLAIMED and EXPIRED lifecycle states. Do not present every line as durable support or resistance.
@@ -71,3 +73,4 @@ The all-cutoff contact-yield advantage was +21.0 pp versus NSQUAREDLOGN, +22.2 p
 - The sample is 96 cutoffs per series, not 576 independent observations; cutoffs and markets can be correlated.
 - Forward evaluation is geometry/contact analysis, not PnL. It excludes fills, fees, funding, slippage, leverage and execution constraints.
 - The benchmark does not establish a trading edge or validate the manual correctness of detected rays.
+- The benchmark did not evaluate falling-support or rising-resistance lines; its coverage and contact rates cannot be transferred to B2-H v1.1.0 as a whole.
