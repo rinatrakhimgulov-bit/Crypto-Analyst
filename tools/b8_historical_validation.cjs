@@ -5,6 +5,7 @@ const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
 const { summarize, summarizeOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
 const { deduplicateCandidates, chronologicalSplit } = require('../src/research/b8-candidate-collection.js');
+const { buildEmaSeries, directionAtAvailability } = require('../src/research/b8-ema-baseline.js');
 
 const REPOSITORY = 'mestoness/btc-eth-candles-history';
 const DATASET_COMMIT = '9ca04178df06ce649f00779a49e11094fe5b1c70';
@@ -19,25 +20,6 @@ const TIMEFRAMES = {
   ETHUSDT: { '1h': ['ETHUSDT_60.csv', 3600000], '4h': ['ETHUSDT_240.csv', 14400000], '1d': ['ETHUSDT_D.csv', 86400000] }
 };
 function assert(condition, message) { if (!condition) throw new Error(message); }
-function emaAt(rows, endIndex, period) {
-  if (!Number.isSafeInteger(endIndex) || endIndex < period - 1) return null;
-  const alpha = 2 / (period + 1);
-  let value = rows[0].close;
-  for (let i = 1; i <= endIndex; i++) value = rows[i].close * alpha + value * (1 - alpha);
-  return value;
-}
-function emaDirectionAt(rows, availableAtMs) {
-  let index = -1;
-  for (let i = 0; i < rows.length; i++) {
-    if (rows[i].close_time_ms + LAG_MS <= availableAtMs) index = i;
-    else break;
-  }
-  if (index < 49) return null;
-  const fast = emaAt(rows, index, 20);
-  const slow = emaAt(rows, index, 50);
-  return fast > slow ? 'LONG' : fast < slow ? 'SHORT' : null;
-}
-
 async function loadSeries(symbol, timeframe, file, step) {
   let csvText;
   if (LOCAL_DATA_DIR) {
@@ -128,6 +110,7 @@ async function main() {
     for (const timeframe of Object.keys(TIMEFRAMES[symbol])) {
       const [file, step] = TIMEFRAMES[symbol][timeframe];
       const rows = await loadSeries(symbol, timeframe, file, step);
+      const emaSeries = buildEmaSeries(rows, [20, 50]);
       datasets[symbol][timeframe] = rows;
       const startMs = rows[0].open_time_ms;
       const endMs = rows[rows.length - 1].close_time_ms;
@@ -179,7 +162,7 @@ async function main() {
 
         // Matched simple directional baseline: EMA20/EMA50 at the exact same
         // candidate cutoff, with the same next-available-close entry convention.
-        const baselineDirection = emaDirectionAt(rows, candidate.available_at_ms);
+        const baselineDirection = directionAtAvailability(rows, emaSeries, candidate.available_at_ms, { lagMs: LAG_MS });
         if (baselineDirection) {
           const baselineCandidate = {
             setup_id: 'EMA20_50_MATCHED:' + candidate.setup_id,
@@ -207,7 +190,7 @@ async function main() {
         if (hasAnySetup || !Number.isSafeInteger(window.end_time_ms) || seenControlCutoffs.has(window.end_time_ms)) continue;
         seenControlCutoffs.add(window.end_time_ms);
         const availableAt = window.end_time_ms + LAG_MS;
-        const direction = emaDirectionAt(rows, availableAt);
+        const direction = directionAtAvailability(rows, emaSeries, availableAt, { lagMs: LAG_MS });
         if (!direction) continue;
         const pseudoCandidate = {
           setup_id: 'NO_SETUP_EMA20_50:' + symbol + ':' + timeframe + ':' + window.end_time_ms,
