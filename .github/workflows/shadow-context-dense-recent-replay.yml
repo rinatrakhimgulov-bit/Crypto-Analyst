@@ -12,6 +12,10 @@ on:
       - 'tests/shadow-context-historical-replay-report.test.cjs'
       - 'tests/entry-readiness-historical-replay.test.cjs'
       - 'tests/entry-readiness-historical-replay-report.test.cjs'
+      - 'tools/stage-b-structure-manual-review-pack.cjs'
+      - 'tests/stage-b-structure-manual-review-pack.test.cjs'
+      - 'src/analysis/b2h-trendline-engine.js'
+      - 'tests/b2h-trendline-engine.test.cjs'
       - '.github/workflows/shadow-context-dense-recent-replay.yml'
   workflow_dispatch:
 
@@ -44,6 +48,28 @@ jobs:
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Generate blinded 64-chart dual-venue Stage B review pack
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/stage-b-structure-manual-review-pack.cjs
+      - name: Validate blinded Stage B review pack
+        run: node tests/stage-b-structure-manual-review-pack.test.cjs
+      - name: Upload blinded Stage B workbench
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-workbench
+          path: |
+            stage_b_structure_manual_review_workbench.html
+            stage_b_structure_manual_review_metadata.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload sealed Stage B answer key separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-answer-key
+          path: stage_b_structure_manual_review_answer_key.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Dense replay every closed candle on 1H, 4H and 1D
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
