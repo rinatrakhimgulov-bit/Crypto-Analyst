@@ -1,17 +1,18 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { buildEmaSeries, lastAvailableIndex, directionAtAvailability } =
+const { buildEmaSeries, lastAvailableIndex, directionAtAvailability, ema200TrendDirectionAtAvailability } =
   require('../src/research/b8-ema-baseline.js');
 
 const rows = [];
-for (let i = 0; i < 180; i++) {
-  const close = i < 90 ? 100 - i * 0.3 : 73 + (i - 90) * 0.65;
+for (let i = 0; i < 400; i++) {
+  const close = i < 90 ? 100 - i * 0.3 : i < 250 ? 73 + (i - 90) * 0.65 : 177 - (i - 250) * 0.8;
   rows.push({ close, close_time_ms: (i + 1) * 3600000 });
 }
-const ema = buildEmaSeries(rows);
+const ema = buildEmaSeries(rows, [20, 50, 200]);
 assert.equal(ema[20].length, rows.length);
 assert.equal(ema[50].length, rows.length);
+assert.equal(ema[200].length, rows.length);
 
 function slowDirection(availableAtMs, lagMs = 500) {
   let index = -1;
@@ -39,12 +40,30 @@ for (const index of [0, 48, 49, 50, 89, 90, 120, 179]) {
 }
 assert.equal(directionAtAvailability(rows, ema, rows[48].close_time_ms + 500), null,
   'EMA50 must not emit before its warm-up period');
+
+assert.equal(ema200TrendDirectionAtAvailability(rows, ema, rows[198].close_time_ms + 500), null,
+  'EMA200 must not emit before 200 closed candles');
+assert.equal(ema200TrendDirectionAtAvailability(rows, ema, rows[220].close_time_ms + 500), 'LONG',
+  'EMA200 baseline requires price above a rising EMA200');
+assert.equal(ema200TrendDirectionAtAvailability(rows, ema, rows[350].close_time_ms + 500), 'SHORT',
+  'EMA200 baseline requires price below a falling EMA200');
+const flatRows = Array.from({ length: 220 }, (_, i) => ({
+  close: 100, close_time_ms: (i + 1) * 3600000
+}));
+const flatEma = buildEmaSeries(flatRows, [200]);
+assert.equal(ema200TrendDirectionAtAvailability(flatRows, flatEma,
+  flatRows[219].close_time_ms + 500), null, 'flat EMA200 slope must not emit a directional signal');
 const causalCutoff = rows[120].close_time_ms + 500;
 const originalDirection = directionAtAvailability(rows, ema, causalCutoff);
 const futureMutated = rows.map((row, index) => index > 120 ? { ...row, close: row.close * 10 } : { ...row });
 const futureMutatedEma = buildEmaSeries(futureMutated);
 assert.equal(directionAtAvailability(futureMutated, futureMutatedEma, causalCutoff), originalDirection,
   'future candle mutations must not change the EMA baseline at an earlier cutoff');
+const ema200Cutoff = rows[220].close_time_ms + 500;
+const originalEma200Direction = ema200TrendDirectionAtAvailability(rows, ema, ema200Cutoff);
+const futureMutatedEma200 = buildEmaSeries(futureMutated, [20, 50, 200]);
+assert.equal(ema200TrendDirectionAtAvailability(futureMutated, futureMutatedEma200, ema200Cutoff),
+  originalEma200Direction, 'future candles must not change EMA200 direction at an earlier cutoff');
 assert.throws(() => buildEmaSeries([]), /B8_EMA_ROWS_INVALID/);
 assert.throws(() => lastAvailableIndex(rows, NaN), /B8_EMA_CUTOFF_INVALID/);
 console.log('B8 EMA baseline: precomputed causal direction assertions PASS');
