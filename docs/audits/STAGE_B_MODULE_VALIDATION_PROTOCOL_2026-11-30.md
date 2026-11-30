@@ -138,6 +138,22 @@ Measure:
 
 A large share of lines eventually breaking is not itself a defect: lines are descriptive geometry. The meaningful questions are whether the line was a defensible structure at the time, whether contacts/breaks are correctly classified, and whether the representation helps interpretation.
 
+### B7 — explainable setup candidates
+
+B7 converts B2-C/B2-D/B2-E evidence and candle features into BREAKOUT_RETEST, FALSE_BREAKOUT_RECLAIM, and TREND_CONTINUATION_AFTER_CORRECTION candidates. It is an analysis layer, not an execution or probability engine.
+
+Measure:
+- precision/recall and false/missed candidate rates by setup type and direction against blinded chart annotations;
+- exact linkage to B2-C event IDs, B2-D zone membership, B2-E lifecycle IDs, and upstream policy versions;
+- unique setup lifecycle count separately from repeated snapshot appearances; duplicate, late-discovery, and conflicting-state rates;
+- CONFIRMED versus PENDING classification and availability delay from the final required evidence;
+- invalidation-level correctness and reason-code completeness;
+- forward outcomes at 5/10/20 bars measured strictly after candidate availability, compared with same-cutoff no-setup and simple directional baselines;
+- performance by symbol, timeframe, regime, direction, and setup type, with non-overlapping event episodes and block-bootstrap intervals;
+- sensitivity to candle-pattern and volume features, including ablation against the same B7 setup logic without those features.
+
+A candidate must not be scored from its breakout candle if it only becomes available after a later retest confirmation. PENDING candidates are not counted as confirmed signals. Do not count repeated appearances of one setup as independent samples. No setup score is a calibrated probability unless separately calibrated and validated. Production LONG/SHORT/WAIT authority remains outside B7 acceptance.
+
 ### Candle and volume interpretation
 The current candle/volume features are embedded in B7 and related analytics rather than a separately validated candle-recognition module. Audit:
 - candle-pattern label precision/recall against blinded labels;
