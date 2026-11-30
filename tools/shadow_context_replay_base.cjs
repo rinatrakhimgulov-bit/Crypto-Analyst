@@ -11,7 +11,6 @@ const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engin
 const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.js');
 const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.js');
 const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
-const { analyze: analyzeI } = require('../src/analysis/b2i-chart-pattern-engine.js');
 const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.js');
 
 const { analyze: analyzeRegime } = require('../src/analysis/market-regime-engine.js');
@@ -188,35 +187,7 @@ function runStructure(rows, symbol, timeframe, asOf, id, strength = 2, providerI
       admission: { status: 'BLOCKED', reasons: [{ code: 'B2H_RUNTIME_ERROR', detail: error && error.message || 'Unknown error' }] },
       lines: [], diagnostics: { candidate_count: 0, selected_line_count: 0 } };
   }
-  let i;
-  if (h.status === 'VALID') {
-    try {
-      i = analyzeI({
-        policy: {
-          version: 'b2i-geometric-patterns-v1',
-          b1_quality_policy_version: quality.policy_version,
-          b2h_engine_version: h.engine_version, b2h_policy_version: h.policy_version,
-          finality_safety_lag_ms: LAG,
-          parallel_slope_tolerance_atr_per_bar: 0.02,
-          flat_slope_threshold_atr_per_bar: 0.015,
-          min_channel_width_atr: 2, max_channel_width_atr: 20,
-          max_channel_width_drift_ratio: 0.25, max_formation_width_ratio: 0.70,
-          min_common_observation_bars: 5, min_apex_bars: 5, max_apex_bars: 80,
-          break_buffer_atr: 0.25
-        },
-        snapshot, quality_report: quality, b2h_result: h,
-        analysis_as_of_ms: asOf, timeframe
-      });
-    } catch (error) {
-      i = { status: 'BLOCKED', admission: { status: 'BLOCKED',
-        reasons: [{ code: 'B2I_RUNTIME_ERROR', detail: error && error.message || 'Unknown error' }] },
-        channels: [], formations: [], patterns: [] };
-    }
-  } else {
-    i = { status: 'BLOCKED', admission: { status: 'BLOCKED',
-      reasons: [{ code: 'B2H_UNAVAILABLE' }] }, channels: [], formations: [], patterns: [] };
-  }
-  return { snapshot, quality, a, b, c, h, i };
+  return { snapshot, quality, a, b, c, h };  return { snapshot, quality, a, b, c, h, i };
 }
 function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio = 0.0005) {
   const priceScale = median(structure.snapshot.candles_by_timeframe[timeframe].map(c => c.close));
