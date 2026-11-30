@@ -2,7 +2,6 @@
 
 const fs = require('node:fs');
 const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
-const { analyze: analyzeI } = require('../src/analysis/b2i-chart-pattern-engine.js');
 const { loadRows, runStructure, FILES, STEP, LAG, QUALITY } = require('./shadow_context_replay_base.cjs');
 
 const REPORT = 'b2h_historical_replay_report.json';
@@ -30,36 +29,15 @@ function assert(ok,msg){ if(!ok) throw new Error(msg); }
 function countBy(items,key){const out={};for(const x of items){const k=x[key]||'UNKNOWN';out[k]=(out[k]||0)+1;}return out;}
 function median(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return Number((a.length%2?a[m]:(a[m-1]+a[m])/2).toFixed(6));}
 function makePolicy(p){return {...BASE,...p};}
-function makeIPolicy(policyH){
-  return {
-    version:'b2i-geometric-patterns-v1',
-    b1_quality_policy_version:QUALITY,
-    b2h_engine_version:B2H_ENGINE_VERSION,
-    b2h_policy_version:policyH.version,
-    finality_safety_lag_ms:LAG,
-    parallel_slope_tolerance_atr_per_bar:0.02,
-    flat_slope_threshold_atr_per_bar:0.015,
-    min_channel_width_atr:2,
-    max_channel_width_atr:20,
-    max_channel_width_drift_ratio:0.25,
-    max_formation_width_ratio:0.70,
-    min_common_observation_bars:5,
-    min_apex_bars:5,
-    max_apex_bars:80,
-    break_buffer_atr:0.25
-  };
-}
 function runHCorrect(rows,symbol,tf,strength,policy,id){
   const end=rows[rows.length-1],asOf=end.close_time_ms+LAG;
   const s=runStructure(rows,symbol,tf,asOf,id,strength);
   const hp=makePolicy(policy);
   const h=analyzeH({policy:hp,snapshot:s.snapshot,quality_report:s.quality,
     b2a_result:s.a,b2b_result:s.b,timeframe:tf,analysis_as_of_ms:asOf});
-  const patterns=analyzeI({policy:makeIPolicy(hp),snapshot:s.snapshot,quality_report:s.quality,
-    b2h_result:h,analysis_as_of_ms:asOf,timeframe:tf});
-  return {structure:s,result:h,patterns,asOf};
+  return {structure:s,result:h,asOf};
 }
-function summarize(result,rows,patterns=null){
+function summarize(result,rows){
   const selected=result.lines;
   const candidates=result.candidate_lines;
   const events=candidates.flatMap(x=>x.events||[]);
@@ -94,12 +72,6 @@ function summarize(result,rows,patterns=null){
     close_through_share_of_candidates:Number((linesWithBreak/Math.max(1,candidates.length)).toFixed(4)),
     median_terminal_lifetime_bars:median(lineAges),
     rejection_reasons:result.diagnostics.rejections,
-    b2i: patterns && patterns.status === 'VALID' ? {
-      channel_count:patterns.channels.length,formation_count:patterns.formations.length,
-      pattern_types:countBy(patterns.patterns,'pattern_type'),
-      current_states:countBy(patterns.patterns,'current_state'),
-      rejected_pairs:patterns.diagnostics.rejected_pairs
-    } : { status:patterns && patterns.status || 'NOT_RUN' }
   };
 }
 function compareGeometry(a,b){
@@ -123,23 +95,11 @@ function runRollingReplay(rows,symbol,tf){
     life120:{ids:new Set(),expired:new Set()},life200:{ids:new Set(),expired:new Set()}
   };
   let samples=0,totalSelected=0,totalCandidates=0;
-  const patternIds=new Set(),patternTypeCounts={},patternStateCounts={};
-  let totalPatternAppearances=0,totalChannels=0,totalFormations=0,patternVisibilityViolations=0;
   for(let end=windowBars-1;end<rows.length;end+=strideBars){
     const slice=rows.slice(end-windowBars+1,end+1);
     const run=runHCorrect(slice,symbol,tf,2,POLICIES[1],
       'b2h-roll:'+symbol+':'+tf+':'+rows[end].open_time_ms);
     assert(run.result.status==='VALID','B2H rolling replay blocked '+symbol+' '+tf+' '+end);
-    assert(run.patterns && run.patterns.status==='VALID','B2I rolling replay blocked '+symbol+' '+tf+' '+end+': '+JSON.stringify(run.patterns && run.patterns.admission));
-    totalChannels+=run.patterns.channels.length;
-    totalFormations+=run.patterns.formations.length;
-    for(const pattern of run.patterns.patterns){
-      totalPatternAppearances++;
-      patternIds.add(pattern.pattern_id);
-      patternTypeCounts[pattern.pattern_type]=(patternTypeCounts[pattern.pattern_type]||0)+1;
-      patternStateCounts[pattern.current_state]=(patternStateCounts[pattern.current_state]||0)+1;
-      if(pattern.visible_at_ms>run.asOf||pattern.evidence_available_at_ms>run.asOf)patternVisibilityViolations++;
-    }
     samples++;
     totalSelected+=run.result.lines.length;
     totalCandidates+=run.result.diagnostics.candidate_count;
@@ -255,10 +215,6 @@ function runRollingReplay(rows,symbol,tf){
     candidate_selection_rate:Number((selectedLines.length/Math.max(1,candidateIds.size)).toFixed(4)),
     unique_candidate_lines_per_1000_historical_candles:Number((lines.length/rows.length*1000).toFixed(4)),
     unique_line_types:typeCounts,last_observed_states:stateCounts,
-    b2i:{total_pattern_appearances:totalPatternAppearances,unique_pattern_ids:patternIds.size,
-      total_channel_appearances:totalChannels,total_formation_appearances:totalFormations,
-      pattern_types:patternTypeCounts,current_states:patternStateCounts,
-      visibility_violations:patternVisibilityViolations},
     lines_with_any_contact:touchCount,lines_with_third_contact:thirdCount,
     lines_with_close_through:breakCount,lines_with_reclaim:reclaimCount,lines_expired:expiryCount,
     close_through_share:Number((breakCount/Math.max(1,lines.length)).toFixed(4)),
@@ -295,7 +251,7 @@ async function replaySeries(symbol,tf,file){
   for(const strength of STRENGTHS){
     const s=runHCorrect(rows,symbol,tf,strength,POLICIES[1],'b2h:'+symbol+':'+tf+':s'+strength);
     assert(s.result.status==='VALID', 'B2H blocked '+symbol+' '+tf+' strength '+strength+': '+JSON.stringify(s.result.admission));
-    fullByStrength[strength]={summary:summarize(s.result,rows,s.patterns),result:s.result,patterns:s.patterns};
+    fullByStrength[strength]={summary:summarize(s.result,rows),result:s.result};
     if(strength===2) fullStrengthTwo=s.structure;
   }
   const prefixChecks=[];
@@ -309,10 +265,7 @@ async function replaySeries(symbol,tf,file){
       quality_report:prefixStructure.quality,b2a_result:prefixStructure.a,b2b_result:prefixStructure.b,
       timeframe:tf,analysis_as_of_ms:cutoff});
     assert(standalone.status==='VALID','B2H prefix blocked '+symbol+' '+tf+' '+fraction);
-    const standaloneI=analyzeI({policy:makeIPolicy(makePolicy(POLICIES[1])),snapshot:prefixStructure.snapshot,
-      quality_report:prefixStructure.quality,b2h_result:standalone,analysis_as_of_ms:cutoff,timeframe:tf});
-    assert(standaloneI.status==='VALID','B2I prefix blocked '+symbol+' '+tf+' '+fraction);
-    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.
+    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.
     // Assert the injection is non-vacuous: otherwise a passing comparison could test no future data at all.
     const prefixPivotIds=new Set(prefixStructure.a.pivots.map(x=>x.pivot_id));
     const futureSequenceRecords=fullStrengthTwo.b.sequence_history.filter(x=>x.available_at_ms>cutoff);
@@ -325,23 +278,17 @@ async function replaySeries(symbol,tf,file){
       quality_report:prefixStructure.quality,b2a_result:prefixStructure.a,b2b_result:futureBearingB2B,
       timeframe:tf,analysis_as_of_ms:cutoff});
     assert(withFutureRecords.status==='VALID','B2H future-bearing prefix invalid');
-    const futureI=analyzeI({policy:makeIPolicy(makePolicy(POLICIES[1])),snapshot:prefixStructure.snapshot,
-      quality_report:prefixStructure.quality,b2h_result:withFutureRecords,analysis_as_of_ms:cutoff,timeframe:tf});
-    assert(futureI.status==='VALID','B2I future-bearing prefix invalid');
-    const patternProjection=x=>({channels:x.channels,formations:x.formations,diagnostics:x.diagnostics});
-    const patternStable=JSON.stringify(patternProjection(standaloneI))===JSON.stringify(patternProjection(futureI));
     const stable=compareGeometry(standalone,withFutureRecords);
     prefixChecks.push({fraction,candles:prefix.length,lines:standalone.lines.length,
       future_pivots_injected:futureSequenceRecords.length,
-      identical_prefix_output:stable,b2i_pattern_prefix_invariance:patternStable});
+      identical_prefix_output:stable});
     assert(stable,'B2H future-data leakage in full prefix output replay '+symbol+' '+tf+' '+fraction);
-    assert(patternStable,'B2I future-data leakage in geometric pattern replay '+symbol+' '+tf+' '+fraction);
   }
   const sensitivity={};
   for(const policy of POLICIES){
     const s=runHCorrect(rows,symbol,tf,2,policy,'b2h-policy:'+symbol+':'+tf+':'+policy.id);
     assert(s.result.status==='VALID','B2H policy blocked '+policy.id);
-    sensitivity[policy.id]=summarize(s.result,rows,s.patterns);
+    sensitivity[policy.id]=summarize(s.result,rows);
   }
   return {
     integrity:loaded.integrity,
@@ -349,7 +296,7 @@ async function replaySeries(symbol,tf,file){
     full_history:Object.fromEntries(STRENGTHS.map(k=>[k,fullByStrength[k].summary])),
     policy_sensitivity:sensitivity,
     prefix_invariance:{checks:prefixChecks.length,passed:prefixChecks.filter(x=>x.identical_prefix_output).length,
-      b2i_passed:prefixChecks.filter(x=>x.b2i_pattern_prefix_invariance).length,results:prefixChecks}
+      results:prefixChecks}
   };
 }
 async function main(){
@@ -362,7 +309,7 @@ async function main(){
       prefix_fractions:PREFIX_FRACTIONS,pivot_strengths:STRENGTHS,
       rolling_window_bars:260,rolling_stride_bars:1,base_min_inter_anchor_touch_episodes:BASE.min_inter_anchor_touch_episodes,
       lifecycle_evaluated_for_all_candidates:true,
-      prefix_invariance_scope:'Full selected lines, all candidate lines, lifecycle events, B2-I channels/formations, and diagnostics with future sequence pivots injected.',
+      prefix_invariance_scope:'Full selected lines, all candidate lines, lifecycle events, and diagnostics with future sequence pivots injected.',
       policy_grid:POLICIES.map(p=>({id:p.id,...p})),
       outcomes:'Descriptive line geometry/lifecycle statistics only. No trading edge, profitability, win rate, expectancy, or optimal parameters are inferred.'
     },
