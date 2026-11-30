@@ -29,4 +29,15 @@ function study(rows,other,symbol,tf,R,E){
  }
  sensitivity.sort((a,b)=>a-b);stats.profile_sensitivity_median_atr=sensitivity[Math.floor(sensitivity.length/2)]??null;return stats;
 }
-(async()=>{const out=[];for(const tf of ['1d','4h','1h']){const symbols=['BTCUSDT','ETHUSDT'];const rows=await Promise.all(symbols.map(s=>R.loadRows(R.FILES[s][tf],tf)));for(let i=0;i<2;i++)out.push(study(rows[i].rows,rows[1-i].rows,symbols[i],tf,R,E));}console.log(JSON.stringify(out,null,2));})().catch(e=>{console.error(e);process.exitCode=1;});
+const fs=require('node:fs'),path=require('node:path');
+async function loadVerified(file,tf){
+ const dir=process.argv[2];if(!dir)return R.loadRows(file,tf);
+ const step=R.STEP[tf],lines=fs.readFileSync(path.join(dir,file),'utf8').trim().split(/\r?\n/);
+ if(lines.shift()!=='timestamp,open,high,low,close,volume,turnover,timestamp_string')throw Error('archive header');
+ const rows=lines.map((l,i)=>{const a=l.split(','),[open_time_ms,open,high,low,close,volume_base,volume_quote]=a.slice(0,7).map(Number);
+ if(a.length!==8||!Number.isSafeInteger(open_time_ms)||open_time_ms%step||![open,high,low,close].every(v=>Number.isFinite(v)&&v>0)||high<Math.max(open,close)||low>Math.min(open,close)||![volume_base,volume_quote].every(v=>Number.isFinite(v)&&v>=0))throw Error('archive row '+i);
+ return {open_time_ms,close_time_ms:open_time_ms+step,open,high,low,close,volume_base,volume_quote};});
+ if(rows.length<260||rows.some((c,i)=>i&&c.open_time_ms-rows[i-1].open_time_ms!==step))throw Error('archive gaps');
+ return {rows};
+}
+(async()=>{const out=[];for(const tf of ['1d','4h','1h']){const symbols=['BTCUSDT','ETHUSDT'];const rows=await Promise.all(symbols.map(s=>loadVerified(R.FILES[s][tf],tf)));for(let i=0;i<2;i++)out.push(study(rows[i].rows,rows[1-i].rows,symbols[i],tf,R,E));}console.log(JSON.stringify(out,null,2));})().catch(e=>{console.error(e);process.exitCode=1;});
