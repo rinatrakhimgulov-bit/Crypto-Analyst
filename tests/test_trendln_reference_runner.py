@@ -39,6 +39,17 @@ class TrendlnAdmissionTests(unittest.TestCase):
         self.assertEqual(rejected.get("SLOPE_TOO_STEEP"), 1)
         self.assertEqual(rejected.get("INTER_ANCHOR_TOUCHES_INSUFFICIENT"), 1)
 
+    def test_lifecycle_starts_after_two_candle_pivot_confirmation(self):
+        rows = candles()
+        # The close-through occurs before the right pivot is available.
+        rows[51]["close"] = 99.0
+        selected, rejected = filter_active_lines(
+            [line([40, 50], intercept=99.5)], rows
+        )
+
+        self.assertEqual(len(selected), 1)
+        self.assertNotIn("PRIOR_CLOSE_THROUGH", rejected)
+
     def test_post_touch_excursions_are_never_negative(self):
         rows = candles(30)
         future = [{
