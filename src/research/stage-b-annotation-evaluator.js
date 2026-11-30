@@ -82,6 +82,7 @@ function expectedTrendlineStatus(sample) {
     .sort((a, b) => b.available_at_ms - a.available_at_ms)[0];
   if (latestEvent && latestEvent.type === 'RECLAIM') return 'RECLAIMED';
   if (latestEvent && ['CLOSE_THROUGH', 'INVALIDATED'].includes(latestEvent.type)) return 'CLOSE_BREAK';
+  if (latestEvent && latestEvent.type === 'WICK_TOUCH') return 'WICK_ONLY_TEST';
   if (lines.some(line => line.state === 'RECLAIMED')) return 'RECLAIMED';
   if (lines.some(line => line.state === 'BROKEN' || line.state === 'BROKEN_AGAIN')) return 'CLOSE_BREAK';
   const types = new Set(lines.map(line => line.type));
