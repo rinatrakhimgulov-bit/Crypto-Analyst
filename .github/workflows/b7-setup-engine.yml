@@ -42,6 +42,7 @@ jobs:
           node tests/b2f-mtf-structure-confluence-engine.test.cjs
           node tests/b2g-chart-projection-engine.test.cjs
           node tests/b2h-trendline-engine.test.cjs
+          node tests/b2i-chart-pattern-engine.test.cjs
       - name: Pinned historical B7 replay and prefix invariance
         run: node tools/b2_historical_replay.cjs
       - name: Test Binance USD-M archive ingestion
