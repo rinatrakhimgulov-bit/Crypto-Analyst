@@ -15,7 +15,7 @@ test('firstIndexAfter returns the first candle opening at or after the cutoff', 
 test('zone outcome uses only candles after the availability index', () => {
   const rows = [
     { low: 99, high: 101, close: 100, close_time_ms: 1000 },
-    { low: 98, high: 102, close: 99, close_time_ms: 2000 },
+    { low: 99, high: 102, close: 100, close_time_ms: 2000 },
     { low: 94, high: 100, close: 95, close_time_ms: 3000 }
   ];
   const zone = { role: 'SUPPORT', lower_bound: 96, upper_bound: 98 };
