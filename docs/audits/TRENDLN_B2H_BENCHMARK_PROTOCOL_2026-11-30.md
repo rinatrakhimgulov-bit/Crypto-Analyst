@@ -1,0 +1,54 @@
+# B2-H vs trendln: first reproducible benchmark
+
+Status: research candidate; no production integration or algorithm promotion.
+
+## Question
+
+On identical closed-candle windows and identical decision cutoffs, does trendln produce trendlines that have better geometric and forward-reaction characteristics than the current causal B2-H engine?
+
+## Frozen inputs
+
+- Dataset repository: mestoness/btc-eth-candles-history
+- Dataset commit: 9ca04178df06ce649f00779a49e11094fe5b1c70
+- Venue/archive: Bybit USDT-M perpetual OHLCV
+- Series: BTCUSDT and ETHUSDT, 1H / 4H / 1D
+- Each sample: 260 candles ending at the cutoff; next 20 candles are isolated for forward evaluation
+- 24 evenly spaced cutoffs per series
+- CSV rows are checked for invalid OHLCV, duplicates, gaps and off-grid timestamps; normalized row fingerprints are recorded in the report.
+
+## Algorithms
+
+- B2-H: current repository implementation, engine 1.0.0-b2h, frozen balanced policy.
+- trendln 0.1.15:
+  - METHOD_NSQUREDLOGN
+  - METHOD_HOUGHPOINTS
+  - METHOD_HOUGHLINES
+- Shared extrema policy for trendln: METHOD_NUMDIFF, accuracy 2, include_edge false.
+- trendln receives only the 260 candles available at the cutoff. No forward candles are passed into either algorithm.
+- trendln output is restricted to rising support candidates from minima and falling resistance candidates from maxima; up to four per side, matching B2-H's selected-line cap.
+
+## Shared forward evaluation
+
+- ATR is calculated only from the 260-candle input window.
+- A forward contact occurs when a future candle range intersects the projected line within 0.35 x cutoff ATR.
+- Independent contacts are separated by at least three bars.
+- A forward close-through occurs when a future close crosses the projected line by 0.25 x cutoff ATR.
+- After the first forward contact, five-bar favorable and adverse excursions are measured in ATR.
+- The report includes candidate counts, contact rate, close-through rate, anchor span/age, and median post-contact excursions.
+
+## Interpretation limits
+
+- This is a geometry and forward-reaction comparison, not a trading strategy or profitability test.
+- Forward windows can overlap; line observations are not statistically independent.
+- The archive's B1 VALID envelope is synthetic in the existing replay helper; live B1 validation is not run.
+- No fees, funding, spread, slippage, fills, leverage, sizing, stops, targets, liquidation, drawdown or PnL are modeled.
+- trendln's returned ranking is retained as supplied by the library; this is not a hyperparameter optimization exercise.
+- Hough scale is fixed to 0.10 x cutoff ATR, floored at 0.01 price units.
+- No result from this experiment may be wired into B2-H, the app, B7, or LONG/SHORT/WAIT without a separate review and independent validation.
+
+## Acceptance
+
+1. Exact-head workflow succeeds and uploads the machine-readable report.
+2. All six series pass archive integrity checks and have the expected cutoff count.
+3. All methods are evaluated on the same cutoff windows; method-specific failures are reported, not silently dropped.
+4. The report's provenance, caveats and per-series breakdown are reviewed before any conclusion.
