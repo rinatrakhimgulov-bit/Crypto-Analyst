@@ -134,7 +134,6 @@ async function replaySeries(symbol, source) {
     snapshots_evaluated: 0, blocked_f: 0, blocked_g: 0,
     blocked_f_reasons: {}, blocked_g_reasons: {},
     b2h: { snapshots: 0, blocked: 0, line_types: {}, line_states: {}, future_visibility_violations: 0 },
-    b2i: { snapshots: 0, blocked: 0, pattern_types: {}, pattern_states: {}, channels: 0, formations: 0, future_visibility_violations: 0 },
     alignment_statuses: {}, structure_patterns: {},
     lower_timeframe_consensus: {}, projection_counts: {},
     projection_identity_mismatches: {},
@@ -160,18 +159,6 @@ async function replaySeries(symbol, source) {
         }
       } else {
         summary.b2h.blocked++;
-      }
-      if (structure.i && structure.i.status === 'VALID') {
-        summary.b2i.snapshots++;
-        summary.b2i.channels += (structure.i.channels || []).length;
-        summary.b2i.formations += (structure.i.formations || []).length;
-        for (const pattern of structure.i.patterns || []) {
-          summary.b2i.pattern_types[pattern.pattern_type] = (summary.b2i.pattern_types[pattern.pattern_type] || 0) + 1;
-          summary.b2i.pattern_states[pattern.current_state] = (summary.b2i.pattern_states[pattern.current_state] || 0) + 1;
-          if (pattern.visible_at_ms > cutoff || pattern.evidence_available_at_ms > cutoff) summary.b2i.future_visibility_violations++;
-        }
-      } else {
-        summary.b2i.blocked++;
       }
       const zoneResult = runZones(structure, symbol, tf);
       assert(zoneResult.d.status === 'VALID' && zoneResult.e.status === 'VALID',
@@ -240,15 +227,15 @@ async function replaySeries(symbol, source) {
 }
 async function main() {
   const output = {
-    report_version: 'b2fghi-dense-mtf-projection-v2',
+    report_version: 'b2fgh-dense-mtf-projection-v3',
     generated_at: new Date().toISOString(),
-    scope: 'BTCUSDT/ETHUSDT; Bybit and Binance USD-M; daily cutoffs; 160 closed candles per timeframe; B2-F/G/H/I',
+    scope: 'BTCUSDT/ETHUSDT; Bybit and Binance USD-M; daily cutoffs; 160 closed candles per timeframe; B2-F/G/H',
     limitations: [
       'B1 quality and provider timestamps are synthetic archive wrappers.',
       'MTF provider-time spread is forced to zero; this does not measure live exchange synchronization.',
       'B2-F alignment counts are descriptive, not accuracy or directional-edge evidence.',
       'B2-G acceptance is projection identity and cutoff fidelity, not prediction quality.',
-      'B2-H line and B2-I geometric-pattern counts are descriptive; they are not human-accuracy or trading-edge evidence.',
+      'B2-H line counts are descriptive; they are not human-accuracy or trading-edge evidence.',
       'Daily boundary sampling does not validate intraday live feed jitter or missing-timeframe recovery.'
     ],
     bybit_archive: {}, binance_usdm: {}, binance_metadata: null
