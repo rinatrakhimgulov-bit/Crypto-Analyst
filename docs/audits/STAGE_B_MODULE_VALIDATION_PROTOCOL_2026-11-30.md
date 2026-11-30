@@ -127,16 +127,35 @@ This is a projection/rendering layer, not a predictive model. Validate:
 Its acceptance is projection fidelity and usability, not win rate.
 
 ### B2-H — trendline/ray geometry
+
+B2-H v1.1.0 admits four orientations: RISING_SUPPORT, FALLING_SUPPORT, RISING_RESISTANCE and FALLING_RESISTANCE. Support and resistance are determined by pivot side; rising/falling is determined by the sign of the fitted slope.
+
 Measure:
-- anchor agreement against blinded manual rays;
-- line price deviation normalized by ATR;
+- anchor agreement against blinded manual rays for all four orientations;
+- anchor-price deviation against the manual candle low/high, normalized by ATR;
 - touch/contact episode precision and recall;
-- close-through and reclaim event agreement;
+- close-through, wick-only touch and reclaim event agreement;
 - visibility/selection delay and lifetime;
 - line density, duplicate geometry, and parameter sensitivity;
-- future-pivot injection and prefix invariance.
+- future-pivot injection and prefix invariance;
+- support/resistance side classification and line orientation confusion.
 
 A large share of lines eventually breaking is not itself a defect: lines are descriptive geometry. The meaningful questions are whether the line was a defensible structure at the time, whether contacts/breaks are correctly classified, and whether the representation helps interpretation.
+
+### B2-I — channels and geometric formations
+
+B2-I consumes only admitted, active B2-H rays and closed candles. It identifies RISING_CHANNEL, FALLING_CHANNEL, RANGE_CHANNEL, SYMMETRICAL_TRIANGLE, ASCENDING_TRIANGLE, DESCENDING_TRIANGLE, RISING_WEDGE and FALLING_WEDGE. A projected apex is a geometric extrapolation of already-visible rays, not a future observation or a directional forecast.
+
+Measure:
+- channel/formation precision, recall and false/missed classifications against blinded manual labels;
+- ray-pair identity, common-history length and positive channel width;
+- parallelism error, width drift and convergence ratio;
+- projected-apex horizon and apex-price/geometry error where independently annotatable;
+- current INSIDE, WICK_TEST and close-confirmed break state agreement;
+- future-candle mutation, future-line availability and prefix-invariance tests;
+- pattern duplication and stability across adjacent cutoffs.
+
+B2-I is descriptive only. It must not add LONG/SHORT score, imply a breakout direction, or turn a projected apex into a time prediction.
 
 ### B7 — explainable setup candidates
 
@@ -177,14 +196,14 @@ The legacy zero-RANGE behavior and v2 local-consolidation labels remain known hy
 
 ## 5. Ground-truth protocol
 
-Create a stratified chart sample from all six series. Sampling must be reproducible and include both model-positive and model-negative windows. Each chart:
+The current 64-chart pilot is stratified across Bybit and Binance, BTC/ETH and 1H/4H/1D. It is an initial annotation workbench, not a sufficient acceptance sample. Expand the sample after the pilot to include model-positive and model-negative windows across regimes. Sampling must be reproducible. Each chart:
 - ends exactly at the decision cutoff;
 - displays enough prior candles for context;
 - hides model labels, scores, zones, and predictions;
 - uses identical candle scaling and indicator visibility for every annotator;
 - is assigned a random opaque ID.
 
-Annotators mark extrema, structure transitions, meaningful zones, close-confirmed breaks, retests, trendlines, candle patterns, volume anomalies, and regime labels using a written annotation guide. Ambiguous cases are explicitly labelled AMBIGUOUS/UNSCORABLE, not forced into a class. Freeze annotations before revealing model output. Use two independent annotations for a subset and report inter-annotator agreement. Resolve disagreements through a documented adjudication step.
+Annotators mark extrema, structure transitions, meaningful zones, close-confirmed breaks, retests, all four trendline/ray orientations, channels, triangles, wedges, candle patterns, volume anomalies, and regime labels using a written annotation guide. Ambiguous cases are explicitly labelled AMBIGUOUS/UNSCORABLE, not forced into a class. Freeze annotations before revealing model output. Use two independent annotations for a subset and report inter-annotator agreement. Resolve disagreements through a documented adjudication step.
 
 Machine hindsight labels (e.g. local extrema over 3/5/8 future candles) are diagnostic secondary labels only and must be clearly distinguished from human ground truth.
 
