@@ -328,7 +328,13 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     }), { tp: 0, fp: 0, fn: 0 });
     const precision = total.tp + total.fp ? total.tp / (total.tp + total.fp) : (total.fn === 0 ? 1 : 0);
     const recall = total.tp + total.fn ? total.tp / (total.tp + total.fn) : (total.fp === 0 ? 1 : 0);
-    return { ...total, precision, recall, f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0 };
+    const weightedMean = key => total.tp ? metrics.reduce((sum, metric) =>
+      sum + (Number.isFinite(metric[key]) ? metric[key] * metric.true_positive : 0), 0) / total.tp : null;
+    return { ...total, precision, recall,
+      f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0,
+      mean_anchor_error_bars: weightedMean('mean_anchor_error_bars'),
+      mean_absolute_index_error_bars: weightedMean('mean_absolute_index_error_bars'),
+      mean_iou: weightedMean('mean_iou') };
   };
   return {
     version: 'stage-b-annotation-evaluation-v1',
