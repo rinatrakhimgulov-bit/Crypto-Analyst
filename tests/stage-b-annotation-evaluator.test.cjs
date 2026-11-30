@@ -46,6 +46,7 @@ assert.equal(zones.false_negative, 1);
 const answerKey = { samples: [{
   sample_id: 'S1', symbol: 'BTCUSDT', timeframe: '1h',
   bar_times: Array.from({ length: 10 }, (_, i) => ({ open_time_ms: i * 3600000, close_time_ms: (i + 1) * 3600000 })),
+  bar_ohlc: Array.from({ length: 10 }, () => ({ open: 105, high: 110, low: 100, close: 105 })),
   b2a: { pivots: [
     { type: 'SWING_HIGH', source_index: 3 }, { type: 'SWING_LOW', source_index: 5 }
   ] },
@@ -58,8 +59,8 @@ const answerKey = { samples: [{
   ] },
   b2e: { lifecycles: [{ status: 'RETEST_SUCCESSFUL', breakout_available_at_ms: 4 * 3600000 + 500 }] },
   b2h: { lines: [
-    { type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7, state: 'THIRD_TOUCH_CONFIRMED' },
-    { type: 'FALLING_RESISTANCE', anchor_index_1: 1, anchor_index_2: 8, state: 'ACTIVE' }
+    { type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7, anchor_price_1: 100, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'THIRD_TOUCH_CONFIRMED' },
+    { type: 'FALLING_RESISTANCE', anchor_index_1: 1, anchor_index_2: 8, anchor_price_1: 110, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'ACTIVE' }
   ] }
 }] };
 const annotations = [{
@@ -82,6 +83,8 @@ assert.equal(result.resistance_zones.f1, 1);
 assert.equal(result.breakout_retest.accuracy, 1);
 assert.equal(result.rising_support_rays.f1, 1);
 assert.equal(result.rising_support_rays.mean_anchor_error_bars, 0);
+assert.equal(result.rising_support_rays.mean_anchor_price_error_atr, 0);
+assert.equal(result.falling_resistance_rays.mean_anchor_price_error_pct, 0);
 assert.equal(result.falling_resistance_rays.f1, 1);
 assert.equal(result.trendline_status.accuracy, 1);
 const wickKey = structuredClone(answerKey);
