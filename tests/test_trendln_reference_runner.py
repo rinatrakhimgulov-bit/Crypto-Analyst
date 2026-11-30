@@ -22,11 +22,12 @@ def line(anchor_indices, slope=0.01, intercept=90.0, kind="RISING_SUPPORT"):
 class TrendlnAdmissionTests(unittest.TestCase):
     def test_filters_match_b2h_geometry_limits_and_caps_after_admission(self):
         rows = candles()
-        candidates = [line([40 + i, 50 + i], intercept=90.0) for i in range(5)]
+        candidates = [line([40 + i, 50 + i], intercept=99.5) for i in range(5)]
         candidates += [
             line([40, 50], intercept=110.0),       # prior close-through
-            line([1, 170], intercept=90.0),        # anchor separation > 160
+            line([1, 170], intercept=99.5),        # anchor separation > 160
             line([40, 50], slope=0.5, intercept=90.0),  # slope > 0.10 ATR/bar
+            line([40, 50], intercept=80.0),       # no inter-anchor contact
         ]
 
         selected, rejected = filter_active_lines(candidates, rows)
@@ -35,6 +36,7 @@ class TrendlnAdmissionTests(unittest.TestCase):
         self.assertEqual(rejected.get("PRIOR_CLOSE_THROUGH"), 1)
         self.assertEqual(rejected.get("ANCHOR_SEPARATION_TOO_LARGE"), 1)
         self.assertEqual(rejected.get("SLOPE_TOO_STEEP"), 1)
+        self.assertEqual(rejected.get("INTER_ANCHOR_TOUCHES_INSUFFICIENT"), 1)
 
     def test_post_touch_excursions_are_never_negative(self):
         rows = candles(30)
