@@ -131,6 +131,7 @@ def aggregate(records):
         "lines_with_close_through": sum(r["close_through_20b"] for r in records),
         "forward_close_through_rate": round(sum(r["close_through_20b"] for r in records) / len(records), 6),
         "median_touch_episodes": med([r["touch_episodes_20b"] for r in records]),
+        "median_touch_episodes_among_touched": med([r["touch_episodes_20b"] for r in touched]),
         "median_first_touch_mfe_5b_atr": med(mfe),
         "median_first_touch_mae_5b_atr": med(mae),
         "median_rightmost_anchor_age_bars": med([r["rightmost_anchor_age_bars"] for r in records]),
@@ -174,10 +175,20 @@ def run_method(sample, method_name, constant_name):
 def run_b2h(sample):
     candles, future = sample["candles"], sample["future"]
     atr = atr_value(candles)
-    evaluated = [evaluate_line(line, candles, future, atr) for line in sample["b2h"]]
+    all_lines = sample["b2h"]
+    active_states = {"ACTIVE", "THIRD_TOUCH_CONFIRMED"}
+    eligible = [line for line in all_lines if line.get("state") in active_states]
+    excluded = {}
+    for line in all_lines:
+        state = line.get("state", "MISSING")
+        if state not in active_states:
+            excluded[state] = excluded.get(state, 0) + 1
+    evaluated = [evaluate_line(line, candles, future, atr) for line in eligible]
     return {
         "method": "B2H",
-        "candidate_lines": sample["b2h"],
+        "selected_line_count_all_states": len(all_lines),
+        "excluded_non_active_state_counts": excluded,
+        "candidate_lines": eligible,
         "evaluations": evaluated,
         "metrics": aggregate(evaluated),
     }
@@ -193,6 +204,7 @@ def main():
             "touch_rule": f"Range intersects projected line +/- {TOUCH_ATR} x cutoff ATR; independent episodes separated by at least {MIN_EPISODE_GAP} bars.",
             "break_rule": f"Close crosses projected line by {BREAK_ATR} x cutoff ATR.",
             "reaction_rule": "After first forward touch, measure 5-bar favorable/adverse excursion in ATR; descriptive, not PnL.",
+            "b2h_state_filter": "Primary B2-H metrics include only ACTIVE and THIRD_TOUCH_CONFIRMED lines at cutoff. BROKEN, BROKEN_AGAIN, EXPIRED, RECLAIMED and missing-state lines are excluded and counted separately; RECLAIMED is not treated as a clean active candidate.",
             "selection_rule": f"B2-H selected lines as returned (cap {MAX_LINES_PER_SIDE}/side); trendln top returned positive-slope minima and negative-slope maxima (cap {MAX_LINES_PER_SIDE}/side).",
             "trendln_extrema": "METHOD_NUMDIFF, accuracy=2, include_edge=False; no forming or post-cutoff candles passed.",
             "limitations": [
@@ -250,6 +262,7 @@ def main():
         "total_line_observations": {name: metrics["line_count"] for name, metrics in output["methods"].items()},
         "forward_contact_rate": {name: metrics["forward_contact_rate"] for name, metrics in output["methods"].items()},
         "forward_close_through_rate": {name: metrics["forward_close_through_rate"] for name, metrics in output["methods"].items()},
+        "median_touch_episodes_among_touched": {name: metrics["median_touch_episodes_among_touched"] for name, metrics in output["methods"].items()},
         "median_first_touch_mfe_5b_atr": {name: metrics["median_first_touch_mfe_5b_atr"] for name, metrics in output["methods"].items()},
         "median_first_touch_mae_5b_atr": {name: metrics["median_first_touch_mae_5b_atr"] for name, metrics in output["methods"].items()},
     }
