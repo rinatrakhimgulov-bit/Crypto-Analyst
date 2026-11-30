@@ -868,34 +868,6 @@
       <div class="journal-list" id="journalList"><div class="journal-empty">Пока нет сохранённых наблюдений.</div></div>
     </section>
 
-    <!-- Честный список реализованного и нереализованного -->
-    <section class="card" id="analysisRoadmap">
-      <div class="card-header">
-        <span class="card-title">Статус возможностей прототипа</span>
-        <span class="meta">Без подмены заглушками</span>
-      </div>
-      <div class="roadmap-grid">
-        <div class="subcard">
-          <h4>Реализовано в Этапе 1</h4>
-          <ul>
-            <li><strong>Публичный Bybit V5 REST API:</strong> загрузка свечей и тикера для <code>BTCUSDT</code> и <code>ETHUSDT</code> (<code>Linear Perpetual</code>) с резервным доменом и явной диагностикой сбоя тикера.</li>
-            <li><strong>Контроль меток времени и пропусков:</strong> проверка UTC-привязки (включая полночь UTC для <code>1D</code>), разделение реальных пропусков свечей, аномальных интервалов и некорректных меток.</li>
-            <li><strong>Привязка пивотов по timestamp:</strong> каждый пивот <code>SH/SL</code> хранит <code>ts</code> и привязывается к свече по метке времени с учётом формирующейся свечи.</li>
-            <li><strong>Зум относительно курсора/жеста и чистая очистка UI:</strong> масштабирование по позиции курсора/двух касаний и централизованный сброс метрик через <code>resetMetricsUi()</code>.</li>
-          </ul>
-        </div>
-        <div class="subcard">
-          <h4>Не реализовано (Этапы 2 и 3)</h4>
-          <ul>
-            <li><strong>Потоковый WebSocket:</strong> Bybit ticker обновляет текущую цену и ценовую линию; kline-поток обновляет формирующуюся свечу. REST остаётся источником истории, контрольной сверки и восстановления.</li>
-            <li><strong>Полноценные зоны уровней, структура и режимы:</strong> оценка ретестов/реакций/пробоев уровней, классификация <code>BOS / CHoCH</code>, рыночные режимы и мультитаймфреймовый движок (<code>1D + 4H + 1H</code>) — в Этапе 2.</li>
-            <li><strong>Библиотека моделей, пороги объёма и риск-калькулятор:</strong> проверка порогов на истории, модели, цели TP/SL с учётом комиссий/проскальзывания и алерты — в Этапах 2–3.</li>
-            <li><strong>Полноценный офлайн PWA и бэктест:</strong> отдельные PNG-иконки, Service Worker и исторический прогон стратегий — в Этапах 2–3.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
     <div class="disclaimer" id="analysisDisclaimer">
       Учебный/аналитический прототип. Не является индивидуальной инвестиционной рекомендацией или торговым сигналом.
     </div>
@@ -930,7 +902,6 @@
         moveTo('#advancedAnalyticsCard', structurePanel);
         moveTo('#technicalVisionCard', structurePanel);
         moveTo('#avwapCard', structurePanel);
-        moveTo('#analysisRoadmap', structurePanel);
         moveTo('#analysisDisclaimer', structurePanel);
         const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
         if (decisionCard) scenariosPanel.appendChild(decisionCard);
