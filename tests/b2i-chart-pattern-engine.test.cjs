@@ -147,6 +147,11 @@ run('blocks a B2-H line whose evidence becomes available after the cutoff', () =
   assert.equal(r.status, 'BLOCKED');
   assert.equal(r.admission.reasons[0].code, 'B2H_LINE_FUTURE_AVAILABILITY');
 });
+run('blocks a ray whose declared orientation contradicts its slope', () => {
+  const r = analyze([line('RISING_SUPPORT', 100, -0.5, 'SUP')]);
+  assert.equal(r.status, 'BLOCKED');
+  assert.equal(r.admission.reasons[0].code, 'B2H_LINE_ORIENTATION_MISMATCH');
+});
 run('blocks B2-H provenance from another snapshot', () => {
   const r = analyze([line('RISING_SUPPORT', 100, 0.5, 'SUP', { input_snapshot_id: 'OTHER' })]);
   assert.equal(r.status, 'BLOCKED');
