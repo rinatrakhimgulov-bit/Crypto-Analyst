@@ -6999,8 +6999,14 @@
           (['RETEST_UNRESOLVED', 'RETEST_PENDING_CONFIRMATION'].includes(lifecycle.status) && (!lifecycle.touch || lifecycle.confirmation))) {
         return blocked('B2E_LIFECYCLE_STATE_MISMATCH', meta);
       }
-      const visibleAt = lifecycleVisibleAt(lifecycle, step, policy.finality_safety_lag_ms);
-      if (!Number.isSafeInteger(visibleAt) || visibleAt > asOf) return blocked('B2E_LIFECYCLE_FUTURE_VISIBILITY', meta);
+      const eventEvidenceVisibleAt = lifecycleVisibleAt(lifecycle, step, policy.finality_safety_lag_ms);
+      if (!Number.isSafeInteger(eventEvidenceVisibleAt) || eventEvidenceVisibleAt > asOf) {
+        return blocked('B2E_LIFECYCLE_FUTURE_VISIBILITY', meta);
+      }
+      // The rolling snapshot cannot prove when this exact historical zone membership
+      // first became visible. Preserve the event timestamp as evidence, but only
+      // project the reconstructed lifecycle from the current analysis cutoff.
+      const visibleAt = asOf;
       retestLifecycles.push({
         id: lifecycle.lifecycle_id,
         kind: 'RETEST_LIFECYCLE',
@@ -7017,8 +7023,10 @@
         breakout_available_at_ms: lifecycle.breakout_available_at_ms,
         touch: lifecycle.touch ? { ...lifecycle.touch } : null,
         confirmation: lifecycle.confirmation ? { ...lifecycle.confirmation } : null,
+        event_evidence_visible_at_ms: eventEvidenceVisibleAt,
         visible_at_ms: visibleAt,
-        visibility_rule: 'SHOW_ONLY_AFTER_EVIDENCE_AVAILABLE'
+        visibility_history_complete: false,
+        visibility_rule: 'DO_NOT_BACKDATE_RECONSTRUCTED_LIFECYCLE'
       });
     }
 
