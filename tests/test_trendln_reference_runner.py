@@ -1,0 +1,53 @@
+import unittest
+
+from tools.trendln_reference_runner import evaluate_line, filter_active_lines
+
+
+def candles(count=220):
+    return [
+        {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0}
+        for _ in range(count)
+    ]
+
+
+def line(anchor_indices, slope=0.01, intercept=90.0, kind="RISING_SUPPORT"):
+    return {
+        "type": kind,
+        "slope": slope,
+        "intercept": intercept,
+        "anchor_indices": anchor_indices,
+    }
+
+
+class TrendlnAdmissionTests(unittest.TestCase):
+    def test_filters_match_b2h_geometry_limits_and_caps_after_admission(self):
+        rows = candles()
+        candidates = [line([40 + i, 50 + i], intercept=90.0) for i in range(5)]
+        candidates += [
+            line([40, 50], intercept=110.0),       # prior close-through
+            line([1, 170], intercept=90.0),        # anchor separation > 160
+            line([40, 50], slope=0.5, intercept=90.0),  # slope > 0.10 ATR/bar
+        ]
+
+        selected, rejected = filter_active_lines(candidates, rows)
+
+        self.assertEqual(len(selected), 4)
+        self.assertEqual(rejected.get("PRIOR_CLOSE_THROUGH"), 1)
+        self.assertEqual(rejected.get("ANCHOR_SEPARATION_TOO_LARGE"), 1)
+        self.assertEqual(rejected.get("SLOPE_TOO_STEEP"), 1)
+
+    def test_post_touch_excursions_are_never_negative(self):
+        rows = candles(30)
+        future = [{
+            "open": 99.4, "high": 99.7, "low": 99.2, "close": 99.5
+        }]
+        result = evaluate_line(line([10, 20], slope=0.0, intercept=100.0),
+                               rows, future, atr=2.0)
+
+        self.assertTrue(result["touched"])
+        self.assertEqual(result["first_touch_mfe_5b_atr"], 0.0)
+        self.assertGreaterEqual(result["first_touch_mae_5b_atr"], 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
