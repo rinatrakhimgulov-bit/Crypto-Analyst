@@ -44,7 +44,7 @@ class TrendlnAdmissionTests(unittest.TestCase):
 
     def test_requires_an_independent_inter_anchor_contact(self):
         rows = candles()
-        for i in range(44, 48):
+        for i in range(41, 50):
             rows[i]["open"] += 8.0
             rows[i]["high"] += 8.0
             rows[i]["low"] += 8.0
