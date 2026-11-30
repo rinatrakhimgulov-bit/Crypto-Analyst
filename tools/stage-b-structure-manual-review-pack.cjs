@@ -178,7 +178,7 @@ async function main() {
           timeframe, analysis_as_of_ms: cutoff
         });
         assert(trendlines.status==='VALID','B2H_REVIEW_ENGINE_BLOCKED:'+JSON.stringify(trendlines.admission));
-        const geometricPatterns=analyzeI({
+        const geometricPatterns=B2I.analyze({
           policy: {
             version:'b2i-geometric-patterns-v1',
             b1_quality_policy_version:QUALITY,
