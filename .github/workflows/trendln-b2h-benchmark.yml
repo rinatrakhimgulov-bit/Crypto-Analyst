@@ -56,7 +56,7 @@ jobs:
         run: |
           node --check tools/trendln_b2h_benchmark.cjs
           python -m py_compile tools/trendln_reference_runner.py tests/test_trendln_reference_runner.py
-          python -m unittest tests.test_trendln_reference_runner
+          python -m unittest discover -s tests -p 'test_trendln_reference_runner.py'
       - name: Run same-cutoff historical benchmark
         run: node tools/trendln_b2h_benchmark.cjs
       - name: Upload benchmark report
