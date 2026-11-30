@@ -46,7 +46,7 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 - The archive's B1 VALID envelope is synthetic in the existing replay helper; live B1 validation is not run.
 - No fees, funding, spread, slippage, fills, leverage, sizing, stops, targets, liquidation, drawdown or PnL are modeled.
 - trendln's returned ranking is retained as supplied by the library; this is not a hyperparameter optimization exercise.
-- Hough scale is fixed to 0.10 x cutoff ATR, floored at 0.01 price units.
+- Hough scale for HOUGHPOINTS is 0.10 x cutoff ATR, floored at 0.01 price units. HOUGHLINES uses 0.01 price units: trendln 0.1.18's image rasterizer adds only 0.01 before integer conversion, so larger ATR-scaled bins can place the maximum pixel outside the image and raise IndexError.
 - No result from this experiment may be wired into B2-H, the app, B7, or LONG/SHORT/WAIT without a separate review and independent validation.
 
 ## Acceptance
