@@ -224,5 +224,5 @@ run('pattern ID is stable and evidence visibility is not backdated', () => {
   assert.equal(first.channels[0].visible_at_ms, 30 * HOUR + 500);
 });
 
-console.log('B2-I tests: ' + passed + '/18 PASS');
-if (passed !== 18) process.exitCode = 1;
+console.log('B2-I tests: ' + passed + '/19 PASS');
+if (passed !== 19) process.exitCode = 1;
