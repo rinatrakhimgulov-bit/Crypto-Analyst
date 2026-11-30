@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Create independent human labels for B2-A/B/C/D/E/H/I on BTCUSDT and ETHUSDT across 1H, 4H and 1D. The workbench hides model outputs. It is not a strategy backtest and does not ask annotators to predict future price.
+Create independent human labels for B2-A/B/C/D/E/H on BTCUSDT and ETHUSDT across 1H, 4H and 1D. B2-I is deferred and is not part of this review pack. The workbench hides model outputs. It is not a strategy backtest and does not ask annotators to predict future price.
 
 ## Sample
 
@@ -23,11 +23,9 @@ Create independent human labels for B2-A/B/C/D/E/H/I on BTCUSDT and ETHUSDT acro
 5. **Breakout/retest:** NONE, BULLISH_BREAKOUT, BEARISH_BREAKOUT, SUCCESSFUL_RETEST, FAILED_RETEST, WAITING_RETEST, FALSE_BREAKOUT, UNCLEAR, with candle index.
 6. **Trendline/ray anchors:** all visible RISING_SUPPORT, FALLING_SUPPORT, RISING_RESISTANCE and FALLING_RESISTANCE rays, each as two candle indices. Enter multiple rays separated by semicolons.
 7. **Trendline status:** NONE, VALID_SUPPORT, VALID_RESISTANCE, BOTH, WICK_ONLY_TEST, CLOSE_BREAK, RECLAIMED, UNCLEAR; confidence 1–5.
-8. **Channel types:** all observed RISING_CHANNEL, FALLING_CHANNEL and RANGE_CHANNEL labels, or NONE/UNCLEAR.
-9. **Geometric formations:** all observed SYMMETRICAL_TRIANGLE, ASCENDING_TRIANGLE, DESCENDING_TRIANGLE, RISING_WEDGE and FALLING_WEDGE labels, or NONE/OTHER/UNCLEAR.
-10. **Overall confidence:** 1–5, reviewer initials and notes.
+8. **Overall confidence:** 1–5, reviewer initials and notes.
 
-A reviewer should label visible price structure, not guess what the model expects. If multiple pivots, rays, channels or formations are plausible, record each defensible instance. Use UNCLEAR where a primary label cannot be defended. A projected apex is not a future price prediction.
+A reviewer should label visible price structure, not guess what the model expects. If multiple pivots or rays are plausible, record each defensible instance. Use UNCLEAR where a primary label cannot be defended.
 
 ## Scoring after annotations are frozen
 
@@ -37,7 +35,6 @@ A reviewer should label visible price structure, not guess what the model expect
 - **B2-D:** zone overlap/IoU or normalized boundary deviation, role agreement, first-visible timing and duplicate/split/merge episodes.
 - **B2-E:** breakout/retest lifecycle agreement, false/failed/successful retest confusion, and outcomes after the human-confirmed retest event.
 - **B2-H:** ray precision/recall by all four orientations, anchor-index deviation, anchor-price deviation normalized by ATR, touch/wick/close-break/reclaim state agreement.
-- **B2-I:** multi-label precision/recall for channels and formations, parallelism and width-drift agreement, convergence ratio, projected-apex horizon and current inside/wick/close-break state.
 - Report each symbol, timeframe and venue separately. Do not treat adjacent windows or repeated appearances of the same line as independent observations.
 
 ## Controls and limitations
@@ -48,6 +45,6 @@ A reviewer should label visible price structure, not guess what the model expect
 - Binance USD-M and Bybit USDT-M are different provider/venue samples; neither substitutes for the live-feed validation.
 - 64 windows are a pilot annotation pack, not enough to certify all modules or all market regimes.
 - Do not tune policies on this pack and then report the same pack as an independent holdout.
-- B2-I is descriptive geometry only. It must not be interpreted as LONG/SHORT authority or a calibrated breakout forecast.
+- B2-I is deferred from this review pack; its source and standalone tests are retained for future research.
 
-Manual annotations have not yet been collected. Until they are frozen and scored, B2-A/B/C/D/E/H/I remain NOT YET VALIDATED or NEEDS IMPROVEMENT as recorded in the evidence ledger.
+Manual annotations have not yet been collected. Until they are frozen and scored, B2-A/B/C/D/E/H remain NOT YET VALIDATED or NEEDS IMPROVEMENT as recorded in the evidence ledger. B2-I is DEFERRED and is not part of current Stage B acceptance.
