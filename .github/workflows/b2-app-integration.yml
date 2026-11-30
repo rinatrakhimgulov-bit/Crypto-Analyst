@@ -6,14 +6,23 @@ on:
       - integration/b2-market-structure-ui-2026-11-27
       - feature/b4-live-data-hardening-2026-11-28
       - feature/b5-market-journal-2026-11-28
-      - feature/b5-market-journal-2026-11-28
       - feature/b6-analytics-audit-2026-11-28
       - integration/b2-clean-preview-2026-11-27
       - feature/b3-chart-ui-redesign-2026-11-27
+      - integration/r2-causal-evidence-pipeline-2026-11-29
+      - feature/technical-chart-reading-ta0-2026-11-29
+      - feature/ta1-causal-chart-annotations-v2-2026-11-29
+      - feature/ta1-causal-chart-annotations-2026-11-29
+      - feature/ta2-tabbed-workspace-2026-11-29
+      - feature/b2h-trendline-ray-engine-2026-11-29
   pull_request:
     branches:
+      - feature/b8-statistical-validation-2026-11-28
       - main
       - feature/b4-live-data-hardening-2026-11-28
+      - integration/r2-causal-evidence-pipeline-2026-11-29
+      - feature/technical-chart-reading-ta0-2026-11-29
+      - feature/ta2-tabbed-workspace-2026-11-29
   workflow_dispatch:
 
 permissions:
@@ -50,5 +59,9 @@ jobs:
         run: node tests/b2f-mtf-structure-confluence-engine.test.cjs
       - name: B2-G chart projection tests
         run: node tests/b2g-chart-projection-engine.test.cjs
+      - name: B2-H causal trendline geometry tests
+        run: node tests/b2h-trendline-engine.test.cjs
+      - name: B2-H source and inline parity
+        run: node tests/b2h-source-inline-parity.test.cjs
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs

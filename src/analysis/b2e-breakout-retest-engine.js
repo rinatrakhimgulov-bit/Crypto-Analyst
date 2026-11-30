@@ -6,7 +6,7 @@
   'use strict';
 
   const ENGINE_VERSION = '2.0.0-b2e';
-  const REQUIRED_B2D_ENGINE_VERSION = '2.0.0-b2d';
+  const REQUIRED_B2D_ENGINE_VERSION = '2.1.0-b2d';
   const REQUIRED_B2B_ENGINE_VERSION = '2.2.0-b2b';
   const REQUIRED_B2C_ENGINE_VERSION = '2.1.0-b2c';
   const BREAK_TYPES = Object.freeze({
@@ -116,7 +116,7 @@
         const prices = cluster.map(p => p.price);
         const ids = cluster.map(p => p.pivot_id).sort();
         return {
-          historical_zone_id: ['B2E-ZONE', role, ids[0], ids[ids.length - 1]].join(':'),
+          historical_zone_id: ['B2E-ZONE', role, ...ids].join(':'),
           role,
           lower_bound: Math.min(...prices),
           upper_bound: Math.max(...prices),
@@ -329,6 +329,8 @@
         !Array.isArray(b2c.raw_pivots) || !Array.isArray(b2c.sequence_history) || !Array.isArray(b2c.events) || b2c.events.some(e => !isObject(e))) return blocked('INVALID', 'B2C_ADMISSION_IDENTITY_MISMATCH', meta);
 
     if (b2d.status !== 'VALID' || b2d.engine_version !== policy.b2d_engine_version ||
+        b2d.cluster_visibility_policy_version !== 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1' ||
+        b2d.zone_identity_scope !== 'MEMBERSHIP_DERIVED_V2' ||
         b2d.policy_version !== policy.b2d_policy_version ||
         b2d.zone_policy_version !== policy.b2d_zone_policy_version ||
         b2d.snapshot_id !== snapshot.snapshot_id || b2d.symbol !== snapshot.canonical_symbol ||
@@ -421,7 +423,7 @@
       const availableTimes = members.map(p => p.available_at_ms);
       const sortedIds = [...zone.pivot_ids].sort();
       const orderedMembers = [...members].sort((a, b) => a.source_time_ms - b.source_time_ms || a.pivot_id.localeCompare(b.pivot_id));
-      const expectedZoneId = ['B2D', zone.role, sortedIds[0], sortedIds[sortedIds.length - 1]].join(':');
+      const expectedZoneId = ['B2D', zone.role, ...sortedIds].join(':');
       if (JSON.stringify(sortedIds) !== JSON.stringify(zone.pivot_ids) || zone.zone_id !== expectedZoneId ||
           new Set(touchTimes).size !== members.length ||
           zone.lower_bound !== Math.min(...prices) || zone.upper_bound !== Math.max(...prices) ||
@@ -430,6 +432,9 @@
           zone.cluster_span_price > b2d.max_cluster_span_price ||
           zone.touch_count !== members.length ||
           zone.available_at_ms !== Math.max(...availableTimes) ||
+          !Number.isSafeInteger(zone.first_visible_at_ms) || zone.first_visible_at_ms < zone.available_at_ms ||
+          zone.first_visible_at_ms > asOf || zone.visibility_history_complete !== false ||
+          zone.visibility_history_scope !== 'CURRENT_SNAPSHOT_PIVOTS_ONLY' || zone.projection_visible_from_ms !== asOf ||
           zone.first_touch_time_ms !== Math.min(...touchTimes) ||
           zone.last_touch_time_ms !== Math.max(...touchTimes) ||
           zone.touches.length !== members.length ||

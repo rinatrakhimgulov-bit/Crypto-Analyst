@@ -1,0 +1,30 @@
+name: R2 Browser and Mobile Integration
+
+on:
+  pull_request:
+    paths:
+      - 'CryptoAnalyst_StageA_S6_updated.html'
+      - 'tests/b2-app-browser-integration.cjs'
+      - '.github/workflows/r2-browser-integration.yml'
+  push:
+    branches:
+      - 'integration/r2-causal-evidence-pipeline-2026-11-29'
+
+permissions:
+  contents: read
+
+jobs:
+  browser-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run real Chromium integration and mobile viewport checks
+        run: node tests/b2-app-browser-integration.cjs

@@ -49,8 +49,8 @@
       b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
       b2c_engine_version: '2.1.0-b2c',
       b2c_policy_version: 'b2c-state-v2',
-      b2d_engine_version: '2.0.0-b2d',
-      b2d_policy_version: 'b2d-zone-engine-v1',
+      b2d_engine_version: '2.1.0-b2d',
+      b2d_policy_version: 'b2d-zone-engine-v2',
       b2d_zone_policy_version: 'b2d-absolute-span-v1',
       b2e_engine_version: '2.0.0-b2e',
       b2e_policy_version: 'b2e-retest-engine-v1',
@@ -160,6 +160,8 @@
         !Array.isArray(b2c.events)) return blocked('B2C_RESULT_MISMATCH', meta);
     if (!baseIdentity(b2d, policy.b2d_engine_version, policy.b2d_policy_version) ||
         b2d.zone_policy_version !== policy.b2d_zone_policy_version ||
+        b2d.cluster_visibility_policy_version !== 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1' ||
+        b2d.zone_identity_scope !== 'MEMBERSHIP_DERIVED_V2' ||
         !isObject(b2d.admission) || b2d.admission.status !== 'ADMITTED' ||
         b2d.admission.snapshot_id !== snapshot.snapshot_id ||
         b2d.admission.b2c_engine_version !== policy.b2c_engine_version ||
@@ -261,7 +263,10 @@
       const replacement = rawById.get(p.superseded_by);
       const moreExtreme = replacement && replacement.type === p.type &&
         (p.type === 'SWING_HIGH' ? replacement.price > p.price : replacement.price < p.price);
-      if (!replacement || replacement.pivot_id === p.pivot_id || !moreExtreme ||
+      // B2-B retains the first confirmed pivot when consecutive extremes are equal.
+      const earlierEqual = replacement && replacement.type === p.type &&
+        replacement.price === p.price && replacement.available_at_ms < p.available_at_ms;
+      if (!replacement || replacement.pivot_id === p.pivot_id || !(moreExtreme || earlierEqual) ||
           !['ACCEPTED', 'SUPERSEDED_FOR_SEQUENCE'].includes(replacement.sequence_status)) {
         return blocked('SUPERSEDED_PIVOT_REPLACEMENT_INVALID', meta);
       }
@@ -369,6 +374,9 @@
           Math.min(...zonePivots.map(p => p.price)) !== zone.lower_bound ||
           Math.max(...zonePivots.map(p => p.price)) !== zone.upper_bound ||
           Math.max(...zonePivots.map(p => p.available_at_ms)) !== zone.available_at_ms ||
+          !Number.isSafeInteger(zone.first_visible_at_ms) || zone.first_visible_at_ms < zone.available_at_ms ||
+          zone.first_visible_at_ms > asOf || zone.visibility_history_complete !== false ||
+          zone.visibility_history_scope !== 'CURRENT_SNAPSHOT_PIVOTS_ONLY' || zone.projection_visible_from_ms !== asOf ||
           new Set(zonePivots.map(p => p.source_time_ms)).size !== zone.touch_count) {
         return blocked('B2D_ZONE_EVIDENCE_MISMATCH', meta);
       }
@@ -384,8 +392,11 @@
         pivot_ids: zone.pivot_ids.slice(),
         source_first_touch_time_ms: zone.first_touch_time_ms,
         source_last_touch_time_ms: zone.last_touch_time_ms,
-        visible_from_ms: zone.available_at_ms,
-        visible_at_ms: zone.available_at_ms,
+        evidence_available_at_ms: zone.available_at_ms,
+        membership_first_observed_at_ms: zone.first_visible_at_ms,
+        visible_from_ms: zone.projection_visible_from_ms,
+        visible_at_ms: zone.projection_visible_from_ms,
+        visibility_history_complete: zone.visibility_history_complete,
         end_time_ms: asOf,
         freshness_status: zone.freshness_status,
         visibility_rule: 'DO_NOT_BACKDATE_CONFIRMED_ZONE'
@@ -408,10 +419,15 @@
           !Number.isSafeInteger(candidate.required_touch_count) || candidate.required_touch_count <= candidate.touch_count ||
           candidate.evidence_status !== 'INSUFFICIENT_INDEPENDENT_TOUCHES') return blocked('B2D_CANDIDATE_EVIDENCE_MISMATCH', meta);
       const candidatePivots = candidate.pivot_ids.map(id => b2c.raw_pivots.find(p => p.pivot_id === id));
-      if (candidatePivots.some(p => !p || (candidate.role === 'SUPPORT' ? p.type !== 'SWING_LOW' : p.type !== 'SWING_HIGH')) ||
+      const sortedCandidatePivotIds = candidatePivots.filter(Boolean).map(p => p.pivot_id).sort();
+      const expectedCandidateId = ['B2D-CANDIDATE', candidate.role, ...sortedCandidatePivotIds].join(':');
+      if (candidate.candidate_id !== expectedCandidateId || candidatePivots.some(p => !p || (candidate.role === 'SUPPORT' ? p.type !== 'SWING_LOW' : p.type !== 'SWING_HIGH')) ||
           Math.min(...candidatePivots.map(p => p.price)) !== candidate.lower_bound ||
           Math.max(...candidatePivots.map(p => p.price)) !== candidate.upper_bound ||
           Math.max(...candidatePivots.map(p => p.available_at_ms)) !== candidate.available_at_ms ||
+          !Number.isSafeInteger(candidate.first_visible_at_ms) || candidate.first_visible_at_ms < candidate.available_at_ms ||
+          candidate.first_visible_at_ms > asOf || candidate.visibility_history_complete !== false ||
+          candidate.visibility_history_scope !== 'CURRENT_SNAPSHOT_PIVOTS_ONLY' || candidate.projection_visible_from_ms !== asOf ||
           new Set(candidatePivots.map(p => p.source_time_ms)).size !== candidate.touch_count) {
         return blocked('B2D_CANDIDATE_EVIDENCE_MISMATCH', meta);
       }
@@ -425,7 +441,10 @@
         representative_price: candidate.representative_price,
         touch_count: candidate.touch_count,
         required_touch_count: candidate.required_touch_count,
-        visible_at_ms: candidate.available_at_ms,
+        evidence_available_at_ms: candidate.available_at_ms,
+        membership_first_observed_at_ms: candidate.first_visible_at_ms,
+        visible_at_ms: candidate.projection_visible_from_ms,
+        visibility_history_complete: candidate.visibility_history_complete,
         visibility_rule: 'SHOW_ONLY_AT_OR_AFTER_VISIBLE_AT'
       });
     }
@@ -486,8 +505,14 @@
           (['RETEST_UNRESOLVED', 'RETEST_PENDING_CONFIRMATION'].includes(lifecycle.status) && (!lifecycle.touch || lifecycle.confirmation))) {
         return blocked('B2E_LIFECYCLE_STATE_MISMATCH', meta);
       }
-      const visibleAt = lifecycleVisibleAt(lifecycle, step, policy.finality_safety_lag_ms);
-      if (!Number.isSafeInteger(visibleAt) || visibleAt > asOf) return blocked('B2E_LIFECYCLE_FUTURE_VISIBILITY', meta);
+      const eventEvidenceVisibleAt = lifecycleVisibleAt(lifecycle, step, policy.finality_safety_lag_ms);
+      if (!Number.isSafeInteger(eventEvidenceVisibleAt) || eventEvidenceVisibleAt > asOf) {
+        return blocked('B2E_LIFECYCLE_FUTURE_VISIBILITY', meta);
+      }
+      // The rolling snapshot cannot prove when this exact historical zone membership
+      // first became visible. Preserve the event timestamp as evidence, but only
+      // project the reconstructed lifecycle from the current analysis cutoff.
+      const visibleAt = asOf;
       retestLifecycles.push({
         id: lifecycle.lifecycle_id,
         kind: 'RETEST_LIFECYCLE',
@@ -504,8 +529,10 @@
         breakout_available_at_ms: lifecycle.breakout_available_at_ms,
         touch: lifecycle.touch ? { ...lifecycle.touch } : null,
         confirmation: lifecycle.confirmation ? { ...lifecycle.confirmation } : null,
+        event_evidence_visible_at_ms: eventEvidenceVisibleAt,
         visible_at_ms: visibleAt,
-        visibility_rule: 'SHOW_ONLY_AFTER_EVIDENCE_AVAILABLE'
+        visibility_history_complete: false,
+        visibility_rule: 'DO_NOT_BACKDATE_RECONSTRUCTED_LIFECYCLE'
       });
     }
 

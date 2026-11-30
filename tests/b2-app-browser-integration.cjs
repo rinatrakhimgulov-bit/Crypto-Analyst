@@ -21,6 +21,38 @@ async function main() {
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
     await page.goto(`http://127.0.0.1:${PORT}?test=1`, { waitUntil: 'domcontentloaded' });
+    const expectedTabs = ['График', 'Структура', 'Сценарии', 'Журнал'];
+    const actualTabs = await page.locator('.app-tabs [role="tab"]').allTextContents();
+    if (JSON.stringify(actualTabs.map(x => x.trim())) !== JSON.stringify(expectedTabs)) {
+      throw new Error('Unexpected workspace tabs: ' + JSON.stringify(actualTabs));
+    }
+    const placement = await page.evaluate(() => ({
+      chart: document.getElementById('chartCanvas')?.closest('#analysisTabContent') !== null,
+      structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
+        document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
+      technicalVision: document.getElementById('technicalVisionCard')?.closest('#structureTabContent') !== null,
+      scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
+        document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
+      journal: document.getElementById('journalCard') !== null
+    }));
+    if (Object.values(placement).some(value => !value)) {
+      throw new Error('Workspace panel placement failed: ' + JSON.stringify(placement));
+    }
+    for (const [button, panel] of [
+      ['#structureTabBtn', '#structureTabContent'],
+      ['#scenariosTabBtn', '#scenarioTabContent'],
+      ['#journalTabBtn', '#journalCard'],
+      ['#analysisTabBtn', '#analysisTabContent']
+    ]) {
+      await page.locator(button).click();
+      await page.waitForFunction(selector => !document.querySelector(selector)?.hidden, panel);
+      const otherVisible = await page.locator('#analysisTabContent:not([hidden]), #structureTabContent:not([hidden]), #scenarioTabContent:not([hidden]), #journalCard:not([hidden])').count();
+      if (otherVisible !== 1) throw new Error('More than one workspace panel is visible after ' + button);
+    }
+    const chartBox = await page.locator('#chartCanvas').boundingBox();
+    if (!chartBox || chartBox.width < 300 || chartBox.height < 200) {
+      throw new Error('Chart did not recover its visible layout after tab navigation');
+    }
     await page.waitForFunction(() => window.__CryptoAnalystTestHooks?.runB2Analysis, { timeout: 15000 });
     const result = await page.evaluate(() => {
       const hooks = window.__CryptoAnalystTestHooks;
@@ -51,12 +83,54 @@ async function main() {
       const analysis = hooks.runB2Analysis(dataset);
       hooks.renderB2Panel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
+      hooks.renderTechnicalVisionPanel(analysis);
+      const technicalVisionPanelAfterRender = {
+        cardExists: Boolean(document.getElementById('technicalVisionCard')),
+        statusExists: Boolean(document.getElementById('technicalVisionStatus')),
+        listExists: Boolean(document.getElementById('technicalVisionList')),
+        status: document.getElementById('technicalVisionStatus')?.textContent || '',
+        text: document.getElementById('technicalVisionList')?.textContent || '',
+        visibleTextContainsTitle: document.body.innerText.includes('Техническое зрение')
+      };
+      hooks.renderAdvancedAnalyticsPanel(analysis);
+      const blockedDiagnostic = {
+        ...analysis,
+        causalEvidence: {
+          status: 'BLOCKED', completeness: 'BLOCKED',
+          admission: { reasons: [{ code: 'TEST_PIPELINE_BLOCK' }] },
+          module_statuses: {}
+        }
+      };
+      hooks.renderAdvancedAnalyticsPanel(blockedDiagnostic);
+      const blockedPanelText = document.getElementById('advancedAnalyticsList')?.textContent || '';
+      hooks.renderAdvancedAnalyticsPanel(analysis);
       if (analysis.status === 'VALID') {
         hooks.chart.setData(dataset.allCandles, dataset.closedCandles.length, {
           closedCandlesRef: dataset.closedCandles, ema20: [], ema50: [], ema200: [],
           swings: { highs: [], lows: [] }, levels: { support: null, resistance: null }
         }, dataset.prices.currentMarketPrice);
         hooks.chart.setMarketStructure(analysis.projection);
+        hooks.chart.setTrendlineStructure(analysis.trendlines);
+      }
+      const trendlineDraw = { count: 0, status: analysis.trendlines?.status || null, lines: analysis.trendlines?.lines?.length || 0 };
+      if (analysis.status === 'VALID' && dataset.closedCandles.length > 200) {
+        const c1 = dataset.closedCandles[180], c2 = dataset.closedCandles[190];
+        const fakeLine = {
+          line_id:'B2H_BROWSER_RAY', type:'RISING_SUPPORT', state:'ACTIVE',
+          anchor_source_times_ms:[c1.ts,c2.ts], anchor_price_1:c1.low, anchor_price_2:c2.low,
+          slope_per_bar:(c2.low-c1.low)/10, available_at_ms:c2.closeTs+1000,
+          events:[]
+        };
+        const chart = hooks.chart, ctx = chart.ctx, originalStroke = ctx.stroke.bind(ctx);
+        chart.setTrendlineStructure({status:'VALID',analysis_as_of_ms:providerTime,lines:[fakeLine]});
+        chart.setDisplayLayer('trendlines',true);
+        ctx.stroke = function(...args) {
+          if (this.strokeStyle === '#38bdf8') trendlineDraw.count++;
+          return originalStroke(...args);
+        };
+        try { chart.render(); } finally { ctx.stroke = originalStroke; }
+        chart.setTrendlineStructure(analysis.trendlines);
+        chart.setDisplayMode('clean');
       }
       const blockedDataset = {
         ...dataset,
@@ -64,26 +138,115 @@ async function main() {
       };
       const blocked = hooks.runB2Analysis(blockedDataset);
       const chart = hooks.chart;
-      const zone = analysis.projection.zones[0] || null;
-      let zoneDraw = { count: 0, x: null, expectedX: null, visibleFromMs: zone?.visible_from_ms ?? null };
-      if (zone) {
+      const zones = analysis.projection.zones || [];
+      const zoneDraw = { count: 0, xs: [], expectedXs: [], visibleFromMs: zones.map(zone => zone.visible_from_ms) };
+      if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
+        const originalDisplayMode = chart.displayMode;
+        chart.setDisplayMode('structure');
         const metrics = chart.getPlotMetrics();
         const endIdx = Math.max(1, chart.candles.length - chart.offsetFromEnd);
         const startIdx = Math.max(0, endIdx - chart.visibleCount);
-        const firstVisible = chart.candles.findIndex(c => c.ts >= zone.visible_from_ms);
-        const visibleIdx = Math.max(startIdx, firstVisible);
         const stepX = metrics.plotW / (endIdx - startIdx);
-        zoneDraw.expectedX = metrics.padLeft + (visibleIdx - startIdx) * stepX;
-        ctx.fillRect = function(x, y, w, height) {
-          if (String(this.fillStyle).includes('0.055')) {
-            zoneDraw.count++;
-            zoneDraw.x = x;
+        for (const zone of zones) {
+          const visibleIdx = chart.candles.findIndex(c => c.ts <= zone.visible_from_ms && zone.visible_from_ms < c.closeTs);
+          if (endIdx === chart.candles.length && zone.visible_from_ms >= chart.candles[endIdx - 1].closeTs &&
+              zone.visible_from_ms === analysis.projection.analysis_as_of_ms) {
+            zoneDraw.expectedXs.push(metrics.padLeft + metrics.plotW);
+            continue;
           }
+          if (visibleIdx < 0 || visibleIdx >= endIdx) continue;
+          const candle = chart.candles[visibleIdx];
+          const fraction = (zone.visible_from_ms - candle.ts) / (candle.closeTs - candle.ts);
+          zoneDraw.expectedXs.push(Math.max(metrics.padLeft,
+            metrics.padLeft + ((visibleIdx - startIdx) + fraction) * stepX));
+        }
+        const recordZoneX = x => {
+          zoneDraw.count++;
+          zoneDraw.xs.push(x);
+        };
+        ctx.fillRect = function(x, y, w, height) {
+          if (String(this.fillStyle).includes('0.055')) recordZoneX(x);
           return originalFillRect(x, y, w, height);
         };
-        try { chart.render(); } finally { ctx.fillRect = originalFillRect; }
+        const originalOffset = chart.offsetFromEnd;
+        try {
+          chart.render();
+          const currentDrawCount = zoneDraw.count;
+          chart.offsetFromEnd = 1;
+          chart.render();
+          if (zoneDraw.count !== currentDrawCount) throw new Error('Current-cutoff zone painted on an older viewport');
+        } finally {
+          chart.offsetFromEnd = originalOffset;
+          ctx.fillRect = originalFillRect;
+          chart.setDisplayMode(originalDisplayMode);
+        }
+      }
+      const causalDraw = {
+        pivotExpectedX: null, pivotObservedX: null,
+        eventExpectedX: null, eventObservedX: null,
+        pivotTagCount: 0, eventTagCount: 0
+      };
+      {
+        const ctx = chart.ctx;
+        const originalFillText = ctx.fillText.bind(ctx);
+        const tags = [];
+        ctx.fillText = function(text, x, y, ...rest) {
+          if (text === 'P' || text === 'E') tags.push({ tag: text, x, y });
+          return originalFillText(text, x, y, ...rest);
+        };
+        try {
+          chart.setDisplayMode('structure');
+          chart.render();
+          const metrics = chart.getPlotMetrics();
+          const endIdx = Math.max(1, chart.candles.length - chart.offsetFromEnd);
+          const startIdx = Math.max(0, endIdx - chart.visibleCount);
+          const stepX = metrics.plotW / (endIdx - startIdx);
+          const pointAt = (timestampMs) => {
+            const idx = chart.candles.findIndex(c => c.ts <= timestampMs && timestampMs < c.closeTs);
+            if (idx < 0) return null;
+            const candle = chart.candles[idx];
+            const fraction = (timestampMs - candle.ts) / (candle.closeTs - candle.ts);
+            return {
+              idx,
+              x: metrics.padLeft + ((idx - startIdx) + fraction) * stepX
+            };
+          };
+          const markerCandidates = analysis.projection.swing_markers.filter(item => {
+            const point = pointAt(item.visible_at_ms);
+            return point && point.idx >= startIdx && point.idx < endIdx &&
+              item.visible_at_ms <= analysis.projection.analysis_as_of_ms;
+          }).slice(-14);
+          causalDraw.pivotTagCount = tags.filter(item => item.tag === 'P').length;
+          for (const marker of markerCandidates) {
+            const point = pointAt(marker.visible_at_ms);
+            const observed = tags.find(item => item.tag === 'P' && Math.abs(item.x - (point.x + 3)) < 0.75);
+            if (observed) {
+              causalDraw.pivotExpectedX = point.x + 3;
+              causalDraw.pivotObservedX = observed.x;
+              break;
+            }
+          }
+          const eventCandidates = analysis.projection.structure_events.filter(item => {
+            const point = pointAt(item.visible_at_ms);
+            return point && point.idx >= startIdx && point.idx < endIdx &&
+              item.visible_at_ms <= analysis.projection.analysis_as_of_ms;
+          }).slice(-8);
+          causalDraw.eventTagCount = tags.filter(item => item.tag === 'E').length;
+          for (const event of eventCandidates) {
+            const point = pointAt(event.visible_at_ms);
+            const observed = tags.find(item => item.tag === 'E' && Math.abs(item.x - (point.x + 3)) < 0.75);
+            if (observed) {
+              causalDraw.eventExpectedX = point.x + 3;
+              causalDraw.eventObservedX = observed.x;
+              break;
+            }
+          }
+        } finally {
+          ctx.fillText = originalFillText;
+          chart.setDisplayMode('clean');
+        }
       }
       return {
         qualityStatus: dataset.qualityReport.status,
@@ -91,51 +254,123 @@ async function main() {
         status: analysis.status,
         stage: analysis.stage || null,
         reasons: analysis.reasons || [],
+        causalEvidenceStatus: analysis.causalEvidence?.status || null,
+        causalEvidenceCompleteness: analysis.causalEvidence?.completeness || null,
+        causalDecisionAuthority: analysis.causalEvidence?.decision_authority || null,
+        entryReadinessModuleState: analysis.causalEvidence?.module_statuses?.entry_readiness?.state || null,
+        causalPanelStatus: document.getElementById('advancedAnalyticsStatus')?.textContent || '',
+        causalPanelText: document.getElementById('advancedAnalyticsList')?.textContent || '',
+        blockedPanelText,
         pivots: analysis.projection?.swing_markers?.length ?? 0,
         events: analysis.projection?.structure_events?.length ?? 0,
         zones: analysis.projection?.zones?.length ?? 0,
         retests: analysis.projection?.retest_lifecycles?.length ?? 0,
         mtfContext: analysis.projection && Object.prototype.hasOwnProperty.call(analysis.projection, 'mtf_context') ? analysis.projection.mtf_context : 'MISSING',
         chartProjectionAttached: hooks.chart.marketStructure?.status === 'VALID',
+        trendlineStatus: analysis.trendlines?.status || null,
+        trendlineLayerAttached: hooks.chart.trendlineStructure?.status === 'VALID',
+        trendlineDraw,
         zoneDraw,
+        causalDraw,
         panelStatus: document.getElementById('b2Status')?.textContent,
+        b2PanelText: document.getElementById('b2StructureList')?.textContent || '',
         setupStatus: analysis.setups?.status || null,
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
         setupPanelStatus: document.getElementById('b7Status')?.textContent,
         setupEngineAvailable: typeof hooks.B7ExplainableSetupEngine?.analyze === 'function',
+        technicalVisionCardExists: technicalVisionPanelAfterRender.cardExists,
+        technicalVisionStatusExists: technicalVisionPanelAfterRender.statusExists,
+        technicalVisionListExists: technicalVisionPanelAfterRender.listExists,
+        technicalVisionVisibleTextContainsTitle: technicalVisionPanelAfterRender.visibleTextContainsTitle,
+        technicalVisionStatus: technicalVisionPanelAfterRender.status,
+        technicalVisionText: technicalVisionPanelAfterRender.text,
+        technicalVisionResultStatus: analysis.technicalVision?.status || null,
+        technicalVisionDecision: analysis.technicalVision?.vision_decision || null,
         blockedQualityStatus: blocked.status,
         blockedStage: blocked.stage
       };
     });
     if (result.qualityStatus !== 'VALID' || result.closedCount < 100 ||
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
+        result.trendlineStatus !== 'VALID' || result.trendlineLayerAttached !== true || result.trendlineDraw.count < 1 ||
+        result.causalEvidenceStatus !== 'VALID' ||
+        result.causalEvidenceCompleteness !== 'COMPLETE' ||
+        result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
+        result.entryReadinessModuleState !== 'VALID' ||
+        !result.causalPanelStatus.includes('COMPLETE') ||
+        !result.causalPanelText.includes('Entry Readiness') ||
+        !result.causalPanelText.includes('Кандидаты: 0') ||
+        !result.causalPanelText.includes('ручная проверка: 0') ||
+        !result.causalPanelText.includes('ожидание: 0') ||
+        !result.causalPanelText.includes('инвалидировано: 0') ||
+        !result.causalPanelText.includes('не торговая команда') ||
+        !result.blockedPanelText.includes('TEST_PIPELINE_BLOCK') ||
+        !result.blockedPanelText.includes('Не оценено: конвейер заблокирован') ||
+        result.blockedPanelText.includes('Все подключённые модули VALID') ||
+        result.blockedPanelText.includes('Явных противоречий нет') ||
         result.panelStatus !== 'VALID · 1H' ||
+        !result.b2PanelText.includes('P — подтверждение pivot') ||
+        result.pivots === 0 || result.causalDraw.pivotExpectedX === null ||
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
         result.setupEngineAvailable !== true ||
+        !result.technicalVisionStatus ||
+        !result.technicalVisionText.includes('RESEARCH_ONLY') ||
+        !result.technicalVisionText.includes('Оценено пробоев') ||
+        !result.technicalVisionText.includes('Линии B2-H') ||
+        !['VALID', 'BLOCKED'].includes(result.technicalVisionResultStatus) ||
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
-        (result.zones > 0 && (result.zoneDraw.count < 1 ||
-          Math.abs(result.zoneDraw.x - result.zoneDraw.expectedX) > 0.75))) {
+        (result.zones > 0 && (result.zoneDraw.count < result.zones ||
+          result.zoneDraw.expectedXs.length !== result.zoneDraw.xs.length ||
+          result.zoneDraw.expectedXs.some((expected, index) =>
+            Math.abs(result.zoneDraw.xs[index] - expected) > 0.75))) ||
+        (result.causalDraw.pivotExpectedX !== null &&
+          (result.causalDraw.pivotObservedX === null ||
+            Math.abs(result.causalDraw.pivotObservedX - result.causalDraw.pivotExpectedX) > 0.75)) ||
+        (result.causalDraw.eventTagCount > 0 && result.causalDraw.eventExpectedX === null) ||
+        (result.causalDraw.eventExpectedX !== null &&
+          (result.causalDraw.eventObservedX === null ||
+            Math.abs(result.causalDraw.eventObservedX - result.causalDraw.eventExpectedX) > 0.75))) {
       throw new Error('B2 browser integration assertions failed: ' + JSON.stringify(result));
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    const layout = await page.evaluate(() => {
+    await page.locator('#structureTabBtn').click();
+    const structureLayout = await page.evaluate(() => {
       const card = document.getElementById('b2StructureCard');
-      const setupCard = document.getElementById('b7SetupCard');
-      const chart = document.getElementById('chartCanvas');
+      const dataCard = document.getElementById('connStatus')?.closest('.card');
       return {
         cardVisible: Boolean(card && card.getBoundingClientRect().height > 0),
-        setupCardVisible: Boolean(setupCard && setupCard.getBoundingClientRect().height > 0),
+        dataCardVisible: Boolean(dataCard && dataCard.getBoundingClientRect().height > 0),
         cardWidth: card?.getBoundingClientRect().width ?? 0,
+        viewportWidth: window.innerWidth,
+        noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
+      };
+    });
+    await page.locator('#scenariosTabBtn').click();
+    const scenariosLayout = await page.evaluate(() => {
+      const setupCard = document.getElementById('b7SetupCard');
+      const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
+      return {
+        setupCardVisible: Boolean(setupCard && setupCard.getBoundingClientRect().height > 0),
+        decisionCardVisible: Boolean(decisionCard && decisionCard.getBoundingClientRect().height > 0)
+      };
+    });
+    await page.locator('#analysisTabBtn').click();
+    const layout = await page.evaluate(() => {
+      const chart = document.getElementById('chartCanvas');
+      return {
         chartWidth: chart?.getBoundingClientRect().width ?? 0,
         chartHeight: chart?.getBoundingClientRect().height ?? 0,
         viewportWidth: window.innerWidth,
         noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1
       };
     });
-    if (!layout.cardVisible || !layout.setupCardVisible || layout.cardWidth < 250 || layout.chartWidth < 250 || !layout.noHorizontalOverflow || layout.chartHeight < 440) {
-      throw new Error('B2/B3 mobile layout assertions failed: ' + JSON.stringify(layout));
+    if (!structureLayout.cardVisible || !structureLayout.dataCardVisible ||
+        structureLayout.cardWidth < 250 || !structureLayout.noHorizontalOverflow ||
+        !scenariosLayout.setupCardVisible || !scenariosLayout.decisionCardVisible ||
+        layout.chartWidth < 300 || !layout.noHorizontalOverflow || layout.chartHeight < 440) {
+      throw new Error('Tabbed mobile layout assertions failed: ' + JSON.stringify({ structureLayout, scenariosLayout, layout }));
     }
     const displayChecks = await page.evaluate(async () => {
       const chart = window.__CryptoAnalystTestHooks.chart;
@@ -148,6 +383,7 @@ async function main() {
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
         emas: chart.displayLayers.emas,
+        trendlines: chart.displayLayers.trendlines,
         activeMode: document.querySelector('[data-chart-mode="clean"]')?.getAttribute('aria-pressed')
       };
       document.querySelector('[data-chart-mode="structure"]').click();
@@ -155,6 +391,7 @@ async function main() {
         mode: chart.displayMode,
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
+        trendlines: chart.displayLayers.trendlines,
         activeMode: document.querySelector('[data-chart-mode="structure"]')?.getAttribute('aria-pressed')
       };
       document.querySelector('[data-chart-layer="events"]').click();
@@ -168,22 +405,23 @@ async function main() {
         mode: chart.displayMode,
         legacyLevels: chart.displayLayers.legacyLevels,
         events: chart.displayLayers.events,
-        retests: chart.displayLayers.retests
+        retests: chart.displayLayers.retests,
+        trendlines: chart.displayLayers.trendlines
       };
       document.querySelector('[data-chart-mode="clean"]').click();
       const cleanHeight = document.getElementById('chartCanvas').getBoundingClientRect().height;
       return { initial, structure, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
     });
-    if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== true ||
-        displayChecks.initial.pivots !== true || displayChecks.initial.events !== false || displayChecks.initial.emas !== false ||
+    if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== false ||
+        displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false || displayChecks.initial.trendlines !== false ||
         displayChecks.initial.activeMode !== 'true' ||
         displayChecks.structure.mode !== 'structure' || displayChecks.structure.events !== true ||
-        displayChecks.structure.retests !== true || displayChecks.structure.activeMode !== 'true' ||
+        displayChecks.structure.retests !== true || displayChecks.structure.trendlines !== true || displayChecks.structure.activeMode !== 'true' ||
         displayChecks.custom.mode !== 'custom' || displayChecks.custom.events !== false ||
         displayChecks.custom.eventsPressed !== 'false' ||
         displayChecks.full.mode !== 'full' || displayChecks.full.legacyLevels !== true ||
-        displayChecks.full.events !== true || displayChecks.full.retests !== true ||
-        displayChecks.layerButtons !== 6 || displayChecks.modeButtons !== 3 ||
+        displayChecks.full.events !== true || displayChecks.full.retests !== true || displayChecks.full.trendlines !== true ||
+        displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }

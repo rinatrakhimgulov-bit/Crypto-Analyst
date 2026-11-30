@@ -98,6 +98,36 @@ function blockBootstrapMeanInterval(rows, valueSelector, options = {}) {
     interval_95: { lower: percentile(means, 0.025), upper: percentile(means, 0.975) },
     method: 'WEEKLY_CLUSTER_BOOTSTRAP', repetitions, seed };
 }
+function summarizeBarrierOutcomes(rows, targetMultiples = ['1R', '2R']) {
+  if (!Array.isArray(rows) || !Array.isArray(targetMultiples) ||
+      targetMultiples.some(value => typeof value !== 'string' || !/^\d+(?:\.\d+)?R$/.test(value))) {
+    throw new Error('B8_BARRIER_SUMMARY_INPUT_INVALID');
+  }
+  const evaluated = rows.filter(row => row && row.outcome && row.outcome.status === 'EVALUATED');
+  const output = {};
+  for (const target of targetMultiples) {
+    const outcomes = evaluated.map(row => row.outcome.barriers && row.outcome.barriers[target] || null);
+    const available = outcomes.filter(item => item && item.status !== 'UNAVAILABLE');
+    const statusCounts = {};
+    for (const item of available) statusCounts[item.status] = (statusCounts[item.status] || 0) + 1;
+    const grossReturns = available.map(item => item.gross_return_pct).filter(Number.isFinite);
+    const grossR = available.map(item => item.gross_r).filter(Number.isFinite);
+    output[target] = {
+      evaluated_candidates: evaluated.length,
+      barrier_available: available.length,
+      barrier_unavailable: evaluated.length - available.length,
+      status_counts: statusCounts,
+      positive_gross_return_count: grossReturns.filter(value => value > 0).length,
+      positive_gross_return_rate: grossReturns.length
+        ? grossReturns.filter(value => value > 0).length / grossReturns.length : null,
+      gross_return_pct: summarize(grossReturns),
+      gross_r: summarize(grossR),
+      net_return_status: 'NOT_MODELED_NO_EXECUTION_COST_INPUT'
+    };
+  }
+  return output;
+}
+
 function summarizeClusteredOutcomes(rows, horizon, options = {}) {
   const availableRows = rows.filter(row => row && row.outcome && row.outcome.status === 'EVALUATED' &&
     row.outcome.horizons && row.outcome.horizons[horizon] &&
@@ -112,4 +142,4 @@ function summarizeClusteredOutcomes(rows, horizon, options = {}) {
     dependence_note: 'Within-series weekly date-block bootstrap. Cross-symbol and cross-timeframe dependence is not captured when groups are reported separately.' };
 }
 
-module.exports = { wilsonInterval, summarize, summarizeOutcomes, blockBootstrapMeanInterval, summarizeClusteredOutcomes };
+module.exports = { wilsonInterval, summarize, summarizeOutcomes, summarizeBarrierOutcomes, blockBootstrapMeanInterval, summarizeClusteredOutcomes };

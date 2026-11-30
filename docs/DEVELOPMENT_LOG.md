@@ -1006,3 +1006,477 @@ Current limitations: historical candidate census/deduplication and chronological
 - Detailed audit: `docs/audits/B8_HISTORICAL_OUTCOME_EXPLORATION_2026-11-28.md`.
 
 B8-C exploratory pipeline passed; B8-C statistical validation is still incomplete. B8-D prospective journal outcomes and B8-E independent audit remain open.
+
+
+## B9 Automatic Market Journal Capture — 2026-11-28
+
+- Opened isolated candidate branch `feature/b9-automatic-market-journal-2026-11-28` on top of B8. No merge to main.
+- Added deterministic observation capture keys and duplicate suppression shared by automatic and manual capture.
+- Added automatic capture after a current, non-superseded REST analysis cycle completes and renders successfully. Stale-cache/error/aborted paths are excluded.
+- Captures LONG/SHORT/WAIT and retains B1 quality state plus B2/B7 result, including zero-candidate/no-setup outcomes. Invalid quality is retained as WAIT with reasons.
+- Preserved local-only storage, manual trade/follow-up workflows, and JSON envelope version. Background operation while the page is closed remains explicitly deferred.
+- Extended the Playwright journal contract to test AUTO capture, repeated-snapshot idempotency, WAIT/no-setup, and invalid-quality capture. CI status is pending at this documentation checkpoint; do not claim tests passed until exact-head runs are read.
+- iPhone Safari acceptance remains required before merge.
+- Specification: `docs/specs/B9_AUTOMATIC_MARKET_JOURNAL_SPEC_2026-11-28.md`.
+
+
+### B9 exact-head verification checkpoint — 2026-11-28
+
+Candidate head: `42d4e6b64cf1622d1937d03af67113dead19b34d`.
+
+- B5 Market Journal browser contract run `46122848453`: SUCCESS. AUTO capture, duplicate suppression, WAIT capture, invalid-quality WAIT capture, existing manual/follow-up/trade workflows, JSON export/import, storage corruption recovery and zero page errors passed.
+- B2 application integration run `46122848390`: SUCCESS. B2-A..G regression and browser/mobile integration passed; B7 panel was VALID with zero candidates in the deterministic fixture, which is a valid no-setup result.
+- B7 setup engine run `46122848466`: SUCCESS. B1/B2/B7 source parity, deterministic B7 tests, B2 regression and pinned historical replay passed.
+- B1 browser/live-data run `46122848461`: SUCCESS. Browser/self-test and data-quality checks passed with zero page errors. Live Bybit probe was explicitly skipped because GitHub Actions received HTTP 403 from both public REST hosts; this is not a live-provider success claim.
+- B8 statistical workflow run `46122848380`: still in progress at this checkpoint; syntax and deterministic evaluator tests passed, pinned replay generation remained active.
+- No merge performed. Owner iPhone Safari acceptance remains mandatory.
+
+
+## B10 Supabase Cloud Journal Sync — 2026-11-28
+
+- Opened dependent branch `feature/b10-supabase-journal-sync-2026-11-28` from the current B9 candidate head; no changes to `main`.
+- Audited the live Supabase project: project is ACTIVE_HEALTHY; the three journal tables exist with RLS enabled; authenticated-only grants and owner-scoped policies are present; record tables are empty; Security Advisor returned no lints.
+- Confirmed a modern Supabase publishable key exists. No secret/service-role key is needed or permitted in the browser app.
+- Defined B10 architecture in `docs/specs/B10_SUPABASE_CLOUD_JOURNAL_SYNC_SPEC_2026-11-28.md`.
+- Authentication is a separate app-level Supabase Auth session. The owner's preferred GitHub OAuth sign-in requires a configured GitHub OAuth App in Supabase Auth Providers; the repository's GitHub App connection is not proof this is configured.
+- Critical storage constraint: B9's localStorage envelope is capped at 3.8 MB and the owner already encountered iPhone quota errors. Full cloud history must not be blindly loaded into localStorage. B10 requires an offline outbox, bounded cache and full-cloud export before any local cleanup.
+- Owner must export the current iPhone JSON journal before first migration. Existing browser-local records are not visible to GitHub CI or the Supabase connector.
+- B10 implementation and live sync have NOT started. No rows were written to Supabase. B9 remains unmerged and still requires owner iPhone Safari acceptance.
+
+
+## B10-A — GitHub OAuth client bootstrap (2026-11-28)
+
+**Status:** implementation committed to the B10 candidate branch; static checks passed; live OAuth not yet accepted.
+
+- Branch: `feature/b10-supabase-journal-sync-2026-11-28`.
+- Commit: `683529dc10a2495bf2b310d2fe464f3cc7e3a4bd`.
+- Updated file: `CryptoAnalyst_StageA_S6_updated.html`.
+- Added a minimal GitHub sign-in/sign-out panel to the B9 journal UI.
+- Added pinned Supabase JS UMD CDN dependency `@supabase/supabase-js@2.119.2`.
+- Initialized Supabase Auth with PKCE, persisted session, auto refresh and URL callback detection.
+- Embedded only the modern publishable key. No service-role/secret key is present.
+- OAuth redirect target is the exact current HTTPS app URL; non-HTTPS origins cannot initiate sign-in.
+- Auth state is displayed separately from the journal status. The UI explicitly says cloud journal sync is not connected yet.
+- No database writes, device registration, journal push/pull, localStorage migration or local journal cleanup were added.
+
+**Verification:** GitHub read-back returned blob `296e21794fbf0697bf0f06ec944bb59f583a1d0e`; all 3 inline script blocks passed V8 syntax parsing; auth UI/CDN/OAuth call presence confirmed; no service-role/secret key markers or journal table write calls found. No Actions run was returned. Browser/iPhone OAuth, callback restoration and actual provider credentials remain unverified.
+
+**Deployment distinction:** GitHub Pages currently serves the `main` file, which was independently checked and contains neither the B9 journal nor Supabase Auth. B9 PR #29 and B10 PR #30 remain draft; no merge or production deployment was performed.
+
+
+---
+
+## 2026-11-28 — старт Market Regime Engine v1
+
+- Создана отдельная аналитическая ветка feature/market-regime-engine-2026-11-28 от текущей рабочей ветки feature/b11-google-drive-backup-2026-11-28, чтобы сохранить существующую сборку и не менять main.
+- Начат новый изолированный компонент src/analysis/market-regime-engine.js.
+- Первая версия различает UPTREND, DOWNTREND, RANGE, IMPULSE, TRANSITION и UNKNOWN.
+- Вход привязан к точному B1 snapshot/quality report и, если передан, к тому же snapshot/cutoff B2-C result.
+- Расчёт использует только закрытые свечи, EMA20/50/200, ATR14, нормализованные наклоны/разрывы EMA, ширину диапазона и недавнее импульсное смещение.
+- Несовпадение B1 quality, происхождения свечей, finality, непрерывности или B2-C identity приводит к fail-closed результату.
+- Политика обязательная, версионированная и с явными параметрами. Первичные пороги не откалиброваны и предназначены только для детерминированных fixtures.
+- Добавлены tests/market-regime-engine.test.cjs, docs/specs/MARKET_REGIME_ENGINE_SPEC_2026-11-28.md и отдельный GitHub Actions workflow.
+- Локальная проверка точного исходного кандидата: 19/19 детерминированных тестов PASS; syntax parse PASS.
+- Компонент пока не встроен в HTML, не отображается в UI и не влияет на LONG/SHORT/WAIT. Никаких торговых выводов или утверждений о прибыльности не делается.
+- Следующие обязательные шаги: exact-head CI, независимый source review, replay на закреплённом BTC/ETH архиве 1H/4H/1D с prefix cutoffs и анализ чувствительности порогов. Только после этого решать вопрос о read-only UI интеграции.
+
+
+---
+
+## 2026-11-28 — analytical engine source audit and exact-head CI
+
+- GitHub Actions run 46164808349 completed successfully on exact candidate head a8b1f4bc1bb7a96801a52317a303716129ac1ed3: syntax parse PASS, deterministic tests 19/19 PASS.
+- Corrected the Market Regime Engine spec to report 19/19 tests; thresholds remain uncalibrated and the module remains isolated from the production HTML and LONG/SHORT/WAIT path.
+- Audited the existing application pipeline. The HTML already executes B2-A → B2-B → B2-C → B2-D → B2-E → B2-G and B7. Do not create duplicate support/resistance or breakout engines.
+- B2-F source exists but the current HTML does not invoke it; B2-G currently receives b2f_result: null.
+- B2-D currently creates zones from causal swing-pivot clusters, but zone width is a percentage-of-median-price setting in the HTML rather than ATR-normalized; freshness is NOT_CLASSIFIED and no active-zone strength ranking exists.
+- B2-E already handles close-confirmed structural breaks, historical-zone boundary clearance, retest lifecycle, failed retest and role reversal. Its buffers are also percentage-of-median-price-derived absolute values; volume/range expansion quality is not part of its break admission.
+- Added docs/specs/ANALYTICAL_ENGINE_AUDIT_2026-11-28.md as the source-of-truth audit and next implementation order.
+- Next code work: B2-D zone quality/freshness/ATR normalization, then B2-E breakout-quality/buffer improvements, then a dedicated bearish impulse/selloff classifier. No UI or LONG/SHORT/WAIT integration until historical replay and sensitivity validation.
+
+
+## 2026-11-28 — B2-D/B2-E evidence layers and Market Impulse Event Engine
+
+- B2-D zone-context candidate: PR #34, branch `feature/b2d-zone-context-engine-2026-11-28`; exact-head GitHub Actions run 46165819188 succeeded. Deterministic suites: zone context 15/15, existing B2-D 21/21, existing B2-E 24/24. Candidate remains Draft and unmerged.
+- B2-E breakout-quality candidate: PR #35, branch `feature/b2e-breakout-quality-engine-2026-11-28`; exact-head GitHub Actions run 46166190540 succeeded. Deterministic suites: breakout quality 16/16, B2-D zone context 15/15, B2-E retest 24/24. Candidate remains Draft and unmerged.
+- Market Impulse Event Engine: PR #36, branch `feature/bearish-impulse-selloff-engine-2026-11-28`; exact-head GitHub Actions run 46166752868 succeeded. Deterministic suites: impulse/selloff 16/16, B2-D zone context 15/15, B2-E breakout quality 16/16 (47 assertions total). Candidate remains Draft and unmerged.
+- Impulse engine separates strong selloff, partial-evidence selloff, bearish/bullish impulse, unconfirmed directional move and no impulse. B2-E retest outcomes are reported separately: successful bearish retest means broken support held as resistance; failed retest means support was reclaimed and the breakdown invalidated.
+- Initial thresholds are engineering defaults only. No historical calibration, predictive edge, production HTML integration or LONG/SHORT/WAIT change has been established.
+- An accidental duplicate B3 impulse implementation was removed from this branch. Keep `market-impulse-event-engine.js` as the single impulse/selloff candidate.
+- Next work: audit the current production decision path and historical replay contracts; build a reproducible prefix-only BTC/ETH replay harness for the regime, zone, breakout and impulse candidates. Do not integrate uncalibrated labels into live trade decisions.
+
+
+## 2026-11-28 — read-only analytical engine integration candidate
+
+- PR #37: `feature/analytical-engine-integration-2026-11-28`, Draft, based on the current analytical candidate stack. It modifies only the single-file application HTML, an integration regression test, and a dedicated workflow.
+- Embedded the Market Regime, B2-D Zone Context, B2-E Breakout Quality and Market Impulse Event engines into `CryptoAnalyst_StageA_S6_updated.html`.
+- `runB2Analysis` now computes these four research outputs from the same B1 snapshot/cutoff and the corresponding B2 upstream results.
+- Added a read-only UI card showing regime, nearest active support/resistance, latest breakout evidence/retest status and impulse/selloff classification.
+- The existing `BasicAnalyticsEngine` LONG/SHORT/WAIT calculation is unchanged. The new research outputs are not passed into it and cannot alter the decision.
+- Exact current integration head: `6284b355b89094816fc198bc9bd1eaed0bf0e47a`. GitHub Actions run 46166985164: SUCCESS.
+- Integration assertions: 4/4 PASS; B2-D existing 21/21; B2-D zone context 15/15; B2-E retest 24/24; B2-E breakout quality 16/16; Market Impulse 16/16. Market Regime test workflow step also passed. Total explicitly logged PASS assertions: 96.
+- Candidate remains Draft and is not deployed to GitHub Pages/main. Historical BTC/ETH prefix replay, threshold sensitivity, iPhone/PC browser acceptance and owner approval remain required before merge or any decision-path integration.
+
+
+## 2026-11-29 — Shadow Decision Layer (candidate)
+
+**Цель:** проверить совместную интерпретацию B7 setup-кандидатов с режимом рынка и импульсным контекстом, не изменяя действующее решение LONG/SHORT/WAIT.
+
+**Изменения:** добавлен `src/analysis/shadow-decision-engine.js`, встроена копия движка в HTML, добавлена строка состояния в панель расширенной аналитики. Результат включён в объект B2 и тем самым доступен для последующего сохранения в наблюдении журнала.
+
+**Правила:** строгая привязка B7, Regime и Impulse к одному snapshot ID, symbol, timeframe и analysis cutoff; несовпадение блокирует расчёт. Выходные состояния: ALIGNED, WATCH, CONFLICT, UNCONFIRMED, PENDING. Это исследовательская оценка, не торговый сигнал.
+
+**Проверки:** добавлены unit-тесты и шаг CI. Результат CI и браузерная проверка владельцем должны быть внесены после выполнения. PR остаётся draft, не merged и не deployed.
+
+
+**Результат exact-head CI:** commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`, run [46223106233](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46223106233) — SUCCESS. Shadow Decision Engine: 7/7 PASS; HTML inline scripts parse и integration assertions PASS; все включённые регрессионные наборы Market Regime, B2-D, B2-E, breakout quality и Market Impulse прошли. Проверка владельцем на реальном браузере/iPhone не выполнялась.
+
+
+## 2026-11-29 — Shadow Context Enrichment implementation start
+
+- Created isolated branch `feature/shadow-context-enrichment-2026-11-29` from PR #53 exact head `70c5d354dc603b484fe58e6378b696df61ffd354`.
+- Implemented Shadow Decision Engine v1.1: opposing-zone proximity, same-direction breakout quality, retest interpretation and reason codes.
+- Integrated the engine into the candidate HTML and exposed context availability plus concise scenario explanations in the existing read-only analytical panel.
+- Added deterministic coverage for LONG/resistance and SHORT/support conflicts, successful/failed/expired retests, quality classes, analysis-cutoff filtering and missing optional context.
+- Initial 0.35/0.75 ATR zone-distance bands are engineering hypotheses only. No historical calibration or predictive-performance claim is made.
+- Production decision path remains unchanged. Exact-head CI, static source parity, and browser acceptance remain pending.
+
+
+## 2026-11-29 — Shadow Context Enrichment correction and coverage
+
+- Corrected state precedence so a directional impulse cannot turn a NEUTRAL regime into WATCH; WATCH requires an aligned regime without impulse confirmation.
+- Synchronized the embedded HTML module with the standalone source and verified exact text parity.
+- Added tests for exact ATR distance boundaries, neutral regime plus directional impulse, and selecting the newest same-direction breakout event.
+- Initial PR #54 CI failed one test before the guard correction. Latest commit is not yet backed by a fresh exact-head CI run; browser acceptance and historical replay remain pending.
+
+
+## Exact-head regression result — 2026-11-29
+
+- Validation PR #55 was opened from an exact copy of PR #54's corrected head `1fa557d3d403dac0758eda81571a96d4098efdeb` to obtain a fresh pull_request-triggered run after the connector's direct branch updates.
+- GitHub Actions run `46224928000`: SUCCESS on that exact candidate head. All 9 workflow steps completed successfully, including HTML integration, B7, Shadow Decision, Market Regime, B2-D support/resistance, B2-D zone context, B2-E retest, B2-E breakout quality and Market Impulse.
+- Shadow Decision suite: 19/19 PASS, including neutral-regime guard and ATR boundary tests. No failures in the workflow log.
+- PR #54 remains the implementation PR and Draft. PR #55 is validation-only and must not be merged.
+- This confirms deterministic regression and source integration only. It does not establish threshold calibration, predictive value, browser acceptance or trading performance.
+
+
+## 2026-11-29 — Shadow historical replay and threshold sensitivity implementation
+
+- Added optional threshold override to ShadowDecisionEngine; omitted options preserve app baseline 0.35 / 0.75 ATR. Output records exact thresholds and validates ordering.
+- Added deterministic tests for override behavior, output immutability and invalid policy rejection.
+- Added replay adapter and report tests using pinned `mestoness/btc-eth-candles-history` commit `9ca04178df06ce649f00779a49e11094fe5b1c70`.
+- Replay design: BTC/ETH × 1h/4h/1d, 260 closed candles, ~14-day stride, causal same-cutoff B7/regime/zone/breakout/impulse inputs, eight threshold variants, forward close outcomes at 5/10/20 bars in ATR units.
+- These are overlapping sampled observations, not independent trades; no PnL, fees or strategy edge is evaluated.
+- Historical workflow run and report validation are pending.
+
+
+## Exact-head historical replay results — 2026-11-29
+
+- Candidate head: `d815a822317e68888c37d88262138fdcfeedc12e`.
+- Full analytical regression: GitHub Actions run `46225399090` — SUCCESS; 139 PASS log assertions, 0 FAIL.
+- Shadow historical replay and report validation: run `46225399140` — SUCCESS; all replay, report-check and artifact-upload steps completed.
+- Dataset: pinned Bybit archive commit `9ca04178df06ce649f00779a49e11094fe5b1c70`, BTC/ETH × 1h/4h/1d, 780 sampled snapshots.
+- Baseline 0.35/0.75 ATR: 2,288 candidate appearances; 2,230 confirmed; 58 pending. States: CONFLICT 928, UNCONFIRMED 966, WATCH 333, ALIGNED 3, PENDING 58.
+- Baseline zone labels: CLEAR 1,940, NEAR 188, VERY_NEAR 160.
+- Threshold sensitivity: very-near 0.20 changes 32/2,288 candidate states (29 CONFLICT→UNCONFIRMED, 3 CONFLICT→WATCH); very-near 0.50 changes 41/2,288 (39 UNCONFIRMED→CONFLICT, 2 WATCH→CONFLICT). Changing the NEAR boundary from 0.50 to 0.75 to 1.00 changes zone labels but did not change aggregate shadow-state counts in this sample.
+- Baseline forward direction-adjusted close returns (ATR units): VERY_NEAR n=157, median -0.24282 / +0.01360 / +0.29315 at 5/10/20 bars; NEAR n=185, -0.09169 / +0.11196 / -0.19182; CLEAR n=1,871, +0.01134 / +0.01563 / +0.17461. Positive rates are near 40–55% and differ by horizon/series; this is not a demonstrated trading edge.
+- Interpretation: retain 0.35/0.75 as the unpromoted baseline. Historical evidence does not justify changing thresholds. The near-boundary has no observed impact on final state distribution because only three candidates were ALIGNED. The strict regime/impulse conjunction merits separate diagnostic review before any threshold or decision-path change.
+- Report artifact: workflow run `46225399140`, artifact `15295179430`.
+- Limitations remain: overlapping sampled windows, synthetic B1 VALID wrapper, fixed 500ms research finality lag, archive ends 2025-12-05, and forward close returns are not simulated trades.
+
+
+## Alignment diagnostic addendum — 2026-11-29
+
+- Latest diagnostic replay head: `af75314d08eaf516ae1295a581466b3d9f64e919`; historical workflow `46225551630` SUCCESS; analytical regression `46225551631` SUCCESS.
+- Regime alignment across 2,288 candidate appearances: ALIGNED 467, NEUTRAL 1,446, CONFLICT 375.
+- Impulse alignment: SUPPORTS 19, CONFLICTS 17, NO_CONFIRMATION 2,252.
+- Regime/impulse pair counts: ALIGNED + SUPPORTS 4; ALIGNED + NO_CONFIRMATION 463; NEUTRAL + NO_CONFIRMATION 1,418; CONFLICT + NO_CONFIRMATION 371; remaining pairs 32.
+- Dominant reason counts: regime direction not established 966; regime opposes setup 375; partial directional alignment 333; impulse opposes setup 17; regime and impulse both support 3. Other reasons record opposing-zone proximity and breakout/retest evidence.
+- Critical sampling caveat: the impulse engine evaluates a short recent event window, but this replay samples snapshots only every ~14 days. The low observed SUPPORTS count is therefore not a valid estimate of impulse frequency and may be heavily under-sampled. It must not be interpreted as evidence that the live impulse engine rarely confirms.
+- Next research requirement: run a dense recent-window replay at a stride aligned to the impulse event window, preferably using a fresh 2026 futures archive, before drawing conclusions about impulse/regime confluence.
+
+
+## Dense recent Shadow Context replay — 2026-11-29
+
+- Added a runtime ingestion path for Binance's official USD-M futures public archive after Bybit REST returned HTTP 403 and Binance REST did not return valid JSON from GitHub Actions.
+- Archive ZIPs are SHA-256 verified against their published checksum files before extraction. The replay consumes only complete closed candles; the newest daily archive may lag the wall clock.
+- Exact-head dense replay run `46226147237` on `bbc0570d935678f1926c77b67a6bf054d0337f4c`: SUCCESS. Full analytical regression `46226147220`: SUCCESS. Sparse historical replay `46226147253`: SUCCESS.
+- Artifact `15296241877` contains the JSON report and exact archive provenance/checksums.
+- Dense mode samples every closed candle rather than every ~14 days. It produced 2,840 snapshots and 12,701 candidate appearances across BTC/ETH × 1H/4H/1D.
+- The impulse engine returned SUPPORTS for only 110 candidate appearances, CONFLICTS for 112 and NO_CONFIRMATION for 12,479. Because sampling now matches the three-bar impulse window, this is no longer explained by the sparse snapshot cadence.
+- Only 25 candidates were finally ALIGNED. The 5/10/20-bar forward close outcomes are mixed and underpowered; they are not trades or PnL. Repeated snapshots overlap and are not independent.
+- Keep baseline thresholds unchanged. Next research-only step is a controlled impulse-policy sensitivity grid; do not alter production policy from frequency counts alone.
+- No merge, deployment or production decision-path change.
+
+
+## Dense replay report metadata correction — 2026-11-29
+
+- Review of the first dense artifact found stale report text: the JSON scope incorrectly named Bybit and the limitations retained the sparse 14-day sampling caveat, although the workflow actually ingested Binance USD-M archive candles at every closed-candle stride.
+- Corrected the report generator and strengthened report tests to enforce the Binance USD-M source, SHA-256 archive provenance, `every_closed_candle` mode and stride 1 for all six series.
+- Corrected exact code/test head: `16e50ec361bc944628ea615a5f0e423bc70ffd59`. Analytical regression `46226420691`, sparse replay `46226420664`, and dense replay `46226420648` all SUCCESS.
+- Corrected dense artifact: `15295618221`. The earlier artifact `15296241877` is superseded because its report caveats were stale; its computed summary counts were unchanged.
+- Dense sample remains 2,840 snapshots / 12,701 candidate appearances. Final ALIGNED n=25; forward directional close outcomes remain mixed and do not establish predictive edge.
+- No production behavior, main branch, merge or deployment changed.
+
+
+## Dense replay provider provenance correction — 2026-11-29
+
+- The dense replay had reused the historical helper's default synthetic Bybit provider identity even though the candles came from Binance USD-M archives. The replay now explicitly stamps dense snapshots as `binance-um-archive` / `binance`; sparse historical replay retains its Bybit archive identity.
+- Report output includes provider_id and venue per series, and acceptance tests enforce the source mapping.
+- Exact code/test head `0753a0a3c7b9b7aed207ebd07af8f7941a4263cd`: analytical regression `46226737916`, sparse replay `46226737913`, dense replay `46226737904`, all SUCCESS. Corrected dense artifact `15295683510`.
+- No production decision path, main branch, merge or deployment changed.
+
+
+## Impulse policy sensitivity — final exact-head results (2026-11-29)
+
+- Exact head `de778848b1abb6d7b78416f0204621b58631e979`.
+- CI success: `46226520150` analytical regression; `46226520149` impulse sensitivity; `46226520128` historical replay; `46226520147` dense recent replay.
+- Artifact `15296455773` records all seven variants and archive provenance.
+- Baseline 3-bar output matches the prior dense replay exactly after fixing the B2-E breakout context window to 260 bars across every policy. This parity check caught and corrected an earlier replay methodology mismatch before interpretation.
+- Relaxed 3-bar variants materially increased SUPPORTS / ALIGNED counts, but the additional ALIGNED appearances had negative median direction-adjusted close returns across 5/10/20 bars. Relaxed 5-bar variants showed the same general problem.
+- Strict 3-bar variant reduced confirmations and had only 54 confirmed SUPPORTS outcomes; sample too small to promote.
+- Baseline 5-bar variant modestly changed counts but did not establish a stable advantage.
+- Decision: retain the existing baseline impulse policy. Do not promote any variant. A larger independent out-of-sample study would be required before reconsidering.
+- This PR is research tooling only; no production code path, HTML, decision signal or UI was changed.
+
+
+## Entry Readiness Engine v1 — dense research gate (2026-11-29)
+
+- PR #62: https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/62
+- Branch: \`feature/entry-readiness-engine-2026-11-29\`; latest PR head \`7f5083a2b546b67708ed87484181b3b4c9955cf3\`. Draft, stacked on PR #60, not merged or deployed.
+- Research-only module: \`src/analysis/entry-readiness-engine.js\`. It requires a confirmed B7 setup, ALIGNED Shadow Decision, matching snapshot/cutoff, valid structural invalidation and an opposing B2-D zone. It reports structural risk/room and descriptive ratio only. It never emits an executable entry, SL or TP.
+- Tests: Analytical Engine Integration Candidate run \`46228655037\` SUCCESS. Dense recent replay and Entry Readiness report-validation run \`46228655034\` SUCCESS. Artifact \`15296533952\`.
+- Dataset: Binance official public USD-M archive with SHA-256 verification; BTC/ETH × 1H/4H/1D; 2,720 causal every-closed-candle snapshots; 12,369 candidate appearances.
+- Shadow state counts: UNCONFIRMED 5,196; CONFLICT 4,498; WATCH 2,335; PENDING 315; ALIGNED 25.
+- Entry Readiness: 0 MANUAL_REVIEW. Of 25 ALIGNED appearances, 17 remained WAIT because no non-stale opposing B2-D zone existed; 8 were already structurally invalidated. All 25 lacked a non-stale opposing B2-D zone.
+- Swing-pivot diagnostic: 19/25 had a confirmed opposing B2-A pivot; 11 had already been touched in the signal candle; 8 were untouched; only 6 had positive structural room and positive distance to invalidation. All six pivot-reference room/risk ratios were below 1:1 (BTC 1H median 0.350, n=3; BTC 4H 0.159, n=2; BTC 1D 0.117, n=1). Two pivot references were touched first within 5 bars; four touched neither boundary within 20 bars.
+- Decision: do not promote B2-A pivots as substitute targets. No threshold relaxation, production LONG/SHORT/WAIT change, HTML/UI integration, merge or deployment.
+- Next research direction: inspect higher-timeframe opposing zones and other causal structural references before considering any entry-readiness promotion. Do not invent fixed lookback/age thresholds without a controlled replay.
+
+
+## Entry Readiness follow-up — extended history and target-reference research (2026-11-29)
+
+- Extended Binance USD-M research windows to 1H 90d, 4H 180d, 1D 365d.
+- Dense replay + Entry Readiness + MTF + rolling-extreme report validation: workflow run \`46229675332\` SUCCESS; artifact \`15297248945\`. Analytical integration tests: \`46229675316\` SUCCESS.
+- 7,530 snapshots; 38,039 candidate appearances; 68 ALIGNED appearances; zero MANUAL_REVIEW. Twelve structurally invalidated; 56 ALIGNED candidates waited because no usable same-timeframe opposing zone was available.
+- Same-timeframe zone diagnosis: 30/68 had opposing zones but all stale; 38/68 had no opposing-side zone.
+- MTF: 97 same-cutoff higher-timeframe checks; one fresh 1D support zone for an ETHUSDT 1H SHORT (5 daily bars since last touch, 2.960 ATR room, structural room/risk 2.724). Other 96 checks found no non-stale opposing zone.
+- B2-A pivots: 54/68 had an opposing pivot; 21 already touched on signal candle; 27 had positive room and invalidation distance. All per-series median room/risk ratios <1 (BTC 1H 0.291 n=15; BTC 4H 0.085 n=4; BTC 1D 0.117 n=1; ETH 1H 0.253 n=5; ETH 4H 0.132 n=2).
+- Rolling prior-candle extremes:
+  - 20 bars: 5 eligible references, all room/risk <1; none touched within 20 bars.
+  - 50 bars: 23 eligible; per-series median room/risk 0.093–0.920.
+  - 100 bars: 32 eligible; only BTC 1D median >1 (1.209, n=3), but none of those three targets touched within 20 bars.
+- Decision: no stale-zone, swing-pivot, MTF-zone or rolling-extreme fallback is promoted. Do not weaken freshness filters to force MANUAL_REVIEW.
+- Next: inspect B2-D zone-generation/freshness behavior and consider higher-timeframe structural context only with more evidence. Entry Readiness remains research-only, no HTML/UI, no merge/deployment.
+
+
+## Exact-head research and branch-stack reconciliation — 2026-11-29
+
+### Branch stack
+- PR #54 → PR #57 → PR #60 → PR #62 is now a linear, mergeable review stack.
+- PR #60 validated head: `bfbba5e424dde2a41c10ae9273ffe62d8b549091`, based on PR #57 head `71e2c607ceae0954bff277e1eca2c1fcde40915a`.
+- PR #62 validated code/test head: `347edc45b14f7907a92b7e96125e1ab1b57e7c33`, based on PR #60 head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`.
+- The merge commits preserve both sides of the former divergent branch histories. The corrected Binance archive provenance, report validation and Entry Readiness work are retained.
+- All PRs remain Draft and unmerged. No main, HTML, production decision path, GitHub Pages or deployment change.
+
+### Exact-head CI
+- PR #54 analytical regression: run `46230685795` SUCCESS.
+- PR #57 dense replay: run `46230688084` SUCCESS; analytical integration: `46230688093` SUCCESS.
+- PR #60 exact head: analytical integration `46231238307`, dense replay `46231238301`, impulse sensitivity `46231238303`; all SUCCESS. Dense artifact `15298515602`.
+- PR #62 exact code/test head: analytical integration `46231251912`, dense replay plus Entry Readiness `46231251918`, impulse sensitivity `46231251861`; all SUCCESS.
+- PR #62 dense/Entry Readiness artifact `15297813226`; impulse sensitivity artifact `15298575541`.
+- The dense replay report test initially caught a real metadata mismatch: report scope still said Bybit although the archive was Binance USD-M. The replay generator was corrected to use the provider-neutral source identity, Binance scope and SHA-256 provenance. The exact-head rerun passed.
+
+### Entry Readiness extended replay
+- Binance official public USD-M archive; SHA-256 verified. Windows: 1H 90 days, 4H 180 days, 1D 365 days. Every closed candle; 260-bar warmup.
+- 7,530 Entry Readiness snapshots; 38,039 candidate appearances; 68 ALIGNED appearances; zero MANUAL_REVIEW.
+- Statuses: 38,027 WAIT; 12 INVALIDATED. Of 68 ALIGNED appearances, 56 waited because no usable same-timeframe opposing zone existed; 12 were structurally invalidated.
+- Same-timeframe zone pipeline: 30 appearances had opposing-side zones but all were stale; 38 had no opposing-side zone.
+- Freshness sensitivity is a diagnostic age filter, not a full rerun of the B2-D zone state machine. At 20/40 bars it selected zero targets; at 60 bars 8; at 100 bars 9; at 150/180 bars 14. At 150 bars, per-series median structural room/risk remained below 1: BTC 1H 0.239 (n=5), BTC 1D 0.403 (n=3), ETH 1H 0.207 (n=2), ETH 4H 0.356 (n=4). The 20-bar first-touch labels for those 14 observations were 10 opposing-zone first, 2 ambiguous same-candle, 2 structural invalidation first. These are overlapping candidate appearances, not independent trades.
+- Higher-timeframe fallback: 97 same-cutoff checks; one fresh 1D support reference for an ETHUSDT 1H SHORT (2.724 structural room/risk), but structural invalidation was touched first within 20 bars. The other 96 checks had no non-stale opposing zone. No HTF fallback promoted.
+- Swing pivots: 27 measurable references; first-touch outcomes at 5/10/20 bars were 22 pivot first, 1 ambiguous same candle, 4 neither. Per-series median room/risk remained below 1.
+- Rolling prior-candle extremes: 5 eligible references at 20 bars; 23 at 50 bars; 32 at 100 bars. Only BTC 1D at 100 bars had median room/risk above 1 (1.209, n=3); two of those three reached the extreme first within 20 bars, one touched neither. Sample is too small and not sufficient to promote this as a fallback.
+- Decision: do not relax B2-D freshness or promote stale zones, HTF zones, swing pivots or rolling extremes as automatic substitute targets. Entry Readiness remains research-only.
+
+### Extended impulse sensitivity
+- Binance USD-M dense replay: 7,650 snapshots, 38,371 candidate appearances, 6 series (BTC/ETH × 1H/4H/1D).
+- Baseline 3-bar: 497 SUPPORTS, 484 CONFLICTS, 68 ALIGNED.
+- Strict 3-bar: 281 SUPPORTS, 253 CONFLICTS, 38 ALIGNED.
+- Balanced 3-bar: 4,081 SUPPORTS, 3,760 CONFLICTS, 581 ALIGNED.
+- Lenient 3-bar: 5,648 SUPPORTS, 5,235 CONFLICTS, 804 ALIGNED.
+- Baseline 5-bar: 605 SUPPORTS, 553 CONFLICTS, 91 ALIGNED.
+- Balanced 5-bar: 3,693 SUPPORTS, 3,363 CONFLICTS, 610 ALIGNED.
+- Lenient 5-bar: 5,136 SUPPORTS, 4,654 CONFLICTS, 867 ALIGNED.
+- Relaxed 3-bar ALIGNED median directional close returns at 5/10/20 bars were negative: Balanced -0.402/-0.643/-1.031 ATR; Lenient -0.395/-0.612/-0.971 ATR. Relaxed 5-bar variants also had negative medians overall. Baseline 5-bar had only 91 ALIGNED observations and mixed outcomes (+0.039/+0.145/-0.078 ATR).
+- Decision: retain baseline 3-bar impulse policy. Higher confirmation counts do not establish better decisions. Forward returns are descriptive, overlapping, and not PnL.
+
+### Method and limitations
+- Archive replay is not the app's live feed. B1 quality uses a synthetic VALID wrapper after CSV integrity checks and a fixed 500ms research lag.
+- First-touch handling is conservative: if target and invalidation are both touched in one candle, result is `AMBIGUOUS_SAME_CANDLE`.
+- Forward close returns are not executable fills, trade results or profitability evidence. No fees, funding, slippage, leverage, sizing or drawdown are modeled.
+- Freshness sensitivity does not re-run the full B2-D state machine at each age threshold.
+- No production signal or threshold was changed.
+
+### Correction to earlier rolling-extreme note — 2026-11-29
+
+The exact-head 7,530-snapshot replay supersedes the earlier preliminary statement that none of the three BTC 1D 100-bar rolling-extreme references were touched within 20 bars. In the corrected report, two of three were touched first at the rolling extreme and one touched neither. The sample remains n=3 and is not sufficient to promote this reference as a production target fallback.
+
+## Final exact-head verification — 2026-11-29
+
+- Latest code/test head: `1c843a5f210569219ff05fc40bafb20ae578381a`. The current branch may receive documentation-only commits after this validated code/test head.
+- Analytical Engine Integration Candidate `46231635259`: SUCCESS.
+- Shadow Context Dense Recent Replay + Entry Readiness replay/report validation `46231635241`: SUCCESS; final artifact `15298571242` (includes shadow report, Entry Readiness report and source metadata).
+- Shadow Impulse Policy Sensitivity `46231635237`: SUCCESS; final artifact `15298635485`.
+- The final Entry Readiness report now includes aggregate `freshness_sensitivity_exclusions`: `ALIGNED_INVALIDATED = 12`, matching the per-series exclusions. The report explicitly states that freshness sensitivity does not rerun the B2-D zone state machine.
+- PR #62 remains Draft and unmerged. Its base is PR #60's validated head `bfbba5e424dde2a41c10ae9273ffe62d8b549091`. No production code, HTML, main branch or deployment changed.
+
+## 2026-11-29 — R2 Causal Evidence Pipeline
+
+- Created draft PR #67 on `integration/r2-causal-evidence-pipeline-2026-11-29`, stacked on `feature/entry-readiness-engine-2026-11-29`.
+- Added a read-only, versioned evidence aggregator with B1 snapshot/report provenance checks, exact scope binding, finality/cutoff checks, module-state separation, candidate identity checks and direct conflict reporting.
+- Embedded the module byte-for-byte in the standalone HTML and connected it to `runB2Analysis()`; advanced analytics UI displays `VALID/PARTIAL`, B1 provenance, unavailable modules and conflicts.
+- Browser testing caught a real schema mismatch: provider symbol is compact (`BTCUSDT`) while canonical symbol is slash-form (`BTC/USDT`); provider metadata has host/time source but no market_type field. Adapter and fixtures were aligned to the actual B1 contract.
+- Chromium run `46235443240` SUCCESS on `6c524a9430d17ef49c73343f06adb63d2e2cf97c`: 220 closed fixture candles passed real B1 validation, R2 returned VALID/PARTIAL, chart zones rendered at expected coordinates, 390px viewport had no horizontal overflow, no page errors.
+- Standalone/embedded source parity was restored at `d4bc525a57e99298f73ff3530f5f4f3cb7bf74d9`. Exact-head R2 tests are pending at log time.
+- No production decision conditions, main branch or GitHub Pages deployment changed. Entry Readiness is embedded and invoked separately when B7 and Shadow are VALID. Exact verified code/test head `b45f20fbb4afba437563945dff0373d9376fa3e5`: R2 CI `46235780233`, analytical integration `46235780262` and Chromium browser/mobile `46235776015` all SUCCESS. The browser used 220 synthetic candles through real B1 validation; R2 `VALID / COMPLETE`, Entry Readiness `VALID`, zero candidates/assessments, chart projection and zone draw passed, 390px mobile no overflow, zero page errors. This is not predictive or PnL evidence.
+
+
+- Follow-up hardening: corrected R2 B1 validation to match the real v1.1.0 canonical contract (compact provider symbol vs slash-form canonical symbol, host provenance, optional null quote volume, candle provider/normalizer/source-reference provenance, positive open timestamps). Replaced the synthetic-shaped test fixture with production-shaped B1 fields.
+- Embedded R2 source is synchronized byte-for-byte with the standalone module. The exact-source parity test now checks both R2 and Entry Readiness.
+- Embedded the existing Entry Readiness engine and wired it into `runB2Analysis()` only when B7 and Shadow are VALID. The result remains separate, read-only and uncalibrated; `MANUAL_REVIEW` is not a trade command and never changes production LONG/SHORT/WAIT.
+- Latest exact-head CI after this change is pending. Earlier browser run `46235443240` passed before Entry Readiness was embedded; it is not evidence for the newest head.
+
+
+- R2 verification on exact head `b45f20fbb4afba437563945dff0373d9376fa3e5`: Causal Evidence contract + embedded parity + integration SUCCESS (`46235780233`); full analytical regression including Entry Readiness tests SUCCESS (`46235780262`). Browser/mobile Chromium run is pending at log update (`46235780187`). Dense historical replay and Entry Readiness replay are also pending (`46235780213`).
+- Browser result on prior code head `fc894fe5f945315aa5274767c763558831169592` passed: B1 VALID, 220 closed candles, causal packet VALID/COMPLETE, Entry Readiness VALID with zero candidates in this synthetic fixture, chart projection/zone rendering correct, 390px mobile viewport no horizontal overflow, zero page errors. This fixture validates wiring, not trading edge or candidate quality.
+- Setup identity metric is explicitly scoped WITHIN_SNAPSHOT_ONLY. Cross-snapshot event deduplication remains future work; no global event independence is claimed.
+- Main branch, GitHub Pages, and production LONG/SHORT/WAIT conditions remain unchanged. PR #67 remains draft/unmerged/undeployed.
+
+
+## 2026-11-29 — R2 dense recent replay completed
+
+- Workflow run `46235828529` completed SUCCESS; report artifact `15300465681` contains Shadow Context, Entry Readiness and archive metadata JSON.
+- Six Binance USD-M series (BTC/ETH × 1H/4H/1D), SHA-256 verified archives, no missing archives, zero invalid/duplicate/gapped/off-grid rows. Evaluation windows: 1H ~90 days, 4H ~180 days, 1D 365 days; 260-bar warmup; every available closed candle.
+- Shadow replay: 7,650 snapshots, 38,371 candidate appearances, only 68 ALIGNED. Their directional close-return medians were −0.26132 / −0.78831 / −0.81799 ATR at 5/10/20 bars; positive rates 38.24% / 35.29% / 44.12%. No directional edge demonstrated.
+- Entry Readiness: 7,530 snapshots, 38,039 appearances; 38,027 WAIT, 12 INVALIDATED, 0 MANUAL_REVIEW. All 68 ALIGNED appearances had no usable non-stale opposing zone; 56 WAIT, 12 invalidated.
+- This is not a new independent holdout: windows overlap the recent research data already used in PR #60/#62. It is reproducibility/regression validation.
+- Historical B1 remains a synthetic VALID wrapper, Binance not live Bybit, 500ms time-derived finality; overlapping appearances are not independent; no PnL/fill/fee/funding/slippage model.
+- Full interpretation and caveats: `docs/audits/R2_DENSE_RECENT_REPLAY_2026-11-29.md`. No thresholds promoted; no production/main/Pages changes.
+## 2026-11-29 — R2 second-pass hardening
+
+- Added non-empty engine/policy version requirements for every VALID module result.
+- Added exact one-to-one Shadow decision and Entry Readiness assessment coverage for setup candidates, with matching identity/direction and Shadow setup status.
+- Kept duplicate-specific validation ahead of aggregate coverage checks so duplicate records return the precise binding failure.
+- Corrected integration boundary: R2 BLOCKED is diagnostic only and cannot change an otherwise valid core B2 result or suppress chart rendering.
+- Corrected blocked-state panel wording: when R2 is blocked, module/conflict state is “not assessed,” not “all valid” or “no conflicts.”
+- Added browser coverage for the blocked R2 panel state and parity assertions for the non-gating core B2 contract.
+- Exact code checkpoint `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c`: R2 contract 21/21, parity/integration 5/5, analytical regression 19/19, browser/mobile SUCCESS (220 closed fixture candles, real B1 validator, no overflow/page errors).
+- `BasicAnalyticsEngine` object body compared against PR base and matched byte-for-byte.
+- Internal audit: `docs/audits/R2_SECOND_PASS_AUDIT_2026-11-29.md`. External independent review is still outstanding. PR #67 remains draft/unmerged/undeployed.
+
+
+## 2026-11-29 — R2 final exact-code validation
+
+- Validated code/test commit: `c053d6e9b5eec88d1c7d5b6ff6b4f860de44664e`; current branch head subsequently advanced to `2e6a8c3a7dd8bb80be34ba1b7c71ed7f72d7808c` with documentation-only changes.
+- R2 workflow `46236757240`: SUCCESS, 21/21 contract tests and 5/5 parity/integration tests.
+- Analytical regression `46236757191`: SUCCESS. Chromium/mobile integration `46236757161`: SUCCESS, 220 closed synthetic candles, B1 VALID, R2 VALID/COMPLETE, Entry Readiness VALID, 390px viewport no overflow, zero page errors.
+- Dense replay + Entry Readiness replay `46236757168`: SUCCESS; artifact `15299757879`. 7,650 snapshots / 38,371 candidate appearances / 68 ALIGNED; ALIGNED median directional returns -0.26132/-0.78831/-0.81799 ATR at 5/10/20 bars. Entry Readiness: 7,530 snapshots / 38,039 appearances; WAIT 38,027, INVALIDATED 12, MANUAL_REVIEW 0.
+- Replay is not independent holdout or PnL: overlapping windows already used by PR #60/#62, synthetic B1 VALID wrapper over Binance archive data, no fills/costs/funding/slippage. No threshold promotion.
+- R2 blocked status is diagnostic-only and cannot gate a valid B2 result or chart. No production LONG/SHORT/WAIT changes. PR #67 remains draft/unmerged; main/Pages/deploy untouched.
+
+
+## 2026-11-29 — TA-0 audit and B2-H design
+
+- Audited the active PR #67 candidate branch, including B2-A…G, B7 setup candidates, local Market Journal and automatic observation capture.
+- Reused the prior B6 audit instead of duplicating the B2 module review. B2 remains structure evidence, not a proven trading edge; MTF remains disconnected; zone/retest parameters remain exploratory.
+- Identified missing chart-reading capabilities: trendlines/rays/channels, graphical formations, Volume Profile/VWAP and order-flow data.
+- Identified a UI causality gap: pivot/event projections preserve availability timestamps, but chart annotations are positioned using source anchors without an explicit visible confirmation point/detail.
+- Added TA-0 audit and B2-H design specification. No source logic or LONG/SHORT/WAIT behavior changed in this checkpoint.
+
+
+## 2026-11-29 — TA-1 causal chart annotations
+
+- Added a causal time-to-chart coordinate helper that maps availability timestamps into the candle interval that contains them.
+- Confirmed swing pivots and structure events retain their source anchors while displaying separate P/E confirmation markers and a subtle connector to the availability point.
+- Confirmed support/resistance zones now begin at their exact availability position; retest lifecycle marks use their availability position rather than the next candle after it.
+- Extended browser integration assertions to check zone start and pivot/event confirmation x-coordinates. CI workflow branch filters now include the TA candidate branches.
+- Spec: `docs/specs/TA1_CAUSAL_CHART_ANNOTATIONS_SPEC_2026-11-29.md`. Exact-head CI and owner iPhone Safari verification remain pending.
+
+
+## 2026-11-29 — TA-1 exact-head verification passed
+
+- Candidate head `6f69600975770c41e83ad07b8271775ddca6567c` passed B2 application integration workflow `46245337721`: source/inline parity, all 182 B2-A…G deterministic tests, and Chromium browser/mobile integration.
+- R2 contract workflow `46245337728` and R2 browser/mobile workflow `46245337686` also passed.
+- The initial browser failure exposed two genuine verification gaps: the test compared a single zone when multiple zones were drawn, and event-level prices could fall outside the chart scale. The revised test checks each visible zone; visible causal evidence contributes to scale only if it was available by the visible viewport end.
+- Owner iPhone Safari visual review remains outstanding. No live-feed or profitability claim is made.
+
+
+## 2026-11-29 — TA-1 current-head verification complete
+
+- Current PR #83 head `0a22e273281db364bd1a26edce9c41f0256bde1c` is mergeable and all relevant CI passed.
+- B2 app integration `46245433566`: SUCCESS (source/inline parity, 182 B2-A…G deterministic tests, Chromium browser/mobile).
+- Analytical regression `46245433502`, R2 causal evidence `46245433562`, and R2 browser/mobile `46245433501`: SUCCESS.
+- TA-1 remains draft until the owner checks the chart in iPhone Safari. The current code changes only chart presentation; analysis and decision logic remain unchanged.
+
+
+## 2026-11-29 — TA-1 documentation-head CI
+
+- Documentation-only follow-up after TA-1 code/test checkpoint passed on branch head `1a04d29fa3e08066718b44b6b123b65db159c547`.
+- B2 application integration `46245542193`, R2 causal evidence `46245542169`, analytical regression `46245542156`, and R2 browser/mobile `46245542159` all SUCCESS.
+- Manual iPhone Safari visual acceptance remains the only outstanding TA-1 check.
+
+
+## 2026-11-29 — TA-2 workspace navigation implementation
+
+- Implemented four tabs in draft PR #84: Chart, Structure, Scenarios and Journal.
+- Moved B1/B2/advanced context into Structure and base decision/B7 candidates into Scenarios. Chart is full-width and default; journal controls remain intact.
+- Clean chart now starts with S/R, pivots, events, retests and EMA hidden; volume remains visible. Detailed layer toggles are collapsed by default.
+- First browser run on the initial TA-2 head failed because a legacy test asserted that B2 and B7 cards were simultaneously visible. The test was revised to navigate each tab and verify panel placement and chart canvas recovery. The corrected head has passed syntax checks; CI result is pending.
+- No analysis logic or journal data schema was changed.
+
+
+## 2026-11-29 — TA-2 tabbed workspace implementation
+
+- Draft PR #84 created on top of TA-1.
+- Added Chart / Structure / Scenarios / Journal navigation. The default chart is full-width; technical analysis panels are separated from the chart view; existing journal is retained.
+- Added browser checks for tabs, panel ownership, one-visible-panel behavior and chart resize after tab return.
+- First CI surfaced stale mobile layout assumptions, followed by a zone instrumentation issue caused by measuring S/R zones while Clean mode hid them. Updated the instrumentation to temporarily use Structure mode and restore the original mode. Exact-head browser CI is pending.
+- No analytical engine or journal behavior changed.
+
+## 2026-11-29 — B2-H causal trendline/ray implementation candidate
+
+- Draft PR #85 created on top of TA-2 PR #84. Added `src/analysis/b2h-trendline-engine.js`, a read-only causal geometry module for rising support and falling resistance rays.
+- Admission fails closed on B1/B2-A/B2-B identity or provenance mismatch, future/unavailable pivots, forming/unfinalized candles and candle gaps. Candidate rays start at the later confirmed anchor; inter-anchor close violations are rejected.
+- Added independent inter-anchor contact-episode filtering and deterministic candidate ranking/caps. Lifecycle records near-line, wick/contact, close-hold, close-through, reclaim, third-touch and expiry events. These are chart evidence, not trade recommendations.
+- Expanded the standalone fixture suite to 33 cases; isolated V8 execution: 33/33 PASS. Exact-head GitHub Actions and current replay rerun remain pending.
+- Embedded the source module in the single-file app with exact source/inline parity. Added a trendline layer toggle, causal ray/anchor rendering, lifecycle termination marks and B2-H summary in Structure. B2-H remains read-only and non-gating.
+- Added every-closed-candle rolling replay (260-bar window) for BTC/ETH at 1h/4h/1d, plus prefix future-pivot injection and policy, pivot-strength, touch-threshold and line-cap sensitivity. The first full run completed successfully; all 18 prefix comparisons were true, while an aggregate field-name bug incorrectly reported 0 passed. Fixed the counter and added stricter output comparison; awaiting current-head replay.
+- Historical source is a third-party Bybit perpetual archive, with synthetic B1 quality admission. Results are descriptive geometry evidence only, not a trading-edge or profitability test.
+- PR #85 remains draft and unmerged; Safari visual verification and historical acceptance are still open.
+
+
+## 2026-11-29 — B2-H causal trendline/ray engine and chart integration
+
+**Исполнитель:** ChatGPT (GitHub branch workflow).  
+**PR:** #85, Draft, stacked on TA-2 branch `feature/ta2-tabbed-workspace-2026-11-29`.  
+**Источник:** `src/analysis/b2h-trendline-engine.js`; embedded copy in `CryptoAnalyst_StageA_S6_updated.html`.
+
+### Выполнено
+- Causal rising-support and falling-resistance rays from admitted B2-A/B2-B evidence.
+- Strict B1/B2-A/B2-B identity, pivot provenance, source candle, confirmation and availability checks.
+- No forming candles, candle gaps or future pivots.
+- Inter-anchor close-violation rejection; independent touch episodes; ATR-normalized slope; deterministic candidate ranking and per-side display cap.
+- Lifecycle is evaluated for all accepted candidates before display selection.
+- B2-H output is diagnostic only and does not gate B2-C…G, B7 or LONG/SHORT/WAIT.
+- Single-file app integration: trendline layer, causal source-segment/ray rendering, break/expiry clipping, Structure summary and source/inline parity test.
+
+### Проверки
+- Standalone B2-H fixture suite: 33/33 PASS in isolated V8 harness.
+- Exact source/inline parity: PASS.
+- Exact-head GitHub Actions browser/mobile and full historical replay: pending at this log update.
+- Historical research uses pinned third-party Bybit perpetual OHLCV for BTCUSDT/ETHUSDT, 1H/4H/1D, every closed candle, 260-bar rolling window, future-pivot prefix injection and policy/pivot/touch/cap sensitivity.
+- Archive B1 admission is synthetic. Historical metrics are descriptive and cannot establish trading edge or profitability.
+
+### Ограничения
+- Manual chart annotation agreement and live Safari visual confirmation remain outstanding.
+- Parallel channels, manual drawing tools, geometric formations, expanded candle/volume analysis and hidden-future historical UI are not included in this PR.
+- PR #85 remains Draft and unmerged.

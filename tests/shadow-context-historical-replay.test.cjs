@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {sampleEndIndices,median,directionalForwardReturn,appendValues,POLICIES,HORIZONS}=require('../tools/shadow_context_historical_replay.cjs');
+assert.deepEqual(sampleEndIndices(259,'1h'),[]);
+assert.deepEqual(sampleEndIndices(260,'1h'),[259]);
+assert.deepEqual(sampleEndIndices(600,'1h'),[259,595,599]);
+assert.equal(median([4,1,3,2]),2.5);
+assert.equal(median([4,1,3]),3);
+assert.equal(directionalForwardReturn('LONG',100,105,10),0.5);
+assert.equal(directionalForwardReturn('SHORT',100,95,10),0.5);
+assert.equal(directionalForwardReturn('LONG',100,95,10),-0.5);
+assert.equal(directionalForwardReturn('LONG',100,105,0),null);
+assert.equal(POLICIES.length,8);
+assert.ok(POLICIES.some(p=>p.id==='baseline_035_075'&&p.zone_very_near_atr===0.35&&p.zone_near_atr===0.75));
+assert.deepEqual(HORIZONS,[5,10,20]);
+process.stdout.write('PASS shadow historical replay helper tests 11/11\n');
+
+const largeTarget=[];
+appendValues(largeTarget,Array.from({length:200000},(_,i)=>i));
+assert.equal(largeTarget.length,200000);
+assert.equal(largeTarget[199999],199999);
+process.stdout.write('PASS shadow aggregation handles large sample arrays\n');

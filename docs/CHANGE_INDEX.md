@@ -605,3 +605,61 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - B7 replay now includes stable setup IDs in compact window output: `tools/b2_historical_replay.cjs`
 - Candidate collection tests: `tests/b8-candidate-collection.test.cjs`
 - Historical exploration report: `docs/audits/B8_HISTORICAL_OUTCOME_EXPLORATION_2026-11-28.md`
+
+
+### B9 Automatic Market Journal
+
+- Capture contract: `docs/specs/B9_AUTOMATIC_MARKET_JOURNAL_SPEC_2026-11-28.md`.
+- Runtime auto-capture hook: `journalAutoCaptureObservation()` after successful current analysis render in `CryptoAnalyst_StageA_S6_updated.html`.
+- Idempotency: `journalCaptureKey()` and persisted `captureKey` / `captureMode` fields.
+- Browser regression: `tests/b5-market-journal-browser-check.cjs` now includes B9 automatic capture and deduplication assertions.
+
+
+### B10 Supabase Cloud Journal Sync
+
+- Architecture/specification: `docs/specs/B10_SUPABASE_CLOUD_JOURNAL_SYNC_SPEC_2026-11-28.md`.
+- Branch: `feature/b10-supabase-journal-sync-2026-11-28`, parented to B9 candidate.
+- Verified live schema, RLS policies, authenticated grants, migrations and security advisor; database remains empty.
+
+
+#### B10-A — Supabase Auth bootstrap
+
+- Auth panel: `#cloudAuthPanel`, `#cloudAuthStatus`, `#cloudSignInBtn`, `#cloudSignOutBtn`.
+- Client initialization: `cloudAuthInitialize()`.
+- Auth UI state: `cloudAuthRender()`, `cloudAuthSetStatus()`.
+- OAuth return URL: `cloudAuthRedirectUrl()`.
+- Supabase JS CDN pinned to `2.119.2`; PKCE session persistence enabled.
+- No journal table operations or sync behavior in this checkpoint.
+
+
+## 2026-11-29 — Shadow Decision Layer
+
+- `ShadowDecisionEngine.analyze()` — `src/analysis/shadow-decision-engine.js`; сопоставляет B7 confirmed/pending candidates с Market Regime и Market Impulse на идентичном аналитическом cutoff.
+- Возвращает исследовательские состояния `ALIGNED`, `WATCH`, `CONFLICT`, `UNCONFIRMED`, `PENDING`; не выдаёт торговую рекомендацию.
+- Проверяет snapshot ID, symbol, timeframe, analysis cutoff и admission каждого обязательного upstream результата.
+- Интегрирован в `CryptoAnalyst_StageA_S6_updated.html` и read-only блок расширенной аналитики; существующий `BasicAnalyticsEngine` не изменён.
+- Тест: `tests/shadow-decision-engine.test.cjs`; CI дополнен соответствующим шагом. Статус TESTED присваивается только после успешного exact-head CI.
+
+
+**Validation update 2026-11-29:** exact-head CI run `46223106233` SUCCESS on commit `1c65b1834e13e75e8bc9fda8552588a46aa492dc`; Shadow Decision Engine tests 7/7 PASS. Browser/mobile acceptance remains pending.
+
+
+| 2026-11-29 | Shadow Context Enrichment | `src/analysis/shadow-decision-engine.js`, `tests/shadow-decision-engine.test.cjs`, `docs/specs/SHADOW_CONTEXT_ENRICHMENT_SPEC_2026-11-29.md`, `CryptoAnalyst_StageA_S6_updated.html` | Candidate implementation; CI pending; read-only only |
+
+| 2026-11-29 | Shadow Context Enrichment correction and boundary coverage | `src/analysis/shadow-decision-engine.js`, `tests/shadow-decision-engine.test.cjs`, `CryptoAnalyst_StageA_S6_updated.html` | Guard corrected; source parity checked; fresh CI pending |
+
+| 2026-11-29 | Exact-head regression verification | GitHub Actions run `46224928000` on candidate head `1fa557d3d403dac0758eda81571a96d4098efdeb` | SUCCESS; validation-only PR #55 |
+
+| 2026-11-29 | Shadow historical replay + threshold sensitivity | `tools/shadow_context_replay_base.cjs`, `tools/shadow_context_historical_replay.cjs`, `tests/shadow-context-historical-replay*.test.cjs`, `.github/workflows/shadow-context-historical-replay.yml`, `docs/specs/SHADOW_CONTEXT_HISTORICAL_REPLAY_SPEC_2026-11-29.md` | Candidate implementation; replay pending |
+
+| 2026-11-29 | Shadow context historical replay exact-head results | Run `46225399140`, artifact `15295179430`, head `d815a822317e68888c37d88262138fdcfeedc12e` | SUCCESS; 780 snapshots, 8 threshold variants, no production promotion |
+
+| 2026-11-29 | Shadow confluence diagnostic | Run `46225551630` / `46225551631`, head `af75314d08eaf516ae1295a581466b3d9f64e919` | Regime/impulse alignment counts recorded; sparse impulse sampling caveat identified |
+
+| 2026-11-29 | Dense recent Shadow Context replay | `tools/fetch_binance_um_recent_history.cjs`, `tools/shadow_context_historical_replay.cjs`, `tools/shadow_context_replay_base.cjs`, `.github/workflows/shadow-context-dense-recent-replay.yml`, `tests/fetch-binance-um-recent-history.test.cjs` | Exact-head CI success; 2,840 dense snapshots; archive checksums verified; no production promotion |
+
+| 2026-11-29 | Dense impulse policy sensitivity | `tools/shadow_context_replay_base.cjs`, `tools/shadow_impulse_policy_sensitivity_replay.cjs`, `tests/shadow-impulse-policy-sensitivity*.test.cjs`, `.github/workflows/shadow-impulse-policy-sensitivity.yml`, `docs/specs/SHADOW_IMPULSE_POLICY_SENSITIVITY_SPEC_2026-11-29.md` | Exact-head CI success; 7 variants; baseline retained; no production promotion |
+
+| 2026-11-29 | R2 Causal Evidence Pipeline | `src/analysis/causal-evidence-pipeline.js`, embedded `CryptoAnalyst_StageA_S6_updated.html`, `tests/causal-evidence-pipeline*.test.cjs`, `tests/b2-app-browser-integration.cjs`, `.github/workflows/r2-*.yml`, `docs/specs/R2_CAUSAL_EVIDENCE_PIPELINE_V1_SPEC_2026-11-29.md` | Draft PR #67; code/test head `c053d6e`; R2 21/21 + parity 5/5, analytical regression, Chromium/mobile and dense replay all SUCCESS; artifact `15299757879`; diagnostic-only; no main/deploy changes |
+
+| 2026-11-29 | B2-H causal trendline/ray candidate | `src/analysis/b2h-trendline-engine.js`, `tests/b2h-trendline-engine.test.cjs`, `tools/b2h_historical_replay.cjs`, `.github/workflows/b2h-historical-replay.yml`, `.github/workflows/b2-app-integration.yml`, `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md` | Draft PR #85 stacked on TA-2; 33/33 isolated V8 fixtures PASS; exact source/inline parity; chart layer and Structure panel integrated; exact-head CI and BTC/ETH full replay pending; diagnostic only |

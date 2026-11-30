@@ -81,6 +81,13 @@ function deduplicateCandidates(seriesEntries) {
     a.available_at_ms - b.available_at_ms || a.setup_id.localeCompare(b.setup_id));
 }
 
+function isEligibleNoSetupWindow(window) {
+  return Boolean(window && window.b7_status === 'VALID' &&
+    window.b7_admission_status === 'ADMITTED' &&
+    Array.isArray(window.candidates) && window.candidates.length === 0 &&
+    Number.isSafeInteger(window.end_time_ms));
+}
+
 function chronologicalSplit(candidate, startMs, endMs, outcomeEndMs = null) {
   if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs) || endMs <= startMs ||
       !Number.isSafeInteger(candidate.available_at_ms)) throw new Error('B8_SPLIT_BOUNDARY_INVALID');
@@ -96,4 +103,4 @@ function chronologicalSplit(candidate, startMs, endMs, outcomeEndMs = null) {
   return 'TEST';
 }
 
-module.exports = { deduplicateCandidates, chronologicalSplit };
+module.exports = { deduplicateCandidates, chronologicalSplit, isEligibleNoSetupWindow };
