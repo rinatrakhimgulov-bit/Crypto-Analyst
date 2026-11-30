@@ -552,6 +552,18 @@ run('retest lifecycle must link to an actual B2-C event', () => {
   input.b2e_result.lifecycles[0].breakout_event_id = 'missing-event';
   assert.equal(analyze(input).admission.reasons[0].code, 'B2E_BREAKOUT_EVENT_LINK_MISMATCH');
 });
+run('an equal later high can be superseded only by an earlier equal high', () => {
+  const input = makeInput();
+  const later = pivot('p5', 'SWING_HIGH', 115, 7, 9, 'SUPERSEDED_FOR_SEQUENCE', 'p3');
+  input.b2a_result.pivots.push({ ...later });
+  input.b2c_result.raw_pivots.push(later);
+  const output = analyze(input);
+  assert.equal(output.status, 'VALID');
+  assert.equal(output.superseded_pivots.find(p => p.id === 'p5').visible_at_ms, later.available_at_ms);
+  later.superseded_by = 'p4';
+  assert.equal(analyze(input).admission.reasons[0].code, 'SUPERSEDED_PIVOT_REPLACEMENT_INVALID');
+});
+
 run('duplicate zone IDs block projection', () => {
   const input = makeInput();
   input.b2d_result.zones.push({ ...input.b2d_result.zones[0] });
@@ -576,5 +588,5 @@ run('projection does not mutate inputs or emit candle/trade-decision data', () =
   }
 });
 
-console.log('B2-G TESTS: ' + passed + '/30 passed');
-if (passed !== 30) process.exitCode = 1;
+console.log('B2-G TESTS: ' + passed + '/31 passed');
+if (passed !== 31) process.exitCode = 1;

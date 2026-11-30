@@ -263,7 +263,10 @@
       const replacement = rawById.get(p.superseded_by);
       const moreExtreme = replacement && replacement.type === p.type &&
         (p.type === 'SWING_HIGH' ? replacement.price > p.price : replacement.price < p.price);
-      if (!replacement || replacement.pivot_id === p.pivot_id || !moreExtreme ||
+      // B2-B retains the first confirmed pivot when consecutive extremes are equal.
+      const earlierEqual = replacement && replacement.type === p.type &&
+        replacement.price === p.price && replacement.available_at_ms < p.available_at_ms;
+      if (!replacement || replacement.pivot_id === p.pivot_id || !(moreExtreme || earlierEqual) ||
           !['ACCEPTED', 'SUPERSEDED_FOR_SEQUENCE'].includes(replacement.sequence_status)) {
         return blocked('SUPERSEDED_PIVOT_REPLACEMENT_INVALID', meta);
       }

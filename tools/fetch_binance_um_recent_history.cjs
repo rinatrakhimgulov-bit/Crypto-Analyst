@@ -156,4 +156,4 @@ async function main(){
   process.stdout.write('Verified and wrote '+metadata.series.length+' dense futures series to '+OUT_DIR+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={parseArchiveCsv,validateRows,archivePlan,SERIES,WARMUP_BARS,BUFFER_BARS};
+module.exports={fetchVerifiedZip,parseArchiveCsv,validateRows,archivePlan,SERIES,WARMUP_BARS,BUFFER_BARS};

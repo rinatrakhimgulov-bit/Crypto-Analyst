@@ -143,7 +143,6 @@ async function main() {
       if (zones.length) {
         const ctx = chart.ctx;
         const originalFillRect = ctx.fillRect.bind(ctx);
-        const originalStrokeRect = ctx.strokeRect.bind(ctx);
         const originalDisplayMode = chart.displayMode;
         chart.setDisplayMode('structure');
         const metrics = chart.getPlotMetrics();
@@ -171,12 +170,16 @@ async function main() {
           if (String(this.fillStyle).includes('0.055')) recordZoneX(x);
           return originalFillRect(x, y, w, height);
         };
-        ctx.strokeRect = function(x, y, w, height) {
-          return originalStrokeRect(x, y, w, height);
-        };
-        try { chart.render(); } finally {
+        const originalOffset = chart.offsetFromEnd;
+        try {
+          chart.render();
+          const currentDrawCount = zoneDraw.count;
+          chart.offsetFromEnd = 1;
+          chart.render();
+          if (zoneDraw.count !== currentDrawCount) throw new Error('Current-cutoff zone painted on an older viewport');
+        } finally {
+          chart.offsetFromEnd = originalOffset;
           ctx.fillRect = originalFillRect;
-          ctx.strokeRect = originalStrokeRect;
           chart.setDisplayMode(originalDisplayMode);
         }
       }
