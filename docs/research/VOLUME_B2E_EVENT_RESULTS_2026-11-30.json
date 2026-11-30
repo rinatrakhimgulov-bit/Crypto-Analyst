@@ -1,0 +1,121 @@
+{
+  "status": "DESCRIPTIVE_SAMPLED",
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "period": "2024",
+  "scope": "1D every bar, 4H every third bar; only events on selected close; 120 bar lookback; one event per cutoff, 24-bar non-overlap; B2-E price scale frozen at breakout for forward lifecycle, pending touch only; no matched controls, no independent holdout; synthetic B1",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "timeframe": "1d",
+      "stride": 1,
+      "cutoffs": 366,
+      "events": 0,
+      "overlap": 0,
+      "retouch": 0,
+      "sameBarOutcome": 0,
+      "unstable": 0,
+      "breakout": {},
+      "retest": {},
+      "stateCounts": {},
+      "errors": 0
+    },
+    {
+      "symbol": "ETHUSDT",
+      "timeframe": "1d",
+      "stride": 1,
+      "cutoffs": 366,
+      "events": 0,
+      "overlap": 0,
+      "retouch": 0,
+      "sameBarOutcome": 0,
+      "unstable": 0,
+      "breakout": {},
+      "retest": {},
+      "stateCounts": {},
+      "errors": 0
+    },
+    {
+      "symbol": "BTCUSDT",
+      "timeframe": "4h",
+      "stride": 3,
+      "cutoffs": 732,
+      "events": 8,
+      "overlap": 1,
+      "retouch": 7,
+      "sameBarOutcome": 5,
+      "unstable": 0,
+      "breakout": {
+        "HIGH": {
+          "n": 3,
+          "follow": 1,
+          "holds": 1,
+          "returned": 2
+        },
+        "NORMAL": {
+          "n": 3,
+          "follow": 1,
+          "holds": 1,
+          "returned": 2
+        },
+        "MIXED": {
+          "n": 1,
+          "follow": 0,
+          "holds": 0,
+          "returned": 1
+        }
+      },
+      "retest": {
+        "LOWER": {
+          "n": 2,
+          "success": 1,
+          "failure": 1,
+          "unresolved": 0
+        }
+      },
+      "stateCounts": {
+        "RETEST_SUCCESSFUL": 4,
+        "RETEST_FAILED": 3
+      },
+      "errors": 0
+    },
+    {
+      "symbol": "ETHUSDT",
+      "timeframe": "4h",
+      "stride": 3,
+      "cutoffs": 732,
+      "events": 7,
+      "overlap": 1,
+      "retouch": 4,
+      "sameBarOutcome": 4,
+      "unstable": 0,
+      "breakout": {
+        "HIGH": {
+          "n": 4,
+          "follow": 2,
+          "holds": 3,
+          "returned": 1
+        },
+        "LOW": {
+          "n": 1,
+          "follow": 1,
+          "holds": 1,
+          "returned": 0
+        },
+        "NORMAL": {
+          "n": 1,
+          "follow": 1,
+          "holds": 1,
+          "returned": 1
+        }
+      },
+      "retest": {},
+      "stateCounts": {
+        "RETEST_EXPIRED": 2,
+        "RETEST_SUCCESSFUL": 2,
+        "RETEST_FAILED": 2
+      },
+      "errors": 0
+    }
+  ]
+}
