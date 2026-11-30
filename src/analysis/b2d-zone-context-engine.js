@@ -6,7 +6,7 @@
   'use strict';
 
   const ENGINE_VERSION = '1.0.0-b2d-zone-context';
-  const REQUIRED_B2D_ENGINE_VERSION = '2.0.0-b2d';
+  const REQUIRED_B2D_ENGINE_VERSION = '2.1.0-b2d';
   const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
 
