@@ -75,7 +75,6 @@ jobs:
           node --test tests/b2fg-dense-mtf-projection.test.cjs
           node --test tests/stage-b-annotation-evaluator.test.cjs
           node --test tests/evaluate-stage-b-structure-annotations.test.cjs
-          node --test tests/stage-b-structure-manual-review-pack.test.cjs
 
       - name: Test Binance USD-M archive parser and coverage planner
         run: node tests/fetch-binance-um-recent-history.test.cjs

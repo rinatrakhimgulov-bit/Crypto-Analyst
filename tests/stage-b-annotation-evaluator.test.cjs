@@ -139,7 +139,7 @@ const noneAnnotation = [{
 }];
 const noneResult = evaluateStageBAnnotations(answerKey, noneAnnotation);
 assert.equal(noneResult.reviewed_sample_count, 1);
-assert.equal(noneResult.swing_highs.false_positive, 1);
+assert.equal(noneResult.swing_highs.fp, 1);
 
 const unclearAnnotation = [{
   ...annotations[0],

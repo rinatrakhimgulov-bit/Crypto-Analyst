@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const html = fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html', 'utf8');
 const modules = [
   ['src/analysis/b2d-support-resistance-engine.js', 'function attachB2DSupportResistanceEngine', 'function attachB2EBreakoutRetestEngine'],
-  ['src/analysis/b2e-breakout-retest-engine.js', 'function attachB2EBreakoutRetestEngine', 'function attachB7ExplainableSetupEngine'],
+  ['src/analysis/b2e-breakout-retest-engine.js', 'function attachB2EBreakoutRetestEngine', 'function attachB2FMtfStructureConfluenceEngine'],
   ['src/analysis/b7-explainable-setup-engine.js', 'function attachB7ExplainableSetupEngine', 'function attachB2GChartProjectionEngine'],
   ['src/analysis/b2g-chart-projection-engine.js', 'function attachB2GChartProjectionEngine', 'function attachB2DZoneContextEngine'],
   ['src/analysis/b2d-zone-context-engine.js', 'function attachB2DZoneContextEngine', 'function attachB2EBreakoutQualityEngine']

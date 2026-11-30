@@ -12,13 +12,13 @@ function test(name, fn) {
 }
 
 test('Technical Vision and B2-H are active; B2-I engine is preserved but dormant', () => {
-  assert.match(html, /ENGINE_VERSION = '1\\.0\\.3-technical-vision'/);
-  assert.match(html, /function createB2HTrendlineEngine\\(\\)/);
-  assert.match(html, /function createB2IChartPatternEngine\\(\\)/);
+  assert.match(html, /ENGINE_VERSION = '1\.0\.3-technical-vision'/);
+  assert.match(html, /function createB2HTrendlineEngine\(\)/);
+  assert.match(html, /function createB2IChartPatternEngine\(\)/);
   assert.match(html, /const B2_POLICY_H =/);
   assert.doesNotMatch(html, /B2IChartPatternEngine\.analyze\(/);
   assert.doesNotMatch(html, /const B2_POLICY_I =/);
-  assert.match(html, /TechnicalVisionEngine\\.analyze\\(/);
+  assert.match(html, /TechnicalVisionEngine\.analyze\(/);
 });
 
 test('runB2Analysis attaches the research result to its own snapshot', () => {

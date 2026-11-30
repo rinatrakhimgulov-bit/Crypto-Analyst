@@ -60,7 +60,9 @@ async function loadCsv(symbol, timeframe, source) {
   }
   const lines = csv.trim().split(/\r?\n/);
   const rows = lines.slice(1).filter(Boolean).map((line, i) => {
-    const p = line.split(',').map(Number);
+    const fields = line.split(',').slice(0, 7);
+    assert(fields.length === 7 && fields.every(x => x.trim() !== ''), 'MISSING_FIELD:' + filename + ':' + i);
+    const p = fields.map(Number);
     assert(p.length >= 7 && p.every(Number.isFinite), 'INVALID_ROW:' + filename + ':' + i);
     const [open_time_ms, open, high, low, close, volume_base, volume_quote] = p;
     return { open_time_ms, close_time_ms: open_time_ms + STEP[timeframe],

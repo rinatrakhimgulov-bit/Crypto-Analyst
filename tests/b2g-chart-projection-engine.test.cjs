@@ -22,7 +22,6 @@ const POLICY = {
   b2d_engine_version: '2.1.0-b2d',
   b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
-    cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1', zone_identity_scope: 'MEMBERSHIP_DERIVED_V2',
   b2e_engine_version: '2.0.0-b2e',
   b2e_policy_version: 'b2e-retest-engine-v1',
   b2e_retest_policy_version: 'retest-policy-v1',
@@ -170,6 +169,7 @@ function makeInput() {
     engine_version: '2.1.0-b2d',
     policy_version: 'b2d-zone-engine-v2',
     zone_policy_version: 'b2d-absolute-span-v1',
+    cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1', zone_identity_scope: 'MEMBERSHIP_DERIVED_V2',
     status: 'VALID',
     admission: {
       status: 'ADMITTED',
