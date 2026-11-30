@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
 const { summarizeOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
 const { deduplicateCandidates, chronologicalSplit } = require('../src/research/b8-candidate-collection.js');
@@ -8,6 +9,10 @@ const { deduplicateCandidates, chronologicalSplit } = require('../src/research/b
 const REPOSITORY = 'mestoness/btc-eth-candles-history';
 const DATASET_COMMIT = '9ca04178df06ce649f00779a49e11094fe5b1c70';
 const RAW_BASE = 'https://raw.githubusercontent.com/' + REPOSITORY + '/' + DATASET_COMMIT + '/';
+const LOCAL_DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || null;
+const LOCAL_DATASET_METADATA = LOCAL_DATA_DIR && fs.existsSync(path.join(LOCAL_DATA_DIR, 'metadata.json'))
+  ? JSON.parse(fs.readFileSync(path.join(LOCAL_DATA_DIR, 'metadata.json'), 'utf8')) : null;
+const DATASET_SOURCE = LOCAL_DATA_DIR ? 'Binance official public USD-M futures archive' : REPOSITORY + ' (Bybit USDT-M perpetual archive)';
 const LAG_MS = 500;
 const TIMEFRAMES = {
   BTCUSDT: { '1h': ['BTCUSDT_60.csv', 3600000], '4h': ['BTCUSDT_240.csv', 14400000], '1d': ['BTCUSDT_D.csv', 86400000] },
@@ -16,9 +21,17 @@ const TIMEFRAMES = {
 function assert(condition, message) { if (!condition) throw new Error(message); }
 
 async function loadSeries(symbol, timeframe, file, step) {
-  const response = await fetch(RAW_BASE + file);
-  assert(response.ok, 'B8_DATASET_DOWNLOAD_FAILED:' + file + ':' + response.status);
-  const lines = (await response.text()).trim().split(/\r?\n/);
+  let csvText;
+  if (LOCAL_DATA_DIR) {
+    const localPath = path.join(LOCAL_DATA_DIR, file);
+    assert(fs.existsSync(localPath), 'B8_LOCAL_DATASET_FILE_MISSING:' + localPath);
+    csvText = fs.readFileSync(localPath, 'utf8');
+  } else {
+    const response = await fetch(RAW_BASE + file);
+    assert(response.ok, 'B8_DATASET_DOWNLOAD_FAILED:' + file + ':' + response.status);
+    csvText = await response.text();
+  }
+  const lines = csvText.trim().split(/\r?\n/);
   const rows = lines.slice(1).filter(Boolean).map(line => {
     const p = line.split(',');
     const openTime = Number(p[0]);
@@ -82,7 +95,9 @@ async function main() {
   const replayPath = 'b2_historical_replay_report.json';
   assert(fs.existsSync(replayPath), 'B8_REQUIRES_B2_HISTORICAL_REPLAY_REPORT');
   const replay = JSON.parse(fs.readFileSync(replayPath, 'utf8'));
-  assert(replay.dataset_commit === DATASET_COMMIT, 'B8_B2_REPLAY_DATASET_COMMIT_MISMATCH');
+  assert(replay.dataset_source === DATASET_SOURCE &&
+    replay.dataset_commit === (LOCAL_DATA_DIR ? null : DATASET_COMMIT),
+    'B8_B2_REPLAY_DATASET_PROVENANCE_MISMATCH');
   const seriesEntries = collectSeriesEntries(replay);
   const candidates = deduplicateCandidates(seriesEntries);
   const datasets = {};
@@ -177,7 +192,8 @@ async function main() {
   const report = {
     report_version: 'b8-historical-validation-v1',
     generated_at: new Date().toISOString(),
-    dataset: { repository: REPOSITORY, commit: DATASET_COMMIT,
+    dataset: { repository: DATASET_SOURCE, commit: LOCAL_DATA_DIR ? null : DATASET_COMMIT,
+      metadata: LOCAL_DATASET_METADATA,
       finality: 'TIME_DERIVED with fixed 500ms research lag; not observed provider finality' },
     candidate_source: 'Deduplicated stable candidate IDs surfaced by causal 160-candle windows at the configured per-series stride (recorded in each series report), plus the final endpoint. This is sampled, not exhaustive; events shorter than the scan stride can still be missed.',
     candidate_count: candidates.length,
@@ -206,7 +222,7 @@ async function main() {
     '',
     'Status: exploratory research only; not a profitability backtest.',
     '',
-    'Dataset: `' + REPOSITORY + '` at commit `' + DATASET_COMMIT + '`.',
+    'Dataset: `' + DATASET_SOURCE + '`' + (LOCAL_DATA_DIR ? ' (captured ' + (LOCAL_DATASET_METADATA && LOCAL_DATASET_METADATA.captured_at || 'unknown time') + ').' : ' at commit `' + DATASET_COMMIT + '`.'),
     'Unique sampled candidates: **' + candidates.length + '**.',
     '',
     '| Symbol | TF | Unique candidates | Confirmed evaluated | Confirmed excluded | Confirmed purged |',
