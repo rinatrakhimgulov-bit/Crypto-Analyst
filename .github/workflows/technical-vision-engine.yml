@@ -40,5 +40,7 @@ jobs:
         run: node tests/technical-vision-engine.test.cjs
       - name: Run B2-I geometric pattern tests
         run: node tests/b2i-chart-pattern-engine.test.cjs
+      - name: Verify B2-H/B2-I/Technical Vision browser source parity
+        run: node tests/b2hi-source-inline-parity.test.cjs
       - name: Run Technical Vision HTML integration tests
         run: node tests/technical-vision-html-integration.test.cjs
