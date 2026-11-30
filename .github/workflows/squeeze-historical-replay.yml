@@ -1,0 +1,47 @@
+name: Squeeze research historical replay
+on:
+  pull_request:
+    paths:
+      - 'src/analysis/squeeze-engine.js'
+      - 'tests/squeeze-engine.test.cjs'
+      - 'tools/squeeze_historical_replay.cjs'
+      - '.github/workflows/squeeze-historical-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit checks
+        run: node tests/squeeze-engine.test.cjs
+      - name: Download and verify immutable six-series archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p squeeze_data
+          base=https://raw.githubusercontent.com/mestoness/btc-eth-candles-history/9ca04178df06ce649f00779a49e11094fe5b1c70
+          while read -r hash file; do
+            curl --fail --silent --show-error --retry 3 --max-time 120 "$base/$file" -o "squeeze_data/$file"
+            test "$(git hash-object "squeeze_data/$file")" = "$hash"
+          done <<'EOF'
+          23de24d2530ec17b546528107d6cc09406bfee9b BTCUSDT_D.csv
+          f3b0bfa1fa36611c9bf93ade8d0b4c06958fd125 ETHUSDT_D.csv
+          1628d548488c28bacb7c237383895f46e4571831 BTCUSDT_240.csv
+          538a834150c6c6c01df402ecd0f2ec2c3d57f55d ETHUSDT_240.csv
+          5c552f546d4e5fabb7be756d855db8f879059731 BTCUSDT_60.csv
+          1d2b005987c3a07e5f3dd4ab0eda69fb8c308bbb ETHUSDT_60.csv
+          EOF
+      - name: Run event study
+        run: |
+          node tools/squeeze_historical_replay.cjs squeeze_data > squeeze-report.json
+          node -e "const r=require('./squeeze-report.json'); if(r.length!==6||r.some(s=>!s.comparisons||!s.pairs))process.exit(1); console.log(JSON.stringify(r,null,2))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: squeeze-historical-report
+          path: squeeze-report.json

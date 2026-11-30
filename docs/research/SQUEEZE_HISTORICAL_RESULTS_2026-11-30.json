@@ -1,0 +1,426 @@
+{
+  "status": "DESCRIPTIVE_NOT_HOLDOUT",
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "engine_blob": "dcb577d2836e6e4feca17753be6392a79f9a0201",
+  "period": "2022-01-01 to before 2025-12-05 UTC",
+  "method": "20-bar trailing ATR; future mean TR / trailing ATR >= 1.25; matched earlier non-release EXPANSION in same year, SMA20 side, relative ATR within factor 1.5, max 180 bars; global nonoverlap 12 bars; 500ms synthetic finality; 1H unavailable via connector",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "timeframe": "1D",
+      "candles": 2081,
+      "gaps": 0,
+      "comparisons": 2060,
+      "counts": {
+        "SQUEEZE": 444,
+        "EXPANSION": 990
+      },
+      "releases": 47,
+      "pairs": 26,
+      "overlapOrCensor": 7,
+      "noMatch": 14,
+      "outcomes": [
+        {
+          "h": 3,
+          "n": 26,
+          "release_hit": 9,
+          "control_hit": 8,
+          "release_median": 0.9833,
+          "control_median": 1.0515,
+          "paired_median_delta": -0.1216
+        },
+        {
+          "h": 6,
+          "n": 26,
+          "release_hit": 6,
+          "control_hit": 4,
+          "release_median": 0.9605,
+          "control_median": 0.9919,
+          "paired_median_delta": -0.0664
+        },
+        {
+          "h": 12,
+          "n": 26,
+          "release_hit": 9,
+          "control_hit": 5,
+          "release_median": 1.0093,
+          "control_median": 0.9371,
+          "paired_median_delta": 0.1426
+        }
+      ],
+      "year2022_23": [
+        {
+          "h": 3,
+          "n": 14,
+          "release_hit": 5,
+          "control_hit": 5,
+          "release_median": 1.0099,
+          "control_median": 1.0827,
+          "paired_median_delta": -0.1008
+        },
+        {
+          "h": 6,
+          "n": 14,
+          "release_hit": 4,
+          "control_hit": 2,
+          "release_median": 0.9857,
+          "control_median": 1.0078,
+          "paired_median_delta": -0.1173
+        },
+        {
+          "h": 12,
+          "n": 14,
+          "release_hit": 7,
+          "control_hit": 3,
+          "release_median": 1.136,
+          "control_median": 0.9611,
+          "paired_median_delta": 0.1803
+        }
+      ],
+      "year2024_25": [
+        {
+          "h": 3,
+          "n": 12,
+          "release_hit": 4,
+          "control_hit": 3,
+          "release_median": 0.9425,
+          "control_median": 0.9574,
+          "paired_median_delta": -0.1813
+        },
+        {
+          "h": 6,
+          "n": 12,
+          "release_hit": 2,
+          "control_hit": 2,
+          "release_median": 0.889,
+          "control_median": 0.9809,
+          "paired_median_delta": -0.046
+        },
+        {
+          "h": 12,
+          "n": 12,
+          "release_hit": 2,
+          "control_hit": 2,
+          "release_median": 0.921,
+          "control_median": 0.8963,
+          "paired_median_delta": -0.0548
+        }
+      ],
+      "blob_sha": "23de24d2530ec17b546528107d6cc09406bfee9b",
+      "path": "BTCUSDT_D.csv"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "timeframe": "1D",
+      "candles": 1726,
+      "gaps": 0,
+      "comparisons": 1705,
+      "counts": {
+        "SQUEEZE": 389,
+        "EXPANSION": 1045
+      },
+      "releases": 47,
+      "pairs": 31,
+      "overlapOrCensor": 7,
+      "noMatch": 9,
+      "outcomes": [
+        {
+          "h": 3,
+          "n": 31,
+          "release_hit": 12,
+          "control_hit": 8,
+          "release_median": 1.1296,
+          "control_median": 0.888,
+          "paired_median_delta": 0.1374
+        },
+        {
+          "h": 6,
+          "n": 31,
+          "release_hit": 8,
+          "control_hit": 4,
+          "release_median": 1.0596,
+          "control_median": 0.8517,
+          "paired_median_delta": 0.1925
+        },
+        {
+          "h": 12,
+          "n": 31,
+          "release_hit": 10,
+          "control_hit": 4,
+          "release_median": 1.0727,
+          "control_median": 0.9007,
+          "paired_median_delta": 0.1194
+        }
+      ],
+      "year2022_23": [
+        {
+          "h": 3,
+          "n": 16,
+          "release_hit": 4,
+          "control_hit": 5,
+          "release_median": 1.0674,
+          "control_median": 0.8937,
+          "paired_median_delta": 0.0127
+        },
+        {
+          "h": 6,
+          "n": 16,
+          "release_hit": 3,
+          "control_hit": 3,
+          "release_median": 1.0112,
+          "control_median": 0.8884,
+          "paired_median_delta": 0.1053
+        },
+        {
+          "h": 12,
+          "n": 16,
+          "release_hit": 5,
+          "control_hit": 2,
+          "release_median": 1.0544,
+          "control_median": 0.8801,
+          "paired_median_delta": 0.0804
+        }
+      ],
+      "year2024_25": [
+        {
+          "h": 3,
+          "n": 15,
+          "release_hit": 8,
+          "control_hit": 3,
+          "release_median": 1.2623,
+          "control_median": 0.8154,
+          "paired_median_delta": 0.3177
+        },
+        {
+          "h": 6,
+          "n": 15,
+          "release_hit": 5,
+          "control_hit": 1,
+          "release_median": 1.0634,
+          "control_median": 0.8517,
+          "paired_median_delta": 0.2838
+        },
+        {
+          "h": 12,
+          "n": 15,
+          "release_hit": 5,
+          "control_hit": 2,
+          "release_median": 1.0933,
+          "control_median": 0.9092,
+          "paired_median_delta": 0.254
+        }
+      ],
+      "blob_sha": "f3b0bfa1fa36611c9bf93ade8d0b4c06958fd125",
+      "path": "ETHUSDT_D.csv"
+    },
+    {
+      "symbol": "BTCUSDT",
+      "timeframe": "4H",
+      "candles": 12489,
+      "gaps": 0,
+      "comparisons": 12468,
+      "counts": {
+        "SQUEEZE": 2863,
+        "EXPANSION": 5741
+      },
+      "releases": 286,
+      "pairs": 175,
+      "overlapOrCensor": 38,
+      "noMatch": 73,
+      "outcomes": [
+        {
+          "h": 3,
+          "n": 175,
+          "release_hit": 66,
+          "control_hit": 43,
+          "release_median": 1.0593,
+          "control_median": 0.9979,
+          "paired_median_delta": 0.088
+        },
+        {
+          "h": 6,
+          "n": 175,
+          "release_hit": 67,
+          "control_hit": 47,
+          "release_median": 1.1169,
+          "control_median": 0.9673,
+          "paired_median_delta": 0.1413
+        },
+        {
+          "h": 12,
+          "n": 175,
+          "release_hit": 58,
+          "control_hit": 43,
+          "release_median": 1.0798,
+          "control_median": 0.9606,
+          "paired_median_delta": 0.0846
+        }
+      ],
+      "year2022_23": [
+        {
+          "h": 3,
+          "n": 85,
+          "release_hit": 33,
+          "control_hit": 17,
+          "release_median": 1.1183,
+          "control_median": 0.9619,
+          "paired_median_delta": 0.1485
+        },
+        {
+          "h": 6,
+          "n": 85,
+          "release_hit": 31,
+          "control_hit": 21,
+          "release_median": 1.0847,
+          "control_median": 0.9194,
+          "paired_median_delta": 0.1801
+        },
+        {
+          "h": 12,
+          "n": 85,
+          "release_hit": 24,
+          "control_hit": 17,
+          "release_median": 1.0598,
+          "control_median": 0.9057,
+          "paired_median_delta": 0.083
+        }
+      ],
+      "year2024_25": [
+        {
+          "h": 3,
+          "n": 90,
+          "release_hit": 33,
+          "control_hit": 26,
+          "release_median": 1.0256,
+          "control_median": 1.0137,
+          "paired_median_delta": 0.0292
+        },
+        {
+          "h": 6,
+          "n": 90,
+          "release_hit": 36,
+          "control_hit": 26,
+          "release_median": 1.1222,
+          "control_median": 1.0062,
+          "paired_median_delta": 0.0233
+        },
+        {
+          "h": 12,
+          "n": 90,
+          "release_hit": 34,
+          "control_hit": 26,
+          "release_median": 1.0879,
+          "control_median": 0.9929,
+          "paired_median_delta": 0.0964
+        }
+      ],
+      "blob_sha": "1628d548488c28bacb7c237383895f46e4571831",
+      "path": "BTCUSDT_240.csv"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "timeframe": "4H",
+      "candles": 10361,
+      "gaps": 0,
+      "comparisons": 10340,
+      "counts": {
+        "SQUEEZE": 2778,
+        "EXPANSION": 5826
+      },
+      "releases": 299,
+      "pairs": 189,
+      "overlapOrCensor": 35,
+      "noMatch": 75,
+      "outcomes": [
+        {
+          "h": 3,
+          "n": 189,
+          "release_hit": 57,
+          "control_hit": 54,
+          "release_median": 0.9976,
+          "control_median": 0.9588,
+          "paired_median_delta": 0.0207
+        },
+        {
+          "h": 6,
+          "n": 189,
+          "release_hit": 59,
+          "control_hit": 37,
+          "release_median": 1.0068,
+          "control_median": 0.9395,
+          "paired_median_delta": 0.1269
+        },
+        {
+          "h": 12,
+          "n": 189,
+          "release_hit": 62,
+          "control_hit": 31,
+          "release_median": 1.0778,
+          "control_median": 0.9287,
+          "paired_median_delta": 0.1408
+        }
+      ],
+      "year2022_23": [
+        {
+          "h": 3,
+          "n": 97,
+          "release_hit": 32,
+          "control_hit": 24,
+          "release_median": 1.019,
+          "control_median": 0.9855,
+          "paired_median_delta": 0.0493
+        },
+        {
+          "h": 6,
+          "n": 97,
+          "release_hit": 27,
+          "control_hit": 15,
+          "release_median": 0.9903,
+          "control_median": 0.9209,
+          "paired_median_delta": 0.1539
+        },
+        {
+          "h": 12,
+          "n": 97,
+          "release_hit": 22,
+          "control_hit": 14,
+          "release_median": 1.0344,
+          "control_median": 0.8861,
+          "paired_median_delta": 0.1571
+        }
+      ],
+      "year2024_25": [
+        {
+          "h": 3,
+          "n": 92,
+          "release_hit": 25,
+          "control_hit": 30,
+          "release_median": 0.9575,
+          "control_median": 0.9288,
+          "paired_median_delta": 0.0161
+        },
+        {
+          "h": 6,
+          "n": 92,
+          "release_hit": 32,
+          "control_hit": 22,
+          "release_median": 1.0801,
+          "control_median": 0.9847,
+          "paired_median_delta": 0.1107
+        },
+        {
+          "h": 12,
+          "n": 92,
+          "release_hit": 40,
+          "control_hit": 17,
+          "release_median": 1.1645,
+          "control_median": 0.9619,
+          "paired_median_delta": 0.1297
+        }
+      ],
+      "blob_sha": "538a834150c6c6c01df402ecd0f2ec2c3d57f55d",
+      "path": "ETHUSDT_240.csv"
+    }
+  ]
+}
