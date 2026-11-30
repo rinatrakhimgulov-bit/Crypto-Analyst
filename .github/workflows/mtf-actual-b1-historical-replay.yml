@@ -4,6 +4,7 @@ on:
     paths:
       - 'tools/mtf_actual_b1_historical_replay.cjs'
       - 'src/analysis/mtf-read-only-context.js'
+      - 'src/analysis/event-anchored-profile-engine.js'
       - 'CryptoAnalyst_StageA_S6_updated.html'
       - 'src/analysis/b2*-engine.js'
       - '.github/workflows/mtf-actual-b1-historical-replay.yml'
@@ -39,7 +40,7 @@ jobs:
       - name: Replay B1 and B2F on real archive candles
         run: |
           node tools/mtf_actual_b1_historical_replay.cjs mtf_data > mtf-historical-report.json
-          node -e "const r=require('./mtf-historical-report.json'); if(r.results.length!==2||r.results.some(s=>s.cutoffs!==546||s.qualityChecks!==1638||s.negativeChecks<300||s.contextChecks!==546))process.exit(1); console.log(JSON.stringify(r,null,2))"
+          node -e "const r=require('./mtf-historical-report.json'); if(r.results.length!==2||r.results.some(s=>s.cutoffs!==546||s.qualityChecks!==1638||s.negativeChecks<300||s.contextChecks!==546||s.profileChecks!==1092||s.profileValid<1))process.exit(1); console.log(JSON.stringify(r,null,2))"
       - uses: actions/upload-artifact@v4
         with:
           name: mtf-historical-report
