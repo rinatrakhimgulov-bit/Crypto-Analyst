@@ -9,6 +9,9 @@ test('blinded structure review workbench has a separate answer key and 32 unique
   const key = JSON.parse(fs.readFileSync('stage_b_structure_manual_review_answer_key.json', 'utf8'));
   const meta = JSON.parse(fs.readFileSync('stage_b_structure_manual_review_metadata.json', 'utf8'));
   assert.equal(meta.sample_count, 32);
+  assert.ok(key.samples.every(x => x.statuses.b2h === 'VALID' && Array.isArray(x.b2h.lines)));
+  assert.ok(key.samples.every(x => x.engine_versions.b2h));
+  assert.ok(html.includes('rising_support_rays') && html.includes('falling_resistance_rays'));
   assert.equal(key.samples.length, 32);
   assert.equal(key.version, 'stage-b-blind-answer-key-v1');
   assert.equal(meta.version, 'stage-b-blind-structure-review-v1');
