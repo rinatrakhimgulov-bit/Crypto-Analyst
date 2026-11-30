@@ -36,8 +36,8 @@ The prior report remains useful as a reproducibility and causal-consistency base
 Primary development matrix:
 - BTCUSDT and ETHUSDT;
 - 1H, 4H, and 1D;
-- Bybit perpetual archive through 2025-12-05, retained as the historical long sample;
-- Binance USD-M archive beginning 2025-12-06, reported independently as the later cross-provider sample.
+- Bybit perpetual archive through 2025-12-05, retained as the longer historical sample;
+- checksum-verified Binance USD-M archive captured at run time, with a rolling target of approximately 27,712 1H / 6,913 4H / 1,135 1D bars plus warmup. Its date range overlaps the Bybit archive; it is a separate venue/provider robustness sample, not a later-only holdout. Keep provider results separate and do not pool them.
 
 Required strata within each series:
 - sustained uptrend and sustained downtrend;
