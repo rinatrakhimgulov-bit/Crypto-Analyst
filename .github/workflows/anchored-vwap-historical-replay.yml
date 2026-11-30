@@ -10,6 +10,7 @@ on:
       - 'src/analysis/anchored-vwap-session.js'
       - 'tests/anchored-vwap-session.test.cjs'
       - 'tests/anchored-vwap-checkpoint.test.cjs'
+      - 'tests/anchored-vwap-ledger.test.cjs'
       - 'src/analysis/anchored-vwap-checkpoint-store.js'
       - 'tests/anchored-vwap-checkpoint-store.test.cjs'
       - 'tests/anchored-vwap-chart.test.cjs'
@@ -38,6 +39,7 @@ jobs:
           node tests/frozen-zone-retest-engine.test.cjs
           node tests/anchored-vwap-session.test.cjs
           node tests/anchored-vwap-checkpoint.test.cjs
+          node tests/anchored-vwap-ledger.test.cjs
           node tests/anchored-vwap-checkpoint-store.test.cjs
           node tests/anchored-vwap-chart.test.cjs
           node tests/event-anchored-profile-engine.test.cjs
