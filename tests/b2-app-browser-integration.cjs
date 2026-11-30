@@ -30,6 +30,7 @@ async function main() {
       chart: document.getElementById('chartCanvas')?.closest('#analysisTabContent') !== null,
       structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
         document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
+      technicalVision: document.getElementById('technicalVisionCard')?.closest('#structureTabContent') !== null,
       scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
         document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
       journal: document.getElementById('journalCard') !== null
@@ -82,6 +83,15 @@ async function main() {
       const analysis = hooks.runB2Analysis(dataset);
       hooks.renderB2Panel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
+      hooks.renderTechnicalVisionPanel(analysis);
+      const technicalVisionPanelAfterRender = {
+        cardExists: Boolean(document.getElementById('technicalVisionCard')),
+        statusExists: Boolean(document.getElementById('technicalVisionStatus')),
+        listExists: Boolean(document.getElementById('technicalVisionList')),
+        status: document.getElementById('technicalVisionStatus')?.textContent || '',
+        text: document.getElementById('technicalVisionList')?.textContent || '',
+        visibleTextContainsTitle: document.body.innerText.includes('Техническое зрение')
+      };
       hooks.renderAdvancedAnalyticsPanel(analysis);
       const blockedDiagnostic = {
         ...analysis,
@@ -263,6 +273,14 @@ async function main() {
         setupCount: analysis.setups?.setup_candidates?.length ?? null,
         setupPanelStatus: document.getElementById('b7Status')?.textContent,
         setupEngineAvailable: typeof hooks.B7ExplainableSetupEngine?.analyze === 'function',
+        technicalVisionCardExists: technicalVisionPanelAfterRender.cardExists,
+        technicalVisionStatusExists: technicalVisionPanelAfterRender.statusExists,
+        technicalVisionListExists: technicalVisionPanelAfterRender.listExists,
+        technicalVisionVisibleTextContainsTitle: technicalVisionPanelAfterRender.visibleTextContainsTitle,
+        technicalVisionStatus: technicalVisionPanelAfterRender.status,
+        technicalVisionText: technicalVisionPanelAfterRender.text,
+        technicalVisionResultStatus: analysis.technicalVision?.status || null,
+        technicalVisionDecision: analysis.technicalVision?.vision_decision || null,
         blockedQualityStatus: blocked.status,
         blockedStage: blocked.stage
       };
@@ -291,6 +309,11 @@ async function main() {
         result.setupStatus !== 'VALID' ||
         !String(result.setupPanelStatus || '').startsWith('VALID · ') ||
         result.setupEngineAvailable !== true ||
+        !result.technicalVisionStatus ||
+        !result.technicalVisionText.includes('RESEARCH_ONLY') ||
+        !result.technicalVisionText.includes('Оценено пробоев') ||
+        !result.technicalVisionText.includes('Линии B2-H') ||
+        !['VALID', 'BLOCKED'].includes(result.technicalVisionResultStatus) ||
         result.blockedQualityStatus !== 'BLOCKED' || result.blockedStage !== 'B1' ||
         result.mtfContext !== null ||
         (result.zones > 0 && (result.zoneDraw.count < result.zones ||

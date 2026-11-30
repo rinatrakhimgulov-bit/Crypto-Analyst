@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
 const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
+const { analyze: analyzeTechnicalVision } = require('../src/analysis/technical-vision-engine.js');
+const { analyze: analyzeTrendlines } = require('../src/analysis/b2h-trendline-engine.js');
 const {
   loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext,
   FILES, LAG
@@ -14,6 +16,29 @@ const HORIZONS = [5, 10, 20];
 const ROLLING_LOOKBACKS = [20, 50, 100];
 const FRESHNESS_THRESHOLDS = [20, 40, 60, 100, 150, 180];
 const STEP_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
+const B2H_POLICY = {
+  version: 'b2h-causal-lines-v1',
+  b1_contract_version: '1.1.0',
+  b1_validator_version: '1.1.0',
+  b1_quality_policy_version: 'b1-quality-policy-2026-11-27-v1',
+  b2a_engine_version: '2.0.0-b2a',
+  b2a_policy_version: 'b2a-causal-swing-v1',
+  b2b_engine_version: '2.2.0-b2b',
+  b2b_policy_version: 'b2b-swing-sequence-v3',
+  atr_period: 14,
+  max_pivots_per_side: 16,
+  min_anchor_separation_bars: 5,
+  max_anchor_age_bars: 160,
+  max_active_lines_per_side: 4,
+  min_touch_episode_bars: 3,
+  min_inter_anchor_touch_episodes: 1,
+  max_line_lifetime_bars: 200,
+  finality_safety_lag_ms: 500,
+  max_slope_atr_per_bar: 0.1,
+  touch_tolerance_atr: 0.35,
+  break_buffer_atr: 0.25,
+  near_line_atr: 0.75
+};
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const REPORT_PATH = 'entry_readiness_historical_replay_report.json';
 
@@ -118,8 +143,104 @@ function createFreshnessSensitivity() {
     first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}]))
   }]));
 }
+function createTechnicalVisionAccumulator() {
+  return {
+    status_counts: {},
+    decisions: {},
+    decision_reasons: {},
+    selected_setup_appearances: 0,
+    missing_invalidation_count: 0,
+    unique_setup_keys: new Set(),
+    entry_readiness_status_counts: {},
+    signal_examples: [],
+    returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
+    positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0])),
+    unique_returns_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, []])),
+    unique_positive_by_horizon: Object.fromEntries(HORIZONS.map(h => [h, 0]))
+  };
+}
+const GLOBAL_TECHNICAL_VISION = createTechnicalVisionAccumulator();
+
+function recordTechnicalVision(acc, result, rows, endIndex, atr, entryAssessments) {
+  increment(acc.status_counts, result && result.status);
+  if (!result || result.status !== 'VALID') {
+    const reasons = result && result.admission && Array.isArray(result.admission.reasons)
+      ? result.admission.reasons.map(x => x.code).join('|') : 'TECHNICAL_VISION_BLOCKED';
+    increment(acc.decision_reasons, reasons);
+    return;
+  }
+  increment(acc.decisions, result.vision_decision);
+  increment(acc.decision_reasons, result.decision_reason);
+  if (!['LONG', 'SHORT'].includes(result.vision_decision)) return;
+  acc.selected_setup_appearances++;
+  if (!result.selected_setup_id || !result.invalidation ||
+      !Number.isFinite(result.invalidation.level)) acc.missing_invalidation_count++;
+  const setupScopeKey = result.selected_setup_id
+    ? [result.symbol, result.timeframe, result.selected_setup_id].join('|') : null;
+  const isFirstSetupAppearance = !!setupScopeKey && !acc.unique_setup_keys.has(setupScopeKey);
+  if (setupScopeKey) acc.unique_setup_keys.add(setupScopeKey);
+  const assessment = (entryAssessments || []).find(x => x.setup_id === result.selected_setup_id);
+  increment(acc.entry_readiness_status_counts, assessment ? assessment.status : 'NO_MATCHING_ENTRY_ASSESSMENT');
+  const example = {
+    snapshot_id: result.snapshot_id, symbol: result.symbol, timeframe: result.timeframe,
+    analysis_as_of_ms: result.analysis_as_of_ms, direction: result.vision_decision,
+    setup_id: result.selected_setup_id,
+    invalidation: result.invalidation ? result.invalidation.level : null,
+    scores: result.scores, entry_readiness_status: assessment ? assessment.status : 'NO_MATCH',
+    is_first_setup_appearance: isFirstSetupAppearance,
+    forward_returns_atr: {}
+  };
+  for (const horizon of HORIZONS) {
+    const future = rows[endIndex + horizon];
+    if (!future) continue;
+    const value = directionalReturn(result.vision_decision, rows[endIndex].close, future.close, atr);
+    if (!Number.isFinite(value)) continue;
+    acc.returns_by_horizon[horizon].push(value);
+    if (value > 0) acc.positive_by_horizon[horizon]++;
+    if (isFirstSetupAppearance) {
+      acc.unique_returns_by_horizon[horizon].push(value);
+      if (value > 0) acc.unique_positive_by_horizon[horizon]++;
+    }
+    example.forward_returns_atr[horizon] = value;
+  }
+  if (acc.signal_examples.length < 50) acc.signal_examples.push(example);
+}
+
+function summarizeTechnicalVision(acc) {
+  return {
+    status_counts: acc.status_counts,
+    decisions: acc.decisions,
+    decision_reasons: acc.decision_reasons,
+    selected_setup_appearances: acc.selected_setup_appearances,
+    missing_invalidation_count: acc.missing_invalidation_count,
+    unique_setup_keys_count: acc.unique_setup_keys.size,
+    unique_setup_keys: Array.from(acc.unique_setup_keys).slice(0, 50),
+    entry_readiness_status_counts: acc.entry_readiness_status_counts,
+    signal_examples: acc.signal_examples,
+    outcomes_by_horizon: Object.fromEntries(HORIZONS.map(h => {
+      const values = acc.returns_by_horizon[h];
+      return [h, {
+        n: values.length,
+        median_directional_return_atr: median(values),
+        positive_rate: values.length ? Number((acc.positive_by_horizon[h] / values.length).toFixed(4)) : null
+      }];
+    })),
+    unique_setup_outcomes_by_horizon: Object.fromEntries(HORIZONS.map(h => {
+      const values = acc.unique_returns_by_horizon[h];
+      return [h, {
+        n: values.length,
+        median_directional_return_atr: median(values),
+        positive_rate: values.length ? Number((acc.unique_positive_by_horizon[h] / values.length).toFixed(4)) : null
+      }];
+    }))
+  };
+}
+
 function createSummary() {
   return {
+    technical_vision: createTechnicalVisionAccumulator(),
+    b2h_evaluated_snapshots: 0,
+    b2h_selected_line_count: 0,
     snapshots: 0,
     candidate_appearances: 0,
     statuses: {},
@@ -469,6 +590,25 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       breakout_quality: context.breakoutQuality, zone_context: context.zoneContext
     });
     assert(shadow.status === 'VALID', 'SHADOW_INVALID:' + snapshotId);
+    let trendlines = null;
+    if (shadow.decisions.some(decision => decision.shadow_state === 'ALIGNED')) {
+      trendlines = analyzeTrendlines({
+        policy: B2H_POLICY, snapshot: structure.snapshot, quality_report: structure.quality,
+        b2a_result: structure.a, b2b_result: structure.b,
+        timeframe, analysis_as_of_ms: asOf
+      });
+      assert(trendlines.status === 'VALID', 'B2H_INVALID:' + snapshotId);
+      assert(trendlines.lines.every(line => line.available_at_ms <= asOf &&
+        (line.events || []).every(event => event.available_at_ms <= asOf)), 'B2H_LOOKAHEAD:' + snapshotId);
+      summary.b2h_evaluated_snapshots++;
+      summary.b2h_selected_line_count += trendlines.lines.length;
+    }
+    const technicalVision = analyzeTechnicalVision({
+      snapshot_id: snapshotId, symbol, timeframe, analysis_as_of_ms: asOf,
+      structure: structure.c, regime: context.regime, impulse: context.impulse,
+      setups, shadow_decision: shadow, zone_context: context.zoneContext,
+      breakout_quality: context.breakoutQuality, trendlines
+    });
     const entry = analyzeEntry({
       snapshot: structure.snapshot, setups, shadow_decision: shadow,
       zone_context: context.zoneContext, analysis_as_of_ms: asOf, timeframe
@@ -476,6 +616,10 @@ async function replaySeries(symbol, timeframe, file, metadata) {
     assert(entry.status === 'VALID', 'ENTRY_READINESS_INVALID:' + snapshotId + ':' +
       JSON.stringify(entry.admission && entry.admission.reasons));
     assert(entry.assessments.every(x => x.available_at_ms <= asOf), 'ENTRY_LOOKAHEAD:' + snapshotId);
+    recordTechnicalVision(summary.technical_vision, technicalVision, rows, endIndex,
+      context.zoneContext.atr, entry.assessments);
+    recordTechnicalVision(GLOBAL_TECHNICAL_VISION, technicalVision, rows, endIndex,
+      context.zoneContext.atr, entry.assessments);
     summary.snapshots++;
     for (const assessment of entry.assessments) {
       recordAssessment(summary, assessment, rows, endIndex, context.zoneContext.atr, context.zoneContext,
@@ -529,9 +673,12 @@ async function replaySeries(symbol, timeframe, file, metadata) {
       sampled_snapshots: summary.snapshots,
       forward_horizons_bars: HORIZONS,
       cutoff_rule: 'only closed candles at or before the snapshot cutoff; fixed 500ms finality lag',
-      outcome_rule: 'future OHLC is used only after each snapshot to label close returns and first-touch ordering'
+      outcome_rule: 'future OHLC is used only after each snapshot to label close returns and first-touch ordering; never enters B2/B7/Shadow/Technical Vision construction'
     },
     summary: {
+      technical_vision: summarizeTechnicalVision(summary.technical_vision),
+      b2h_evaluated_snapshots: summary.b2h_evaluated_snapshots,
+      b2h_selected_line_count: summary.b2h_selected_line_count,
       snapshots: summary.snapshots,
       candidate_appearances: summary.candidate_appearances,
       statuses: summary.statuses,
@@ -622,7 +769,7 @@ async function main() {
   assert(Array.isArray(metadata.series) && metadata.series.length === 6,
     'BINANCE_ARCHIVE_SERIES_COVERAGE_INVALID');
   const report = {
-    report_version: 'entry-readiness-dense-replay-v1',
+    report_version: 'entry-readiness-dense-replay-v2-technical-vision',
     generated_at: new Date().toISOString(),
     dataset: {
       source: metadata.source,
@@ -632,11 +779,13 @@ async function main() {
       captured_at: metadata.captured_at,
       series_count: metadata.series.length
     },
-    scope: 'Research-only causal Entry Readiness Engine replay on Binance USD-M BTC/ETH futures, every closed candle × 1H/4H/1D. Not a strategy backtest.',
+    scope: 'Research-only causal Entry Readiness and Technical Vision replay on Binance USD-M BTC/ETH futures, every closed candle × 1H/4H/1D. Not a strategy backtest.',
     engine_versions: {
       entry_readiness: '1.0.0-entry-readiness',
       shadow_decision: '1.1.0-shadow-context',
-      b7: '1.0.0-b7'
+      b7: '1.0.0-b7',
+      technical_vision: '1.0.2-technical-vision',
+      b2h: 'b2h-causal-lines-v1'
     },
     method: {
       lookback_bars: WINDOW_BARS,
@@ -645,10 +794,12 @@ async function main() {
       entry_reference: 'latest closed candle close; hypothetical observation only, not an executable fill',
       structural_target: 'near boundary of nearest opposing active zone',
       structural_stop_reference: 'B7 structural invalidation level',
+      b2h_evaluation_scope: 'B2-H is evaluated only on snapshots with at least one Shadow ALIGNED candidate; rays are contextual and do not gate direction',
       first_touch_rule: 'OHLC touch ordering; if invalidation and opposing zone are both touched in one candle, label AMBIGUOUS_SAME_CANDLE'
     },
     series: {},
-    summary: { snapshots: 0, candidate_appearances: 0, statuses: {}, shadow_states: {},
+    summary: { snapshots: 0, b2h_evaluated_snapshots: 0, b2h_selected_line_count: 0,
+      candidate_appearances: 0, statuses: {}, shadow_states: {},
       reason_codes: {}, aligned_wait_reasons: {}, aligned_zone_availability: {},
       aligned_zone_diagnostics: {}, aligned_zone_pipeline: {},
       freshness_sensitivity_exclusions: {},
@@ -663,7 +814,8 @@ async function main() {
       manual_review_count: 0,
       aligned_pivot_reference_count: 0,
       aligned_pivot_first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
-      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])) },
+      first_touch_outcomes: Object.fromEntries(HORIZONS.map(h => [h, {}])),
+      technical_vision: null },
     limitations: [
       'Binance USD-M archive is not the application live Bybit feed; source checksums are recorded in metadata.',
       'B1 is represented by the replay helper synthetic VALID wrapper after archive OHLCV integrity checks.',
@@ -675,7 +827,13 @@ async function main() {
       'First-touch labels do not model intrabar path, spread, slippage, fees, funding, latency, leverage, position sizing or liquidation.',
       'This is not a strategy PnL simulation; expectancy, win rate, drawdown and profitability are not evaluated.',
       'Freshness sensitivity is an age/distance filter over current zone snapshots; it does not rerun the B2-D zone state machine under alternate freshness policies and is not a production-equivalent counterfactual.',
-      'No age, extension or structural reward/risk threshold is calibrated or promoted.'
+      'No age, extension or structural reward/risk threshold is calibrated or promoted.',
+      'Technical Vision decisions are research-only and are replayed on the same closed-candle causal cutoff.',
+      'B2-H was conditionally evaluated only when at least one B7 candidate had a matching Shadow ALIGNED decision; rays are context-only and do not alter direction.',
+      'Technical Vision candidate appearances overlap across adjacent snapshots and are not independent trades.',
+      'Unique Technical Vision setup outcomes use only the first chronological appearance of each setup_id; raw appearance outcomes are retained separately.',
+      'MTF evidence is omitted until provider-time spread is calibrated; Technical Vision reports MTF_NOT_CALIBRATED as uncertainty.',
+      'Technical Vision forward returns are close-to-close labels normalized by pre-cutoff ATR; fees, slippage, funding, latency and executable fills are not modeled.'
     ]
   };
   for (const symbol of Object.keys(FILES)) {
@@ -690,6 +848,8 @@ async function main() {
       report.summary.freshness_sensitivity_by_series[`${symbol}_${timeframe}`] =
         result.summary.freshness_sensitivity;
       report.summary.snapshots += result.summary.snapshots;
+      report.summary.b2h_evaluated_snapshots += result.summary.b2h_evaluated_snapshots;
+      report.summary.b2h_selected_line_count += result.summary.b2h_selected_line_count;
       report.summary.candidate_appearances += result.summary.candidate_appearances;
       report.summary.manual_review_count += result.summary.manual_review_count;
       report.summary.aligned_pivot_reference_count += result.summary.aligned_pivot_reference_count;
@@ -712,6 +872,7 @@ async function main() {
       }
     }
   }
+  report.summary.technical_vision = summarizeTechnicalVision(GLOBAL_TECHNICAL_VISION);
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
   process.stdout.write(JSON.stringify(report.summary, null, 2) + '\n');
 }
