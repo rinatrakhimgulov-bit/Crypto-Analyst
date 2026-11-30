@@ -23,7 +23,7 @@
     admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
     snapshot_id: meta.snapshotId || null, symbol: meta.symbol || null,
     timeframe: meta.timeframe || null, analysis_as_of_ms: meta.asOf ?? null,
-    lines: [], diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
+    lines: [], current_lines: [], candidate_lines: [], current_selection_policy: 'LIFECYCLE_FIRST_V1', diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
   });
 
   function validatePolicy(p) {
@@ -297,12 +297,21 @@
       return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,post_anchor_touch_count:postAnchorTouches,last_event_available_at_ms:lastEventAt,events};
     });
     const lines=evaluatedCandidates.filter(x=>x.selection_status==='SELECTED');
+    // Keep legacy selected lines and full history for existing consumers.
+    // Current chart eligibility is evaluated AFTER the complete causal lifecycle.
+    const currentStates=new Set(['ACTIVE','THIRD_TOUCH_CONFIRMED','RECLAIMED']);
+    const currentLines=['SUPPORT','RESISTANCE'].flatMap(side=>evaluatedCandidates
+      .filter(x=>x.type.endsWith('_'+side)&&currentStates.has(x.state))
+      .slice(0,policy.max_active_lines_per_side));
+    const currentIds=new Set(currentLines.map(x=>x.line_id));
+    const annotatedCandidates=evaluatedCandidates.map(x=>({...x,current_selection_status:currentIds.has(x.line_id)?'SELECTED':currentStates.has(x.state)?'NOT_SELECTED':'INELIGIBLE_STATE'}));
+    const byId=new Map(annotatedCandidates.map(x=>[x.line_id,x]));
     return freezeDeep({
       engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
       admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2b_engine_version:b2b.engine_version,b2b_policy_version:b2b.policy_version,
         quality_report:{snapshot_id:quality.snapshot_id,validator_version:quality.validator_version,policy_version:quality.policy_version,checked_at_ms:quality.checked_at_ms}},
       snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,timeframe:tf,analysis_as_of_ms:asOf,
-      lines,candidate_lines:evaluatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
+      lines,current_lines:currentLines.map(x=>byId.get(x.line_id)),current_selection_policy:'LIFECYCLE_FIRST_V1',candidate_lines:annotatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,current_line_count:currentLines.length,
         rejected_count:rejected.length,rejections:rejected.reduce((o,k)=>(o[k]=(o[k]||0)+1,o),{})}
     });
   }

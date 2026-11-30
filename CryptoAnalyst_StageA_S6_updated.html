@@ -605,9 +605,253 @@
       .journal-toolbar .btn { flex: 1 1 calc(50% - 8px); }
       .journal-list { grid-template-columns: 1fr; }
     }
-  </style>
+  
+/* === Full dashboard rebuild: structural layout, not a palette-only refresh === */
+:root {
+  --bg:#080d18; --panel:#101827; --panel-2:#151f32; --border:#26334d;
+  --text:#e8eef9; --muted:#91a0b8; --accent:#9b8cff;
+}
+body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transparent 42%),#080d18; }
+.app { max-width:none; width:100%; margin:0; padding:0; display:block; }
+.ca-shell { min-height:100vh; display:grid; grid-template-columns:224px minmax(0,1fr); gap:0; }
+.ca-sidebar { position:sticky; top:0; height:100vh; align-self:start; display:flex; flex-direction:column; gap:28px; padding:26px 16px; background:#0b1220; border-right:1px solid #202c43; z-index:30; }
+.ca-sidebar .brand { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:0 10px 22px; border-bottom:1px solid #202c43; }
+.ca-sidebar .brand-title { font-size:19px; letter-spacing:-.4px; }
+.ca-sidebar .badge { font-size:9px; letter-spacing:1.1px; background:rgba(155,140,255,.12); border-color:rgba(155,140,255,.28); color:#b9adff; }
+.ca-nav-caption { padding:0 11px; color:#62718b; font-size:10px; font-weight:800; letter-spacing:1.5px; }
+.ca-sidebar .app-tabs { display:flex; flex-direction:column; gap:6px; width:100%; padding:0; overflow:visible; border:0; background:transparent; }
+.ca-sidebar .app-tab { display:flex; align-items:center; gap:12px; width:100%; min-height:46px; padding:10px 12px; text-align:left; border:1px solid transparent; border-radius:10px; color:#91a0b8; font-size:13px; font-weight:650; }
+.ca-sidebar .app-tab::before { width:7px; height:7px; flex:0 0 7px; border-radius:50%; content:""; background:#52617a; }
+.ca-sidebar .app-tab.active { color:#eeeaff; background:linear-gradient(100deg,rgba(139,121,255,.2),rgba(139,121,255,.06)); border-color:rgba(155,140,255,.2); }
+.ca-sidebar .app-tab.active::before { background:#a99aff; box-shadow:0 0 12px rgba(169,154,255,.7); }
+.ca-sidebar-foot { margin-top:auto; padding:14px 10px 0; border-top:1px solid #202c43; color:#6f7d95; font-size:11px; line-height:1.5; }
+.ca-main { min-width:0; padding:20px 24px 28px; display:flex; flex-direction:column; gap:16px; }
+.topbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(180px,.7fr); align-items:center; gap:18px; padding:14px 18px; border:1px solid #26334d; border-radius:15px; background:linear-gradient(115deg,#121c2d,#101827 62%,#171c31); box-shadow:0 12px 32px rgba(0,0,0,.18); }
+.topbar > .brand { display:none; }
+.controls { justify-content:center; gap:10px; }
+.controls .seg { background:#0a1220; border-color:#2b3852; border-radius:10px; padding:3px; }
+.controls .seg button { min-width:44px; padding:8px 11px; }
+.controls .seg button.active { background:#8d7cff; color:#0d1020; box-shadow:0 3px 12px rgba(141,124,255,.25); }
+.price-box { align-items:flex-end; gap:3px; text-align:right; }
+.price { font-size:23px; letter-spacing:-.4px; color:#f2f4ff; }
+.price-box .meta { font-size:10px; }
+.stale-banner { margin:0; }
+.grid-main.tab-panel { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+.chart-card { padding:17px; border-radius:15px; background:linear-gradient(155deg,#121c2d,#0f1726 72%); border-color:#293650; box-shadow:0 14px 36px rgba(0,0,0,.17); }
+.chart-card .card-header { align-items:flex-start; margin-bottom:14px; }
+.chart-card .card-title { font-size:16px; letter-spacing:-.2px; }
+.chart-card #chartHint { flex-basis:100%; order:3; font-size:11px; }
+.chart-card #resetViewBtn { margin-left:auto; }
+.chart-toolbar { flex-direction:row; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.chart-mode-controls { background:#0a1220; border-color:#293650; }
+.chart-mode-btn.active { background:#8d7cff; color:#0b1020; }
+.chart-layer-details { margin-left:auto; }
+.chart-wrap { height: min(58vw,610px); min-height:440px; border-radius:11px; background:#080f1c; border-color:#27344e; }
+.chart-legend { padding-top:11px; }
+.tiles { margin-top:14px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.tile { background:linear-gradient(145deg,#172238,#111a2a); border:1px solid #293650; border-radius:11px; padding:12px; }
+.tile-label { font-size:10px; letter-spacing:.2px; }
+.tile-val { font-size:17px; }
+.side-stack { gap:12px; }
+.side-stack > .card { border-radius:13px; background:linear-gradient(150deg,#121d2e,#101827); border-color:#293650; padding:14px; }
+.side-stack > .card:first-child { border-color:rgba(155,140,255,.35); box-shadow:0 8px 26px rgba(80,65,150,.12); }
+.side-stack .card-title { font-size:13px; }
+.tab-card-grid { gap:14px; }
+.journal-card, #analysisRoadmap { border-radius:14px; }
+.ca-main > .disclaimer { padding:12px 4px; }
+@media (min-width:1500px) { .ca-main { padding-left:32px; padding-right:32px; } .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 350px; } }
+@media (max-width:1050px) {
+  .ca-shell { grid-template-columns:184px minmax(0,1fr); }
+  .ca-main { padding:15px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 285px; }
+  .topbar { grid-template-columns:1fr; gap:10px; }
+  .price-box { align-items:flex-start; text-align:left; flex-direction:row; flex-wrap:wrap; }
+}
+@media (max-width:760px) {
+  .ca-shell { display:flex; flex-direction:column; }
+  .ca-main { order:1; padding:10px 10px 86px; gap:10px; }
+  .ca-sidebar { order:2; position:fixed; top:auto; bottom:0; left:0; right:0; z-index:50; width:100%; height:auto; padding:7px 8px calc(7px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid #2a3550; background:rgba(9,15,27,.97); backdrop-filter:blur(16px); }
+  .ca-sidebar .brand, .ca-nav-caption, .ca-sidebar-foot { display:none; }
+  .ca-sidebar .app-tabs { position:static; top:auto; z-index:auto; flex-direction:row; justify-content:space-around; gap:4px; }
+  .ca-sidebar .app-tab { flex:1 1 0; min-width:0; min-height:54px; padding:7px 3px; justify-content:center; flex-direction:column; gap:4px; font-size:10px; }
+  .ca-sidebar .app-tab::before { width:5px; height:5px; flex-basis:5px; }
+  .topbar { display:flex; flex-direction:column; align-items:stretch; padding:12px; gap:10px; }
+  .controls { width:100%; justify-content:space-between; flex-wrap:wrap; }
+  .controls .seg { max-width:100%; }
+  .controls .seg button { min-width:39px; padding:8px 9px; font-size:12px; }
+  .price-box { display:grid; grid-template-columns:1fr 1fr; align-items:center; text-align:left; }
+  .price { grid-column:1/-1; font-size:25px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .chart-card { padding:11px; }
+  .chart-card .card-header { display:grid; grid-template-columns:1fr auto; }
+  .chart-card #chartHint { grid-column:1/-1; }
+  .chart-toolbar { flex-direction:column; align-items:stretch; }
+  .chart-layer-details { margin-left:0; }
+  .chart-wrap { height:clamp(390px,56svh,570px); min-height:390px; }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .side-stack { display:grid; grid-template-columns:1fr; }
+  .ca-main > .disclaimer { font-size:10px; }
+}
+@media (max-width:380px) {
+  .ca-main { padding-left:7px; padding-right:7px; }
+  .controls .seg button { min-width:34px; padding:7px 6px; }
+  .chart-wrap { height:390px; }
+}
+
+
+/* TradingView-inspired chart workspace: preserve the existing analytical canvas. */
+.ca-main { gap:14px; }
+.topbar {
+  min-height:76px;
+  grid-template-columns:minmax(0,1fr) auto minmax(220px,.65fr);
+  padding:12px 18px;
+  border-radius:12px;
+  background:linear-gradient(105deg,#111b2b 0%,#0d1726 68%,#171b31 100%);
+}
+.topbar .controls { justify-content:flex-start; }
+.controls .seg button { font-weight:700; letter-spacing:.15px; }
+.price-box { border-left:1px solid #27334b; padding-left:18px; }
+.grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 348px; gap:12px; }
+.chart-card { padding:14px; border-radius:12px; background:#0e1726; }
+.chart-card .card-header { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.chart-card .card-title { font-size:15px; font-weight:750; }
+.chart-card #chartHint { flex-basis:auto; order:0; margin-left:auto; text-align:right; }
+.chart-card #resetViewBtn { display:none; }
+.chart-toolbar { min-height:38px; margin:0 0 8px; padding:5px 7px; border:1px solid #202d43; border-radius:8px; background:#0a1321; }
+.chart-mode-controls { border:0; background:transparent; }
+.chart-mode-btn { min-height:28px; padding:5px 10px; border-radius:6px; color:#8292ad; }
+.chart-mode-btn.active { background:#262345; color:#c9c0ff; }
+.chart-layer-details { font-size:11px; }
+.chart-layer-details > summary { padding:6px 9px; border:1px solid #2a3852; border-radius:7px; background:#111c2d; color:#aebbd0; }
+.chart-wrap.ca-chart-stage {
+  position:relative;
+  height:clamp(520px,66vh,790px);
+  min-height:520px;
+  overflow:hidden;
+  border:1px solid #27354d;
+  border-radius:8px;
+  background:linear-gradient(180deg,#091321 0%,#08111e 100%);
+  isolation:isolate;
+}
+.chart-wrap.ca-chart-stage canvas { display:block; width:100%; height:100%; min-height:0; }
+.ca-chart-tools {
+  position:absolute; z-index:5; top:12px; left:12px;
+  display:flex; flex-direction:column; gap:5px;
+  padding:6px; border:1px solid rgba(64,82,111,.75); border-radius:8px;
+  background:rgba(12,22,37,.94); box-shadow:0 8px 24px rgba(0,0,0,.24);
+  backdrop-filter:blur(10px);
+}
+.ca-chart-tool {
+  width:32px; height:32px; display:grid; place-items:center;
+  padding:0; border:1px solid transparent; border-radius:6px;
+  background:transparent; color:#9aaac1; font-size:18px; line-height:1;
+  cursor:pointer; transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.ca-chart-tool:hover,.ca-chart-tool.active {
+  color:#d8d2ff; background:rgba(145,126,255,.17); border-color:rgba(145,126,255,.28);
+}
+.ca-tool-divider { width:20px; height:1px; margin:2px auto; background:#34435c; }
+.ca-chart-watermark {
+  position:absolute; right:16px; bottom:12px; z-index:2; pointer-events:none;
+  color:rgba(142,161,190,.2); font-size:10px; font-weight:800; letter-spacing:1.7px;
+}
+.ca-chart-watermark span { color:rgba(142,161,190,.14); font-weight:600; }
+.chart-legend { display:flex; flex-wrap:wrap; gap:8px 16px; color:#7889a4; font-size:10px; }
+.tiles { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.tile { min-height:86px; }
+.side-stack { gap:10px; }
+.side-stack > .card { border-radius:10px; background:#101a2a; }
+.side-stack > .card:first-child { border-color:rgba(145,126,255,.38); }
+.side-stack .card-header { gap:8px; }
+.side-stack .card-title { letter-spacing:.05px; }
+@media (min-width:1500px) {
+  .ca-main { padding:18px 22px 26px; }
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 370px; }
+}
+@media (max-width:1050px) {
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr) 300px; }
+  .chart-wrap.ca-chart-stage { height:clamp(470px,62vh,680px); min-height:470px; }
+}
+@media (max-width:760px) {
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .topbar { gap:8px; padding:10px; }
+  .price-box { border:0; border-top:1px solid #27334b; padding:8px 0 0; }
+  .chart-card { padding:9px; }
+  .chart-card .card-header { display:flex; flex-wrap:wrap; align-items:center; }
+  .chart-card #chartHint { order:3; flex-basis:100%; margin:0; text-align:left; }
+  .chart-toolbar { flex-direction:row; align-items:center; gap:6px; overflow:visible; }
+  .chart-mode-controls { max-width:100%; overflow-x:auto; }
+  .chart-mode-btn { white-space:nowrap; padding:5px 7px; font-size:10px; }
+  .chart-layer-details { margin-left:auto; flex:0 0 auto; }
+  .chart-layer-details > summary { font-size:0; }
+  .chart-layer-details > summary::after { content:"Слои"; font-size:10px; }
+  .chart-wrap.ca-chart-stage { height:clamp(430px,58svh,620px); min-height:430px; }
+  .ca-chart-tools { top:8px; left:8px; flex-direction:row; gap:3px; padding:4px; }
+  .ca-chart-tool { width:29px; height:29px; font-size:16px; }
+  .ca-tool-divider { width:1px; height:18px; margin:auto 2px; }
+  .ca-chart-watermark { right:8px; bottom:8px; font-size:8px; letter-spacing:1px; }
+  .chart-legend { gap:6px 10px; font-size:9px; }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:380px) {
+  .chart-wrap.ca-chart-stage { height:430px; min-height:430px; }
+  .ca-chart-tool { width:26px; height:28px; }
+}
+
+
+/* User-directed workspace: graph first, all analysis in dedicated tabs. */
+#analysisTabContent { display:block; }
+#analysisTabContent .side-stack { display:none !important; }
+#analysisTabContent .chart-card { width:100%; min-width:0; }
+#analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 300px); min-height:420px; }
+.tab-card-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+.tab-card-grid > .card { min-width:0; }
+#dataTabContent > .card:first-child { grid-column:1 / -1; }
+#decisionTabContent { grid-template-columns:minmax(0,1fr); }
+@media (orientation:landscape) and (max-width:1100px) {
+  .grid-main.tab-panel { grid-template-columns:minmax(0,1fr); }
+  .ca-main { padding:6px 10px 10px; gap:6px; }
+  .ca-main .topbar { min-height:48px; padding:5px 10px; }
+  .ca-main .app-tabs { min-height:34px; margin:0; overflow-x:auto; }
+  .ca-main .stale-banner { display:none; }
+  #analysisTabContent .chart-card { padding:6px; }
+  #analysisTabContent .chart-card .card-header { margin:0 0 4px; }
+  #analysisTabContent .chart-toolbar { margin:0 0 4px; padding:3px 5px; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 155px); min-height:250px; }
+  #analysisTabContent .chart-legend, #analysisTabContent .tiles { display:none !important; }
+  #analysisTabContent .ca-chart-tools { top:6px; left:6px; flex-direction:column; }
+}
+@media (orientation:landscape) and (max-width:900px) {
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 125px); min-height:220px; }
+  .ca-main .topbar .price-box { display:none; }
+}
+@media (max-width:760px) {
+  .tab-card-grid { grid-template-columns:minmax(0,1fr); }
+  #dataTabContent > .card:first-child { grid-column:auto; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 340px); min-height:420px; }
+}
+
+/* Compact phone landscape: keep the full chart width rather than a desktop sidebar. */
+@media (orientation:landscape) and (max-width:1100px) and (max-height:600px) {
+  .ca-shell { display:flex; flex-direction:column; }
+  .ca-main { order:1; width:100%; min-width:0; padding:6px 10px 10px; }
+  .ca-sidebar { order:2; position:static; width:100%; height:auto; padding:5px 8px; border-right:0; border-top:1px solid #2a3550; }
+  .ca-sidebar .brand, .ca-nav-caption, .ca-sidebar-foot { display:none; }
+  .ca-sidebar .app-tabs { flex-direction:row; justify-content:space-around; gap:4px; }
+  .ca-sidebar .app-tab { flex:1 1 0; width:auto; min-width:0; min-height:32px; justify-content:center; padding:5px 3px; font-size:11px; }
+  #analysisTabContent .chart-wrap.ca-chart-stage { height:calc(100svh - 125px); min-height:220px; }
+}
+
+</style>
 </head>
 <body>
+  <!-- Hidden compatibility targets retained for legacy metric renderers after the dashboard cards moved to dedicated tabs. -->
+  <div id="legacyMetricTargets" hidden aria-hidden="true">
+    <span id="tileTrend"></span><span id="tileTrendSub"></span>
+    <span id="tileAtr"></span><span id="tileAtrSub"></span>
+    <span id="tileVol"></span><span id="tileVolSub"></span>
+    <span id="tileLevels"></span><span id="tileLevelsSub"></span>
+  </div>
   <div class="app">
     <!-- Верхняя панель -->
     <header class="topbar">
@@ -642,11 +886,84 @@
     <!-- Предупреждение об устаревших данных при ошибке обновления -->
     <nav class="app-tabs" role="tablist" aria-label="Разделы приложения">
       <button type="button" class="app-tab active" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">График</button>
-      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">Структура</button>
-      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">Сценарии</button>
+      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">B2 · Структура</button>
+      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">B7 · Сценарии</button>
+      <button type="button" class="app-tab" id="dataTabBtn" role="tab" aria-selected="false" aria-controls="dataTabContent">Данные</button>
+      <button type="button" class="app-tab" id="decisionTabBtn" role="tab" aria-selected="false" aria-controls="decisionTabContent">Решение</button>
       <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
     </nav>
     <div class="stale-banner" id="staleBanner"></div>
+    <section class="tab-panel tab-card-grid" id="structureTabContent" role="tabpanel" aria-labelledby="structureTabBtn" hidden>
+      <section class="card" id="b2StructureCard">
+          <div class="card-header">
+            <span class="card-title">Рыночная структура B2</span>
+            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b2StructureList">
+            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные.
+          </div>
+          <div class="kv-list" id="mtfReadOnlyList">
+            <div class="kv-row"><span class="kv-k">MTF 1D / 4H / 1H</span><span class="kv-v" id="mtfReadOnlyStatus" aria-live="polite">По запросу · только анализ</span></div>
+          </div>
+          <button type="button" class="btn" id="mtfReadOnlyBtn">Проверить 1D / 4H / 1H</button>
+          <div class="kv-list" id="mtfProfileList" aria-live="polite"><div class="kv-row"><span class="kv-k">Volume Profile</span><span class="kv-v">Ожидание проверки MTF</span></div></div>
+          <div class="note-box">Профиль от последнего подтверждённого структурного пробоя. Объём распределяется внутри диапазонов младших свечей приближённо. При несовпадении OHLC или объёма профиль не строится. Не точный footprint и не торговый сигнал.</div>
+        </section>
+        <section class="card" id="avwapCard">
+          <div class="card-header"><span class="card-title">Anchored VWAP</span><span class="meta status-warn" id="avwapStatus">Ожидание данных</span></div>
+          <div class="kv-list" id="avwapList"></div>
+          <div class="note-box">Исследовательские линии от подтверждённых событий. Локальная контрольная точка последнего инструмента и таймфрейма восстанавливается после сверки закрытых свечей. При пропуске данных история начинается заново; старые зоны без записи не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
+        </section>
+        <section class="card" id="stageBAvwapCard">
+          <div class="card-header"><span class="card-title">Anchored VWAP · объёмный контекст</span></div>
+          <div class="meta" id="stageBAvwapStatus" role="status">Ожидание данных</div>
+          <div class="kv-list" id="stageBAvwapRows"></div>
+          <div class="note-box">Суммарный оборот / базовый объём закрытых свечей с якоря. Якорь доступен только после подтверждения. Не сигнал и не точная привязка внутри свечи.</div>
+        </section>
+        <section class="card" id="stageBHeatmapCard">
+          <div class="card-header"><span class="card-title">Концентрация экстремумов · B2-D</span></div>
+          <div class="meta" id="stageBHeatmapStatus" role="status">Ожидание данных</div>
+          <div id="stageBHeatmapRows" style="display:grid;gap:4px;padding:8px 0"></div>
+          <div class="note-box">120 закрытых свечей · шаг 0,5 ATR · до 6 ATR от последнего закрытия. Яркость = разнесённые во времени экстремумы. Поддержка/сопротивление не гарантированы. Не карта ликвидаций или объёмов.</div>
+        </section>
+        <section class="card" id="stageBMtfCard">
+          <div class="card-header"><span class="card-title">MTF · проверка 1D / 4H / 1H</span></div>
+          <div class="meta" id="stageBMtfStatus" role="status">Диагностика по запросу. Не влияет на LONG/SHORT/WAIT.</div>
+          <div class="kv-list" id="stageBMtfResult"></div>
+          <button type="button" class="btn" id="stageBMtfBtn">Проверить 3 таймфрейма</button>
+          <div class="note-box">Три независимых запроса группы таймфреймов; экспериментальный предел расхождения времени Bybit — 2 секунды. Не утверждённая калибровка. Снимки не добавляются в торговый журнал.</div>
+        </section>
+        <section class="card" id="technicalVisionCard">
+          <div class="card-header">
+            <span class="card-title">Техническое зрение</span>
+            <span class="meta status-warn" id="technicalVisionStatus">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="technicalVisionList">
+            <div class="kv-row"><span class="kv-k">Решение</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский агрегатор B2/B7/режима/импульса/Shadow. Требует точной причинной привязки сценария. Не меняет LONG/SHORT/WAIT основного ядра и не является командой на сделку.
+          </div>
+        </section>
+
+    </section>
+    <section class="tab-panel tab-card-grid" id="scenarioTabContent" role="tabpanel" aria-labelledby="scenariosTabBtn" hidden>
+      <section class="card" id="b7SetupCard">
+          <div class="card-header">
+            <span class="card-title">Рыночные сценарии B7</span>
+            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b7SetupList">
+            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
+          </div>
+        </section>
+    </section>
 
     <!-- Основной блок: график + решение + контроль данных -->
     <div class="grid-main tab-panel" id="analysisTabContent" role="tabpanel" aria-labelledby="analysisTabBtn">
@@ -679,116 +996,32 @@
           </details>
         </div>
 
-        <div class="chart-wrap">
+        <div class="chart-wrap ca-chart-stage">
+          <div class="ca-chart-tools" role="toolbar" aria-label="Инструменты графика">
+            <button type="button" class="ca-chart-tool active" data-ca-chart-action="cursor" title="Курсор" aria-label="Курсор">⌖</button>
+            <span class="ca-tool-divider"></span>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="zoom-in" title="Увеличить" aria-label="Увеличить">＋</button>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="zoom-out" title="Уменьшить" aria-label="Уменьшить">−</button>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="fit" title="Сбросить масштаб" aria-label="Сбросить масштаб">⤢</button>
+            <span class="ca-tool-divider"></span>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="layers" title="Слои и индикаторы" aria-label="Слои и индикаторы">◫</button>
+          </div>
           <canvas id="chartCanvas"></canvas>
+          <div class="ca-chart-watermark" aria-hidden="true">CRYPTO ANALYST <span>· MARKET STRUCTURE</span></div>
         </div>
 
-        <div class="chart-legend">
-          <span><i class="dot" style="background:#22c55e"></i>Бычья свеча / <i class="dot" style="background:#ef4444"></i>Медвежья свеча</span>
-          <span><i class="dot" style="background:rgba(34, 197, 94, 0.62)"></i>Объём</span>
-          <span><i class="dot" style="background:#94a3b8"></i>Текущая свеча формируется до закрытия</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Восходящая поддержка B2-H</span>
-          <span><i class="dot" style="background:#f59e0b"></i>Нисходящее сопротивление B2-H</span>
-        </div>
-
-        <div class="tiles">
-          <div class="tile">
-            <div class="tile-label">Направление (EMA20/50)</div>
-            <div class="tile-val" id="tileTrend">—</div>
-            <div class="tile-sub" id="tileTrendSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Волатильность ATR(14)</div>
-            <div class="tile-val" id="tileAtr">—</div>
-            <div class="tile-sub" id="tileAtrSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Объём к пред. 20</div>
-            <div class="tile-val" id="tileVol">—</div>
-            <div class="tile-sub" id="tileVolSub">—</div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Ближайшие экстремумы</div>
-            <div class="tile-val" id="tileLevels">—</div>
-            <div class="tile-sub" id="tileLevelsSub">—</div>
-          </div>
-        </div>
       </section>
 
-      <div class="side-stack">
-        <!-- Аналитическое решение -->
-        <section class="card">
-          <div class="card-header">
-            <span class="card-title">Аналитическое решение (базовое)</span>
-            <span class="decision-pill decision-WAIT" id="decisionBadge">WAIT</span>
-          </div>
-          <ul class="reasons" id="decisionReasons">
-            <li>Загрузка данных с Bybit...</li>
-          </ul>
-          <div class="kv-list" id="scenarioMeta"></div>
-          <div class="note-box">
-            <strong>Важно:</strong> это базовый эвристический разбор Этапа 1. Решение строится только по закрытым свечам при наличии EMA(20) и EMA(50); экстремумы SH/SL не являются полноценными зонами поддержки/сопротивления.
-          </div>
-        </section>
+      <div class="side-stack" aria-hidden="true"></div>
+    </div>
 
-        <!-- Контроль качества данных -->
+    <section class="tab-panel tab-card-grid" id="dataTabContent" role="tabpanel" aria-labelledby="dataTabBtn" hidden>
         <section class="card">
           <div class="card-header">
             <span class="card-title">Качество и статус данных</span>
             <span class="meta" id="connStatus">Подключение...</span>
           </div>
           <div class="kv-list" id="dataQualityList"></div>
-        </section>
-
-        <!-- B2 Market Structure research layer -->
-        <section class="card" id="b2StructureCard">
-          <div class="card-header">
-            <span class="card-title">Рыночная структура B2</span>
-            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="b2StructureList">
-            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные.
-          </div>
-          <div class="kv-list" id="mtfReadOnlyList">
-            <div class="kv-row"><span class="kv-k">MTF 1D / 4H / 1H</span><span class="kv-v" id="mtfReadOnlyStatus" aria-live="polite">По запросу · только анализ</span></div>
-          </div>
-          <button type="button" class="btn" id="mtfReadOnlyBtn">Проверить 1D / 4H / 1H</button>
-          <div class="kv-list" id="mtfProfileList" aria-live="polite"><div class="kv-row"><span class="kv-k">Volume Profile</span><span class="kv-v">Ожидание проверки MTF</span></div></div>
-          <div class="note-box">Профиль от последнего подтверждённого структурного пробоя. Объём распределяется внутри диапазонов младших свечей приближённо. При несовпадении OHLC или объёма профиль не строится. Не точный footprint и не торговый сигнал.</div>
-        </section>
-        <section class="card" id="b7SetupCard">
-          <div class="card-header">
-            <span class="card-title">Рыночные сценарии B7</span>
-            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="b7SetupList">
-            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
-          </div>
-        </section>
-
-        <section class="card" id="technicalVisionCard">
-          <div class="card-header">
-            <span class="card-title">Техническое зрение</span>
-            <span class="meta status-warn" id="technicalVisionStatus">Ожидание данных</span>
-          </div>
-          <div class="kv-list" id="technicalVisionList">
-            <div class="kv-row"><span class="kv-k">Решение</span><span class="kv-v">—</span></div>
-          </div>
-          <div class="note-box">
-            Исследовательский агрегатор B2/B7/режима/импульса/Shadow. Требует точной причинной привязки сценария. Не меняет LONG/SHORT/WAIT основного ядра и не является командой на сделку.
-          </div>
-        </section>
-
-        <section class="card" id="avwapCard">
-          <div class="card-header"><span class="card-title">Anchored VWAP</span><span class="meta status-warn" id="avwapStatus">Ожидание данных</span></div>
-          <div class="kv-list" id="avwapList"></div>
-          <div class="note-box">Исследовательские линии от подтверждённых событий. Локальная контрольная точка последнего инструмента и таймфрейма восстанавливается после сверки закрытых свечей. При пропуске данных история начинается заново; старые зоны без записи не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
         </section>
         <section class="card" id="advancedAnalyticsCard">
           <div class="card-header">
@@ -802,9 +1035,22 @@
             Режим, зоны, качество пробоя и импульс оцениваются отдельными исследовательскими модулями. Они пока не меняют LONG/SHORT/WAIT. Пороговые значения не откалиброваны на исторической выборке.
           </div>
         </section>
-      </div>
-    </div>
-
+    </section>
+    <section class="tab-panel tab-card-grid" id="decisionTabContent" role="tabpanel" aria-labelledby="decisionTabBtn" hidden>
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">Аналитическое решение (базовое)</span>
+            <span class="decision-pill decision-WAIT" id="decisionBadge">WAIT</span>
+          </div>
+          <ul class="reasons" id="decisionReasons">
+            <li>Загрузка данных с Bybit...</li>
+          </ul>
+          <div class="kv-list" id="scenarioMeta"></div>
+          <div class="note-box">
+            <strong>Важно:</strong> это базовый эвристический разбор Этапа 1. Решение строится только по закрытым свечам при наличии EMA(20) и EMA(50); экстремумы SH/SL не являются полноценными зонами поддержки/сопротивления.
+          </div>
+        </section>
+    </section>
     <section class="card journal-card" id="journalCard" role="tabpanel" aria-labelledby="journalTabBtn" hidden>
       <div class="card-header">
         <span class="card-title">Журнал наблюдений</span>
@@ -823,6 +1069,12 @@
         <div class="cloud-auth-actions">
           <button type="button" class="btn" id="cloudSignInBtn" disabled>Войти через GitHub</button>
           <button type="button" class="btn" id="cloudSignOutBtn" disabled hidden>Выйти</button>
+          <button type="button" class="btn" id="cloudPushBtn" disabled>Сохранить журнал в Supabase</button>
+          <button type="button" class="btn" id="cloudPauseBtn" disabled>Остановить автоотправку</button>
+        </div>
+        <div class="journal-status" id="cloudPushStatus">Облачная отправка ещё не включена.</div>
+        <div class="meta">Первое нажатие разрешает отправку журнала текущему аккаунту; локальные записи не удаляются. Автоотправка работает при открытом приложении.</div>
+        <div hidden>
         </div>
       </div>
       <div class="cloud-auth-panel" id="driveBackupPanel">
@@ -833,7 +1085,7 @@
           <button type="button" class="btn" id="driveUploadBackupBtn" disabled>Загрузить резервную копию</button>
         </div>
         <div class="meta" id="driveSelectedFolder">Папка не выбрана</div>
-        <div class="meta">Пока доступен экспорт локального журнала. Архив Supabase появится после реализации облачной синхронизации.</div>
+        <div class="meta">Google Drive сохраняет локальную копию. Облачная отправка Supabase выполняется отдельно; восстановление из облака пока не подключено.</div>
       </div>
       <div class="journal-subtitle">Отметка по наблюдению</div>
       <div class="journal-form">
@@ -881,53 +1133,50 @@
       (function initAppTabs() {
         const chartPanel = document.getElementById('analysisTabContent');
         const journalPanel = document.getElementById('journalCard');
-        const staleBanner = document.getElementById('staleBanner');
-        const structurePanel = document.createElement('section');
-        structurePanel.id = 'structureTabContent';
-        structurePanel.className = 'tab-panel tab-card-grid';
-        structurePanel.setAttribute('role', 'tabpanel');
-        structurePanel.setAttribute('aria-labelledby', 'structureTabBtn');
-        const scenariosPanel = document.createElement('section');
-        scenariosPanel.id = 'scenarioTabContent';
-        scenariosPanel.className = 'tab-panel tab-card-grid';
-        scenariosPanel.setAttribute('role', 'tabpanel');
-        scenariosPanel.setAttribute('aria-labelledby', 'scenariosTabBtn');
-        staleBanner.after(structurePanel, scenariosPanel);
+        const structurePanel = document.getElementById('structureTabContent');
+        const scenariosPanel = document.getElementById('scenarioTabContent');
 
-        const sideStack = chartPanel.querySelector('.side-stack');
-        const chartCard = chartPanel.querySelector('.chart-card');
+        const dataPanel = document.getElementById('dataTabContent');
+        const decisionPanel = document.getElementById('decisionTabContent');
         const moveTo = (selector, target) => {
           const node = document.querySelector(selector);
           if (node) target.appendChild(node);
           return node;
         };
-        if (chartCard) chartCard.classList.add('tab-chart-card');
+        // Each analytical module has one live DOM node. Cards are moved, never cloned.
         const dataCard = document.getElementById('connStatus')?.closest('.card');
-        if (dataCard) structurePanel.appendChild(dataCard);
-        moveTo('#b2StructureCard', structurePanel);
-        moveTo('#advancedAnalyticsCard', structurePanel);
-        moveTo('#technicalVisionCard', structurePanel);
-        moveTo('#avwapCard', structurePanel);
-        moveTo('#analysisDisclaimer', structurePanel);
+        const b2Card = document.getElementById('b2StructureCard');
+        const technicalVisionCard = document.getElementById('technicalVisionCard');
+        const advancedCard = document.getElementById('advancedAnalyticsCard');
         const decisionCard = document.getElementById('decisionBadge')?.closest('.card');
-        if (decisionCard) scenariosPanel.appendChild(decisionCard);
-        moveTo('#b7SetupCard', scenariosPanel);
-        if (sideStack) sideStack.remove();
-
+        const b7Card = document.getElementById('b7SetupCard');
         const buttons = {
           analysis: document.getElementById('analysisTabBtn'),
           structure: document.getElementById('structureTabBtn'),
           scenarios: document.getElementById('scenariosTabBtn'),
+          data: document.getElementById('dataTabBtn'),
+          decision: document.getElementById('decisionTabBtn'),
           journal: document.getElementById('journalTabBtn')
         };
         const panels = {
           analysis: [chartPanel],
           structure: [structurePanel],
           scenarios: [scenariosPanel],
+          data: [dataPanel],
+          decision: [decisionPanel],
           journal: [journalPanel]
         };
         function activateTab(name) {
           const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : 'analysis';
+          if (active === 'structure') {
+            [b2Card, technicalVisionCard].filter(Boolean).forEach(card => structurePanel.appendChild(card));
+          } else if (active === 'scenarios') {
+            [b7Card].filter(Boolean).forEach(card => scenariosPanel.appendChild(card));
+          } else if (active === 'data') {
+            [dataCard, advancedCard].filter(Boolean).forEach(card => dataPanel.appendChild(card));
+          } else if (active === 'decision') {
+            [decisionCard].filter(Boolean).forEach(card => decisionPanel.appendChild(card));
+          }
           Object.keys(panels).forEach((key) => {
             panels[key].forEach((panel) => { if (panel) panel.hidden = key !== active; });
             if (buttons[key]) {
@@ -935,7 +1184,10 @@
               buttons[key].classList.toggle('active', key === active);
             }
           });
-          if (active === 'analysis') window.dispatchEvent(new Event('resize'));
+          if (active === 'analysis') {
+            window.dispatchEvent(new Event('resize'));
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          }
         }
         Object.keys(buttons).forEach(key => buttons[key]?.addEventListener('click', () => activateTab(key)));
         activateTab('analysis');
@@ -8367,6 +8619,340 @@
       return Object.freeze({ ENGINE_VERSION, POLICY_VERSION, analyze });
     });
 
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBMtfProbe=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const MAX_SPREAD_MS=2000,CLOSED_COUNT=260,ROUNDS=3;
+  const REQUIRED=['1d','4h','1h'];
+  function reasons(r){return (r?.reasons||r?.admission?.reasons||[]).map(x=>x.code||'UNKNOWN');}
+  async function run({symbol,fetchMtf,analyzeStructure,analyzeConfluence,signal,progress=()=>{},rounds=ROUNDS}){
+    if(!symbol||!Number.isInteger(rounds)||rounds<1||rounds>10)throw Error('Invalid diagnostic request');
+    const samples=[];
+    for(let i=0;i<rounds;i++){
+      if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+      let sample;
+      try{
+        const mtf=await fetchMtf(symbol,signal,{maxProviderTimeSpreadMs:MAX_SPREAD_MS,closedCandleCount:CLOSED_COUNT});
+        if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+        sample={status:mtf.status,cutoff:mtf.analysis_as_of_ms??null,spread:mtf.provider_time_spread_ms??null,
+          reasons:reasons(mtf),providerTimes:Object.fromEntries(REQUIRED.map(tf=>[tf,mtf.timeframes?.[tf]?.provider_time_ms??null]))};
+        if(mtf.status==='VALID'&&mtf.directional_allowed===true){
+          if(mtf.symbol!==symbol)throw Error('MTF symbol mismatch');
+          const byTf=Object.fromEntries(REQUIRED.map(tf=>[tf,analyzeStructure(mtf.timeframes[tf],tf,mtf.analysis_as_of_ms)]));
+          const result=analyzeConfluence(mtf,byTf,MAX_SPREAD_MS);
+          sample.b2fStatus=result.status;sample.b2fReasons=reasons(result);
+          if(result.status==='VALID'){
+            sample.states=Object.fromEntries(REQUIRED.map(tf=>[tf,result.timeframes[tf].structure_state]));
+            sample.alignment=result.alignment_status;sample.interpretation=result.hierarchical_interpretation;
+          }
+        }
+      }catch(error){
+        if(signal?.aborted||error?.name==='AbortError')throw error;
+        sample={status:'TRANSPORT_OR_RUNTIME_ERROR',spread:null,cutoff:null,reasons:[String(error?.message||error)]};
+      }
+      samples.push(sample);progress(i+1,rounds);
+    }
+    const spreads=samples.map(s=>s.spread).filter(Number.isSafeInteger);
+    return {version:'stage-b-mtf-probe-v1',symbol,authority:'DIAGNOSTIC_ONLY',policyStatus:'EXPLORATORY_NOT_CALIBRATED',
+      maxSpreadMs:MAX_SPREAD_MS,closedCount:CLOSED_COUNT,samples,valid:samples.filter(x=>x.b2fStatus==='VALID').length,
+      measured:spreads.length,maxObservedSpreadMs:spreads.length?Math.max(...spreads):null};
+  }
+  return Object.freeze({run,MAX_SPREAD_MS,CLOSED_COUNT,ROUNDS});
+});
+
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBZoneRelevance=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='stage-b-zone-relevance-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const POLICY=Object.freeze({min_touch_separation_bars:3,max_distance_atr:5,max_age_bars:20,top_per_role:2,dedup_gap_atr:0.15});
+  const roles=['SUPPORT','RESISTANCE'];
+  function analyze(context,snapshot,lag=500){
+    const fail=reason=>({status:'BLOCKED',version:VERSION,authority:'DISPLAY_ONLY',reason,selected:[],evaluated:[]});
+    const tf=context?.timeframe,step=STEP[tf],asOf=context?.analysis_as_of_ms,atr=context?.atr,close=context?.current_close;
+    const candles=snapshot?.candles_by_timeframe?.[tf];
+    if(context?.status!=='VALID'||context.engine_version!=='1.0.0-b2d-zone-context'||context.policy_version!=='b2d-zone-context-v1'||!step||
+      context.snapshot_id!==snapshot?.snapshot_id||context.symbol!==snapshot?.canonical_symbol||asOf!==snapshot?.analysis_as_of_ms||
+      !Number.isSafeInteger(asOf)||!Number.isSafeInteger(lag)||lag<0||!(atr>0)||!Number.isFinite(atr)||
+      !Array.isArray(candles)||!candles.length||!Array.isArray(context.zones)||!Number.isFinite(close)||close!==candles.at(-1).close)return fail('ZONE_CONTEXT_IDENTITY_INVALID');
+    for(let i=0;i<candles.length;i++){
+      const c=candles[i];
+      if(!Number.isSafeInteger(c.open_time_ms)||c.close_time_ms!==c.open_time_ms+step||c.close_time_ms+lag>asOf||
+        !Number.isFinite(c.close)||c.close<=0||!['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||
+        (i&&c.open_time_ms!==candles[i-1].open_time_ms+step))return fail('CANDLE_CUTOFF_OR_GRID_INVALID');
+    }
+    const ids=new Set(),evaluated=[];
+    for(const z of context.zones){
+      if(!z||typeof z.zone_id!=='string'||ids.has(z.zone_id)||!roles.includes(z.role)||
+        !Number.isFinite(z.lower_bound)||!Number.isFinite(z.upper_bound)||z.lower_bound<=0||z.upper_bound<z.lower_bound||
+        !Number.isSafeInteger(z.available_at_ms)||!Number.isSafeInteger(z.first_visible_at_ms)||z.available_at_ms>z.first_visible_at_ms||z.first_visible_at_ms>asOf||
+        z.projection_visible_from_ms!==asOf||!Array.isArray(z.touches)||z.touches.length<2)return fail('ZONE_EVIDENCE_INVALID');
+      ids.add(z.zone_id);
+      const touches=z.touches.slice().sort((a,b)=>a.source_time_ms-b.source_time_ms);
+      let independent=0,last=-Infinity;const sourceTimes=new Set();
+      for(const t of touches){
+        if(!Number.isSafeInteger(t.source_time_ms)||!Number.isSafeInteger(t.available_at_ms)||t.source_time_ms>t.available_at_ms||t.available_at_ms>z.available_at_ms||sourceTimes.has(t.source_time_ms))return fail('TOUCH_TIME_INVALID');
+        sourceTimes.add(t.source_time_ms);
+        if(t.source_time_ms-last>=POLICY.min_touch_separation_bars*step){independent++;last=t.source_time_ms;}
+      }
+      const age=Math.floor((candles.at(-1).open_time_ms-touches.at(-1).source_time_ms)/step);
+      if(age<0)return fail('TOUCH_AFTER_LAST_CANDLE');
+      const support=z.role==='SUPPORT',inside=close>=z.lower_bound&&close<=z.upper_bound;
+      const correctSide=support?close>z.upper_bound:close<z.lower_bound;
+      const distance=inside?0:(close>z.upper_bound?close-z.upper_bound:z.lower_bound-close)/atr;
+      // Reconstructed membership visibility is not an immutable historical zone event.
+      // Only count close-through after that conservative evidence threshold, never before it.
+      const closeThrough=candles.some(c=>c.close_time_ms+lag>z.first_visible_at_ms&&(support?c.close<z.lower_bound:c.close>z.upper_bound));
+      const reasons=[];
+      if(!correctSide)reasons.push(inside?'PRICE_INSIDE_ZONE':'WRONG_SIDE');
+      if(age>POLICY.max_age_bars)reasons.push('OLD_TOUCH');
+      if(distance>POLICY.max_distance_atr)reasons.push('TOO_FAR');
+      if(independent<2)reasons.push('TOUCH_EPISODES_INSUFFICIENT');
+      if(closeThrough)reasons.push('CLOSE_THROUGH_SINCE_RECONSTRUCTED_VISIBILITY');
+      const score=2*Math.min(independent,4)-distance-age/POLICY.max_age_bars;
+      evaluated.push({zone_id:z.zone_id,role:z.role,lower_bound:z.lower_bound,upper_bound:z.upper_bound,
+        distance_atr:distance,age_bars:age,independent_touches:independent,score,eligible:reasons.length===0,reasons,
+        available_at_ms:z.available_at_ms,first_visible_at_ms:z.first_visible_at_ms,projection_visible_from_ms:asOf});
+    }
+    const selected=[];
+    for(const role of roles){
+      const picks=[];
+      const ranked=evaluated.filter(z=>z.eligible&&z.role===role).sort((a,b)=>b.score-a.score||a.distance_atr-b.distance_atr||a.zone_id.localeCompare(b.zone_id));
+      for(const z of ranked){
+        if(picks.some(p=>Math.max(0,z.lower_bound-p.upper_bound,p.lower_bound-z.upper_bound)<=POLICY.dedup_gap_atr*atr)){z.reasons.push('NEAR_DUPLICATE_DISPLAY');continue;}
+        if(picks.length>=POLICY.top_per_role)break;
+        picks.push(z);
+      }
+      selected.push(...picks);
+    }
+    return {status:'VALID',version:VERSION,authority:'DISPLAY_ONLY',policy:POLICY,analysis_as_of_ms:asOf,snapshot_id:snapshot.snapshot_id,
+      symbol:context.symbol,timeframe:tf,selected,evaluated};
+  }
+  return Object.freeze({analyze,VERSION,POLICY});
+});
+
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBMultiScaleSwings=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='stage-b-multiscale-swings-v1';
+  const SCALES=Object.freeze([2,5,8]);
+  const LABELS={2:'LOCAL',5:'INTERMEDIATE',8:'MAJOR'};
+  function analyze(input,analyzeA){
+    const fail=reason=>({version:VERSION,status:'BLOCKED',authority:'DISPLAY_ONLY',reason,pivots:[],diagnostics:{}});
+    if(typeof analyzeA!=='function'||!input?.snapshot||!input?.quality_report||!input?.policy)return fail('MISSING_INPUT');
+    const cutoff=input.analysis_as_of_ms,byId=new Map(),scaleCounts={};
+    for(const scale of SCALES){
+      const result=analyzeA({...input,policy:{...input.policy,left_strength:scale,right_strength:scale}});
+      if(result?.status!=='VALID')return fail('SCALE_'+scale+':'+(result?.admission?.reasons||[]).map(r=>r.code).join(','));
+      if(result.engine_version!=='2.0.0-b2a'||result.snapshot_id!==input.snapshot.snapshot_id||result.analysis_as_of_ms!==cutoff||
+        result.parameters?.left_strength!==scale||result.parameters?.right_strength!==scale||!Array.isArray(result.pivots))return fail('SCALE_PROVENANCE_MISMATCH');
+      scaleCounts[scale]=result.pivots.length;
+      const seen=new Set();
+      for(const p of result.pivots){
+        if(!p||typeof p.pivot_id!=='string'||seen.has(p.pivot_id)||!['SWING_HIGH','SWING_LOW'].includes(p.type)||
+          !Number.isSafeInteger(p.source_time_ms)||!Number.isSafeInteger(p.confirmed_at_ms)||!Number.isSafeInteger(p.available_at_ms)||
+          p.source_time_ms>p.confirmed_at_ms||p.confirmed_at_ms>p.available_at_ms||p.available_at_ms>cutoff||
+          !Number.isFinite(p.price)||p.price<=0)return fail('PIVOT_PROVENANCE_INVALID');
+        seen.add(p.pivot_id);
+        let item=byId.get(p.pivot_id);
+        if(!item){
+          if(scale!==2)return fail('NON_NESTED_SCALE');
+          item={pivot_id:p.pivot_id,type:p.type,price:p.price,source_time_ms:p.source_time_ms,confirmations:[]};
+          byId.set(p.pivot_id,item);
+        }
+        if(item.price!==p.price||item.type!==p.type||item.source_time_ms!==p.source_time_ms||
+          item.confirmations.at(-1)?.available_at_ms>p.available_at_ms)return fail('PIVOT_IDENTITY_OR_TIME_MISMATCH');
+        item.confirmations.push({scale,label:LABELS[scale],confirmed_at_ms:p.confirmed_at_ms,available_at_ms:p.available_at_ms});
+      }
+    }
+    const pivots=Array.from(byId.values()).map(p=>({...p,classification:p.confirmations.at(-1).label,
+      classification_available_at_ms:p.confirmations.at(-1).available_at_ms,
+      local_available_at_ms:p.confirmations[0].available_at_ms})).sort((a,b)=>a.source_time_ms-b.source_time_ms||a.pivot_id.localeCompare(b.pivot_id));
+    return {version:VERSION,status:'VALID',authority:'DISPLAY_ONLY',snapshot_id:input.snapshot.snapshot_id,
+      analysis_as_of_ms:cutoff,timeframe:input.timeframe,scales:SCALES,pivots,
+      diagnostics:{scale_counts:scaleCounts,local_only:pivots.filter(p=>p.classification==='LOCAL').length,
+        intermediate_only:pivots.filter(p=>p.classification==='INTERMEDIATE').length,major:pivots.filter(p=>p.classification==='MAJOR').length}};
+  }
+  return Object.freeze({analyze,VERSION,SCALES});
+});
+
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBLevelHeatmap=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='stage-b-pivot-density-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const POLICY=Object.freeze({width_atr:0.5,bins_per_side:12,lookback_bars:120,min_episode_gap_bars:3,min_episodes:2});
+  function episodes(times,step){
+    let n=0,last=-Infinity;
+    for(const t of [...new Set(times)].sort((a,b)=>a-b)){
+      if(t-last>=POLICY.min_episode_gap_bars*step){n++;last=t;}
+    }
+    return n;
+  }
+  function analyze(snapshot,pivots,context,lag=500){
+    const fail=reason=>({status:'BLOCKED',version:VERSION,authority:'DISPLAY_ONLY',reason,bins:[],strongest:[],nearest:[]});
+    const tf=pivots?.timeframe,step=STEP[tf],asOf=snapshot?.analysis_as_of_ms,atr=context?.atr,close=context?.current_close;
+    const candles=snapshot?.candles_by_timeframe?.[tf];
+    if(!step||!Number.isSafeInteger(asOf)||!Number.isSafeInteger(lag)||lag<0||
+      pivots?.status!=='VALID'||pivots.engine_version!=='2.0.0-b2a'||pivots.admission?.status!=='ADMITTED'||
+      pivots.snapshot_id!==snapshot?.snapshot_id||pivots.symbol!==snapshot?.canonical_symbol||pivots.analysis_as_of_ms!==asOf||
+      context?.status!=='VALID'||context.engine_version!=='1.0.0-b2d-zone-context'||context.snapshot_id!==snapshot?.snapshot_id||
+      context.symbol!==snapshot?.canonical_symbol||context.timeframe!==tf||context.analysis_as_of_ms!==asOf||
+      !Number.isFinite(atr)||atr<=0||!Number.isFinite(close)||close<=0||!Array.isArray(candles)||!candles.length||
+      close!==candles.at(-1).close||!Array.isArray(pivots.pivots))return fail('INPUT_IDENTITY_OR_QUALITY');
+    const byTime=new Map();
+    for(let i=0;i<candles.length;i++){
+      const c=candles[i];
+      if(!Number.isSafeInteger(c.open_time_ms)||c.close_time_ms!==c.open_time_ms+step||c.close_time_ms+lag>asOf||
+        !['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.canonical_symbol!==snapshot.canonical_symbol||
+        c.timeframe!==tf||!Number.isFinite(c.high)||!Number.isFinite(c.low)||c.high<c.low||c.low<=0||
+        (i&&c.open_time_ms!==candles[i-1].open_time_ms+step))return fail('CANDLE_PROVENANCE');
+      byTime.set(c.open_time_ms,c);
+    }
+    const width=atr*POLICY.width_atr,groups=new Map(),ids=new Set(),sourceKeys=new Set();
+    if(!(width>0)||!Number.isFinite(width)||close+width===close)return fail('PRICE_GRID_INVALID');
+    const minTime=candles.at(-1).open_time_ms-(POLICY.lookback_bars-1)*step;
+    for(const p of pivots.pivots){
+      const c=byTime.get(p?.source_time_ms),key=p?.type+':'+p?.source_time_ms;
+      if(!p||typeof p.pivot_id!=='string'||ids.has(p.pivot_id)||sourceKeys.has(key)||
+        !['SWING_HIGH','SWING_LOW'].includes(p.type)||!c||p.price!==(p.type==='SWING_HIGH'?c.high:c.low)||
+        !Number.isSafeInteger(p.confirmed_at_ms)||!Number.isSafeInteger(p.available_at_ms)||
+        p.confirmed_at_ms<c.close_time_ms||p.available_at_ms!==p.confirmed_at_ms+lag||p.available_at_ms>asOf)return fail('PIVOT_PROVENANCE');
+      ids.add(p.pivot_id);sourceKeys.add(key);
+      if(p.source_time_ms<minTime)continue;
+      const idx=Math.floor((p.price-close)/width);
+      if(idx< -POLICY.bins_per_side||idx>=POLICY.bins_per_side)continue;
+      if(!groups.has(idx))groups.set(idx,[]);
+      groups.get(idx).push(p);
+    }
+    const bins=[];
+    for(const [idx,ps] of groups){
+      const lower=close+idx*width,upper=close+(idx+1)*width;
+      if(lower<=0||upper<=lower)continue;
+      const side=idx<0?'BELOW':'ABOVE',role=side==='BELOW'?'SUPPORT':'RESISTANCE',type=side==='BELOW'?'SWING_LOW':'SWING_HIGH';
+      const n=episodes(ps.map(p=>p.source_time_ms),step);
+      const roleEpisodes=episodes(ps.filter(p=>p.type===type).map(p=>p.source_time_ms),step);
+      bins.push({index:idx,lower_bound:lower,upper_bound:upper,side,role,episodes:n,role_episodes:roleEpisodes,
+        highs:ps.filter(p=>p.type==='SWING_HIGH').length,lows:ps.filter(p=>p.type==='SWING_LOW').length,
+        source_pivot_ids:ps.map(p=>p.pivot_id).sort(),distance_atr:Math.abs(idx+0.5)*POLICY.width_atr,
+        visible_at_ms:asOf,eligible:roleEpisodes>=POLICY.min_episodes});
+    }
+    bins.sort((a,b)=>b.index-a.index);
+    const strongest=[],nearest=[];
+    for(const role of ['SUPPORT','RESISTANCE']){
+      const pool=bins.filter(b=>b.eligible&&b.role===role);
+      if(!pool.length)continue;
+      strongest.push(pool.slice().sort((a,b)=>b.role_episodes-a.role_episodes||a.distance_atr-b.distance_atr)[0]);
+      nearest.push(pool.slice().sort((a,b)=>a.distance_atr-b.distance_atr)[0]);
+    }
+    return {status:'VALID',version:VERSION,authority:'DISPLAY_ONLY',policy:POLICY,snapshot_id:snapshot.snapshot_id,
+      analysis_as_of_ms:asOf,symbol:snapshot.canonical_symbol,timeframe:tf,close,atr,bins,strongest,nearest};
+  }
+  return Object.freeze({analyze,VERSION,POLICY});
+});
+
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.StageBAnchoredVwap=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='stage-b-anchored-vwap-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const POLICY=Object.freeze({volume_lookback:20,volume_spike_ratio:2,max_anchor_age_bars:160,quote_ratio_tolerance:0.000001});
+  const breaks=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
+  function analyze(snapshot,quality,multi,structure,lag=500){
+    const fail=reason=>({version:VERSION,status:'BLOCKED',authority:'DISPLAY_ONLY',reason,anchors:[],excluded:[]});
+    const tf=quality?.timeframe,step=STEP[tf],asOf=snapshot?.analysis_as_of_ms,candles=snapshot?.candles_by_timeframe?.[tf];
+    const matches=r=>r?.snapshot_id===snapshot?.snapshot_id&&r?.analysis_as_of_ms===asOf&&r?.timeframe===tf;
+    if(!step||!Number.isSafeInteger(asOf)||!Number.isSafeInteger(lag)||lag<0||snapshot?.provider_server_time_ms!==asOf||
+      snapshot?.provider_metadata?.time_source!=='provider'||snapshot.market_type!=='linear_perpetual'||snapshot.contract_version!=='1.1.0'||
+      quality?.status!=='VALID'||quality.validator_version!=='1.1.0'||quality.policy_version!=='b1-quality-policy-2026-11-27-v1'||
+      quality.symbol!==snapshot.canonical_symbol||!matches(quality)||!Array.isArray(candles)||!candles.length||
+      quality.closed_count!==candles.length||quality.valid_count<candles.length||quality.insufficient_history===true||
+      multi?.status!=='VALID'||multi.version!=='stage-b-multiscale-swings-v1'||!matches(multi)||!Array.isArray(multi.pivots)||
+      structure?.status!=='VALID'||structure.engine_version!=='2.1.0-b2c'||structure.admission?.status!=='ADMITTED'||
+      structure.symbol!==snapshot.canonical_symbol||!matches(structure)||!Array.isArray(structure.events))return fail('INPUT_IDENTITY_OR_QUALITY');
+    const indices=new Map();
+    for(let i=0;i<candles.length;i++){
+      const c=candles[i];
+      if(!Number.isSafeInteger(c.open_time_ms)||c.close_time_ms!==c.open_time_ms+step||c.close_time_ms+lag>asOf||
+        !['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.canonical_symbol!==snapshot.canonical_symbol||
+        c.market_type!==snapshot.market_type||c.timeframe!==tf||
+        !['open','high','low','close'].every(k=>Number.isFinite(c[k])&&c[k]>0)||
+        c.high<Math.max(c.open,c.close,c.low)||c.low>Math.min(c.open,c.close)||
+        !Number.isFinite(c.volume_base)||c.volume_base<0||
+        (i&&c.open_time_ms!==candles[i-1].open_time_ms+step))return fail('CANDLE_PROVENANCE');
+      indices.set(c.open_time_ms,i);
+    }
+    const candidates=[],excluded=[];
+    for(const type of ['SWING_HIGH','SWING_LOW']){
+      const p=multi.pivots.filter(x=>x.type===type&&x.classification==='MAJOR').sort((a,b)=>b.source_time_ms-a.source_time_ms)[0];
+      if(!p)continue;
+      const i=indices.get(p.source_time_ms),c=candles[i],confirmation=p.confirmations?.find(x=>x.scale===8);
+      if(!c||p.price!==(type==='SWING_HIGH'?c.high:c.low)||!confirmation||
+        confirmation.available_at_ms!==p.classification_available_at_ms||
+        !Number.isSafeInteger(confirmation.confirmed_at_ms)||confirmation.confirmed_at_ms<c.close_time_ms||
+        confirmation.available_at_ms!==confirmation.confirmed_at_ms+lag||confirmation.available_at_ms>asOf)return fail('SWING_ANCHOR_PROVENANCE');
+      candidates.push({kind:'MAJOR_'+type,id:p.pivot_id,index:i,known_at_ms:confirmation.available_at_ms});
+    }
+    const e=structure.events.filter(x=>breaks.has(x.event_type)).sort((a,b)=>b.available_at_ms-a.available_at_ms)[0];
+    if(e){
+      const i=indices.get(e.breaking_candle_open_time_ms),c=candles[i];
+      if(!c||typeof e.event_id!=='string'||e.wick_only===true||e.breaking_candle_close_time_ms!==c.close_time_ms||
+        e.breaking_candle_close!==c.close||e.available_at_ms!==c.close_time_ms+lag||e.available_at_ms>asOf||
+        !Number.isFinite(e.level_price)||!['BULLISH','BEARISH'].includes(e.direction)||
+        (e.direction==='BULLISH'?c.close<=e.level_price:c.close>=e.level_price))return fail('BREAK_ANCHOR_PROVENANCE');
+      candidates.push({kind:e.event_type,id:e.event_id,index:i,known_at_ms:e.available_at_ms});
+    }
+    for(let i=candles.length-1;i>=POLICY.volume_lookback;i--){
+      const mean=candles.slice(i-POLICY.volume_lookback,i).reduce((s,c)=>s+c.volume_base,0)/POLICY.volume_lookback;
+      if(mean>0&&candles[i].volume_base/mean>=POLICY.volume_spike_ratio){
+        candidates.push({kind:'VOLUME_SPIKE',id:'VOLUME:'+tf+':'+candles[i].open_time_ms,index:i,known_at_ms:candles[i].close_time_ms+lag,volume_ratio:candles[i].volume_base/mean});break;
+      }
+    }
+    const anchors=[],seen=new Set();
+    for(const a of candidates){
+      const source=candles[a.index],age=candles.length-1-a.index;
+      if(age>POLICY.max_anchor_age_bars){excluded.push({kind:a.kind,reason:'ANCHOR_TOO_OLD'});continue;}
+      // Multiple reasons on one candle describe the same anchored average.
+      if(seen.has(a.index)){
+        const prior=anchors.find(x=>x.anchor_open_time_ms===source.open_time_ms);
+        if(prior)prior.reasons.push({kind:a.kind,id:a.id,known_at_ms:a.known_at_ms});
+        else excluded.push({kind:a.kind,reason:'SHARED_UNAVAILABLE_ANCHOR'});
+        continue;
+      }
+      seen.add(a.index);
+      let base=0,quote=0,typical=0,invalid=false;
+      for(const c of candles.slice(a.index)){
+        const v=c.volume_base,q=c.volume_quote;
+        if(!Number.isFinite(q)||q<0||(v===0&&q!==0)){invalid=true;break;}
+        if(v>0){
+          const price=q/v,tol=POLICY.quote_ratio_tolerance*Math.max(c.high,1);
+          if(!Number.isFinite(price)||price<c.low-tol||price>c.high+tol){invalid=true;break;}
+        }
+        base+=v;quote+=q;typical+=(c.high+c.low+c.close)/3*v;
+      }
+      if(invalid||!(base>0)||!Number.isFinite(quote)||!Number.isFinite(base)){
+        excluded.push({kind:a.kind,reason:invalid?'QUOTE_VOLUME_INCONSISTENT_OR_MISSING':'ZERO_OR_INVALID_TOTAL_VOLUME'});continue;
+      }
+      const value=quote/base,last=candles.at(-1).close;
+      anchors.push({anchor_open_time_ms:source.open_time_ms,anchor_known_at_ms:a.known_at_ms,
+        visible_at_ms:asOf,age_bars:age,kind:a.kind,id:a.id,reasons:[{kind:a.kind,id:a.id,known_at_ms:a.known_at_ms}],
+        method:'QUOTE_TURNOVER_DIV_BASE_VOLUME',value,typical_price_comparator:typical/base,
+        close_distance_pct:(last/value-1)*100,position:last>value?'ABOVE':last<value?'BELOW':'AT',
+        total_base_volume:base,bar_count:age+1,volume_ratio:a.volume_ratio??null});
+    }
+    return {version:VERSION,status:'VALID',authority:'DISPLAY_ONLY',snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,
+      timeframe:tf,analysis_as_of_ms:asOf,policy:POLICY,anchors,excluded};
+  }
+  return Object.freeze({analyze,VERSION,POLICY});
+});
+
     const B2_POLICY_A = Object.freeze({
       version: 'b2a-causal-swing-v1',
       b1_contract_version: B1DataContract.VERSION,
@@ -10138,7 +10724,7 @@
     admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
     snapshot_id: meta.snapshotId || null, symbol: meta.symbol || null,
     timeframe: meta.timeframe || null, analysis_as_of_ms: meta.asOf ?? null,
-    lines: [], diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
+    lines: [], current_lines: [], candidate_lines: [], current_selection_policy: 'LIFECYCLE_FIRST_V1', diagnostics: { pivot_count: 0, candidate_count: 0, rejected_count: 0 }
   });
 
   function validatePolicy(p) {
@@ -10412,12 +10998,21 @@
       return {...line,state,state_reason:state==='EXPIRED'?'MAX_LINE_LIFETIME':state==='BROKEN'?'CLOSE_THROUGH_CONFIRMED':state==='BROKEN_AGAIN'?'CLOSE_THROUGH_AFTER_RECLAIM':state==='RECLAIMED'?'CLOSE_THROUGH_THEN_RECLAIMED':state==='THIRD_TOUCH_CONFIRMED'?'THIRD_INDEPENDENT_CONTACT':'ACTIVE',independent_touch_count:touches,post_anchor_touch_count:postAnchorTouches,last_event_available_at_ms:lastEventAt,events};
     });
     const lines=evaluatedCandidates.filter(x=>x.selection_status==='SELECTED');
+    // Keep legacy selected lines and full history for existing consumers.
+    // Current chart eligibility is evaluated AFTER the complete causal lifecycle.
+    const currentStates=new Set(['ACTIVE','THIRD_TOUCH_CONFIRMED','RECLAIMED']);
+    const currentLines=['SUPPORT','RESISTANCE'].flatMap(side=>evaluatedCandidates
+      .filter(x=>x.type.endsWith('_'+side)&&currentStates.has(x.state))
+      .slice(0,policy.max_active_lines_per_side));
+    const currentIds=new Set(currentLines.map(x=>x.line_id));
+    const annotatedCandidates=evaluatedCandidates.map(x=>({...x,current_selection_status:currentIds.has(x.line_id)?'SELECTED':currentStates.has(x.state)?'NOT_SELECTED':'INELIGIBLE_STATE'}));
+    const byId=new Map(annotatedCandidates.map(x=>[x.line_id,x]));
     return freezeDeep({
       engine_version:ENGINE_VERSION,policy_version:policy.version,status:'VALID',
       admission:{status:'ADMITTED',snapshot_id:snapshot.snapshot_id,b2b_engine_version:b2b.engine_version,b2b_policy_version:b2b.policy_version,
         quality_report:{snapshot_id:quality.snapshot_id,validator_version:quality.validator_version,policy_version:quality.policy_version,checked_at_ms:quality.checked_at_ms}},
       snapshot_id:snapshot.snapshot_id,symbol:snapshot.canonical_symbol,timeframe:tf,analysis_as_of_ms:asOf,
-      lines,candidate_lines:evaluatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,
+      lines,current_lines:currentLines.map(x=>byId.get(x.line_id)),current_selection_policy:'LIFECYCLE_FIRST_V1',candidate_lines:annotatedCandidates,diagnostics:{pivot_count:pivots.length,candidate_count:candidates.length,selected_line_count:lines.length,current_line_count:currentLines.length,
         rejected_count:rejected.length,rejections:rejected.reduce((o,k)=>(o[k]=(o[k]||0)+1,o),{})}
     });
   }
@@ -11373,6 +11968,9 @@
         snapshot, quality_report: quality, timeframe, analysis_as_of_ms: asOf, policy: B2_POLICY_A
       });
       if (a.status !== 'VALID') return blocked('B2-A', a);
+      let multiScaleSwings;
+      try{multiScaleSwings=StageBMultiScaleSwings.analyze({snapshot,quality_report:quality,timeframe,analysis_as_of_ms:asOf,policy:B2_POLICY_A},B2CausalSwingEngine.analyze);}
+      catch(error){multiScaleSwings={status:'BLOCKED',reason:'MULTISCALE_RUNTIME',pivots:[]};}
       const b = B2BSwingSequenceEngine.analyze({ b2a_result: a, policy: B2_POLICY_B });
       if (b.status !== 'VALID') return blocked('B2-B', b);
       // B2-H is read-only chart evidence. A failure here must not gate B2-C…G, B7 or LONG/SHORT/WAIT.
@@ -11460,6 +12058,15 @@
         b2d_result: d, analysis_as_of_ms: asOf, timeframe,
         finality_safety_lag_ms: B1_QUALITY_POLICY.finality_safety_lag_ms
       });
+      let zoneRelevance;
+      try{zoneRelevance=StageBZoneRelevance.analyze(zoneContext,snapshot,B1_QUALITY_POLICY.finality_safety_lag_ms);}
+      catch(error){zoneRelevance={status:'BLOCKED',reason:'ZONE_RELEVANCE_RUNTIME',selected:[]};}
+      let levelHeatmap;
+      try{levelHeatmap=StageBLevelHeatmap.analyze(snapshot,a,zoneContext,B1_QUALITY_POLICY.finality_safety_lag_ms);}
+      catch(error){levelHeatmap={status:'BLOCKED',reason:'HEATMAP_RUNTIME',bins:[]};}
+      let anchoredVwap;
+      try{anchoredVwap=StageBAnchoredVwap.analyze(snapshot,quality,multiScaleSwings,c,B1_QUALITY_POLICY.finality_safety_lag_ms);}
+      catch(error){anchoredVwap={status:'BLOCKED',reason:'AVWAP_RUNTIME',anchors:[],excluded:[]};}
       const breakoutQuality = B2EBreakoutQualityEngine.analyze({
         policy: B2E_BREAKOUT_QUALITY_POLICY, snapshot, quality_report: quality,
         b2e_result: e, analysis_as_of_ms: asOf, timeframe
@@ -11558,7 +12165,7 @@
         stage: null,
         reasons: [],
         timeframe, asOf, b2a: a, b2b: b, b2c: c, b2d: d, b2e: e, trendlines: h,
-        projection, setups, regime, zoneContext, breakoutQuality, impulse, shadowDecision,
+        projection, setups, regime, zoneContext, zoneRelevance, multiScaleSwings, levelHeatmap, anchoredVwap, breakoutQuality, impulse, shadowDecision,
         entryReadiness, causalEvidence, technicalVision,
         thresholds: { zone_span_pct: 0.1, retest_tolerance_pct: 0.05 }
       };
@@ -11887,6 +12494,14 @@
         this.lastTouchMidX = null;
 
         this.bindEvents();
+        // A canvas created inside a hidden tab initially measures 0x0. Observe
+        // its actual chart stage so it is resized as soon as its tab is shown.
+        if (typeof ResizeObserver !== 'undefined') {
+          this.resizeObserver = new ResizeObserver(() => {
+            if (this.canvas.clientWidth > 1 && this.canvas.clientHeight > 1) this.render();
+          });
+          this.resizeObserver.observe(this.canvas.parentElement || this.canvas);
+        }
       }
 
       setDisplayMode(mode) {
@@ -12261,7 +12876,9 @@
         }
 
         const b2hLinesForScale = this.displayLayers.trendlines && this.trendlineStructure &&
-          this.trendlineStructure.status === 'VALID' ? this.trendlineStructure.lines || [] : [];
+          this.trendlineStructure.status === 'VALID' ?
+          (this.offsetFromEnd===0 && Array.isArray(this.trendlineStructure.current_lines)
+            ? this.trendlineStructure.current_lines : this.trendlineStructure.lines || []) : [];
         for (const line of b2hLinesForScale) {
           if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > this.trendlineStructure.analysis_as_of_ms ||
               Number.isSafeInteger(visibleEndCloseMs) && line.available_at_ms > visibleEndCloseMs) continue;
@@ -12403,7 +13020,9 @@
         }
 
         const b2hLines = this.displayLayers.trendlines && this.trendlineStructure &&
-          this.trendlineStructure.status === 'VALID' ? this.trendlineStructure.lines || [] : [];
+          this.trendlineStructure.status === 'VALID' ?
+          (this.offsetFromEnd===0 && Array.isArray(this.trendlineStructure.current_lines)
+            ? this.trendlineStructure.current_lines : this.trendlineStructure.lines || []) : [];
         for (const line of b2hLines) {
           if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > this.trendlineStructure.analysis_as_of_ms ||
               Number.isSafeInteger(visibleEndCloseMs) && line.available_at_ms > visibleEndCloseMs) continue;
@@ -12412,15 +13031,19 @@
           if (!Number.isInteger(anchor1Global)) continue;
           const color = line.type.endsWith('_SUPPORT') ? '#38bdf8' : '#f59e0b';
           const priceAtIndex = index => line.anchor_price_1 + line.slope_per_bar * (index - anchor1Global);
-          const availabilityPoint = xForAvailableTime(line.available_at_ms);
+          const liveReclaim = this.offsetFromEnd===0 && Array.isArray(this.trendlineStructure.current_lines) &&
+            line.state==='RECLAIMED' ? (line.events||[]).filter(e=>e.type==='RECLAIM' && e.available_at_ms<=visibleEndCloseMs)
+              .sort((a,b)=>b.available_at_ms-a.available_at_ms)[0] : null;
+          const segmentStartMs = liveReclaim ? liveReclaim.available_at_ms : line.available_at_ms;
+          const availabilityPoint = xForAvailableTime(segmentStartMs);
           const visibleStartTime = this.candles[startIdx] && this.candles[startIdx].ts;
-          const startsBeforeWindow = Number.isFinite(visibleStartTime) && line.available_at_ms < visibleStartTime;
+          const startsBeforeWindow = Number.isFinite(visibleStartTime) && segmentStartMs < visibleStartTime;
           if (!availabilityPoint && !startsBeforeWindow) continue;
           let rayStartX = startsBeforeWindow ? padLeft : availabilityPoint.x;
           if (rayStartX < padLeft) rayStartX = padLeft;
           if (rayStartX > padLeft + plotW) continue;
           let rayEndX = padLeft + plotW;
-          const terminalEvent = (line.events || []).filter(e => e.type === 'CLOSE_THROUGH' || e.type === 'EXPIRED')
+          const terminalEvent = (line.events || []).filter(e => (e.type === 'CLOSE_THROUGH' || e.type === 'EXPIRED') && e.available_at_ms>=segmentStartMs)
             .sort((a,b) => a.available_at_ms-b.available_at_ms)[0];
           if (terminalEvent) {
             const terminalPoint = xForAvailableTime(terminalEvent.available_at_ms);
@@ -13172,6 +13795,30 @@
 
     const chart = new CandleChart(document.getElementById('chartCanvas'));
 
+    // Compact TradingView-style chart controls. These operate on the existing
+    // CandleChart instance and do not create a second data/rendering pipeline.
+    document.querySelectorAll('[data-ca-chart-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.caChartAction;
+        if (action === 'zoom-in' || action === 'zoom-out') {
+          const canvas = document.getElementById('chartCanvas');
+          const rect = canvas.getBoundingClientRect();
+          chart.zoomAt(action === 'zoom-in' ? 0.82 : 1.22, rect.right - 76);
+        } else if (action === 'fit') {
+          chart.resetView();
+        } else if (action === 'layers') {
+          const details = document.querySelector('.chart-layer-details');
+          if (details) {
+            details.open = !details.open;
+            if (details.open) details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        } else if (action === 'cursor') {
+          document.querySelectorAll('[data-ca-chart-action]').forEach((item) => item.classList.remove('active'));
+          button.classList.add('active');
+        }
+      });
+    });
+
     function syncChartDisplayControls() {
       document.querySelectorAll('[data-chart-mode]').forEach(button => {
         const active = button.dataset.chartMode === chart.displayMode;
@@ -13199,6 +13846,118 @@
     });
     syncChartDisplayControls();
 
+    (function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.JournalLocalArchive=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  function open(factory){
+    return new Promise((resolve,reject)=>{
+      if(!factory)return reject(Error('IndexedDB недоступна'));
+      const request=factory.open('cryptoAnalyst.journalArchive.v1',1);
+      request.onupgradeneeded=()=>{request.result.createObjectStore('journal');};
+      request.onerror=()=>reject(request.error||Error('Не удалось открыть IndexedDB'));
+      request.onblocked=()=>reject(Error('IndexedDB заблокирована другой вкладкой'));
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db);};
+    });
+  }
+  function merge(old,incoming,same){
+    const base=old||{format:incoming.format,formatVersion:incoming.formatVersion,exportedAt:null,observations:[],followups:[],actualTrades:[]};
+    const out={...base,observations:[...base.observations],followups:[...base.followups],actualTrades:[...base.actualTrades]};
+    const seen=new Map();
+    for(const key of ['observations','followups','actualTrades'])for(const row of out[key])seen.set(row.id,row);
+    for(const key of ['observations','followups','actualTrades'])for(const row of incoming[key]){
+      if(seen.has(row.id)){if(!same(seen.get(row.id),row))throw Error('Конфликт ID '+row.id+' — архив не изменён');}
+      else{out[key].push(row);seen.set(row.id,row);}
+    }
+    return out;
+  }
+  function persist(db,incoming,validate,same){
+    return new Promise((resolve,reject)=>{
+      let tx,merged,reason;
+      try{tx=db.transaction('journal','readwrite');}catch(error){reject(error);return;}
+      const store=tx.objectStore('journal');
+      const fail=error=>{reason=error;try{tx.abort();}catch(_){}};
+      tx.onabort=()=>reject(reason||tx.error||Error('Транзакция IndexedDB отменена'));
+      tx.onerror=()=>{};
+      tx.oncomplete=()=>resolve(merged);
+      const read=store.get('archive');
+      read.onsuccess=()=>{
+        try{
+          if(read.result)validate(read.result);
+          validate(incoming);
+          merged=merge(read.result,incoming,same);
+          validate(merged);
+          const write=store.put(merged,'archive');
+          write.onsuccess=()=>{
+            const check=store.get('archive');
+            check.onsuccess=()=>{try{if(!same(check.result,merged))throw Error('Проверка IndexedDB не пройдена');}catch(error){fail(error);}};
+          };
+        }catch(error){fail(error);}
+      };
+    });
+  }
+  return Object.freeze({open,merge,persist});
+});
+
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.JournalCapturePolicy=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='closed-candle-events-v1', MIN_EVENT_MS=15*60*1000;
+  function lastClosed(record){
+    if(Number.isSafeInteger(record?.capturePolicy?.closedTs))return record.capturePolicy.closedTs;
+    const c=(record?.candleWindow||[]).filter(x=>x.finality==='closed').at(-1);
+    return c?.closeTs??null;
+  }
+  function decide(records,symbol,interval,closedTs,now,signature){
+    if(!Number.isSafeInteger(closedTs)||closedTs>now)return null;
+    const list=records.filter(r=>r.market?.symbol===symbol&&r.market?.interval===interval);
+    const latest=list.reduce((a,b)=>!a||b.capturedAtMs>a.capturedAtMs?b:a,null);
+    const maxClosed=list.reduce((a,b)=>Math.max(a,lastClosed(b)??-Infinity),-Infinity);
+    if(closedTs>maxClosed)return list.length?'CANDLE_CLOSED':'INITIAL_BASELINE';
+    if(closedTs<maxClosed||!latest||now-latest.capturedAtMs<MIN_EVENT_MS)return null;
+    // Legacy records lack a comparable signature; do not generate a duplicate on migration.
+    const previous=latest.capturePolicy?.signature;
+    return previous&&previous!==signature?'SIGNIFICANT_CHANGE':null;
+  }
+  const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o&&Object.prototype.hasOwnProperty.call(o,k)).map(k=>[k,o[k]]));
+  const meta=['engine_version','policy_version','status','snapshot_id','symbol','timeframe','analysis_as_of_ms','admission'];
+  function packet(o,keys){return o?pick(o,[...meta,...keys]):null;}
+  function compact(b){
+    if(!b||b.status!=='VALID')return pick(b||{status:'UNAVAILABLE'},['status','stage','reasons']);
+    const c=b.b2c,d=b.b2d,e=b.b2e,h=b.trendlines;
+    return {status:b.status,timeframe:b.timeframe,asOf:b.asOf,thresholds:b.thresholds,archive_policy:VERSION,
+      b2a:packet(b.b2a,['diagnostics']),
+      b2b:packet(b.b2b,['diagnostics']),
+      b2c:{...packet(c,['structure_state','protected_level','continuation_level','diagnostics']),events:(c?.events||[]).slice(-12),pivots:(c?.pivots||[]).slice(-12)},
+      b2d:{...packet(d,['diagnostics']),zones:(d?.zones||[]).map(z=>pick(z,['zone_id','role','lower_bound','upper_bound','representative_price','available_at_ms','pivot_ids','touch_count']))},
+      b2e:{...packet(e,['diagnostics','retest_policy']),lifecycles:(e?.lifecycles||[]).slice(-12)},
+      trendlines:{...packet(h,['diagnostics','current_selection_policy']),current_lines:(h?.current_lines||h?.lines||[]).map(x=>({...pick(x,['line_id','type','state','anchor_price_1','anchor_price_2','anchor_source_times_ms','slope_per_bar','available_at_ms','independent_touch_count']),events:(x.events||[]).slice(-6)}))},
+      setups:packet(b.setups,['summary','setup_candidates','latest_candle_features','diagnostics']),
+      regime:packet(b.regime,['regime','directional_bias','structure_state','features','reasons']),
+      zoneContext:packet(b.zoneContext,['active_zone_selection','diagnostics']),
+      breakoutQuality:{...packet(b.breakoutQuality,['diagnostics']),breakouts:(b.breakoutQuality?.breakouts||[]).slice(-12)},
+      impulse:packet(b.impulse,['event','diagnostics']),
+      shadowDecision:packet(b.shadowDecision,['summary','decision','diagnostics','candidates','setup_assessments']),
+      entryReadiness:packet(b.entryReadiness,['summary','diagnostics']),
+      causalEvidence:packet(b.causalEvidence,['diagnostics']),
+      technicalVision:b.technicalVision||null};
+  }
+  function signature(analysis,report,b){
+    const c=b?.b2c, v=b?.technicalVision;
+    const event=(c?.events||[]).filter(e=>/BOS|CHOCH|INITIAL/.test(e.event_type||'')).at(-1);
+    const setups=(b?.setups?.setup_candidates||[]).filter(x=>x.status==='CONFIRMED').map(x=>[x.setup_id,x.direction]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+    return JSON.stringify([report.status,analysis.decision,!!analysis.qualityGate?.blocked,c?.structure_state||null,
+      event?[event.event_type,event.breaking_candle_close_time_ms,event.source_pivot_id]:null,
+      b?.regime?.regime||null,b?.impulse?.event?.classification||null,v?.vision_decision||null,v?.selected_setup_id||null,setups,
+      (b?.b2e?.lifecycles||[]).slice(-8).map(x=>[x.lifecycle_id,x.status])]);
+  }
+  return Object.freeze({VERSION,MIN_EVENT_MS,decide,compact,signature,lastClosed});
+});
+
     const JOURNAL_STORAGE_KEY = 'cryptoAnalyst.marketJournal.v1';
     const JOURNAL_FORMAT = 'crypto-analyst-journal';
     const JOURNAL_FORMAT_VERSION = 1;
@@ -13211,8 +13970,13 @@
       envelope: { format: JOURNAL_FORMAT, formatVersion: JOURNAL_FORMAT_VERSION, exportedAt: null,
         observations: [], followups: [], actualTrades: [] },
       readOnly: false,
-      error: null
+      error: null,
+      ready: false,
+      saving: false,
+      storageMode: 'initializing'
     };
+    let journalDb=null;
+    let journalInitTask=null;
     function journalDeepFreeze(value) {
       if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
       Object.keys(value).forEach((key) => journalDeepFreeze(value[key]));
@@ -13344,37 +14108,58 @@
       copy.actualTrades = copy.actualTrades.map(journalDeepFreeze);
       return journalDeepFreeze(copy);
     }
-    function journalWriteEnvelope(envelope) {
-      if (journalState.readOnly) throw new Error('Журнал открыт только для чтения: источник повреждён. Существующие данные не перезаписаны.');
+    async function journalWriteEnvelope(envelope) {
+      if (!journalState.ready || journalState.saving) throw new Error('Журнал занят сохранением. Повторите после завершения.');
+      if (journalState.readOnly) throw new Error('Журнал только для чтения. Существующие данные не перезаписаны.');
       journalValidateEnvelope(envelope);
-      const serialized = JSON.stringify(envelope);
-      if (serialized.length > 3800000) throw new Error('Журнал близок к лимиту браузерного хранилища. Сначала экспортируйте резервную копию.');
-      try {
-        window.localStorage.setItem(JOURNAL_STORAGE_KEY, serialized);
-        if (window.localStorage.getItem(JOURNAL_STORAGE_KEY) !== serialized) throw new Error('Проверка сохранения не пройдена.');
-      } catch (error) {
-        throw new Error('Не удалось сохранить журнал в браузере: ' + (error && error.message ? error.message : error));
-      }
-      journalState.envelope = journalFreezeEnvelope(envelope);
-      journalState.error = null;
-      journalRender();
-    }
-    function journalInitialize() {
-      journalState.readOnly = false;
-      journalState.error = null;
-      try {
-        const raw = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          journalValidateEnvelope(parsed);
-          journalState.envelope = journalFreezeEnvelope(parsed);
-        } else journalState.envelope = journalFreezeEnvelope(journalEmptyEnvelope());
-      } catch (error) {
-        journalState.readOnly = true;
-        journalState.error = error && error.message ? error.message : String(error);
-      }
-      journalRender();
+      journalState.saving=true;
       journalUpdateCaptureAvailability();
+      try {
+        const saved=await JournalLocalArchive.persist(journalDb,envelope,journalValidateEnvelope,journalSameRecord);
+        journalState.envelope=journalFreezeEnvelope(saved);
+        journalState.error=null;
+        journalRender();
+        cloudPushSchedule();
+      } catch(error) {
+        throw Error('Не удалось сохранить журнал: '+(error?.message||String(error)));
+      } finally {
+        journalState.saving=false;
+        journalUpdateCaptureAvailability();
+      }
+    }
+    async function journalInitialize() {
+      if(journalInitTask)return journalInitTask;
+      journalInitTask=(async()=>{
+        journalState.ready=false;
+        journalState.readOnly=false;
+        journalState.error=null;
+        journalUpdateCaptureAvailability();
+        let legacy=journalEmptyEnvelope();
+        try{
+          const raw=window.localStorage.getItem(JOURNAL_STORAGE_KEY);
+          if(raw){legacy=JSON.parse(raw);journalValidateEnvelope(legacy);}
+          journalState.envelope=journalFreezeEnvelope(legacy);
+          try{
+            journalDb=await JournalLocalArchive.open(window.indexedDB);
+            const saved=await JournalLocalArchive.persist(journalDb,legacy,journalValidateEnvelope,journalSameRecord);
+            journalState.envelope=journalFreezeEnvelope(saved);
+            journalState.storageMode='indexeddb';
+          }catch(error){
+            journalState.storageMode='blocked';
+            journalState.readOnly=true;
+            journalState.error='IndexedDB: '+(error?.message||String(error))+'; исходная копия сохранена';
+          }
+        }catch(error){
+          journalState.readOnly=true;
+          journalState.storageMode='blocked';
+          journalState.error=error?.message||String(error);
+        }finally{
+          journalState.ready=true;
+          journalRender();
+          journalUpdateCaptureAvailability();
+        }
+      })();
+      return journalInitTask;
     }
     function journalSetStatus(message, kind = '') {
       const el = document.getElementById('journalStatus');
@@ -13390,7 +14175,7 @@
       if (countEl) countEl.textContent = count + ' наблюдений';
       if (exportBtn) exportBtn.disabled = journalState.readOnly || count === 0;
       if (journalState.error) journalSetStatus('Ошибка журнала: ' + journalState.error, 'error');
-      else if (!journalState.readOnly) journalSetStatus('Локальное хранение · ' + journalState.envelope.followups.length +
+      else if (!journalState.readOnly) journalSetStatus((journalState.storageMode==='indexeddb'?'IndexedDB · ':'Локальное хранение · ') + journalState.envelope.followups.length +
         ' отметок · ' + journalState.envelope.actualTrades.length + ' фактических сделок');
       if (!list) return;
       journalRenderSelectors();
@@ -13450,7 +14235,7 @@
       const cached = state.snapshotsByKey.get(makeKey(state.symbol, state.interval));
       const dataset = cached && cached.dataset;
       const report = dataset && dataset.qualityReport;
-      return Boolean(!journalState.readOnly && journalState.envelope.observations.length < JOURNAL_MAX_OBSERVATIONS &&
+      return Boolean(journalState.ready && !journalState.saving && !journalState.readOnly && journalState.envelope.observations.length < JOURNAL_MAX_OBSERVATIONS &&
         dataset && cached.analysis && report && report.status && report.status !== 'UNASSESSED' && report.status !== 'STALE' &&
         Array.isArray(dataset.allCandles) && dataset.allCandles.length > 0 && Number.isSafeInteger(dataset.fetchedAtLocalMs));
     }
@@ -13466,12 +14251,19 @@
       return JSON.stringify([dataset.symbol, dataset.interval, report.status,
         analysis.decision, Boolean(analysis.qualityGate && analysis.qualityGate.blocked), tail]);
     }
-    function journalCaptureObservation(captureMode = 'MANUAL') {
+    async function journalCaptureObservation(captureMode = 'MANUAL') {
       if (!journalCanCapture()) throw new Error('Нет согласованного снимка с оценённым качеством данных. Обновите рынок и дождитесь результата.');
       const cached = state.snapshotsByKey.get(makeKey(state.symbol, state.interval));
       const dataset = cached.dataset;
       const analysis = cached.analysis;
       const report = dataset.qualityReport;
+      const closedTs=dataset.closedCandles?.at(-1)?.closeTs;
+      if(captureMode==='AUTO'&&(!Number.isSafeInteger(closedTs)||closedTs>Date.now()))return null;
+      // Do not rerun heavy B2 on every tick solely for the journal if the event cooldown is active.
+      const prior=journalState.envelope.observations.filter(r=>r.market.symbol===dataset.symbol&&r.market.interval===dataset.interval);
+      const newest=prior.reduce((a,b)=>!a||b.capturedAtMs>a.capturedAtMs?b:a,null);
+      const maxClosed=prior.reduce((a,b)=>Math.max(a,JournalCapturePolicy.lastClosed(b)??-Infinity),-Infinity);
+      if(captureMode==='AUTO'&&(closedTs<maxClosed||(closedTs===maxClosed&&newest&&Date.now()-newest.capturedAtMs<JournalCapturePolicy.MIN_EVENT_MS)))return null;
       const captureKey = journalCaptureKey(dataset, analysis, report);
       const existing = journalState.envelope.observations.find((entry) => entry.captureKey === captureKey);
       if (existing) {
@@ -13483,6 +14275,9 @@
       let b2;
       try { b2 = runB2Analysis(dataset); }
       catch (error) { b2 = { status: 'BLOCKED', stage: 'B2-runtime', reasons: [error && error.message ? error.message : 'B2_RUNTIME_ERROR'] }; }
+      const signature=JournalCapturePolicy.signature(analysis,report,b2);
+      const trigger=captureMode==='AUTO'?JournalCapturePolicy.decide(journalState.envelope.observations,dataset.symbol,dataset.interval,closedTs,capturedAtMs,signature):'MANUAL';
+      if(!trigger)return null;
       const startIndex = Math.max(0, dataset.allCandles.length - JOURNAL_MAX_CANDLES);
       const candleWindow = dataset.allCandles.slice(startIndex).map((candle, index) => ({
         ts: candle.ts,
@@ -13501,6 +14296,7 @@
       const record = {
         id: journalId(), recordType: 'observation', schemaVersion: JOURNAL_RECORD_SCHEMA_VERSION,
         captureMode: captureMode === 'AUTO' ? 'AUTO' : 'MANUAL', captureKey,
+        capturePolicy:{version:JournalCapturePolicy.VERSION,trigger,closedTs:Number.isSafeInteger(closedTs)?closedTs:null,signature},
         capturedAt: new Date(capturedAtMs).toISOString(), capturedAtMs,
         market: { source: dataset.source || 'unknown', marketType: dataset.marketType || 'unknown',
           symbol: dataset.symbol, interval: dataset.interval, hostUsed: dataset.hostUsed || null },
@@ -13517,9 +14313,9 @@
         decision,
         analysisSnapshot: { reasons: Array.isArray(analysis.reasons) ? analysis.reasons.map(String) : [],
           metrics: journalClone(analysis.metrics || {}), levels: journalClone(analysis.levels || {}),
-          qualityGate: journalClone(analysis.qualityGate || {}), b2: journalClone(b2 || { status: 'UNAVAILABLE' }) },
+          qualityGate: journalClone(analysis.qualityGate || {}), b2: journalClone(JournalCapturePolicy.compact(b2)) },
         candleWindow,
-        appVersion: 'Crypto Analyst · B9',
+        appVersion: 'Crypto Analyst · B10 compact archive',
         engineVersions: { b1: report.validator_version || null,
           b2: b2 && (b2.engineVersion || b2.version) ? (b2.engineVersion || b2.version) : 'B2-A..G' }
       };
@@ -13527,21 +14323,21 @@
         exportedAt: journalState.envelope.exportedAt,
         observations: journalState.envelope.observations.concat([record]),
         followups: journalState.envelope.followups.slice(), actualTrades: journalState.envelope.actualTrades.slice() };
-      journalWriteEnvelope(next);
+      await journalWriteEnvelope(next);
       journalSetStatus('Наблюдение сохранено. Исходный снимок больше не изменяется.', 'success');
       journalUpdateCaptureAvailability();
       return record;
     }
-    function journalAutoCaptureObservation() {
+    async function journalAutoCaptureObservation() {
       if (!journalCanCapture()) return false;
       try {
-        const record = journalCaptureObservation('AUTO');
+        const record = await journalCaptureObservation('AUTO');
         if (record && record.captureMode === 'AUTO') {
           const setups = record.analysisSnapshot.b2 && record.analysisSnapshot.b2.setups;
           const count = setups && Array.isArray(setups.setup_candidates) ? setups.setup_candidates.length : 0;
           journalSetStatus('Автозапись выполнена · ' + record.decision + ' · ' + count + ' сценариев B7');
         }
-        return true;
+        return Boolean(record);
       } catch (error) {
         journalSetStatus('Автозапись не выполнена: ' + (error && error.message ? error.message : String(error)), 'error');
         return false;
@@ -13564,7 +14360,7 @@
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       journalSetStatus('JSON-резервная копия подготовлена.', 'success');
     }
-    function journalImportEnvelope(incoming) {
+    async function journalImportEnvelope(incoming) {
       journalValidateEnvelope(incoming);
       if (journalState.readOnly) throw new Error('Импорт запрещён: сначала устраните ошибку чтения текущего журнала.');
       const merged = journalClone(journalState.envelope);
@@ -13583,12 +14379,12 @@
       add(merged.followups, incoming.followups);
       add(merged.actualTrades, incoming.actualTrades);
       journalValidateEnvelope(merged);
-      journalWriteEnvelope(merged);
+      await journalWriteEnvelope(merged);
       journalSetStatus('Импорт завершён. Добавлено новых наблюдений: ' + (merged.observations.length - beforeCount) + '.', 'success');
     }
     async function journalImportFile(file) {
       if (!file) return;
-      journalImportEnvelope(JSON.parse(await file.text()));
+      await journalImportEnvelope(JSON.parse(await file.text()));
     }
     function journalRenderSelectors() {
       const observations = journalState.envelope.observations.slice().sort((a, b) => b.capturedAtMs - a.capturedAtMs);
@@ -13614,7 +14410,7 @@
       if (followupButton) followupButton.disabled = !hasObservations || journalState.readOnly;
       if (tradeButton) tradeButton.disabled = !hasObservations || journalState.readOnly;
     }
-    function journalAddFollowup(input) {
+    async function journalAddFollowup(input) {
       if (!input || typeof input.observationId !== 'string' ||
           !journalState.envelope.observations.some((record) => record.id === input.observationId)) {
         throw new Error('Выберите существующее наблюдение.');
@@ -13633,11 +14429,11 @@
       };
       const next = journalClone(journalState.envelope);
       next.followups.push(record);
-      journalWriteEnvelope(next);
+      await journalWriteEnvelope(next);
       journalSetStatus('Отметка добавлена. Исходное наблюдение не изменено.', 'success');
       return record;
     }
-    function journalAddActualTrade(input) {
+    async function journalAddActualTrade(input) {
       if (!input || typeof input.observationId !== 'string' ||
           !journalState.envelope.observations.some((record) => record.id === input.observationId)) {
         throw new Error('Выберите наблюдение, к которому относится сделка.');
@@ -13674,7 +14470,7 @@
       };
       const next = journalClone(journalState.envelope);
       next.actualTrades.push(record);
-      journalWriteEnvelope(next);
+      await journalWriteEnvelope(next);
       journalSetStatus('Фактическая сделка добавлена отдельно от аналитического наблюдения.', 'success');
       return record;
     }
@@ -13752,6 +14548,90 @@
       ]);
     }
 
+    let stageBMtfController=null,stageBMtfGeneration=0;
+    function resetStageBMtf(){
+      stageBMtfGeneration++;
+      if(stageBMtfController)stageBMtfController.abort();
+      stageBMtfController=null;
+      document.getElementById('stageBMtfBtn').disabled=false;
+      document.getElementById('stageBMtfStatus').textContent='Диагностика по запросу · '+state.symbol;
+      document.getElementById('stageBMtfResult').replaceChildren();
+    }
+    async function runStageBMtf(){
+      resetStageBMtf();
+      const generation=stageBMtfGeneration,symbol=state.symbol,controller=new AbortController();
+      stageBMtfController=controller;
+      const button=document.getElementById('stageBMtfBtn'),status=document.getElementById('stageBMtfStatus'),list=document.getElementById('stageBMtfResult');
+      button.disabled=true;
+      status.textContent='Измерение времени Bybit · '+symbol;
+      const current=()=>generation===stageBMtfGeneration&&symbol===state.symbol&&!controller.signal.aborted;
+      try{
+        const report=await StageBMtfProbe.run({symbol,signal:controller.signal,
+          fetchMtf:(s,signal,options)=>B1MtfEngine.fetchAndAssemble(BybitAdapter,s,signal,options),
+          analyzeStructure:(entry,timeframe,asOf)=>{
+            const snapshot=entry.snapshot,quality_report=entry.quality_report;
+            const a=B2CausalSwingEngine.analyze({snapshot,quality_report,timeframe,analysis_as_of_ms:asOf,policy:B2_POLICY_A});
+            const b=B2BSwingSequenceEngine.analyze({b2a_result:a,policy:B2_POLICY_B});
+            return B2CSwingStructureEngine.analyze({snapshot,quality_report,b2a_result:a,b2b_result:b,timeframe,analysis_as_of_ms:asOf,policy:B2_POLICY_C});
+          },
+          analyzeConfluence:(mtf,b2c_by_timeframe,spread)=>B2FMtfStructureConfluenceEngine.analyze({
+            mtf_result:mtf,b2c_by_timeframe,policy:{version:'b2f-live-probe-v1',b1_mtf_contract_version:'1.0.0',
+              b1_contract_version:B1DataContract.VERSION,b1_validator_version:B1QualityValidator.VERSION,b1_quality_policy_version:B1_QUALITY_POLICY.version,
+              b2b_engine_version:B2_POLICY_C.b2b_engine_version,b2b_policy_version:B2_POLICY_C.b2b_policy_version,
+              b2b_same_candle_dual_pivot_policy:B2_POLICY_C.b2b_same_candle_dual_pivot_policy,
+              b2c_engine_version:'2.1.0-b2c',b2c_policy_version:B2_POLICY_C.version,
+              finality_safety_lag_ms:B1_QUALITY_POLICY.finality_safety_lag_ms,max_provider_time_spread_ms:spread}
+          }),
+          progress:(n,total)=>{if(current())status.textContent='Проверено '+n+'/'+total+' · '+symbol;}
+        });
+        if(!current())return;
+        status.textContent=symbol+' · допустимых B2-F: '+report.valid+'/'+report.samples.length+' · '+new Date().toLocaleString('ru-RU');
+        const rows=[{k:'Рассинхронизация',v:report.maxObservedSpreadMs===null?'Не измерена':report.maxObservedSpreadMs+' мс (максимум из '+report.measured+')'}];
+        for(let i=0;i<report.samples.length;i++){
+          const s=report.samples[i];
+          const desc=s.states?['1d','4h','1h'].map(tf=>tf.toUpperCase()+': '+s.states[tf]).join(' · ')+' · '+s.alignment:(s.b2fReasons||s.reasons||[]).join(', ')||s.status;
+          rows.push({k:'Замер '+(i+1),v:(s.spread===null?'—':s.spread+' мс')+' · '+desc});
+        }
+        rows.push({k:'Полномочия',v:'DIAGNOSTIC_ONLY · порог не калиброван'});
+        renderKvRows(list,rows);
+      }catch(error){if(current())status.textContent='Диагностика не завершена: '+(error?.message||String(error));}
+      finally{if(generation===stageBMtfGeneration){button.disabled=false;stageBMtfController=null;}}
+    }
+
+    function renderStageBAvwap(result){
+      const status=document.getElementById('stageBAvwapStatus'),list=document.getElementById('stageBAvwapRows');
+      if(!status||!list)return;
+      if(result?.status!=='VALID'){status.textContent='Недоступно · '+(result?.reason||'ожидание данных');list.replaceChildren();return;}
+      status.textContent=result.symbol+' · '+result.timeframe.toUpperCase()+' · '+result.anchors.length+' якорей · только контекст';
+      const names={MAJOR_SWING_HIGH:'Крупный хай',MAJOR_SWING_LOW:'Крупный лоу',VOLUME_SPIKE:'Всплеск объёма'};
+      const rows=result.anchors.map(a=>({k:names[a.kind]||a.kind,v:fmtPrice(a.value)+' · закрытие '+(a.position==='ABOVE'?'выше':a.position==='BELOW'?'ниже':'на уровне')+' · '+a.close_distance_pct.toFixed(2)+'% · якорь '+new Date(a.anchor_open_time_ms).toLocaleString('ru-RU')+' · доступен '+new Date(a.anchor_known_at_ms).toLocaleString('ru-RU')}));
+      for(const x of result.excluded)rows.push({k:names[x.kind]||x.kind,v:'Исключён · '+x.reason});
+      renderKvRows(list,rows.length?rows:[{k:'Якоря',v:'Нет подходящих событий'}]);
+    }
+    function renderStageBHeatmap(result){
+      const status=document.getElementById('stageBHeatmapStatus'),rows=document.getElementById('stageBHeatmapRows');
+      if(!status||!rows)return;
+      rows.replaceChildren();
+      if(result?.status!=='VALID'){status.textContent='Недоступно · '+(result?.reason||'ожидание данных');return;}
+      status.textContent=result.symbol+' · '+result.timeframe.toUpperCase()+' · закрытие '+fmtPrice(result.close)+' · '+result.bins.length+' полос';
+      const max=Math.max(1,...result.bins.map(b=>b.episodes));
+      const addText=(s)=>{const div=document.createElement('div');div.textContent=s;div.style.fontSize='12px';return div;};
+      for(const side of ['ABOVE','BELOW']){
+        if(side==='BELOW'){
+          const marker=addText('Последнее закрытие: '+fmtPrice(result.close));marker.style.fontWeight='bold';rows.append(marker);
+        }
+        const bins=result.bins.filter(b=>b.side===side);
+        if(!bins.length){rows.append(addText(side==='ABOVE'?'Выше: нет экстремумов в диапазоне':'Ниже: нет экстремумов в диапазоне'));continue;}
+        for(const b of bins){
+          const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px;align-items:center;font-size:12px';
+          const label=addText(fmtPrice(b.lower_bound)+'–'+fmtPrice(b.upper_bound)+' · H'+b.highs+'/L'+b.lows+' · эп. '+b.episodes);
+          const track=document.createElement('div');track.style.cssText='height:9px;border-radius:3px;background:rgba(127,127,127,.15);overflow:hidden';
+          const fill=document.createElement('div');fill.style.cssText='height:100%;background:#c59b4e;width:'+Math.round(b.episodes/max*100)+'%';
+          track.append(fill);line.append(label,track);rows.append(line);
+        }
+      }
+    }
+
     function resetB2Panel(message = 'Ожидание данных') {
       const status = document.getElementById('b2Status');
       const list = document.getElementById('b2StructureList');
@@ -13766,6 +14646,8 @@
         { k: 'Ретесты', v: '—' },
         { k: 'MTF', v: 'Исследовательская проверка по запросу' }
       ]);
+      renderStageBHeatmap(null);
+      renderStageBAvwap(null);
       resetAdvancedAnalyticsPanel(message);
       resetTechnicalVisionPanel(message);
       renderAvwapPanel(null);
@@ -13812,9 +14694,13 @@
           { k: 'Причина', v: reasons, cls: 'status-warn' },
           { k: 'MTF', v: 'Исследовательская проверка по запросу' }
         ]);
+        renderStageBHeatmap(null);
+        renderStageBAvwap(null);
         renderTechnicalVisionPanel(result);
         return;
       }
+      renderStageBHeatmap(result.levelHeatmap);
+      renderStageBAvwap(result.anchoredVwap);
       const p = result.projection;
       const lastEvent = (p.structure_events || []).slice().sort((a, b) => b.visible_at_ms - a.visible_at_ms)[0];
       const retestCounts = {};
@@ -13826,6 +14712,11 @@
       for (const line of hLines) hStates[line.state] = (hStates[line.state] || 0) + 1;
       const supportRayCount = hLines.filter(x => x.type.endsWith('_SUPPORT')).length;
       const resistanceRayCount = hLines.filter(x => x.type.endsWith('_RESISTANCE')).length;
+      const multi=result.multiScaleSwings;
+      const majorText=type=>{
+        const item=multi?.status==='VALID'?multi.pivots.filter(p=>p.classification==='MAJOR'&&p.type===type).at(-1):null;
+        return item?fmtPrice(item.price)+' · подтверждён '+new Date(item.classification_available_at_ms).toLocaleString('ru-RU'):'Нет подтверждённого';
+      };
       const hSummary = h && h.status === 'VALID'
         ? hLines.length + ' линий · ' + supportRayCount + ' поддержек · ' +
           resistanceRayCount + ' сопротивлений · ' +
@@ -13836,6 +14727,9 @@
       renderKvRows(list, [
         { k: 'Структура', v: result.b2c.structure_state || 'UNESTABLISHED' },
         { k: 'Активные экстремумы', v: String(p.swing_markers.length) },
+        { k: 'Масштаб экстремумов (эксперимент)', v: multi?.status==='VALID'?'Локальные: '+multi.diagnostics.local_only+' · средние: '+multi.diagnostics.intermediate_only+' · крупные: '+multi.diagnostics.major:'Недоступно' },
+        { k: 'Последний крупный хай', v: majorText('SWING_HIGH') },
+        { k: 'Последний крупный лоу', v: majorText('SWING_LOW') },
         { k: 'Неоднозначные экстремумы', v: String(p.ambiguous_pivots.length) },
         { k: 'Последнее событие', v: lastEvent ? lastEvent.event_type + ' · ' + (lastEvent.direction || '') : 'Нет подтверждённого BOS/CHoCH' },
         { k: 'Зоны S/R', v: String(p.zones.length) + ' подтверждённых · ' + String(p.candidate_levels.length) + ' кандидатов' },
@@ -14031,6 +14925,10 @@
       const selection = zone && zone.status === 'VALID' ? zone.active_zone_selection : null;
       const nearestSupport = selection ? zoneText(selection.nearest_support) : 'Недоступно';
       const nearestResistance = selection ? zoneText(selection.nearest_resistance) : 'Недоступно';
+      const relevance=result.zoneRelevance;
+      const relevanceText=role=>relevance?.status==='VALID'
+        ?relevance.selected.filter(z=>z.role===role).map(z=>fmtPrice(z.lower_bound)+'–'+fmtPrice(z.upper_bound)+' · '+z.independent_touches+' разнесённых касаний · '+z.distance_atr.toFixed(2)+' ATR').join(' | ')||'Нет зоны по экспериментальному фильтру'
+        :'Недоступно · '+(relevance?.reason||'нет результата');
       const statusCount = quality && quality.status === 'VALID' ? breakoutItems.length : 0;
       const moduleStatuses = pipeline && pipeline.module_statuses ? pipeline.module_statuses : {};
       const unavailableModules = Object.entries(moduleStatuses)
@@ -14067,6 +14965,9 @@
         { k: 'Режим рынка', v: regimeText, cls: regime && regime.regime === 'UNKNOWN' ? 'status-warn' : '' },
         { k: 'Ближайшая поддержка', v: nearestSupport },
         { k: 'Ближайшее сопротивление', v: nearestResistance },
+        { k: 'Отбор B2-D · поддержки (эксперимент)', v: relevanceText('SUPPORT') },
+        { k: 'Отбор B2-D · сопротивления (эксперимент)', v: relevanceText('RESISTANCE') },
+        { k: 'Фильтр зон', v: relevance?.status==='VALID'?'Отобрано '+relevance.selected.length+' из '+relevance.evaluated.length+' · только контекст':'Нет допуска' },
         { k: 'Качество последнего пробоя', v: breakoutText },
         { k: 'Оценено пробоев', v: String(statusCount) },
         { k: 'Импульс / пролив', v: impulseText },
@@ -14310,7 +15211,7 @@
         });
         renderSuccess(dataset, analysis);
         // Capture only a completed, current REST analysis cycle; stale/error paths never auto-record.
-        journalAutoCaptureObservation();
+        await journalAutoCaptureObservation();
 
         const syncToken = state.pendingSyncToken;
         if (syncToken && syncToken.reqId === reqId) {
@@ -15927,6 +16828,7 @@
         document.querySelectorAll('#symbolSeg button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         state.symbol = nextSymbol;
+        resetStageBMtf();
         BybitWsClient.setSubscription(state.symbol, state.interval);
         chart.resetView();
         loadAndAnalyze(true);
@@ -15946,8 +16848,10 @@
       });
     });
 
-    document.getElementById('journalSaveBtn').addEventListener('click', () => {
-      try { journalCaptureObservation(); }
+    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);
+
+    document.getElementById('journalSaveBtn').addEventListener('click', async () => {
+      try { await journalCaptureObservation(); }
       catch (error) { journalSetStatus(error && error.message ? error.message : String(error), 'error'); }
     });
     document.getElementById('journalExportBtn').addEventListener('click', () => {
@@ -15961,9 +16865,9 @@
       catch (error) { journalSetStatus('Импорт отменён: ' + (error && error.message ? error.message : error), 'error'); }
       finally { event.target.value = ''; }
     });
-    document.getElementById('journalAddFollowup').addEventListener('click', () => {
+    document.getElementById('journalAddFollowup').addEventListener('click', async () => {
       try {
-        journalAddFollowup({
+        await journalAddFollowup({
           observationId: document.getElementById('journalFollowupObservation').value,
           status: document.getElementById('journalFollowupStatus').value,
           observedPrice: document.getElementById('journalFollowupPrice').value,
@@ -15973,9 +16877,9 @@
         document.getElementById('journalFollowupNote').value = '';
       } catch (error) { journalSetStatus(error && error.message ? error.message : String(error), 'error'); }
     });
-    document.getElementById('journalAddTrade').addEventListener('click', () => {
+    document.getElementById('journalAddTrade').addEventListener('click', async () => {
       try {
-        journalAddActualTrade({
+        await journalAddActualTrade({
           observationId: document.getElementById('journalTradeObservation').value,
           side: document.getElementById('journalTradeSide').value,
           entryPrice: document.getElementById('journalTradeEntry').value,
@@ -16136,10 +17040,133 @@
       driveSetStatus('Резервная копия загружена: ' + result.name + ' · записей: ' + count + ' · размер: ' + (result.size || blob.size) + ' байт. Локальный журнал не изменён.', 'success');
     }
 
+    (function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.JournalCloudPush=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  function canonical(x){
+    if(Array.isArray(x))return x.map(canonical);
+    if(x&&typeof x==='object')return Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])]));
+    return x;
+  }
+  function same(a,b){return JSON.stringify(canonical(a))===JSON.stringify(canonical(b));}
+  function records(envelope,owner){
+    const rows=[],ids=new Set();
+    for(const [key,type,time] of [['observations','observation','capturedAtMs'],['followups','followup','recordedAtMs'],['actualTrades','actual_trade','recordedAtMs']]){
+      if(!Array.isArray(envelope[key]))throw Error('Invalid journal array');
+      for(const r of envelope[key]){
+        if(!r||typeof r.id!=='string'||r.id.length<8||r.id.length>200||ids.has(r.id)||r.recordType!==type||
+          !Number.isSafeInteger(r[time])||r[time]<0||!Number.isSafeInteger(r.schemaVersion)||r.schemaVersion<1||r.schemaVersion>32767)throw Error('Invalid record mapping');
+        ids.add(r.id);rows.push({user_id:owner,record_key:r.id,record_type:type,recorded_at_ms:r[time],schema_version:r.schemaVersion,payload:r});
+      }
+    }
+    return rows;
+  }
+  async function push(client,envelope,owner,guard,progress=()=>{},receipts=null){
+    if(!owner||typeof guard!=='function')throw Error('Owner authorization required');
+    const rows=records(envelope,owner);
+    let confirmed=0,inserted=0;
+    for(const row of rows){
+      await guard();
+      const fingerprint=receipts?await receipts.digest(row):null;
+      if(receipts&&await receipts.get(owner,row.record_key)===fingerprint){
+        confirmed++;progress(confirmed,rows.length);continue;
+      }
+      const result=await client.from('journal_records').insert(row);
+      if(result.error&&result.error.code!=='23505')throw Error('INSERT: '+result.error.message);
+      await guard();
+      const read=await client.from('journal_records').select('user_id,record_key,record_type,recorded_at_ms,schema_version,payload')
+        .eq('user_id',owner).eq('record_key',row.record_key).single();
+      if(read.error)throw Error('READBACK: '+read.error.message);
+      const actual=read.data;
+      if(!actual||actual.user_id!==owner||actual.record_key!==row.record_key||
+        actual.record_type!==row.record_type||Number(actual.recorded_at_ms)!==row.recorded_at_ms||
+        actual.schema_version!==row.schema_version||!same(actual.payload,row.payload))throw Error('Конфликт или несовпадение ID '+row.record_key);
+      if(receipts){await guard();await receipts.put(owner,row.record_key,fingerprint);}
+      if(!result.error)inserted++;
+      confirmed++;progress(confirmed,rows.length);
+    }
+    await guard();
+    const countResult=await client.from('journal_records').select('id',{count:'exact',head:true}).eq('user_id',owner);
+    if(countResult.error||!Number.isSafeInteger(countResult.count)||countResult.count<confirmed)throw Error('Cloud count not verified');
+    return {confirmed,inserted,total:rows.length,cloudCount:countResult.count};
+  }
+  return Object.freeze({records,push,same});
+});
+
     const SUPABASE_URL = 'https://ktqsaunwinmrsgrgojzf.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_XcUd_rYSkz4-nGomh7LDQA__Izb0pIi';
     let cloudSupabaseClient = null;
     let cloudAuthBusy = false;
+    let cloudPushOwner = null, cloudPushBusy = false, cloudPushTimer = null, cloudPushConsent = null, cloudPushPending = false;
+    // A receipt is written only after exact read-back, scoped to owner and payload SHA-256.
+    const cloudReceipts={
+      async digest(row){
+        const bytes=new TextEncoder().encode(JSON.stringify(journalCanonical(row)));
+        const hash=await window.crypto.subtle.digest('SHA-256',bytes);
+        return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+      },
+      async get(owner,id){
+        return new Promise((resolve,reject)=>{
+          const tx=journalDb.transaction('journal','readonly'),r=tx.objectStore('journal').get('receipt:'+owner+':'+id);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+      },
+      async put(owner,id,digest){
+        return new Promise((resolve,reject)=>{
+          const tx=journalDb.transaction('journal','readwrite');
+          tx.objectStore('journal').put(digest,'receipt:'+owner+':'+id);
+          tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Receipt transaction aborted'));tx.onerror=()=>{};
+        });
+      }
+    };
+    function cloudPushStatus(message,kind=''){
+      const el=document.getElementById('cloudPushStatus');
+      if(el){el.textContent=message;el.className='journal-status'+(kind?' '+kind:'');}
+    }
+    function cloudPushButtons(){
+      const push=document.getElementById('cloudPushBtn'),pause=document.getElementById('cloudPauseBtn');
+      if(push)push.disabled=!cloudPushOwner||cloudPushBusy;
+      if(pause)pause.disabled=!cloudPushConsent;
+    }
+    function cloudPushSchedule(delay=1500){
+      if(!cloudPushOwner||cloudPushConsent!==cloudPushOwner)return;
+      if(cloudPushBusy){cloudPushPending=true;return;}
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer=setTimeout(()=>{cloudPushRun(false);},delay);
+    }
+    async function cloudPushRun(manual){
+      if(cloudPushBusy||!cloudSupabaseClient||!cloudPushOwner)return;
+      const owner=cloudPushOwner;
+      if(!journalState.ready){cloudPushStatus('Дождитесь чтения локального архива.');return;}
+      if(journalState.readOnly){cloudPushStatus('Локальный журнал повреждён; отправка заблокирована.','error');return;}
+      if(manual){
+        if(cloudPushConsent!==owner&&!window.confirm('Разрешить отправку существующих и новых записей локального журнала в текущий облачный аккаунт?'))return;
+        cloudPushConsent=owner;
+      }
+      if(cloudPushConsent!==owner)return;
+      cloudPushBusy=true;cloudPushPending=false;cloudPushButtons();
+      try{
+        const guard=async()=>{
+          if(cloudPushConsent!==owner||cloudPushOwner!==owner)throw Error('Отправка остановлена или аккаунт сменился');
+          const {data,error}=await cloudSupabaseClient.auth.getSession();
+          if(error||data?.session?.user?.id!==owner)throw Error('Сессия изменена');
+        };
+        journalValidateEnvelope(journalState.envelope);
+        const snapshot=journalClone(journalState.envelope);
+        const result=await JournalCloudPush.push(cloudSupabaseClient,snapshot,owner,guard,(n,total)=>{
+          cloudPushStatus('Подтверждено сервером: '+n+'/'+total);
+        },journalDb&&window.crypto?.subtle?cloudReceipts:null);
+        if(cloudPushOwner===owner&&cloudPushConsent===owner)cloudPushStatus('Отправка подтверждена · локальных записей: '+result.confirmed+'/'+result.total+' · всего в облаке: '+result.cloudCount+' · '+new Date().toLocaleString('ru-RU'),'success');
+      }catch(error){
+        cloudPushStatus('Отправка не завершена: '+(error?.message||String(error))+'. Локальные данные не удалены.','error');
+      }finally{
+        cloudPushBusy=false;cloudPushButtons();
+        if(cloudPushPending){cloudPushPending=false;cloudPushSchedule();}
+      }
+    }
 
     function cloudAuthSetStatus(message, kind = '') {
       const el = document.getElementById('cloudAuthStatus');
@@ -16152,6 +17179,9 @@
       const signIn = document.getElementById('cloudSignInBtn');
       const signOut = document.getElementById('cloudSignOutBtn');
       const user = session && session.user ? session.user : null;
+      const nextOwner=user?.id||null;
+      if(nextOwner!==cloudPushOwner){cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushStatus(nextOwner?'Нажмите «Сохранить журнал в Supabase», чтобы включить автоотправку на эту сессию.':'Войдите для облачной отправки.');}
+      cloudPushOwner=nextOwner;cloudPushButtons();
       if (signIn) {
         signIn.hidden = Boolean(user);
         signIn.disabled = Boolean(user) || cloudAuthBusy || !cloudSupabaseClient || window.location.protocol !== 'https:';
@@ -16162,7 +17192,7 @@
       }
       if (user) {
         const label = user.email || (user.user_metadata && (user.user_metadata.user_name || user.user_metadata.full_name)) || user.id.slice(0, 8);
-        cloudAuthSetStatus('Вход выполнен · ' + label + '. Синхронизация журнала ещё не подключена.', 'success');
+        cloudAuthSetStatus('Вход выполнен · ' + label + '. Доступна облачная отправка журнала.', 'success');
       } else {
         cloudAuthSetStatus('Не выполнен вход. Журнал продолжает работать локально на этом устройстве.');
       }
@@ -16225,6 +17255,12 @@
             cloudAuthRender(data.session);
           }
         });
+        document.getElementById('cloudPushBtn').addEventListener('click',()=>cloudPushRun(true));
+        document.getElementById('cloudPauseBtn').addEventListener('click',()=>{
+          cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushButtons();cloudPushStatus('Автоотправка остановлена. Локальные данные сохранены.');
+        });
+        window.addEventListener('online',()=>cloudPushSchedule(0));
+        window.setInterval(()=>cloudPushSchedule(0),300000);
         cloudSupabaseClient.auth.onAuthStateChange((_event, session) => cloudAuthRender(session));
         const { data, error } = await cloudSupabaseClient.auth.getSession();
         if (error) throw error;
@@ -16255,7 +17291,7 @@
     driveInitialize();
     cloudAuthInitialize();
 
-    journalInitialize();
+    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));
 
     document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));
     document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());
@@ -16269,5 +17305,70 @@
     startPeriodicPoll();
     BybitWsClient.start(state.symbol, state.interval);
   </script>
+
+<script>
+(function rebuildDashboardShell() {
+  const app = document.querySelector('.app');
+  if (!app || app.querySelector('.ca-shell')) return;
+  const topbar = app.querySelector('.topbar');
+  const tabs = app.querySelector('.app-tabs');
+  if (!topbar || !tabs) return;
+  const brand = topbar.querySelector('.brand');
+  const shell = document.createElement('div');
+  shell.className = 'ca-shell';
+  const sidebar = document.createElement('aside');
+  sidebar.className = 'ca-sidebar';
+  sidebar.setAttribute('aria-label','Главная навигация');
+  const caption = document.createElement('div');
+  caption.className = 'ca-nav-caption';
+  caption.textContent = 'РАБОЧЕЕ ПРОСТРАНСТВО';
+  const foot = document.createElement('div');
+  foot.className = 'ca-sidebar-foot';
+  foot.textContent = 'Рыночная аналитика · Данные и сигналы требуют проверки';
+  const main = document.createElement('main');
+  main.className = 'ca-main';
+  if (brand) sidebar.appendChild(brand);
+  sidebar.append(caption, tabs, foot);
+  const existing = Array.from(app.childNodes);
+  app.appendChild(shell);
+  shell.append(sidebar, main);
+  existing.forEach(node => {
+    if (node !== shell && node.parentNode === app) main.appendChild(node);
+  });
+  const tabLabels = [
+    ['analysisTabBtn','График'],
+    ['structureTabBtn','Структура'],
+    ['scenariosTabBtn','Сценарии'],
+    ['journalTabBtn','Журнал']
+  ];
+  tabLabels.forEach(([id,label]) => {
+    const button = document.getElementById(id);
+    if (button) button.textContent = label;
+  });
+  const chartTitle = document.getElementById('chartTitle');
+  if (chartTitle) chartTitle.textContent = 'Технический график';
+  const chartHint = document.getElementById('chartHint');
+  if (chartHint) chartHint.textContent = 'Свечи, структура и уровни рынка · Перетаскивание для прокрутки · Масштабирование жестом';
+
+  // Retain the existing right-hand card rail as the second grid column.
+  // All analytics cards already live inside it; reusing it avoids an empty
+  // grid column and preserves the original nodes and their event handlers.
+  const chartPanel = document.getElementById('analysisTabContent');
+  const insightRail = chartPanel?.querySelector(':scope > .side-stack');
+  if (insightRail) {
+    insightRail.classList.add('ca-insight-rail');
+    insightRail.setAttribute('aria-label','Панель рыночной аналитики');
+  }
+
+  const title = document.createElement('div');
+  title.className = 'ca-section-kicker';
+  title.textContent = 'MARKET WORKSPACE';
+  title.style.cssText = 'display:none';
+  main.insertBefore(title, topbar);
+  window.dispatchEvent(new Event('resize'));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+})();
+</script>
+
 </body>
 </html>

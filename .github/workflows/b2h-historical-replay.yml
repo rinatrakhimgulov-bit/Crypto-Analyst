@@ -5,6 +5,7 @@ on:
     branches:
       - feature/b2h-trendline-ray-engine-2026-11-29
       - research/b2-module-validation-2026-11-30
+      - integration/stage-b-pr89-resolved-2026-11-30
     paths:
       - src/analysis/b2h-trendline-engine.js
       - tests/b2h-trendline-engine.test.cjs
@@ -15,6 +16,7 @@ on:
     branches:
       - feature/ta2-tabbed-workspace-2026-11-29
       - feature/technical-vision-integration-2026-11-29
+      - integration/restore-unified-stage-b-2026-11-30
     paths:
       - src/analysis/b2h-trendline-engine.js
       - tests/b2h-trendline-engine.test.cjs
@@ -24,7 +26,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: b2h-historical-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: b2h-historical-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
