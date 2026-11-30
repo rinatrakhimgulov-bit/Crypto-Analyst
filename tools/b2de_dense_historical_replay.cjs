@@ -58,6 +58,17 @@ function parseNormalizedCsv(csv, timeframe) {
     start: new Date(rows[0].open_time_ms).toISOString(),
     end: new Date(rows[rows.length - 1].open_time_ms).toISOString() } };
 }
+async function loadBybitRows(file, timeframe) {
+  // The workflow also sets SHADOW_REPLAY_DATA_DIR for Binance. Temporarily unset
+  // it so the pinned Bybit loader cannot read same-named Binance CSV files.
+  const prior = process.env.SHADOW_REPLAY_DATA_DIR;
+  delete process.env.SHADOW_REPLAY_DATA_DIR;
+  try { return await loadRows(file, timeframe); }
+  finally {
+    if (prior === undefined) delete process.env.SHADOW_REPLAY_DATA_DIR;
+    else process.env.SHADOW_REPLAY_DATA_DIR = prior;
+  }
+}
 function loadBinanceRows(symbol, timeframe) {
   const filename = symbol + '_' + BINANCE_FILES[timeframe] + '.csv';
   const file = require('node:path').join(BINANCE_DATA_DIR, filename);
@@ -143,7 +154,7 @@ function countBy(items, key) {
 async function replaySeries(symbol, timeframe, source = 'bybit') {
   const file = source === 'bybit' ? FILES[symbol][timeframe] :
     symbol + '_' + BINANCE_FILES[timeframe] + '.csv';
-  const loaded = source === 'bybit' ? await loadRows(file, timeframe) : loadBinanceRows(symbol, timeframe);
+  const loaded = source === 'bybit' ? await loadBybitRows(file, timeframe) : loadBinanceRows(symbol, timeframe);
   const rows = loaded.rows;
   const providerId = source === 'bybit' ? 'bybit-v5-rest-archive' : 'binance-um-archive';
   const venue = source === 'bybit' ? 'bybit' : 'binance';
