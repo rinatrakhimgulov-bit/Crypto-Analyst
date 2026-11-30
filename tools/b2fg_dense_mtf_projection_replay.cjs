@@ -132,6 +132,7 @@ async function replaySeries(symbol, source) {
     first_common_cutoff_ms: dailyRows[firstDailyIndex].close_time_ms + LAG,
     daily_rows_skipped_for_mtf_warmup: firstDailyIndex,
     snapshots_evaluated: 0, blocked_f: 0, blocked_g: 0,
+    blocked_f_reasons: {}, blocked_g_reasons: {},
     alignment_statuses: {}, structure_patterns: {},
     lower_timeframe_consensus: {}, projection_counts: {},
     projection_identity_mismatches: {},
@@ -178,7 +179,16 @@ async function replaySeries(symbol, source) {
       b2d_result: zones['1h'].d, b2e_result: zones['1h'].e,
       b2f_result: f, analysis_as_of_ms: cutoff, chart_timeframe: '1h'
     });
-    if (g.status !== 'VALID') { summary.blocked_g++; continue; }
+    if (g.status !== 'VALID') {
+      summary.blocked_g++;
+      const reasons = g.admission && Array.isArray(g.admission.reasons) ? g.admission.reasons : [];
+      if (!reasons.length) summary.blocked_g_reasons.UNKNOWN = (summary.blocked_g_reasons.UNKNOWN || 0) + 1;
+      for (const reason of reasons) {
+        const code = reason && typeof reason.code === 'string' ? reason.code : 'UNKNOWN';
+        summary.blocked_g_reasons[code] = (summary.blocked_g_reasons[code] || 0) + 1;
+      }
+      continue;
+    }
 
     summary.snapshots_evaluated++;
     summary.alignment_statuses[f.alignment_status] = (summary.alignment_statuses[f.alignment_status] || 0) + 1;
