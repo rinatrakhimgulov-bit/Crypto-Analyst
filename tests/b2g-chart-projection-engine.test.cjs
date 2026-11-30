@@ -452,7 +452,8 @@ run('failed retest is projected only from current cutoff while preserving failur
   life.confirmation.candle_close_time_ms = STEP * 12;
   life.confirmation.available_at_ms = STEP * 12 + LAG;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 12 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
 
 run('MTF context is copied without inventing a directional score', () => {
