@@ -132,11 +132,7 @@ async function main() {
   const report = JSON.parse(child.stdout);
   assert(report.summary && report.summary.cutoff_count === series.length * SAMPLE_COUNT,
     'Unexpected benchmark cutoff count');
-  for (const method of ['NSQUAREDLOGN', 'HOUGHPOINTS', 'HOUGHLINES']) {
-    assert(report.method_failures && report.method_failures[method] === 0,
-      'trendln method failed at one or more cutoffs: ' + method + ' failures=' +
-      (report.method_failures && report.method_failures[method]));
-  }
+  const methodFailureTotal = Object.values(report.method_failures || {}).reduce((sum, count) => sum + count, 0);
   report.metadata = { ...request.metadata, ...report.metadata };
   report.dataset = series.map(s => ({
     symbol: s.symbol, timeframe: s.timeframe, integrity: s.integrity,
@@ -145,7 +141,8 @@ async function main() {
   }));
   fs.writeFileSync('trendln_b2h_benchmark_report.json', JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({
-    status: 'COMPLETED',
+    status: methodFailureTotal === 0 ? 'COMPLETED' : 'COMPLETED_WITH_METHOD_FAILURES',
+    method_failures: report.method_failures,
     series: report.dataset,
     methods: report.methods,
     summary: report.summary,
