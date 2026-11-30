@@ -40,7 +40,7 @@ permissions:
 
 concurrency:
   group: stage-b-b7-historical-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   b7-historical:
