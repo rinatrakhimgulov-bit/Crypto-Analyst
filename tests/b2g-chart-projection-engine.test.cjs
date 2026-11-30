@@ -396,7 +396,7 @@ run('successful retest preserves evidence time but is not backdated before curre
   assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 11 + LAG);
   assert.equal(result.retest_lifecycles[0].visibility_history_complete, false);
 });
-run('pending retest becomes visible at touch finality', () => {
+run('pending retest is projected only from current cutoff while preserving touch evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_PENDING_CONFIRMATION';
@@ -407,7 +407,7 @@ run('pending retest becomes visible at touch finality', () => {
   assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
   assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 10 + LAG);
 });
-run('expired retest becomes visible at the end of its configured window', () => {
+run('expired retest is projected only from current cutoff while preserving expiry evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_EXPIRED';
@@ -419,7 +419,7 @@ run('expired retest becomes visible at the end of its configured window', () => 
   assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
   assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
-run('unresolved retest becomes visible at the end of confirmation window', () => {
+run('unresolved retest is projected only from current cutoff while preserving resolution evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_UNRESOLVED';
@@ -427,9 +427,10 @@ run('unresolved retest becomes visible at the end of confirmation window', () =>
   life.effective_role = life.original_role;
   life.confirmation = null;
   const result = analyze(input);
-  assert.equal(result.retest_lifecycles[0].visible_at_ms, STEP * 12 + LAG);
+  assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
+  assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, STEP * 12 + LAG);
 });
-run('waiting retest is visible once the breakout itself is available', () => {
+run('waiting retest is projected only from current cutoff while preserving breakout evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'WAITING_RETEST';
@@ -441,7 +442,7 @@ run('waiting retest is visible once the breakout itself is available', () => {
   assert.equal(result.retest_lifecycles[0].visible_at_ms, AS_OF);
   assert.equal(result.retest_lifecycles[0].event_evidence_visible_at_ms, life.breakout_available_at_ms);
 });
-run('failed retest is visible only after failure confirmation', () => {
+run('failed retest is projected only from current cutoff while preserving failure evidence time', () => {
   const input = makeInput();
   const life = input.b2e_result.lifecycles[0];
   life.status = 'RETEST_FAILED';
