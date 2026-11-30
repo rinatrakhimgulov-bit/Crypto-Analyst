@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feature/b6-analytics-audit-2026-11-28
+      - feature/b8-statistical-validation-2026-11-28
   push:
     branches:
       - feature/b7-setup-engine-2026-11-28
@@ -15,7 +16,7 @@ permissions:
 jobs:
   b7-unit-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
       - name: Checkout candidate
         uses: actions/checkout@v4
@@ -40,7 +41,60 @@ jobs:
           node tests/b2e-breakout-retest-engine.test.cjs
           node tests/b2f-mtf-structure-confluence-engine.test.cjs
           node tests/b2g-chart-projection-engine.test.cjs
+          node tests/b2h-trendline-engine.test.cjs
       - name: Pinned historical B7 replay and prefix invariance
         run: node tools/b2_historical_replay.cjs
+      - name: Test Binance USD-M archive ingestion
+        run: node tests/fetch-binance-um-recent-history.test.cjs
+      - name: Download and verify Binance USD-M archives
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Dense causal B2-D/B2-E replay on Bybit and Binance
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2de_dense_historical_replay.cjs
+      - name: Dense causal B2-F/B2-G replay on Bybit and Binance
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2fg_dense_mtf_projection_replay.cjs
+      - name: Generate blinded dual-venue Stage B annotation pack
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/stage-b-structure-manual-review-pack.cjs
+      - name: Validate blinded annotation pack and evaluator
+        run: |
+          node tests/stage-b-structure-manual-review-pack.test.cjs
+          node tests/stage-b-annotation-evaluator.test.cjs
+          node tests/evaluate-stage-b-structure-annotations.test.cjs
+      - name: Upload Stage B blinded workbench
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-workbench
+          path: |
+            stage_b_structure_manual_review_workbench.html
+            stage_b_structure_manual_review_metadata.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload sealed Stage B answer key separately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-answer-key
+          path: stage_b_structure_manual_review_answer_key.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload dense Stage B replay reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-dense-replay-reports
+          path: |
+            b2de_dense_historical_replay_report.json
+            b2fg_dense_mtf_projection_report.json
+            shadow_recent_data/metadata.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs
