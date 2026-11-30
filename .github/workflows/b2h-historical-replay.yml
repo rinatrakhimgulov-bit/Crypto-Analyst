@@ -13,6 +13,7 @@ on:
   pull_request:
     branches:
       - feature/ta2-tabbed-workspace-2026-11-29
+      - feature/technical-vision-integration-2026-11-29
     paths:
       - src/analysis/b2h-trendline-engine.js
       - tests/b2h-trendline-engine.test.cjs
@@ -23,7 +24,7 @@ on:
 
 concurrency:
   group: b2h-historical-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -31,7 +32,7 @@ permissions:
 jobs:
   b2h-historical-replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Checkout candidate
         uses: actions/checkout@v4
@@ -39,6 +40,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Run B2-H deterministic engine tests
+        run: node tests/b2h-trendline-engine.test.cjs
       - name: Replay B2-H on historical BTC and ETH perpetual candles
         run: node tools/b2h_historical_replay.cjs
       - name: Upload B2-H historical replay report
