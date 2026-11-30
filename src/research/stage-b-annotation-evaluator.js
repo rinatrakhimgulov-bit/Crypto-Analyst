@@ -41,7 +41,7 @@ function parseRayPairs(value, maxIndex = 259) {
   });
 }
 
-function matchRayPairs(predicted, annotated, toleranceBars = 2) {
+function matchRayPairs(predicted, annotated, toleranceBars = 2, options = {}) {
   if (!Number.isSafeInteger(toleranceBars) || toleranceBars < 0) {
     throw new Error('STAGE_B_RAY_TOLERANCE_INVALID');
   }
@@ -64,13 +64,42 @@ function matchRayPairs(predicted, annotated, toleranceBars = 2) {
     pairs.push(candidate);
   }
   const tp = pairs.length, fp = predicted.length - tp, fn = annotated.length - tp;
+  const barOhlc = Array.isArray(options.barOhlc) ? options.barOhlc : [];
+  const enrichedPairs = pairs.map(pair => {
+    const line = predicted[pair.predicted_index];
+    const manual = annotated[pair.annotated_index];
+    if (!Number.isFinite(line.anchor_price_1) || !Number.isFinite(line.slope_per_bar) ||
+        !Number.isFinite(line.atr_at_second_anchor) || line.atr_at_second_anchor <= 0 ||
+        !barOhlc.length) return pair;
+    const field = line.type === 'RISING_SUPPORT' ? 'low' : 'high';
+    const indices = [manual.anchor_index_1, manual.anchor_index_2];
+    const errors = indices.map(index => {
+      const candle = barOhlc[index];
+      const actual = candle && candle[field];
+      const projected = line.anchor_price_1 + line.slope_per_bar * (index - line.anchor_index_1);
+      if (!Number.isFinite(actual) || actual <= 0 || !Number.isFinite(projected)) return null;
+      return { absolute_price_error: Math.abs(projected - actual),
+        relative_error_pct: Math.abs(projected - actual) / actual * 100,
+        error_atr: Math.abs(projected - actual) / line.atr_at_second_anchor };
+    });
+    if (errors.some(error => !error)) return pair;
+    return { ...pair,
+      mean_anchor_price_error_pct: errors.reduce((sum, error) => sum + error.relative_error_pct, 0) / errors.length,
+      mean_anchor_price_error_atr: errors.reduce((sum, error) => sum + error.error_atr, 0) / errors.length,
+      anchor_price_errors: errors
+    };
+  });
+  const pricePct = enrichedPairs.map(pair => pair.mean_anchor_price_error_pct).filter(Number.isFinite);
+  const priceAtr = enrichedPairs.map(pair => pair.mean_anchor_price_error_atr).filter(Number.isFinite);
   const precision = tp + fp ? tp / (tp + fp) : (fn === 0 ? 1 : 0);
   const recall = tp + fn ? tp / (tp + fn) : (fp === 0 ? 1 : 0);
   return { predicted_count: predicted.length, annotated_count: annotated.length,
     true_positive: tp, false_positive: fp, false_negative: fn,
     precision, recall, f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0,
-    mean_anchor_error_bars: tp ? pairs.reduce((sum, pair) => sum + pair.mean_anchor_error_bars, 0) / tp : null,
-    matched_pairs: pairs };
+    mean_anchor_error_bars: tp ? enrichedPairs.reduce((sum, pair) => sum + pair.mean_anchor_error_bars, 0) / tp : null,
+    mean_anchor_price_error_pct: pricePct.length ? pricePct.reduce((a,b)=>a+b,0)/pricePct.length : null,
+    mean_anchor_price_error_atr: priceAtr.length ? priceAtr.reduce((a,b)=>a+b,0)/priceAtr.length : null,
+    matched_pairs: enrichedPairs };
 }
 
 function expectedTrendlineStatus(sample) {
@@ -291,14 +320,12 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     resistance.push(matchZones(predictedResistance, annotatedResistance, zoneIouThreshold));
 
     const predictedLines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
-    const predictedRising = predictedLines.filter(line => line.type === 'RISING_SUPPORT')
-      .map(line => ({ anchor_index_1: line.anchor_index_1, anchor_index_2: line.anchor_index_2 }));
-    const predictedFalling = predictedLines.filter(line => line.type === 'FALLING_RESISTANCE')
-      .map(line => ({ anchor_index_1: line.anchor_index_1, anchor_index_2: line.anchor_index_2 }));
+    const predictedRising = predictedLines.filter(line => line.type === 'RISING_SUPPORT');
+    const predictedFalling = predictedLines.filter(line => line.type === 'FALLING_RESISTANCE');
     const annotatedRising = parseRayPairs(annotation.rising_support_rays, maxIndex);
     const annotatedFalling = parseRayPairs(annotation.falling_resistance_rays, maxIndex);
-    const risingMetric = matchRayPairs(predictedRising, annotatedRising, toleranceBars);
-    const fallingMetric = matchRayPairs(predictedFalling, annotatedFalling, toleranceBars);
+    const risingMetric = matchRayPairs(predictedRising, annotatedRising, toleranceBars, { barOhlc: sample.bar_ohlc });
+    const fallingMetric = matchRayPairs(predictedFalling, annotatedFalling, toleranceBars, { barOhlc: sample.bar_ohlc });
     risingRays.push(risingMetric); fallingRays.push(fallingMetric);
     const humanTrendlineStatus = annotation.trendline_status || '';
     if (humanTrendlineStatus && humanTrendlineStatus !== 'UNCLEAR') {
@@ -333,6 +360,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     return { ...total, precision, recall,
       f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0,
       mean_anchor_error_bars: weightedMean('mean_anchor_error_bars'),
+      mean_anchor_price_error_pct: weightedMean('mean_anchor_price_error_pct'),
+      mean_anchor_price_error_atr: weightedMean('mean_anchor_price_error_atr'),
       mean_absolute_index_error_bars: weightedMean('mean_absolute_index_error_bars'),
       mean_iou: weightedMean('mean_iou') };
   };
@@ -351,7 +380,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       'The answer key is an engine output, not human ground truth; this report measures agreement with the engine only.',
       'Pivot matching uses a fixed bar tolerance and does not score price-distance error.',
       'Zone matching uses interval intersection-over-union, not a volatility-normalized price-distance metric.',
-      'B2-H ray matching scores anchor-index pairs within the configured bar tolerance; it does not score line-price or slope error.',
+      'B2-H ray matching scores anchor-index pairs within the configured bar tolerance and anchor-price deviation against the annotated candle low/high, normalized by the model ATR; it does not score full-ray slope error.',
       'Unreviewed and UNCLEAR labels are excluded from categorical agreement metrics.'
     ]
   };
