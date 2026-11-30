@@ -36,7 +36,7 @@ permissions:
 
 concurrency:
   group: stage-b-b2de-dense-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   dense-historical-replay:
