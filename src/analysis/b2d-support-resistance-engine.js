@@ -30,7 +30,7 @@
     });
   }
   function validatePolicy(policy, zonePolicy, symbol, timeframe) {
-    if (!isObject(policy) || typeof policy.version !== 'string' || !policy.version.trim()) return 'B2D_POLICY_INVALID';
+    if (!isObject(policy) || policy.version !== 'b2d-zone-engine-v2') return 'B2D_POLICY_INVALID';
     if (policy.b2c_engine_version !== REQUIRED_B2C_ENGINE_VERSION ||
         typeof policy.b2c_policy_version !== 'string' || !policy.b2c_policy_version.trim() ||
         policy.b2b_engine_version !== REQUIRED_B2B_ENGINE_VERSION ||
