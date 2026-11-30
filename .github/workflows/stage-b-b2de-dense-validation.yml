@@ -6,6 +6,7 @@ on:
       - feature/technical-vision-integration-2026-11-29
     paths:
       - 'tools/b2de_dense_historical_replay.cjs'
+      - 'tools/b2fg_dense_mtf_projection_replay.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
       - 'tools/shadow_context_replay_base.cjs'
       - 'src/analysis/b2-causal-swing-engine.js'
@@ -49,16 +50,23 @@ jobs:
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/fetch_binance_um_recent_history.cjs
+      - name: Test dense MTF window and B2-G projection parity helpers
+        run: node --test tests/b2fg-dense-mtf-projection.test.cjs
       - name: Run dense causal B2-D/B2-E replay on separate Bybit and Binance datasets
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
         run: node tools/b2de_dense_historical_replay.cjs
+      - name: Run dense daily-boundary B2-F/B2-G replay on separate Bybit and Binance datasets
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2fg_dense_mtf_projection_replay.cjs
       - name: Upload dense replay report
         uses: actions/upload-artifact@v4
         with:
           name: stage-b-b2de-dense-historical-report
           path: |
             b2de_dense_historical_replay_report.json
+            b2fg_dense_mtf_projection_report.json
             shadow_recent_data/metadata.json
           if-no-files-found: error
           retention-days: 30
