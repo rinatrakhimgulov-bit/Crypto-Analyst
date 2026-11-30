@@ -153,7 +153,7 @@ const unclearAnnotation = [{
 const unclearResult = evaluateStageBAnnotations(answerKey, unclearAnnotation);
 assert.equal(unclearResult.reviewed_sample_count, 1);
 assert.equal(unclearResult.swing_highs.precision, null);
-assert.equal(unclearResult.channel_types.accuracy, null);
+assert.equal(unclearResult.channel_types.precision, null);
 
 assert.throws(() => evaluateStageBAnnotations(answerKey, [...annotations, annotations[0]]),
   /STAGE_B_ANNOTATION_DUPLICATE_SAMPLE/);
