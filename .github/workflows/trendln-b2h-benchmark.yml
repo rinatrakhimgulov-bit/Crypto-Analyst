@@ -1,0 +1,66 @@
+name: Research B2-H vs trendln benchmark
+
+on:
+  push:
+    branches:
+      - research/trendln-b2h-benchmark-2026-11-30
+    paths:
+      - tools/trendln_b2h_benchmark.cjs
+      - tools/trendln_reference_runner.py
+      - tools/shadow_context_replay_base.cjs
+      - src/analysis/b2h-trendline-engine.js
+      - src/analysis/b2-causal-swing-engine.js
+      - src/analysis/b2b-swing-sequence-engine.js
+      - .github/workflows/trendln-b2h-benchmark.yml
+  pull_request:
+    branches:
+      - research/external-algorithm-benchmark-2026-11-30
+    paths:
+      - tools/trendln_b2h_benchmark.cjs
+      - tools/trendln_reference_runner.py
+      - tools/shadow_context_replay_base.cjs
+      - src/analysis/b2h-trendline-engine.js
+      - src/analysis/b2-causal-swing-engine.js
+      - src/analysis/b2b-swing-sequence-engine.js
+      - .github/workflows/trendln-b2h-benchmark.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trendln-b2h-benchmark-\${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout research candidate
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned reference dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install trendln==0.1.15 scikit-image==0.25.2
+      - name: Static syntax checks
+        run: |
+          node --check tools/trendln_b2h_benchmark.cjs
+          python -m py_compile tools/trendln_reference_runner.py
+      - name: Run same-cutoff historical benchmark
+        run: node tools/trendln_b2h_benchmark.cjs
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trendln-b2h-benchmark-report
+          path: trendln_b2h_benchmark_report.json
+          if-no-files-found: error
+          retention-days: 30
