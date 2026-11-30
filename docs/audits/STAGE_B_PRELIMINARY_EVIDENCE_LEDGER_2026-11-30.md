@@ -16,16 +16,16 @@ Research branch: `research/b2-module-validation-2026-11-30`
 | B2-F MTF confluence | Deterministic tests and one synthetic synchronized 1D/4H/1H fixture per asset | NOT YET VALIDATED | Dense multi-boundary replay; observed provider timestamp spread and stale/missing-feed cases |
 | B2-G chart projection | Deterministic tests and one historical projection per asset | NOT YET VALIDATED | Dense projection parity and browser-render correctness at historical cutoffs |
 | B7 setup candidates | Deterministic tests; current-source replay now targets separate Bybit/Binance datasets, with 5/10/20-bar outcomes and matched/no-setup EMA20/EMA50 controls; prior B8 study of 2,546 candidates used an older B7 revision | NEEDS IMPROVEMENT / NOT YET VALIDATED | Exact-head CI artifacts; current sampled 160-candle windows at 80-bar stride; unique lifecycle/late-discovery audit; post-availability utility by setup type and regime; blinded setup labels |
-| B2-I channels and formations | B2-I v1.0.1 deterministic engine detects rising/falling/range channels, symmetrical/ascending/descending triangles and rising/falling wedges; integrated as non-directional Technical Vision context; blinded pack now collects channel/formation labels | NEEDS IMPROVEMENT / NOT YET VALIDATED | Exact-head unit/HTML parity CI; dual-venue manual labels; channel width drift, convergence/apex, wick/close-break state agreement; no directional authority |
+| B2-I channels and formations | Standalone engine source and deterministic tests are preserved; removed from active application runtime, Technical Vision, Stage B replay harnesses, blinded review pack and acceptance metrics | DEFERRED | Revisit only after Stage B closes, in a separate research scope with its own causal tests, manual labels and utility assessment |
 | B2-H trendlines/rays | v1.0.0 baseline: 18/18 future-pivot prefix checks and 576-cutoff Bybit comparator; v1.1.0 now supports all four orientations: rising/falling support and rising/falling resistance | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Exact-head v1.1 replay; blinded dual-venue ray annotations and anchor-price deviation; geometry/contact classification; cap/lifetime censoring |
 | Market Regime | Deterministic synthetic regime tests; regime is included in sampled Shadow research | NOT YET VALIDATED | Dense full-history classification; blinded regime labels; transition delay and false-flip rates |
 | Candle/volume features | Deterministic feature extraction in B7; candle anatomy and 20-bar volume ratio are emitted | NOT YET VALIDATED | Blinded candle-pattern labels; volume anomaly ground truth; incremental utility |
 
-## B2-I geometric patterns
+## B2-I geometric patterns — deferred
 
-B2-I v1.0.1 is a new descriptive module consuming only admitted active B2-H rays and finalized candles. It classifies parallel channels, triangles and wedges, and records INSIDE/WICK_TEST/close-break state. Projected apex values are geometric extrapolations only. It does not produce direction or trade recommendations.
+B2-I v1.0.1 remains preserved in `src/analysis/b2i-chart-pattern-engine.js` with its standalone deterministic test. It is not called by the bundled application, passed into Technical Vision, executed by the Stage B replay harnesses, included in the blinded review workbench, or scored by the Stage B evaluator. It has no role in the current Stage B acceptance decision and cannot affect LONG/SHORT/WAIT.
 
-Deterministic tests cover rising/falling/range channels, symmetrical/ascending/descending triangles, rising/falling wedges, close-confirmed breaks, future candle/line rejection and snapshot provenance. These tests are not empirical accuracy validation. The 64-chart blinded workbench now includes manual channel and formation label sets; no manual labels have yet been returned.
+The existing unit tests remain useful for preserving the module's isolated behavior, but they are not Stage B evidence. Reconsider B2-I only after the current Stage B modules have been independently validated and the application backup is verified. Any future evaluation must be separately scoped and include causal replay, blinded manual labels, parameter sensitivity and an explicit utility assessment.
 
 ## B2-H dense historical replay evidence
 
@@ -96,7 +96,7 @@ Do not duplicate these studies or confuse their scopes:
 - PR #97 ([R1–R3 baseline validation](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/97)) contains the production baseline audit, 71,520-snapshot Binance USD-M replay and next-open execution-cost sensitivity. It found the existing production baseline did not establish a stable edge and that EMA200 was a stronger simple comparator in the aggregate. This is a production-baseline study, not validation of B2 feature detectors.
 - PR #104 ([Market Regime and blinded RANGE review](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/104)) contains the same-snapshot Market Regime comparison and the R4 blinded manual review pack.
 - R4 workbench artifact: workflow run [46282737283](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46282737283), artifact ID `15318523652`. It contains 240 blinded charts: 20 predicted RANGE and 20 predicted non-RANGE per BTC/ETH × 1H/4H/1D series. The separate answer-key artifact is ID `15318862142`; it must remain sealed until manual annotations are frozen.
-- The R4 workbench has been downloaded into this working session for owner review. The HTML has local autosave attempts and exports a CSV. No manual labels have yet been supplied, so Market Regime precision/recall/F1 remain unmeasured.
+- The R4 workbench has been downloaded into this working session for owner review. The HTML has local autosave attempts and exports a CSV. No manual labels have yet been supplied, so Market Regime precision/recall/F1 remain unmeasured. B2-I is explicitly deferred from this review.
 
 These PRs are research-only and draft. They do not authorize production decision changes or Stage C.
 
@@ -118,7 +118,7 @@ This means the chart may show the current zone from the present cutoff rather th
 
 ## Blinded structure annotation pack
 
-A 64-chart blinded review pack is generated by `tools/stage-b-structure-manual-review-pack.cjs` from separate pinned Bybit USDT-M and checksum-verified Binance USD-M datasets. It covers BTC/ETH × 1H/4H/1D on each venue, with 260 closed candles per chart and no model outputs in the workbench. It collects human swing-high/low indices, structure labels/events, support/resistance intervals, rising-support and falling-resistance ray anchors, trendline state/confidence, and breakout/retest labels. Venue provenance is included in the exported annotation CSV.
+A 64-chart blinded review pack is generated by `tools/stage-b-structure-manual-review-pack.cjs` from separate pinned Bybit USDT-M and checksum-verified Binance USD-M datasets. It covers BTC/ETH × 1H/4H/1D on each venue, with 260 closed candles per chart and no model outputs in the workbench. It collects human swing-high/low indices, structure labels/events, support/resistance intervals, rising-support and falling-resistance ray anchors, trendline state/confidence, and breakout/retest labels. B2-I channel/formation labels are excluded because B2-I is deferred. Venue provenance is included in the exported annotation CSV.
 
 The workflow uploads two separate artifacts:
 - `stage-b-structure-manual-review-workbench` — blinded HTML plus per-series source metadata.
