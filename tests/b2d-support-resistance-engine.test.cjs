@@ -506,13 +506,13 @@ run('full B1 snapshot → B2-A → B2-B → B2-C → B2-D chain builds support a
 run('later pivot that splits a prior cluster cannot backdate the newly formed upper cluster', () => {
   const pivots = [
     pivot('s90', 'SWING_LOW', 90, 0, 1),
-    pivot('s91', 'SWING_LOW', 91, 1, 2),
     pivot('s92', 'SWING_LOW', 92, 2, 3),
-    pivot('s87-late', 'SWING_LOW', 87, 4, 5)
+    pivot('s94', 'SWING_LOW', 94, 4, 5),
+    pivot('s85-late', 'SWING_LOW', 85, 6, 7)
   ];
-  const result = analyze(fixture(pivots));
+  const result = analyze(fixture(pivots, { zonePolicy: { max_cluster_span_price: 5 } }));
   assert.equal(result.status, 'VALID');
-  const upper = result.zones.find(z => z.lower_bound === 91 && z.upper_bound === 92);
+  const upper = result.zones.find(z => z.lower_bound === 92 && z.upper_bound === 94);
   assert.ok(upper, 'expected a newly split upper cluster');
   assert.equal(upper.available_at_ms, Math.max(pivots[1].available_at_ms, pivots[2].available_at_ms));
   assert.equal(upper.first_visible_at_ms, pivots[3].available_at_ms);
