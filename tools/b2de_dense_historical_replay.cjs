@@ -51,7 +51,7 @@ function parseNormalizedCsv(csv, timeframe) {
       else if (delta !== step) gaps++;
     }
   }
-  assert(rows.length > 260, 'BINANCE_HISTORY_TOO_SHORT:' + timeframe);
+  assert(rows.length > 0, 'BINANCE_HISTORY_EMPTY:' + timeframe);
   assert(!invalid && !duplicates && !gaps && !offGrid,
     'BINANCE_INTEGRITY_FAILED:' + JSON.stringify({ invalid, duplicates, gaps, offGrid }));
   return { rows, integrity: { rows: rows.length, invalid, duplicates, gaps, offGrid,
@@ -62,7 +62,9 @@ function loadBinanceRows(symbol, timeframe) {
   const filename = symbol + '_' + BINANCE_FILES[timeframe] + '.csv';
   const file = require('node:path').join(BINANCE_DATA_DIR, filename);
   assert(fs.existsSync(file), 'BINANCE_SERIES_FILE_MISSING:' + file);
-  return parseNormalizedCsv(fs.readFileSync(file, 'utf8'), timeframe);
+  const parsed = parseNormalizedCsv(fs.readFileSync(file, 'utf8'), timeframe);
+  assert(parsed.rows.length > WINDOW, 'BINANCE_HISTORY_TOO_SHORT:' + timeframe);
+  return parsed;
 }
 function firstIndexAfter(rows, timestamp) {
   let lo = 0, hi = rows.length;
