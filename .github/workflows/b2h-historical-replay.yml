@@ -6,6 +6,9 @@ on:
       - feature/b2h-trendline-ray-engine-2026-11-29
     paths:
       - src/analysis/b2h-trendline-engine.js
+      - src/analysis/b2i-chart-pattern-engine.js
+      - tests/b2i-chart-pattern-engine.test.cjs
+      - tests/b2hi-source-inline-parity.test.cjs
       - tests/b2h-trendline-engine.test.cjs
       - tools/b2h_historical_replay.cjs
       - tools/shadow_context_replay_base.cjs
@@ -16,6 +19,9 @@ on:
       - feature/technical-vision-integration-2026-11-29
     paths:
       - src/analysis/b2h-trendline-engine.js
+      - src/analysis/b2i-chart-pattern-engine.js
+      - tests/b2i-chart-pattern-engine.test.cjs
+      - tests/b2hi-source-inline-parity.test.cjs
       - tests/b2h-trendline-engine.test.cjs
       - tools/b2h_historical_replay.cjs
       - tools/shadow_context_replay_base.cjs
@@ -42,6 +48,10 @@ jobs:
           node-version: 22
       - name: Run B2-H deterministic engine tests
         run: node tests/b2h-trendline-engine.test.cjs
+      - name: Run B2-I geometric pattern tests
+        run: node tests/b2i-chart-pattern-engine.test.cjs
+      - name: Verify B2-H/B2-I/Technical Vision browser source parity
+        run: node tests/b2hi-source-inline-parity.test.cjs
       - name: Replay B2-H on historical BTC and ETH perpetual candles
         run: node tools/b2h_historical_replay.cjs
       - name: Upload B2-H historical replay report
