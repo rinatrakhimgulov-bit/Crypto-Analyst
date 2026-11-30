@@ -27,6 +27,61 @@ function parseZones(value) {
   });
 }
 
+function parseRayPairs(value, maxIndex = 259) {
+  if (value == null || String(value).trim() === '') return [];
+  return String(value).split(';').map(part => {
+    const match = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!match) throw new Error('STAGE_B_ANNOTATION_RAY_INVALID:' + part);
+    const first = Number(match[1]), second = Number(match[2]);
+    if (!Number.isSafeInteger(first) || !Number.isSafeInteger(second) ||
+        first < 0 || second <= first || second > maxIndex) {
+      throw new Error('STAGE_B_ANNOTATION_RAY_RANGE_INVALID:' + part);
+    }
+    return { anchor_index_1: first, anchor_index_2: second };
+  });
+}
+
+function matchRayPairs(predicted, annotated, toleranceBars = 2) {
+  const candidates = [];
+  predicted.forEach((p, pi) => annotated.forEach((a, ai) => {
+    const error1 = Math.abs(p.anchor_index_1 - a.anchor_index_1);
+    const error2 = Math.abs(p.anchor_index_2 - a.anchor_index_2);
+    if (error1 <= toleranceBars && error2 <= toleranceBars) {
+      candidates.push({ predicted_index: pi, annotated_index: ai, error1, error2,
+        mean_anchor_error_bars: (error1 + error2) / 2 });
+    }
+  }));
+  candidates.sort((a, b) => a.mean_anchor_error_bars - b.mean_anchor_error_bars ||
+    a.predicted_index - b.predicted_index || a.annotated_index - b.annotated_index);
+  const usedPredicted = new Set(), usedAnnotated = new Set(), pairs = [];
+  for (const candidate of candidates) {
+    if (usedPredicted.has(candidate.predicted_index) || usedAnnotated.has(candidate.annotated_index)) continue;
+    usedPredicted.add(candidate.predicted_index);
+    usedAnnotated.add(candidate.annotated_index);
+    pairs.push(candidate);
+  }
+  const tp = pairs.length, fp = predicted.length - tp, fn = annotated.length - tp;
+  const precision = tp + fp ? tp / (tp + fp) : (fn === 0 ? 1 : 0);
+  const recall = tp + fn ? tp / (tp + fn) : (fp === 0 ? 1 : 0);
+  return { predicted_count: predicted.length, annotated_count: annotated.length,
+    true_positive: tp, false_positive: fp, false_negative: fn,
+    precision, recall, f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0,
+    mean_anchor_error_bars: tp ? pairs.reduce((sum, pair) => sum + pair.mean_anchor_error_bars, 0) / tp : null,
+    matched_pairs: pairs };
+}
+
+function expectedTrendlineStatus(sample) {
+  const lines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
+  if (!lines.length) return 'NONE';
+  if (lines.some(line => line.state === 'RECLAIMED')) return 'RECLAIMED';
+  if (lines.some(line => line.state === 'BROKEN' || line.state === 'BROKEN_AGAIN')) return 'CLOSE_BREAK';
+  const types = new Set(lines.map(line => line.type));
+  if (types.has('RISING_SUPPORT') && types.has('FALLING_RESISTANCE')) return 'BOTH';
+  if (types.has('RISING_SUPPORT')) return 'VALID_SUPPORT';
+  if (types.has('FALLING_RESISTANCE')) return 'VALID_RESISTANCE';
+  return 'NONE';
+}
+
 function matchIndices(predicted, annotated, toleranceBars = 2) {
   if (!Number.isSafeInteger(toleranceBars) || toleranceBars < 0) {
     throw new Error('STAGE_B_INDEX_TOLERANCE_INVALID');
@@ -163,14 +218,15 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   const knownIds = new Set(answerKey.samples.map(sample => sample.sample_id));
   for (const id of byId.keys()) if (!knownIds.has(id)) throw new Error('STAGE_B_ANNOTATION_UNKNOWN_SAMPLE:' + id);
 
-  const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [], breakout = [];
+  const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [],
+    risingRays = [], fallingRays = [], trendlineStatus = [], breakout = [];
   const sampleResults = [];
   let reviewed = 0, missing = 0;
   for (const sample of answerKey.samples) {
     const annotation = byId.get(sample.sample_id);
     if (!annotation) { missing++; continue; }
     if (['structure','reviewer','swing_high_indices','swing_low_indices','structure_event',
-      'support_zones','resistance_zones','breakout_retest'].some(key =>
+      'support_zones','resistance_zones','rising_support_rays','falling_resistance_rays','trendline_status','breakout_retest'].some(key =>
       annotation[key] != null && String(annotation[key]).trim() !== '')) reviewed++;
     const maxIndex = Array.isArray(sample.bar_times) ? sample.bar_times.length - 1 : 259;
     const annotatedHighs = parseIndices(annotation.swing_high_indices, maxIndex);
@@ -219,6 +275,21 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     support.push(matchZones(predictedSupport, annotatedSupport, zoneIouThreshold));
     resistance.push(matchZones(predictedResistance, annotatedResistance, zoneIouThreshold));
 
+    const predictedLines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
+    const predictedRising = predictedLines.filter(line => line.type === 'RISING_SUPPORT')
+      .map(line => ({ anchor_index_1: line.anchor_index_1, anchor_index_2: line.anchor_index_2 }));
+    const predictedFalling = predictedLines.filter(line => line.type === 'FALLING_RESISTANCE')
+      .map(line => ({ anchor_index_1: line.anchor_index_1, anchor_index_2: line.anchor_index_2 }));
+    const annotatedRising = parseRayPairs(annotation.rising_support_rays, maxIndex);
+    const annotatedFalling = parseRayPairs(annotation.falling_resistance_rays, maxIndex);
+    const risingMetric = matchRayPairs(predictedRising, annotatedRising, toleranceBars);
+    const fallingMetric = matchRayPairs(predictedFalling, annotatedFalling, toleranceBars);
+    risingRays.push(risingMetric); fallingRays.push(fallingMetric);
+    const humanTrendlineStatus = annotation.trendline_status || '';
+    if (humanTrendlineStatus && humanTrendlineStatus !== 'UNCLEAR') {
+      trendlineStatus.push({ actual: humanTrendlineStatus, predicted: expectedTrendlineStatus(sample) });
+    }
+
     const humanBreakout = annotation.breakout_retest || '';
     if (humanBreakout && humanBreakout !== 'UNCLEAR') {
       breakout.push({ actual: humanBreakout, predicted: expectedBreakoutLabel(sample) });
@@ -230,6 +301,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       predicted_structure_events: predictedEvents,
       zone_metrics: { support: matchZones(predictedSupport, annotatedSupport, zoneIouThreshold),
         resistance: matchZones(predictedResistance, annotatedResistance, zoneIouThreshold) },
+      trendlines: { rising_support: risingMetric, falling_resistance: fallingMetric,
+        human_status: humanTrendlineStatus || null, engine_status: expectedTrendlineStatus(sample) },
       breakout_retest: { human: humanBreakout || null, engine: expectedBreakoutLabel(sample) }
     });
   }
@@ -250,6 +323,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     structure_state: categoryMetrics(structure), structure_events: categoryMetrics(events),
     structure_event_timing: (() => { const values = events.map(x => x.index_error_bars).filter(Number.isFinite); return { n: values.length, mean_absolute_error_bars: values.length ? values.reduce((a,b)=>a+b,0)/values.length : null, within_tolerance_count: values.filter(x=>x<=toleranceBars).length, within_tolerance_rate: values.length ? values.filter(x=>x<=toleranceBars).length/values.length : null }; })(),
     support_zones: aggregate(support), resistance_zones: aggregate(resistance),
+    rising_support_rays: aggregate(risingRays), falling_resistance_rays: aggregate(fallingRays),
+    trendline_status: categoryMetrics(trendlineStatus),
     breakout_retest: categoryMetrics(breakout), samples: sampleResults,
     limitations: [
       'The answer key is an engine output, not human ground truth; this report measures agreement with the engine only.',
@@ -260,4 +335,4 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   };
 }
 
-module.exports = { parseIndices, parseZones, matchIndices, matchZones, evaluateStageBAnnotations };
+module.exports = { parseIndices, parseZones, parseRayPairs, matchIndices, matchZones, matchRayPairs, evaluateStageBAnnotations };
