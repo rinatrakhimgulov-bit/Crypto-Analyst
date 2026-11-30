@@ -13,7 +13,7 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 - Venue/archive: Bybit USDT-M perpetual OHLCV
 - Series: BTCUSDT and ETHUSDT, 1H / 4H / 1D
 - Each sample: 260 candles ending at the cutoff; next 20 candles are isolated for forward evaluation
-- 24 evenly spaced cutoffs per series
+- 96 evenly spaced cutoffs per series
 - CSV rows are checked for invalid OHLCV, duplicates, gaps and off-grid timestamps; normalized row fingerprints are recorded in the report.
 
 ## Algorithms
