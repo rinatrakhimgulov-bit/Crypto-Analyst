@@ -19,8 +19,8 @@ const POLICY = Object.freeze({
       same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
   b2c_engine_version: '2.1.0-b2c',
   b2c_policy_version: 'b2c-state-v2',
-  b2d_engine_version: '2.0.0-b2d',
-  b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d',
+  b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b1_contract_version: '1.1.0',
   b1_validator_version: '1.1.0',
@@ -84,7 +84,7 @@ function makeZone(role, members, asOf) {
   const sourceTimes = members.map(p => p.source_time_ms);
   const available = members.map(p => p.available_at_ms);
   return {
-    zone_id: ['B2D', role, ids[0], ids[ids.length - 1]].join(':'),
+    zone_id: ['B2D', role, ...ids].join(':'),
     role,
     lower_bound: Math.min(...prices),
     upper_bound: Math.max(...prices),
@@ -95,6 +95,10 @@ function makeZone(role, members, asOf) {
     last_touch_time_ms: Math.max(...sourceTimes),
     last_touch_age_ms: asOf - Math.max(...sourceTimes),
     available_at_ms: Math.max(...available),
+    first_visible_at_ms: Math.max(...available),
+    visibility_history_complete: false,
+    visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+    projection_visible_from_ms: asOf,
     pivot_ids: ids,
     touches: ordered.map(p => ({
       pivot_id: p.pivot_id, price: p.price, source_time_ms: p.source_time_ms,
@@ -224,8 +228,8 @@ function fixture(options = {}) {
     }]
   };
   const b2d = {
-    engine_version: '2.0.0-b2d', policy_version: 'b2d-zone-engine-v1',
-    zone_policy_version: 'b2d-absolute-span-v1', status: 'VALID',
+    engine_version: '2.1.0-b2d', policy_version: 'b2d-zone-engine-v2',
+    zone_policy_version: 'b2d-absolute-span-v1', cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1', status: 'VALID',
     admission: {
       status: 'ADMITTED', snapshot_id: SNAPSHOT_ID,
       b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-state-v2',
@@ -554,7 +558,7 @@ run('full B1 snapshot → B2-A → B2-B → B2-C → B2-D → B2-E confirms a hi
   assert.ok(b2c.events.some(e => e.event_type === 'INITIAL_BULLISH_BREAK'));
   const b2d = analyzeB2D({
     policy: {
-      version: 'b2d-zone-engine-v1', b2c_engine_version: '2.1.0-b2c',
+      version: 'b2d-zone-engine-v2', b2c_engine_version: '2.1.0-b2c',
       b2c_policy_version: 'b2c-state-v2', b2b_engine_version: '2.2.0-b2b',
       b2b_policy_version: 'b2b-swing-sequence-v3',
       b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
@@ -577,8 +581,8 @@ run('full B1 snapshot → B2-A → B2-B → B2-C → B2-D → B2-E confirms a hi
       b2b_policy_version: 'b2b-swing-sequence-v3',
       b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
       same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1', b2c_engine_version: '2.1.0-b2c',
-      b2c_policy_version: 'b2c-state-v2', b2d_engine_version: '2.0.0-b2d',
-      b2d_policy_version: 'b2d-zone-engine-v1', b2d_zone_policy_version: 'b2d-absolute-span-v1',
+      b2c_policy_version: 'b2c-state-v2', b2d_engine_version: '2.1.0-b2d',
+      b2d_policy_version: 'b2d-zone-engine-v2', b2d_zone_policy_version: 'b2d-absolute-span-v1',
       b1_contract_version: '1.1.0', b1_validator_version: '1.1.0',
       b1_quality_policy_version: 'b1-quality-v1', finality_safety_lag_ms: LAG,
       price_equality_policy: 'EXACT_PRICE_V1',
