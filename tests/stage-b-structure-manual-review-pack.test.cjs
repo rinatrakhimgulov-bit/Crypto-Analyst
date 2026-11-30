@@ -18,8 +18,8 @@ test('blinded structure and trendline review workbench has separate answer key a
   assert.ok(html.includes('channel_types') && html.includes('geometric_patterns'));
   assert.ok(html.includes('data-source=') && html.includes('cols=["sample_id","source"'));
   assert.equal(key.samples.length, 64);
-  assert.equal(key.version, 'stage-b-blind-answer-key-v1');
-  assert.equal(meta.version, 'stage-b-blind-structure-review-v1');
+  assert.equal(key.version, 'stage-b-blind-answer-key-v2');
+  assert.equal(meta.version, 'stage-b-blind-structure-review-v2');
   assert.equal(new Set(key.samples.map(x => x.sample_id)).size, 64);
   assert.deepEqual(new Set(key.samples.map(x => x.source)), new Set(['bybit', 'binance']));
   assert.equal(key.samples.filter(x => x.source === 'bybit').length, 32);
