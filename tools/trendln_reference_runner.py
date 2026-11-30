@@ -208,7 +208,7 @@ def main():
         "method_failures": {name: 0 for name, _ in METHODS},
     }
     method_records = {"B2H": []}
-    for _, method_name in METHODS:
+    for method_name, _ in METHODS:
         method_records[method_name] = []
     for series in request["series"]:
         series_result = {
