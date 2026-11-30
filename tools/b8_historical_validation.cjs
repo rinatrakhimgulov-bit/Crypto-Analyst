@@ -122,7 +122,7 @@ async function main() {
       for (const candidate of selected) {
         if (candidate.status !== 'CONFIRMED') continue;
         const entryIndex = rows.findIndex(c => c.close_time_ms + LAG_MS > candidate.available_at_ms);
-        const maxOutcomeIndex = entryIndex < 0 ? -1 : entryIndex + 12;
+        const maxOutcomeIndex = entryIndex < 0 ? -1 : entryIndex + 20;
         const maxOutcomeAvailableAt = maxOutcomeIndex >= 0 && maxOutcomeIndex < rows.length
           ? rows[maxOutcomeIndex].close_time_ms + LAG_MS : null;
         const split = chronologicalSplit(candidate, startMs, endMs, maxOutcomeAvailableAt);
@@ -143,7 +143,7 @@ async function main() {
         }
         const outcome = evaluateCandidate({
           candidate, candles: rows, finalitySafetyLagMs: LAG_MS,
-          horizons: [1, 3, 6, 12], targetRMultiples: [1, 2], barrierMaxBars: 12
+          horizons: [5, 10, 20], targetRMultiples: [1, 2], barrierMaxBars: 20
         });
         if (outcome.status === 'EVALUATED') evaluated++;
         else excluded++;
@@ -174,7 +174,7 @@ async function main() {
 
   const groups = new Map();
   for (const row of results) {
-    for (const horizon of [1, 3, 6, 12]) {
+    for (const horizon of [5, 10, 20]) {
       const key = [row.symbol, row.timeframe, row.split, row.setup_type, row.direction, horizon].join('|');
       if (!groups.has(key)) groups.set(key, { symbol: row.symbol, timeframe: row.timeframe,
         split: row.split, setup_type: row.setup_type, direction: row.direction, horizon, results: [] });
@@ -207,7 +207,7 @@ async function main() {
     caveats: [
       'B2 replay uses a synthetic B1-VALID wrapper; the real B1 validator is not executed on this archive.',
       'The B7 candidate population is sampled from causal 160-candle windows at the configured per-series stride; this is denser than sparse checkpoints but not exhaustive, and shorter-lived events can still be missed.',
-      'TRAIN and VALIDATION candidates whose 12-bar outcome endpoint crosses the next split boundary are purged; purged candidates are not reassigned.',
+      'TRAIN and VALIDATION candidates whose 20-bar outcome endpoint crosses the next split boundary are purged; purged candidates are not reassigned.',
       'Overlapping candidates and common market moves are correlated; Wilson intervals are naive-independence descriptors. Weekly block bootstrap is reported within each symbol/timeframe subgroup; cross-series dependence is not captured.',
       'Entry is a bar-close proxy after candidate availability, not an executable exchange fill.',
       'No tick data, spread, fees, funding, slippage observations or actual trade outcomes are available.',
