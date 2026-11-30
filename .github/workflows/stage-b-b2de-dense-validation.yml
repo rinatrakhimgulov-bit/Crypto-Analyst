@@ -43,6 +43,8 @@ jobs:
           node tests/b2c-swing-structure-engine.test.cjs
           node tests/b2d-support-resistance-engine.test.cjs
           node tests/b2e-breakout-retest-engine.test.cjs
+      - name: Test Binance USD-M archive parsing and coverage planner
+        run: node tests/fetch-binance-um-recent-history.test.cjs
       - name: Download and verify official Binance USD-M archives
         env:
           SHADOW_REPLAY_DATA_DIR: shadow_recent_data
