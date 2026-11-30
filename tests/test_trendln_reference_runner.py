@@ -72,6 +72,39 @@ class TrendlnAdmissionTests(unittest.TestCase):
 
         self.assertEqual(len(result), 2)
 
+    def test_forward_break_before_touch_invalidates_later_contacts(self):
+        rows = candles(30)
+        future = [
+            {"open": 100.0, "high": 100.2, "low": 99.5, "close": 99.6},
+            {"open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0},
+            {"open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0},
+        ]
+        result = evaluate_line(
+            line([10, 20], slope=0.0, intercept=100.0), rows, future, atr=1.0
+        )
+
+        self.assertTrue(result["close_through_20b"])
+        self.assertTrue(result["close_through_before_first_touch"])
+        self.assertFalse(result["touched"])
+        self.assertEqual(result["touch_episodes_20b"], 0)
+
+    def test_forward_contacts_after_break_are_not_counted(self):
+        rows = candles(30)
+        future = [
+            {"open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0},
+            {"open": 100.0, "high": 100.2, "low": 99.5, "close": 99.6},
+            {"open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0},
+            {"open": 100.0, "high": 100.2, "low": 99.8, "close": 100.0},
+        ]
+        result = evaluate_line(
+            line([10, 20], slope=0.0, intercept=100.0), rows, future, atr=1.0
+        )
+
+        self.assertTrue(result["touched"])
+        self.assertTrue(result["close_through_20b"])
+        self.assertFalse(result["close_through_before_first_touch"])
+        self.assertEqual(result["touch_episodes_20b"], 1)
+
     def test_post_touch_excursions_are_never_negative(self):
         rows = candles(30)
         future = [{
