@@ -524,7 +524,30 @@ async function main() {
   }
   const report = JSON.stringify(output, null, 2);
   fs.writeFileSync('b2_historical_replay_report.json', report + '\n');
-  console.log(report);
+  const seriesSummary = [];
+  for (const [symbol, symbolData] of Object.entries(output.symbols)) {
+    for (const [timeframe, history] of Object.entries(symbolData.history)) {
+      seriesSummary.push({
+        symbol, timeframe, integrity: history.integrity,
+        full_history: history.full_history,
+        sampled_windows: history['160_candle_windows'].length,
+        b7_dense_scan: {
+          window_size_bars: history.b7_dense_scan.window_size_bars,
+          stride_bars: history.b7_dense_scan.stride_bars,
+          windows_evaluated: history.b7_dense_scan.windows_evaluated,
+          candidate_appearances: history.b7_dense_scan.candidate_appearances
+        }
+      });
+    }
+  }
+  console.log(JSON.stringify({
+    report: 'b2_historical_replay_report.json',
+    dataset_source: output.dataset_source,
+    dataset_commit: output.dataset_commit,
+    series: seriesSummary,
+    synchronized_mtf: Object.fromEntries(Object.entries(output.symbols).map(([symbol, value]) =>
+      [symbol, value.synchronized_mtf_window]))
+  }, null, 2));
 }
 if (require.main === module) {
   main().catch(error => { console.error(error && error.stack ? error.stack : error); process.exitCode = 1; });
