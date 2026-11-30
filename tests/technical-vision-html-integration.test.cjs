@@ -11,9 +11,13 @@ function test(name, fn) {
   console.log('PASS', name);
 }
 
-test('Technical Vision engine is embedded in the application', () => {
-  assert.match(html, /ENGINE_VERSION = '1\.0\.2-technical-vision'/);
-  assert.match(html, /TechnicalVisionEngine\.analyze\(/);
+test('Technical Vision and B2-H/B2-I engines are embedded in the application', () => {
+  assert.match(html, /ENGINE_VERSION = '1\\.0\\.3-technical-vision'/);
+  assert.match(html, /function createB2HTrendlineEngine\\(\\)/);
+  assert.match(html, /function createB2IChartPatternEngine\\(\\)/);
+  assert.match(html, /const B2_POLICY_H =/);
+  assert.match(html, /const B2_POLICY_I =/);
+  assert.match(html, /TechnicalVisionEngine\\.analyze\\(/);
 });
 
 test('runB2Analysis attaches the research result to its own snapshot', () => {
@@ -25,6 +29,7 @@ test('runB2Analysis attaches the research result to its own snapshot', () => {
   assert.match(fn, /analysis_as_of_ms: asOf/);
   assert.match(fn, /shadow_decision: shadowDecision/);
   assert.match(fn, /const technicalVision = TechnicalVisionEngine\.analyze/);
+  assert.match(fn, /patterns/);
   assert.match(fn, /entryReadiness, causalEvidence, technicalVision/);
 });
 
