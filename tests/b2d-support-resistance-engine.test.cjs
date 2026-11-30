@@ -196,7 +196,7 @@ run('zone evidence preserves every contributing pivot ID and touch timestamp', (
   assert.ok(support.touches.every(t => Number.isSafeInteger(t.available_at_ms)));
   assert.ok(support.touches.every(t => t.sequence_status === 'ACCEPTED'));
   assert.equal(support.freshness_status, 'NOT_CLASSIFIED');
-  assert.equal(result.zone_identity_scope, 'MEMBERSHIP_DERIVED_V1');
+  assert.equal(result.zone_identity_scope, 'MEMBERSHIP_DERIVED_V2');
   assert.equal(result.freshness_policy, 'NOT_CLASSIFIED_V1');
 });
 
