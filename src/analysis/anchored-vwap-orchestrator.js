@@ -1,6 +1,6 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./anchored-vwap-engine.js'),require('./stage-b-context-adapter.js'));else if(root)root.AnchoredVwapOrchestrator=factory(root.AnchoredVwapEngine,root.StageBContextAdapter);})(typeof globalThis!=='undefined'?globalThis:this,function createOrchestrator(E,A){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./anchored-vwap-engine.js'),require('./stage-b-context-adapter.js'),require('./frozen-zone-retest-engine.js'));else if(root)root.AnchoredVwapOrchestrator=factory(root.AnchoredVwapEngine,root.StageBContextAdapter,root.FrozenZoneRetest);})(typeof globalThis!=='undefined'?globalThis:this,function createOrchestrator(E,A,F){
  'use strict';
- const VERSION='0.1.0-vwap-orchestrator',lag=500,steps={'1h':3600000,'4h':14400000,'1d':86400000};
+ const VERSION='0.2.0-vwap-orchestrator',lag=500,steps={'1h':3600000,'4h':14400000,'1d':86400000};
  const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION});
  const types=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
  // Only current-bar arrivals; the caller must retain prior immutable anchors and original zone records.
@@ -16,26 +16,32 @@
   const z=input.zone_lifecycles;
   if(z!==undefined){
    if(z.status!=='VALID'||z.engine_version!=='2.0.0-b2e'||z.policy_version!=='b2e-retest-engine-v1'||z.snapshot_id!==s.snapshot_id||z.symbol!==s.canonical_symbol||z.timeframe!==tf||z.analysis_as_of_ms!==t||z.admission?.snapshot_id!==s.snapshot_id||!Array.isArray(z.lifecycles))return fail('ZONE_SCOPE');
-   const previous=new Map((input.priorZoneRecords||[]).map(r=>[r.lifecycleId,r]));
    for(const l of z.lifecycles){
-    const confirm=l.confirmation,atBreak=l.breakout_available_at_ms===now,atRetest=l.status==='RETEST_SUCCESSFUL'&&confirm?.available_at_ms===now;
-    if(!atBreak&&!atRetest)continue;
+    if(l.breakout_available_at_ms!==now)continue;
     const e=byId.get(l.breakout_event_id),h=l.historical_zone;
     if(!e||!h||l.direction!==e.direction||l.breakout_available_at_ms!==e.available_at_ms||l.breakout_candle_close_time_ms!==e.breaking_candle_close_time_ms||!Number.isFinite(h.lower_bound)||!Number.isFinite(h.upper_bound)||h.lower_bound>h.upper_bound||!h.pivot_ids?.includes(e.source_pivot_id)||l.lifecycle_id!==['B2E',e.event_id,h.historical_zone_id].join(':'))return fail('ZONE_EVENT_PROVENANCE');
     const bull=e.direction==='BULLISH',boundary=bull?h.upper_bound:h.lower_bound;
     if(bull?e.breaking_candle_close<=boundary:e.breaking_candle_close>=boundary)return fail('ZONE_BOUNDARY');
-    const record={lifecycleId:l.lifecycle_id,eventId:e.event_id,lower:h.lower_bound,upper:h.upper_bound,breakAt:e.available_at_ms,touchTolerance:l.touch_tolerance_price,successBuffer:l.success_buffer_price,failureBuffer:l.failure_buffer_price,retestWindow:l.retest_window_bars,confirmationWindow:l.confirmation_window_bars};
-    if(atBreak){zoneRecords.push(record);anchors.push(base('ZONE_BREAK','B2E',l.lifecycle_id,now,now,boundary,e.direction,e.breaking_candle_close));}
-    if(atRetest){
-     const old=previous.get(l.lifecycle_id);
-     if(!old||Object.keys(record).some(k=>record[k]!==old[k])){excluded.push({id:l.lifecycle_id,reason:'ORIGINAL_ZONE_NOT_RETAINED_OR_CHANGED'});continue;}
-     const touch=l.touch,bar=byClose.get(touch?.candle_close_time_ms);
-     if(!bar||touch.candle_close!==bar.close||touch.candle_open_time_ms!==bar.open_time_ms||touch.candle_low!==bar.low||touch.candle_high!==bar.high||bar.close_time_ms<=e.breaking_candle_close_time_ms||confirm.outcome!=='SUCCESS'||confirm.candle_close_time_ms!==last.close_time_ms||confirm.candle_close!==last.close||!(bull?last.close>h.upper_bound+l.success_buffer_price:last.close<h.lower_bound-l.success_buffer_price)||bar.low>h.upper_bound+l.touch_tolerance_price||bar.high<h.lower_bound-l.touch_tolerance_price)return fail('RETEST_PROVENANCE');
-     anchors.push(base('ZONE_RETEST','B2E',l.lifecycle_id,bar.close_time_ms+lag,now,boundary,e.direction,bar.close));
-    }
+    const record=Object.freeze({lifecycleId:l.lifecycle_id,eventId:e.event_id,zoneId:h.historical_zone_id,symbol:s.canonical_symbol,timeframe:tf,venue:s.provider_metadata.venue,marketType:s.market_type,direction:e.direction,lower:h.lower_bound,upper:h.upper_bound,breakAt:e.available_at_ms,breakClose:e.breaking_candle_close,touchTolerance:l.touch_tolerance_price,successBuffer:l.success_buffer_price,failureBuffer:l.failure_buffer_price,retestWindow:l.retest_window_bars,confirmationWindow:l.confirmation_window_bars});
+    const scope={symbol:s.canonical_symbol,timeframe:tf,venue:s.provider_metadata.venue,marketType:s.market_type};
+    if(F.evaluate(record,rows,now,step,scope).status!=='VALID')return fail('ZONE_RECORD_INVALID');
+    zoneRecords.push(record);anchors.push(base('ZONE_BREAK','B2E',l.lifecycle_id,now,now,boundary,e.direction,e.breaking_candle_close));
    }
   }
-  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,available_at:now,limitations:['Only events newly available on last closed candle','Swing candidate means B2B accepted pivot, significance threshold not calibrated','B2E retest requires immutable original zone record; changed zone withheld','Caller must use genuine upstream outputs']};
+  const scope={symbol:s.canonical_symbol,timeframe:tf,venue:s.provider_metadata.venue,marketType:s.market_type};
+  const seenRecords=new Map(),frozenRetests=[];
+  for(const record of [...(input.priorZoneRecords||[]),...zoneRecords]){
+   if(!record||typeof record.lifecycleId!=='string')return fail('ZONE_LEDGER_INVALID');
+   const key=record.lifecycleId,serialized=JSON.stringify(record);
+   if(seenRecords.has(key)){if(seenRecords.get(key)!==serialized)return fail('ZONE_LEDGER_CONFLICT');continue;}
+   seenRecords.set(key,serialized);
+   const v=F.evaluate(record,rows,now,step,scope);
+   if(v.status==='INVALID')return fail('FROZEN_RETEST_'+v.reason);
+   if(v.status==='OUTSIDE_WINDOW')continue;
+   frozenRetests.push({lifecycleId:key,...v});
+   if(v.state==='RETEST_SUCCESSFUL'&&v.availableAt===now){const boundary=record.direction==='BULLISH'?record.upper:record.lower;anchors.push(base('ZONE_RETEST','B2E',key,v.touchAt,now,boundary,record.direction,v.touchClose));}
+  }
+  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,available_at:now,limitations:['Only events newly available on last closed candle','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
  }
  function replay(input){
   const r=collect(input);if(r.status!=='VALID')return r;
