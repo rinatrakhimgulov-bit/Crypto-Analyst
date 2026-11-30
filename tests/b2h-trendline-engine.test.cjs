@@ -124,10 +124,10 @@ function run() {
     rows[5].low=120;rows[5].high=123;rows[5].open=121;rows[5].close=122;
     rows[15].low=110;rows[15].high=113;rows[15].open=111;rows[15].close=112;
     const pivots=[
-      {pivot_id:'L5D',type:'SWING_LOW',price:120,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
-      {pivot_id:'L15D',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+      {pivot_id:'L5D',type:'SWING_LOW',price:120,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'L15D',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
     ];
-    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.slice();
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='FALLING_SUPPORT' && x.anchor_pivot_ids.join(',')==='L5D,L15D'));
@@ -138,10 +138,10 @@ function run() {
     rows[5].high=130;rows[5].low=127;rows[5].open=127.8;rows[5].close=128;
     rows[15].high=140;rows[15].low=137;rows[15].open=137.8;rows[15].close=138;
     const pivots=[
-      {pivot_id:'H5R',type:'SWING_HIGH',price:130,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'},
-      {pivot_id:'H15R',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED_AT_AVAILABILITY'}
+      {pivot_id:'H5R',type:'SWING_HIGH',price:130,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'H15R',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
     ];
-    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.slice();
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='RISING_RESISTANCE' && x.anchor_pivot_ids.join(',')==='H5R,H15R'));
