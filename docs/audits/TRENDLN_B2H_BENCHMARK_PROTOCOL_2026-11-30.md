@@ -2,7 +2,7 @@
 
 Status: research candidate; no production integration or algorithm promotion.
 
-Execution note: the expanded candidate uses 96 cutoffs per series; the workflow is defined on the isolated research base branch so the exact PR head can be replayed without merging into `main`.
+Execution note: the expanded candidate uses 96 cutoffs per series; the workflow is defined on the isolated research base branch so the exact PR head can be replayed without merging into `main`. The benchmark retains zero-line cutoffs in paired comparisons.
 
 ## Question
 
