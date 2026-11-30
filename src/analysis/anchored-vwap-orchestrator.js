@@ -10,9 +10,9 @@
   const s=input.snapshot,tf=input.timeframe,c=input.structure,t=s.analysis_as_of_ms,step=steps[tf],rows=s.candles_by_timeframe[tf],last=rows.at(-1),now=last.close_time_ms+lag;
   const byOpen=new Map(rows.map(x=>[x.open_time_ms,x])),byClose=new Map(rows.map(x=>[x.close_time_ms,x])),anchors=[],zoneRecords=[],excluded=[];
   const base=(type,module,id,sourceAt,availableAt,price,direction,sourceClose)=>({anchorId:JSON.stringify([s.provider_metadata.venue,s.market_type,s.canonical_symbol,tf,type,id]),type,sourceModule:module,sourceId:id,symbol:s.canonical_symbol,timeframe:tf,sourceAt,availableAt,referencePrice:price,direction,sourceClose});
-  for(const p of c.sequence_history){if(p.available_at_ms!==now)continue;const bar=byOpen.get(p.source_time_ms);if(!bar)return fail('PIVOT_SOURCE');anchors.push(base('SIGNIFICANT_SWING','B2B',p.pivot_id,bar.close_time_ms+lag,p.available_at_ms,p.price,p.type==='SWING_LOW'?'BULLISH':'BEARISH',bar.close));}
+  for(const p of c.sequence_history){if(!input.bootstrapStructure&&p.available_at_ms!==now)continue;const bar=byOpen.get(p.source_time_ms);if(!bar)return fail('PIVOT_SOURCE');anchors.push(base('SIGNIFICANT_SWING','B2B',p.pivot_id,bar.close_time_ms+lag,p.available_at_ms,p.price,p.type==='SWING_LOW'?'BULLISH':'BEARISH',bar.close));}
   const breaks=c.events.filter(e=>types.has(e.event_type)),byId=new Map(breaks.map(e=>[e.event_id,e]));
-  for(const e of breaks){if(e.available_at_ms!==now)continue;anchors.push(base('STRUCTURAL_BREAK','B2C',e.event_id,now,now,e.level_price,e.direction,e.breaking_candle_close));}
+  for(const e of breaks){if(!input.bootstrapStructure&&e.available_at_ms!==now)continue;anchors.push(base('STRUCTURAL_BREAK','B2C',e.event_id,e.available_at_ms,e.available_at_ms,e.level_price,e.direction,e.breaking_candle_close));}
   const z=input.zone_lifecycles;
   if(z!==undefined){
    if(z.status!=='VALID'||z.engine_version!=='2.0.0-b2e'||z.policy_version!=='b2e-retest-engine-v1'||z.snapshot_id!==s.snapshot_id||z.symbol!==s.canonical_symbol||z.timeframe!==tf||z.analysis_as_of_ms!==t||z.admission?.snapshot_id!==s.snapshot_id||!Array.isArray(z.lifecycles))return fail('ZONE_SCOPE');
@@ -41,7 +41,7 @@
    frozenRetests.push({lifecycleId:key,...v});
    if(v.state==='RETEST_SUCCESSFUL'&&v.availableAt===now){const boundary=record.direction==='BULLISH'?record.upper:record.lower;anchors.push(base('ZONE_RETEST','B2E',key,v.touchAt,now,boundary,record.direction,v.touchClose));}
   }
-  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,available_at:now,limitations:['Only events newly available on last closed candle','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
+  return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,available_at:now,limitations:['Default: only newly available events; explicit bootstrap reconstructs verified structural anchors, not historical zones','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
  }
  function replay(input){
   const r=collect(input);if(r.status!=='VALID')return r;
