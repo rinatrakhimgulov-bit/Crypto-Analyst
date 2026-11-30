@@ -63,7 +63,7 @@ The run and artifact are still pending. No new numeric result is published until
 
 ## Shared limitations
 
-1. The pinned Bybit archive ends 2025-12-05; it is not a current-market validation.
+1. The pinned Bybit archive ends 2025-12-05; it is not a current-market validation. The Binance USD-M archive is fetched at run time with a rolling target window that overlaps the Bybit period; it is a separate-provider robustness sample, not a temporally independent later holdout.
 2. Historical B1 admission is a synthetic VALID wrapper, not execution of the live B1 validator.
 3. The archive is third-party data; provider timestamp and exchange-side finality are not independently replayed.
 4. Dense repeated cutoffs are temporally dependent. Counts are not independent sample sizes.
