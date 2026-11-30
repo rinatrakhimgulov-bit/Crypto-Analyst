@@ -57,7 +57,8 @@
       return blocked('B1_POLICY_VERSION_MISMATCH');
     }
     if (b2h.status !== 'VALID' || !b2h.admission || b2h.admission.status !== 'ADMITTED') return blocked('B2H_NOT_ADMITTED');
-    if (b2h.snapshot_id !== snapshot.snapshot_id || b2h.analysis_as_of_ms !== asOf || b2h.timeframe !== timeframe) {
+    if (b2h.snapshot_id !== snapshot.snapshot_id || b2h.admission.snapshot_id !== snapshot.snapshot_id ||
+        b2h.analysis_as_of_ms !== asOf || b2h.timeframe !== timeframe) {
       return blocked('B2H_SNAPSHOT_CUTOFF_MISMATCH');
     }
     if (policy.b2h_engine_version !== b2h.engine_version || policy.b2h_policy_version !== b2h.policy_version) {
@@ -72,7 +73,8 @@
       'max_formation_width_ratio', 'break_buffer_atr'
     ];
     if (numericPolicy.some(key => !finite(policy[key]) || policy[key] < 0)) return blocked('INVALID_GEOMETRY_POLICY');
-    if (policy.max_channel_width_atr <= policy.min_channel_width_atr ||
+    if (policy.min_channel_width_atr <= 0 || policy.max_formation_width_ratio <= 0 ||
+        policy.max_formation_width_ratio >= 1 || policy.max_channel_width_atr <= policy.min_channel_width_atr ||
         !Number.isSafeInteger(policy.min_common_observation_bars) || policy.min_common_observation_bars < 1 ||
         !Number.isSafeInteger(policy.min_apex_bars) || policy.min_apex_bars < 1 ||
         !Number.isSafeInteger(policy.max_apex_bars) || policy.max_apex_bars <= policy.min_apex_bars) {
@@ -98,7 +100,8 @@
     }
     if (!Array.isArray(b2h.lines)) return blocked('B2H_LINES_MISSING');
     for (const line of b2h.lines) {
-      if (!isObject(line) || !LINE_TYPES.has(line.type) || !ACTIVE_LINE_STATES.has(line.state)) continue;
+      if (!isObject(line)) return blocked('B2H_LINE_INVALID');
+      if (!LINE_TYPES.has(line.type)) return blocked('B2H_LINE_TYPE_UNSUPPORTED', { line_id: line.line_id || null });
       if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > asOf) {
         return blocked('B2H_LINE_FUTURE_AVAILABILITY', { line_id: line.line_id || null });
       }
@@ -109,6 +112,10 @@
           line.anchor_index_2 >= candles.length || !finite(line.anchor_price_1) ||
           !finite(line.slope_per_bar) || !finite(line.atr_at_second_anchor) || line.atr_at_second_anchor <= 0) {
         return blocked('B2H_LINE_GEOMETRY_INVALID', { line_id: line.line_id || null });
+      }
+      const anchor2Finality = candles[line.anchor_index_2].close_time_ms + policy.finality_safety_lag_ms;
+      if (line.available_at_ms < anchor2Finality) {
+        return blocked('B2H_LINE_AVAILABILITY_BEFORE_ANCHOR_FINALITY', { line_id: line.line_id || null });
       }
     }
 
@@ -165,7 +172,7 @@
           const channelType = Math.abs(averageSlope) <= policy.flat_slope_threshold_atr_per_bar
             ? 'RANGE_CHANNEL' : averageSlope > 0 ? 'RISING_CHANNEL' : 'FALLING_CHANNEL';
           channels.push({
-            pattern_id: stableId(snapshot.canonical_symbol, timeframe, channelType, support.line_id, resistance.line_id),
+            pattern_id: stableId(snapshot.canonical_symbol, timeframe, policy.version, channelType, support.line_id, resistance.line_id),
             pattern_type: channelType, classification: 'CHANNEL', ...common
           });
           continue;
@@ -192,7 +199,7 @@
                  supportSlope > resistanceSlope + policy.parallel_slope_tolerance_atr_per_bar) formationType = 'FALLING_WEDGE';
         if (!formationType) { reject('CONVERGENCE_GEOMETRY_UNCLASSIFIED'); continue; }
         formations.push({
-          pattern_id: stableId(snapshot.canonical_symbol, timeframe, formationType, support.line_id, resistance.line_id),
+          pattern_id: stableId(snapshot.canonical_symbol, timeframe, policy.version, formationType, support.line_id, resistance.line_id),
           pattern_type: formationType, classification: 'CONVERGING_FORMATION',
           projected_apex_index: apexIndex, bars_to_projected_apex: apexIndex - currentIndex,
           ...common
