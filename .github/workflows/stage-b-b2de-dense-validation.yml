@@ -9,7 +9,11 @@ on:
       - 'tools/b2fg_dense_mtf_projection_replay.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
       - 'tools/stage-b-structure-manual-review-pack.cjs'
+      - 'tools/evaluate_stage_b_structure_annotations.cjs'
+      - 'src/research/stage-b-annotation-evaluator.js'
       - 'tests/stage-b-structure-manual-review-pack.test.cjs'
+      - 'tests/stage-b-annotation-evaluator.test.cjs'
+      - 'tests/evaluate-stage-b-structure-annotations.test.cjs'
       - 'tests/b2d-source-inline-parity.test.cjs'
       - 'tests/b2de-dense-historical-replay.test.cjs'
       - 'tests/b2fg-dense-mtf-projection.test.cjs'
@@ -75,6 +79,10 @@ jobs:
         run: node tools/stage-b-structure-manual-review-pack.cjs
       - name: Validate blinded structure annotation pack
         run: node --test tests/stage-b-structure-manual-review-pack.test.cjs
+      - name: Test blinded annotation scoring and CSV import
+        run: |
+          node --test tests/stage-b-annotation-evaluator.test.cjs
+          node --test tests/evaluate-stage-b-structure-annotations.test.cjs
       - name: Test dense MTF window and B2-G projection parity helpers
         run: node --test tests/b2fg-dense-mtf-projection.test.cjs
       - name: Run dense causal B2-D/B2-E replay on separate Bybit and Binance datasets
