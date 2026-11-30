@@ -4,7 +4,6 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { runStructure, runZones, STEP, LAG, QUALITY } = require('./shadow_context_replay_base.cjs');
 const { analyze: analyzeH } = require('../src/analysis/b2h-trendline-engine.js');
-const B2I = require('../src/analysis/b2i-chart-pattern-engine.js');
 
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
 const BYBIT_REPOSITORY = 'mestoness/btc-eth-candles-history';
@@ -131,14 +130,12 @@ function makeCard(sample) {
     '<label>Falling resistance rays (anchor index pairs, separate with semicolons)<input data-field="falling_resistance_rays" placeholder="e.g. 31-72; NONE or UNCLEAR"></label>'+
     '<label>Falling support rays (anchor index pairs, separate with semicolons)<input data-field="falling_support_rays" placeholder="e.g. 40-88; NONE or UNCLEAR"></label>'+
     '<label>Rising resistance rays (anchor index pairs, separate with semicolons)<input data-field="rising_resistance_rays" placeholder="e.g. 18-56; NONE or UNCLEAR"></label>'+
-    '<label>Channel types (all observed, separate with semicolons)<input data-field="channel_types" placeholder="RISING_CHANNEL; RANGE_CHANNEL; or NONE"></label>'+
-    '<label>Geometric formations (all observed, separate with semicolons)<input data-field="geometric_patterns" placeholder="SYMMETRICAL_TRIANGLE; RISING_WEDGE; or NONE"></label>'+
     '<label>Trendline status<select data-field="trendline_status"><option value="">Not reviewed</option><option>NONE</option><option>VALID_SUPPORT</option><option>VALID_RESISTANCE</option><option>BOTH</option><option>WICK_ONLY_TEST</option><option>CLOSE_BREAK</option><option>RECLAIMED</option><option>UNCLEAR</option></select></label>'+
     '<label>Trendline confidence (1–5)<select data-field="trendline_confidence"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>'+
     '<label>Breakout/retest<select data-field="breakout_retest"><option value="">Not reviewed</option><option>NONE</option><option>BULLISH_BREAKOUT</option><option>BEARISH_BREAKOUT</option><option>SUCCESSFUL_RETEST</option><option>FAILED_RETEST</option><option>WAITING_RETEST</option><option>FALSE_BREAKOUT</option><option>UNCLEAR</option></select></label>'+
     '<label>Breakout/retest candle index<input data-field="breakout_retest_index" placeholder="0–259; required if event is not NONE/UNCLEAR"></label>'+
     '<label>Reviewer<input data-field="reviewer" placeholder="Initials"></label>'+
-    '<label class="wide">Evidence / notes<textarea data-field="notes" placeholder="Describe swing sequence, level boundaries, ray anchors, channel boundaries, triangle/wedge geometry, candle-close break, retest and uncertainty."></textarea></label>'+
+    '<label class="wide">Evidence / notes<textarea data-field="notes" placeholder="Describe swing sequence, level boundaries, ray anchors, channel boundaries, candle-close break, retest and uncertainty."></textarea></label>'+
     '</div></section>';
 }
 function makeHtml(samples) {
@@ -146,7 +143,7 @@ function makeHtml(samples) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stage B blinded structure review</title>'+
   '<style>:root{color-scheme:dark;font:15px system-ui;background:#10151d;color:#e8edf5}*{box-sizing:border-box}body{margin:0 auto;padding:12px;max-width:1120px}header{position:sticky;top:0;background:#10151df2;padding:12px 0;border-bottom:1px solid #344052;z-index:2}h1{font-size:20px;margin:0 0 6px}.muted,.meta,.hint{color:#aab8ca;font-size:12px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}button{padding:9px 13px;background:#233247;color:white;border:1px solid #52647a;border-radius:8px}.card{background:#171f2b;border:1px solid #344052;border-radius:12px;padding:12px;margin:14px 0}.meta{margin-bottom:6px}svg{display:block;width:100%;height:auto;background:#0d131b;border-radius:8px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}label{font-size:12px;color:#aab8ca}select,input,textarea{width:100%;margin-top:4px;padding:9px;background:#0e1621;color:#f2f5f9;border:1px solid #46566b;border-radius:7px;font:inherit}textarea{min-height:64px}.wide{grid-column:1/-1}@media(max-width:680px){header{position:static}.grid{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}</style></head><body>'+
   '<header><h1>Stage B · blinded manual structure review</h1><div class="muted">'+samples.length+' charts · BTC/ETH · 1H/4H/1D · separate Bybit USDT-M and Binance USD-M archives · model outputs hidden. The answer key is a separate artifact and must stay sealed until annotations are frozen.</div><div class="toolbar"><button id="export">Export annotations CSV</button><button id="clear">Clear local annotations</button><span id="status">0 / '+samples.length+' reviewed</span></div></header><main>'+cards+'</main>'+
-  '<script>const KEY="stageBStructureReviewV2";let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}");}catch(e){}const cards=[...document.querySelectorAll(".card")];function read(c){const o={};c.querySelectorAll("[data-field]").forEach(x=>o[x.dataset.field]=x.value);return o;}function write(c,o){c.querySelectorAll("[data-field]").forEach(x=>{if(o&&o[x.dataset.field]!=null)x.value=o[x.dataset.field];});}function state(){const s={};cards.forEach(c=>s[c.dataset.id]=read(c));return s;}function persist(){saved=state();try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(e){}update();}function update(){const required=["structure","confidence","reviewer","swing_high_indices","swing_low_indices","structure_event","support_zones","resistance_zones","rising_support_rays","falling_support_rays","rising_resistance_rays","falling_resistance_rays","trendline_status","trendline_confidence","channel_types","geometric_patterns","breakout_retest"];const answered=v=>v!=null&&String(v).trim()!=="";const noneOrUnclear=v=>["NONE","UNCLEAR","AMBIGUOUS","UNSCORABLE"].includes(String(v||"").trim().toUpperCase());const validIndex=v=>/^\\d+$/.test(String(v||"").trim())&&Number(v)>=0&&Number(v)<=259;const complete=s=>required.every(k=>answered(s[k]))&&(noneOrUnclear(s.structure_event)||validIndex(s.structure_event_index))&&(noneOrUnclear(s.breakout_retest)||validIndex(s.breakout_retest_index));const n=cards.filter(c=>complete(read(c))).length;document.getElementById("status").textContent=n+" / "+cards.length+" fully reviewed";}cards.forEach(c=>{write(c,saved[c.dataset.id]||{});c.addEventListener("input",persist);c.addEventListener("change",persist);});update();document.getElementById("export").onclick=()=>{const cols=["sample_id","source","structure","confidence","swing_high_indices","swing_low_indices","structure_event","structure_event_index","support_zones","resistance_zones","rising_support_rays","falling_resistance_rays","falling_support_rays","rising_resistance_rays","channel_types","geometric_patterns","trendline_status","trendline_confidence","breakout_retest","breakout_retest_index","reviewer","notes"];const rows=[cols.map(q=>"\\""+q+"\\"").join(",")];cards.forEach(c=>{const s=read(c);rows.push([c.dataset.id,c.dataset.source,...cols.slice(2).map(k=>s[k]||"")].map(v=>"\\""+String(v).replace(/"/g,"\\"\\"")+"\\"").join(","));});const blob=new Blob([rows.join("\\n")],"text/csv;charset=utf-8");const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="stage_b_structure_manual_annotations.csv";a.click();URL.revokeObjectURL(a.href);};document.getElementById("clear").onclick=()=>{if(confirm("Clear all locally saved annotations?")){saved={};cards.forEach(c=>c.querySelectorAll("[data-field]").forEach(x=>x.value=""));persist();}};</script></body></html>';
+  '<script>const KEY="stageBStructureReviewV3";let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}");}catch(e){}const cards=[...document.querySelectorAll(".card")];function read(c){const o={};c.querySelectorAll("[data-field]").forEach(x=>o[x.dataset.field]=x.value);return o;}function write(c,o){c.querySelectorAll("[data-field]").forEach(x=>{if(o&&o[x.dataset.field]!=null)x.value=o[x.dataset.field];});}function state(){const s={};cards.forEach(c=>s[c.dataset.id]=read(c));return s;}function persist(){saved=state();try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(e){}update();}function update(){const required=["structure","confidence","reviewer","swing_high_indices","swing_low_indices","structure_event","support_zones","resistance_zones","rising_support_rays","falling_support_rays","rising_resistance_rays","falling_resistance_rays","trendline_status","trendline_confidence","breakout_retest"];const answered=v=>v!=null&&String(v).trim()!=="";const noneOrUnclear=v=>["NONE","UNCLEAR","AMBIGUOUS","UNSCORABLE"].includes(String(v||"").trim().toUpperCase());const validIndex=v=>/^\\d+$/.test(String(v||"").trim())&&Number(v)>=0&&Number(v)<=259;const complete=s=>required.every(k=>answered(s[k]))&&(noneOrUnclear(s.structure_event)||validIndex(s.structure_event_index))&&(noneOrUnclear(s.breakout_retest)||validIndex(s.breakout_retest_index));const n=cards.filter(c=>complete(read(c))).length;document.getElementById("status").textContent=n+" / "+cards.length+" fully reviewed";}cards.forEach(c=>{write(c,saved[c.dataset.id]||{});c.addEventListener("input",persist);c.addEventListener("change",persist);});update();document.getElementById("export").onclick=()=>{const cols=["sample_id","source","structure","confidence","swing_high_indices","swing_low_indices","structure_event","structure_event_index","support_zones","resistance_zones","rising_support_rays","falling_resistance_rays","falling_support_rays","rising_resistance_rays","trendline_status","trendline_confidence","breakout_retest","breakout_retest_index","reviewer","notes"];const rows=[cols.map(q=>"\\""+q+"\\"").join(",")];cards.forEach(c=>{const s=read(c);rows.push([c.dataset.id,c.dataset.source,...cols.slice(2).map(k=>s[k]||"")].map(v=>"\\""+String(v).replace(/"/g,"\\"\\"")+"\\"").join(","));});const blob=new Blob([rows.join("\\n")],"text/csv;charset=utf-8");const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="stage_b_structure_manual_annotations.csv";a.click();URL.revokeObjectURL(a.href);};document.getElementById("clear").onclick=()=>{if(confirm("Clear all locally saved annotations?")){saved={};cards.forEach(c=>c.querySelectorAll("[data-field]").forEach(x=>x.value=""));persist();}};</script></body></html>';
 }
 async function main() {
   const samples=[], answerKey=[], metadata={};
@@ -179,41 +176,18 @@ async function main() {
           timeframe, analysis_as_of_ms: cutoff
         });
         assert(trendlines.status==='VALID','B2H_REVIEW_ENGINE_BLOCKED:'+JSON.stringify(trendlines.admission));
-        const geometricPatterns=B2I.analyze({
-          policy: {
-            version:'b2i-geometric-patterns-v1',
-            b1_quality_policy_version:QUALITY,
-            b2h_engine_version:trendlines.engine_version,
-            b2h_policy_version:trendlines.policy_version,
-            finality_safety_lag_ms:LAG,
-            parallel_slope_tolerance_atr_per_bar:0.02,
-            flat_slope_threshold_atr_per_bar:0.015,
-            min_channel_width_atr:2,
-            max_channel_width_atr:20,
-            max_channel_width_drift_ratio:0.25,
-            max_formation_width_ratio:0.70,
-            min_common_observation_bars:5,
-            min_apex_bars:5,
-            max_apex_bars:80,
-            break_buffer_atr:0.25
-          },
-          snapshot:structure.snapshot,quality_report:structure.quality,
-          b2h_result:trendlines,analysis_as_of_ms:cutoff,timeframe
-        });
-        assert(geometricPatterns.status==='VALID','B2I_REVIEW_ENGINE_BLOCKED:'+JSON.stringify(geometricPatterns.admission));
         answerKey.push({
           sample_id:sampleId,source,symbol,timeframe,analysis_as_of_ms:cutoff,
           bar_times:bars.map(bar=>({open_time_ms:bar.open_time_ms,close_time_ms:bar.close_time_ms})),
           bar_ohlc:bars.map(bar=>({open:bar.open,high:bar.high,low:bar.low,close:bar.close})),
-          engine_versions:{b2a:structure.a.engine_version,b2c:structure.c.engine_version,b2d:zones.d.engine_version,b2e:zones.e.engine_version,b2h:trendlines.engine_version,b2i:geometricPatterns.engine_version},
-          statuses:{b2a:structure.a.status,b2c:structure.c.status,b2d:zones.d.status,b2e:zones.e.status,b2h:trendlines.status,b2i:geometricPatterns.status},
+          engine_versions:{b2a:structure.a.engine_version,b2c:structure.c.engine_version,b2d:zones.d.engine_version,b2e:zones.e.engine_version,b2h:trendlines.engine_version},
+          statuses:{b2a:structure.a.status,b2c:structure.c.status,b2d:zones.d.status,b2e:zones.e.status,b2h:trendlines.status},
           b2a:{pivots:structure.a.pivots,admission:structure.a.admission},
           b2b:{raw_pivots:structure.c.raw_pivots,active_pivots:structure.c.pivots},
           b2c:{structure_state:structure.c.structure_state,events:structure.c.events,admission:structure.c.admission},
           b2d:{zones:zones.d.zones,candidate_levels:zones.d.candidate_levels,admission:zones.d.admission},
           b2e:{lifecycles:zones.e.lifecycles,unmatched_breakouts:zones.e.unmatched_breakouts,admission:zones.e.admission},
           b2h:{lines:trendlines.lines,diagnostics:trendlines.diagnostics,admission:trendlines.admission},
-          b2i:{channels:geometricPatterns.channels,formations:geometricPatterns.formations,diagnostics:geometricPatterns.diagnostics,admission:geometricPatterns.admission},
           provenance:{synthetic_b1_wrapper:true,provider_id:providerId,venue:source,dataset_repository:source==='bybit'?BYBIT_REPOSITORY:'Binance official USD-M futures archive',dataset_commit:source==='bybit'?BYBIT_COMMIT:null,source_file:loaded.filename,source_sha256:loaded.sha256}
         });
       }
@@ -223,8 +197,8 @@ async function main() {
   samples.sort((a,b)=>a.sample_id.localeCompare(b.sample_id));
   answerKey.sort((a,b)=>a.sample_id.localeCompare(b.sample_id));
   fs.writeFileSync(OUT_HTML,makeHtml(samples));
-  fs.writeFileSync(OUT_KEY,JSON.stringify({version:'stage-b-blind-answer-key-v2',generated_at:new Date().toISOString(),samples:answerKey},null,2)+'\n');
-  fs.writeFileSync(OUT_META,JSON.stringify({version:'stage-b-blind-structure-review-v2',sample_count:samples.length,chart_bars:WINDOW,dataset:'Separate pinned Bybit USDT-M and Binance official USD-M archives; SHA-256 per normalized CSV',timeframes:K,source_metadata:metadata,labels_hidden_from_workbench:true,answer_key_separate_artifact:true,limitations:['Manual labels are not yet collected.','B1 admission in the answer-key replay is a synthetic archive wrapper.','This is a blinded annotation pack, not a validation result.']},null,2)+'\n');
+  fs.writeFileSync(OUT_KEY,JSON.stringify({version:'stage-b-blind-answer-key-v3',generated_at:new Date().toISOString(),samples:answerKey},null,2)+'\n');
+  fs.writeFileSync(OUT_META,JSON.stringify({version:'stage-b-blind-structure-review-v3',sample_count:samples.length,chart_bars:WINDOW,dataset:'Separate pinned Bybit USDT-M and Binance official USD-M archives; SHA-256 per normalized CSV',timeframes:K,source_metadata:metadata,labels_hidden_from_workbench:true,answer_key_separate_artifact:true,excluded_modules:['B2-I geometric patterns deferred from Stage B review'],limitations:['Manual labels are not yet collected.','B1 admission in the answer-key replay is a synthetic archive wrapper.','This is a blinded annotation pack, not a validation result.']},null,2)+'\n');
   console.log(JSON.stringify({samples:samples.length,html:OUT_HTML,answer_key:OUT_KEY,metadata:OUT_META,series:metadata},null,2));
 }
 if(require.main===module)main().catch(e=>{console.error(e.stack||e);process.exitCode=1;});
