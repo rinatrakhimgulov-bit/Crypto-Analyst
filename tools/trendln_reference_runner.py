@@ -143,6 +143,53 @@ def aggregate(records):
     }
 
 
+
+def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25, max_line_lifetime_bars=200):
+    """Apply B2-H-equivalent as-of-cutoff lifecycle admission to external lines."""
+    tr = []
+    atr_values = [None] * len(candles)
+    for i, candle in enumerate(candles):
+        if i == 0:
+            tr.append(candle["high"] - candle["low"])
+        else:
+            prev = candles[i - 1]["close"]
+            tr.append(max(candle["high"] - candle["low"], abs(candle["high"] - prev), abs(candle["low"] - prev)))
+        if i >= atr_period:
+            value = sum(tr[i - atr_period + 1:i + 1]) / atr_period
+            atr_values[i] = value if value > 0 else None
+
+    accepted, rejected = [], {}
+    last_index = len(candles) - 1
+    for line in lines:
+        anchors = line.get("anchor_indices") or []
+        if not anchors:
+            reason = "MISSING_ANCHORS"
+        else:
+            right_anchor = max(anchors)
+            if right_anchor < 0 or right_anchor >= len(candles):
+                reason = "ANCHOR_OUT_OF_RANGE"
+            elif last_index - right_anchor >= max_line_lifetime_bars:
+                reason = "EXPIRED_BY_AGE"
+            else:
+                reason = None
+                support = line["type"] == "RISING_SUPPORT"
+                for i in range(right_anchor + 1, len(candles)):
+                    atr = atr_values[i]
+                    if not atr:
+                        continue
+                    y = line["slope"] * i + line["intercept"]
+                    buffer = atr * break_buffer_atr
+                    broken = candles[i]["close"] < y - buffer if support else candles[i]["close"] > y + buffer
+                    if broken:
+                        reason = "PRIOR_CLOSE_THROUGH"
+                        break
+        if reason:
+            rejected[reason] = rejected.get(reason, 0) + 1
+        else:
+            accepted.append(line)
+    return accepted, rejected
+
+
 def run_method(sample, method_name, constant_name):
     candles, future = sample["candles"], sample["future"]
     atr = atr_value(candles)
@@ -164,13 +211,14 @@ def run_method(sample, method_name, constant_name):
         accuracy=2,
         include_edge=False,
     )
-    lines = normalize_trend_lines(mins, "RISING_SUPPORT")
-    lines += normalize_trend_lines(maxs, "FALLING_RESISTANCE")
-    evaluated = []
-    for line in lines:
-        evaluated.append(evaluate_line(line, candles, future, atr))
+    raw_lines = normalize_trend_lines(mins, "RISING_SUPPORT")
+    raw_lines += normalize_trend_lines(maxs, "FALLING_RESISTANCE")
+    lines, rejected = filter_active_lines(raw_lines, candles)
+    evaluated = [evaluate_line(line, candles, future, atr) for line in lines]
     return {
         "method": method_name,
+        "raw_candidate_line_count": len(raw_lines),
+        "excluded_non_active_reason_counts": rejected,
         "candidate_lines": lines,
         "evaluations": evaluated,
         "metrics": aggregate(evaluated),
