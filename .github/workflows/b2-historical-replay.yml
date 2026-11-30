@@ -68,6 +68,7 @@ jobs:
           node tests/b8-journal-report.test.cjs
           node tests/b8-candidate-collection.test.cjs
           node tests/b8-statistics.test.cjs
+          node tests/b8-ema-baseline.test.cjs
 
       - name: Causal source parity and dense replay helper tests
         run: |
