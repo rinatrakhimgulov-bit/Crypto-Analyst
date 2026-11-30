@@ -1,4 +1,4 @@
-name: B2 historical market replay
+name: Stage B full historical validation
 
 on:
   push:
@@ -6,18 +6,24 @@ on:
       - feature/b2g-chart-projection-contract-2026-11-27
       - integration/b2-clean-preview-2026-11-27
       - feature/b6-analytics-audit-2026-11-28
+      - research/b2-module-validation-2026-11-30
   pull_request:
     branches:
       - feature/b5-market-journal-2026-11-28
+      - feature/technical-vision-integration-2026-11-29
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: stage-b-full-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
-  historical-replay:
+  stage-b-full-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 180
     steps:
       - name: Checkout candidate
         uses: actions/checkout@v4
@@ -25,12 +31,148 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Replay B2-A through B2-G on historical BTC/ETH perpetual candles
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned trendline reference dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install trendln==0.1.18 scikit-image==0.25.2
+
+      - name: Syntax checks
+        run: |
+          node --check tools/b2_historical_replay.cjs
+          node --check tools/b2de_dense_historical_replay.cjs
+          node --check tools/b2fg_dense_mtf_projection_replay.cjs
+          node --check tools/b8_historical_validation.cjs
+          node --check tools/stage-b-structure-manual-review-pack.cjs
+          node --check tools/trendln_b2h_benchmark.cjs
+          python -m py_compile tools/trendln_reference_runner.py tests/test_trendln_reference_runner.py
+
+      - name: Deterministic B2-A through B2-H and B7 tests
+        run: |
+          node tests/b2a-causal-swing-engine.test.cjs
+          node tests/b2b-swing-sequence-engine.test.cjs
+          node tests/b2c-swing-structure-engine.test.cjs
+          node tests/b2d-support-resistance-engine.test.cjs
+          node tests/b2e-breakout-retest-engine.test.cjs
+          node tests/b2f-mtf-structure-confluence-engine.test.cjs
+          node tests/b2g-chart-projection-engine.test.cjs
+          node tests/b2h-trendline-engine.test.cjs
+          node tests/b7-explainable-setup-engine.test.cjs
+          node tests/b2d-zone-context-engine.test.cjs
+          node tests/b2e-breakout-quality-engine.test.cjs
+          node tests/market-regime-engine.test.cjs
+          node tests/market-impulse-event-engine.test.cjs
+
+      - name: B2-H reference runner tests
+        run: python -m unittest discover -s tests -p 'test_trendln_reference_runner.py'
+
+      - name: B8 evaluator and research statistics tests
+        run: |
+          node tests/b8-outcome-evaluator.test.cjs
+          node tests/b8-journal-adapter.test.cjs
+          node tests/b8-journal-report.test.cjs
+          node tests/b8-candidate-collection.test.cjs
+          node tests/b8-statistics.test.cjs
+
+      - name: Causal source parity and dense replay helper tests
+        run: |
+          node --test tests/b2d-source-inline-parity.test.cjs
+          node --test tests/b2de-dense-historical-replay.test.cjs
+          node --test tests/b2fg-dense-mtf-projection.test.cjs
+          node --test tests/stage-b-annotation-evaluator.test.cjs
+          node --test tests/evaluate-stage-b-structure-annotations.test.cjs
+          node --test tests/stage-b-structure-manual-review-pack.test.cjs
+
+      - name: Test Binance USD-M archive parser and coverage planner
+        run: node tests/fetch-binance-um-recent-history.test.cjs
+
+      - name: Run B2-H versus trendln same-cutoff benchmark
+        run: node tools/trendln_b2h_benchmark.cjs
+
+      - name: Generate causal B2 and current-source B7 replay on pinned Bybit archive
         run: node tools/b2_historical_replay.cjs
-      - name: Upload replay report
+      - name: Evaluate B7 outcomes on Bybit archive
+        run: node tools/b8_historical_validation.cjs
+      - name: Preserve Bybit B7 reports
+        run: |
+          mkdir -p stage_b_b7_reports/bybit
+          cp b2_historical_replay_report.json stage_b_b7_reports/bybit/
+          cp b8_historical_validation_report.json stage_b_b7_reports/bybit/
+          cp b8_historical_validation_report.md stage_b_b7_reports/bybit/
+
+      - name: Download and verify official Binance USD-M archives
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/fetch_binance_um_recent_history.cjs
+
+      - name: Generate causal B2 and current-source B7 replay on Binance archive
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2_historical_replay.cjs
+      - name: Evaluate B7 outcomes on Binance archive
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b8_historical_validation.cjs
+      - name: Preserve Binance B7 reports and archive provenance
+        run: |
+          mkdir -p stage_b_b7_reports/binance
+          cp b2_historical_replay_report.json stage_b_b7_reports/binance/
+          cp b8_historical_validation_report.json stage_b_b7_reports/binance/
+          cp b8_historical_validation_report.md stage_b_b7_reports/binance/
+          cp shadow_recent_data/metadata.json stage_b_b7_reports/binance/
+
+      - name: Generate 64-chart blinded dual-venue structure and trendline review pack
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/stage-b-structure-manual-review-pack.cjs
+
+      - name: Validate blinded review pack
+        run: node --test tests/stage-b-structure-manual-review-pack.test.cjs
+
+      - name: Run dense causal B2-D/B2-E replay on separate Bybit and Binance datasets
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2de_dense_historical_replay.cjs
+
+      - name: Run dense daily-boundary B2-F/B2-G replay on separate Bybit and Binance datasets
+        env:
+          SHADOW_REPLAY_DATA_DIR: shadow_recent_data
+        run: node tools/b2fg_dense_mtf_projection_replay.cjs
+
+      - name: Upload blinded Stage B workbench
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: b2-historical-replay-report
-          path: b2_historical_replay_report.json
-          if-no-files-found: error
+          name: stage-b-structure-manual-review-workbench
+          path: |
+            stage_b_structure_manual_review_workbench.html
+            stage_b_structure_manual_review_metadata.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload sealed Stage B answer key separately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-structure-manual-review-answer-key
+          path: stage_b_structure_manual_review_answer_key.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload full Stage B historical evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-full-historical-evidence
+          path: |
+            trendln_b2h_benchmark_report.json
+            stage_b_b7_reports/
+            b2de_dense_historical_replay_report.json
+            b2fg_dense_mtf_projection_report.json
+            shadow_recent_data/metadata.json
+          if-no-files-found: warn
           retention-days: 30
