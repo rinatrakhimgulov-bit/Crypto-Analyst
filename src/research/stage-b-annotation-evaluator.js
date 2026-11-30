@@ -315,8 +315,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   for (const id of byId.keys()) if (!knownIds.has(id)) throw new Error('STAGE_B_ANNOTATION_UNKNOWN_SAMPLE:' + id);
 
   const pivotHigh = [], pivotLow = [], structure = [], events = [], support = [], resistance = [],
-    risingRays = [], fallingSupportRays = [], risingResistanceRays = [], fallingResistanceRays = [], trendlineStatus = [], breakout = [],
-    channelTypes = [], geometricPatterns = [];
+    risingRays = [], fallingSupportRays = [], risingResistanceRays = [], fallingResistanceRays = [], trendlineStatus = [], breakout = [];
   const sampleResults = [];
   let reviewed = 0, missing = 0, incomplete = 0;
   for (const sample of answerKey.samples) {
@@ -327,7 +326,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       'structure', 'confidence', 'reviewer', 'swing_high_indices', 'swing_low_indices',
       'structure_event', 'support_zones', 'resistance_zones',
       'rising_support_rays', 'falling_support_rays', 'rising_resistance_rays', 'falling_resistance_rays',
-      'trendline_status', 'trendline_confidence', 'channel_types', 'geometric_patterns', 'breakout_retest'
+      'trendline_status', 'trendline_confidence', 'breakout_retest'
     ];
     const requiredAnswered = requiredReviewFields.every(key => isAnswered(annotation[key]));
     const structureIndexComplete = isUnscoredCategory(annotation.structure_event) ||
@@ -417,17 +416,6 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     if (fallingSupportMetric) fallingSupportRays.push(fallingSupportMetric);
     if (risingResistanceMetric) risingResistanceRays.push(risingResistanceMetric);
     if (fallingResistanceMetric) fallingResistanceRays.push(fallingResistanceMetric);
-    const predictedChannels = (sample.b2i && sample.b2i.channels || []).map(item => item.pattern_type);
-    const predictedFormations = (sample.b2i && sample.b2i.formations || []).map(item => item.pattern_type);
-    const channelLabels = parseCategorySet(annotation.channel_types,
-      new Set(['RISING_CHANNEL', 'FALLING_CHANNEL', 'RANGE_CHANNEL']), 'STAGE_B_CHANNEL_TYPE');
-    const formationLabels = parseCategorySet(annotation.geometric_patterns,
-      new Set(['SYMMETRICAL_TRIANGLE', 'ASCENDING_TRIANGLE', 'DESCENDING_TRIANGLE', 'RISING_WEDGE', 'FALLING_WEDGE']), 'STAGE_B_GEOMETRIC_PATTERN');
-    const channelMetric = channelLabels.ignored ? null : matchCategorySets(predictedChannels, channelLabels.values);
-    const formationMetric = formationLabels.ignored ? null : matchCategorySets(predictedFormations, formationLabels.values);
-    if (channelMetric) channelTypes.push(channelMetric);
-    if (formationMetric) geometricPatterns.push(formationMetric);
-
     const humanTrendlineStatus = annotation.trendline_status || '';
     if (humanTrendlineStatus && humanTrendlineStatus !== 'UNCLEAR') {
       trendlineStatus.push({ actual: humanTrendlineStatus, predicted: expectedTrendlineStatus(sample) });
@@ -446,8 +434,6 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       trendlines: { rising_support: risingSupportMetric, falling_support: fallingSupportMetric,
         rising_resistance: risingResistanceMetric, falling_resistance: fallingResistanceMetric,
         human_status: humanTrendlineStatus || null, engine_status: expectedTrendlineStatus(sample) },
-      geometric_patterns: { channels: channelMetric, formations: formationMetric,
-        engine_channels: predictedChannels, engine_formations: predictedFormations },
       breakout_retest: { human: humanBreakout || null, engine: expectedBreakoutLabel(sample) }
     });
   }
@@ -472,7 +458,8 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       mean_iou: weightedMean('mean_iou') };
   };
   return {
-    version: 'stage-b-annotation-evaluation-v2',
+    version: 'stage-b-annotation-evaluation-v3',
+    scope_exclusions: ['B2-I channel and geometric-formation metrics are deferred and do not affect Stage B acceptance.'],
     annotation_count: annotations.length, expected_sample_count: answerKey.samples.length,
     reviewed_sample_count: reviewed, incomplete_sample_count: incomplete, missing_sample_count: missing,
     swing_highs: aggregate(pivotHigh), swing_lows: aggregate(pivotLow),
@@ -481,7 +468,6 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     support_zones: aggregate(support), resistance_zones: aggregate(resistance),
     rising_support_rays: aggregate(risingRays), falling_support_rays: aggregate(fallingSupportRays),
     rising_resistance_rays: aggregate(risingResistanceRays), falling_resistance_rays: aggregate(fallingResistanceRays),
-    channel_types: aggregate(channelTypes), geometric_patterns: aggregate(geometricPatterns),
     trendline_status: categoryMetrics(trendlineStatus),
     breakout_retest: categoryMetrics(breakout), samples: sampleResults,
     limitations: [
