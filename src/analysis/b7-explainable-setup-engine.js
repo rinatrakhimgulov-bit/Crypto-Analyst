@@ -236,8 +236,9 @@
 
     for (const lifecycle of b2e.lifecycles) {
       if (!isObject(lifecycle) || !FOLLOWUP_STATUSES.has(lifecycle.status) ||
-          !isObject(lifecycle.historical_zone) || !isObject(lifecycle.confirmation) &&
-          lifecycle.status !== 'WAITING_RETEST' && lifecycle.status !== 'RETEST_EXPIRED') continue;
+          !isObject(lifecycle.historical_zone)) continue;
+      if (['RETEST_SUCCESSFUL', 'RETEST_FAILED'].includes(lifecycle.status) &&
+          !isObject(lifecycle.confirmation)) continue;
       const zone = lifecycle.historical_zone;
       const event = breakoutEventsById.get(lifecycle.breakout_event_id);
       const expectedZoneRole = lifecycle.direction === 'BULLISH' ? 'RESISTANCE' :
@@ -301,8 +302,10 @@
           }
         }));
       } else if (['WAITING_RETEST', 'RETEST_PENDING_CONFIRMATION'].includes(lifecycle.status)) {
-        const pendingAt = lifecycle.confirmation && Number.isSafeInteger(lifecycle.confirmation.available_at_ms)
-          ? lifecycle.confirmation.available_at_ms : lifecycle.breakout_available_at_ms;
+        const pendingAt = lifecycle.status === 'RETEST_PENDING_CONFIRMATION' &&
+          lifecycle.touch && Number.isSafeInteger(lifecycle.touch.candle_close_time_ms)
+          ? lifecycle.touch.candle_close_time_ms + policy.finality_safety_lag_ms
+          : lifecycle.breakout_available_at_ms;
         if (Number.isSafeInteger(pendingAt) && pendingAt <= asOf) {
           add(makeCandidate({
             setupId: 'B7:BREAKOUT_RETEST:' + lifecycle.lifecycle_id,
