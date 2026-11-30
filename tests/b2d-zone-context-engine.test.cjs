@@ -86,6 +86,12 @@ function fixture(options = {}) {
     makeZone('support-stale', 'SUPPORT', 90, 91, 2, 2),
     makeZone('resistance-far', 'RESISTANCE', 130, 131, 30, 2)
   ];
+  for (const zone of zones) {
+    zone.first_visible_at_ms = zone.available_at_ms;
+    zone.visibility_history_complete = false;
+    zone.visibility_history_scope = 'CURRENT_SNAPSHOT_PIVOTS_ONLY';
+    zone.projection_visible_from_ms = asOf;
+  }
   const b2d = {
     status: 'VALID', engine_version: '2.1.0-b2d',
     policy_version: 'b2d-zone-engine-v2',
