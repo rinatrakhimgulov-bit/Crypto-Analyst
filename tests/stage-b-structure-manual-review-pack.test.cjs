@@ -1,0 +1,27 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+test('blinded structure review workbench has a separate answer key and 32 unique samples', () => {
+  const html = fs.readFileSync('stage_b_structure_manual_review_workbench.html', 'utf8');
+  const key = JSON.parse(fs.readFileSync('stage_b_structure_manual_review_answer_key.json', 'utf8'));
+  const meta = JSON.parse(fs.readFileSync('stage_b_structure_manual_review_metadata.json', 'utf8'));
+  assert.equal(meta.sample_count, 32);
+  assert.equal(key.samples.length, 32);
+  assert.equal(key.version, 'stage-b-blind-answer-key-v1');
+  assert.equal(meta.version, 'stage-b-blind-structure-review-v1');
+  assert.equal(new Set(key.samples.map(x => x.sample_id)).size, 32);
+  assert.ok(html.includes('model outputs hidden'));
+  assert.ok(html.includes('Export annotations CSV'));
+  assert.ok(!html.includes('B2A') && !html.includes('B2B') && !html.includes('B2C') &&
+    !html.includes('B2D') && !html.includes('B2E'), 'model outputs must not leak into the blinded workbench');
+  for (const sample of key.samples) {
+    assert.ok(sample.sample_id && sample.provenance.synthetic_b1_wrapper === true);
+    assert.ok(['BTCUSDT', 'ETHUSDT'].includes(sample.symbol));
+    assert.ok(['1h', '4h', '1d'].includes(sample.timeframe));
+    assert.ok(Number.isSafeInteger(sample.analysis_as_of_ms));
+    assert.ok(sample.statuses && sample.statuses.b2d);
+  }
+  assert.equal(Object.keys(meta.source_metadata).length, 2);
+});
