@@ -5,7 +5,7 @@ const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
 const { summarize, summarizeOutcomes, summarizeBarrierOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
 const { deduplicateCandidates, chronologicalSplit, isEligibleNoSetupWindow } = require('../src/research/b8-candidate-collection.js');
-const { buildEmaSeries, directionAtAvailability } = require('../src/research/b8-ema-baseline.js');
+const { buildEmaSeries, directionAtAvailability, ema200TrendDirectionAtAvailability } = require('../src/research/b8-ema-baseline.js');
 
 const REPOSITORY = 'mestoness/btc-eth-candles-history';
 const DATASET_COMMIT = '9ca04178df06ce649f00779a49e11094fe5b1c70';
@@ -114,7 +114,7 @@ async function main() {
     for (const timeframe of Object.keys(TIMEFRAMES[symbol])) {
       const [file, step] = TIMEFRAMES[symbol][timeframe];
       const rows = await loadSeries(symbol, timeframe, file, step);
-      const emaSeries = buildEmaSeries(rows, [20, 50]);
+      const emaSeries = buildEmaSeries(rows, [20, 50, 200]);
       datasets[symbol][timeframe] = rows;
       const startMs = rows[0].open_time_ms;
       const endMs = rows[rows.length - 1].close_time_ms;
@@ -164,25 +164,43 @@ async function main() {
           outcome
         });
 
-        // Matched simple directional baseline: EMA20/EMA50 at the exact same
-        // candidate cutoff, with the same next-available-close entry convention.
+        // Matched baselines use the exact B7 availability cutoff and the same
+        // next-available-close entry convention. NO_SIGNAL rows are retained so
+        // coverage is visible rather than silently discarded.
         const baselineDirection = directionAtAvailability(rows, emaSeries, candidate.available_at_ms, { lagMs: LAG_MS });
-        if (baselineDirection) {
-          const baselineCandidate = {
-            setup_id: 'EMA20_50_MATCHED:' + candidate.setup_id,
-            setup_type: 'EMA20_50_MATCHED_BASELINE',
-            status: 'CONFIRMED', direction: baselineDirection,
-            available_at_ms: candidate.available_at_ms
-          };
-          const baselineOutcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
-            evaluateCandidate({ candidate: baselineCandidate, candles: rows,
-              finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 });
-          baselineResults.push({ symbol, timeframe, split,
-            setup_type: 'EMA20_50_MATCHED_BASELINE', direction: baselineDirection,
-            candidate_setup_type: candidate.setup_type, candidate_direction: candidate.direction,
-            paired_setup_id: candidate.setup_id, setup_id: baselineCandidate.setup_id,
-            available_at_ms: candidate.available_at_ms, outcome: baselineOutcome });
-        }
+        const baselineCandidate = {
+          setup_id: 'EMA20_50_MATCHED:' + candidate.setup_id,
+          setup_type: 'EMA20_50_MATCHED_BASELINE',
+          status: 'CONFIRMED', direction: baselineDirection || 'NONE',
+          available_at_ms: candidate.available_at_ms
+        };
+        const baselineOutcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
+          baselineDirection ? evaluateCandidate({ candidate: baselineCandidate, candles: rows,
+            finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 }) :
+            { status: 'NO_SIGNAL', reason: 'EMA20_EMA50_NOT_SEPARATED' };
+        baselineResults.push({ symbol, timeframe, split,
+          setup_type: 'EMA20_50_MATCHED_BASELINE', direction: baselineDirection || 'NONE',
+          candidate_setup_type: candidate.setup_type, candidate_direction: candidate.direction,
+          paired_setup_id: candidate.setup_id, setup_id: baselineCandidate.setup_id,
+          available_at_ms: candidate.available_at_ms, outcome: baselineOutcome });
+
+        const ema200Direction = ema200TrendDirectionAtAvailability(rows, emaSeries,
+          candidate.available_at_ms, { lagMs: LAG_MS });
+        const ema200Candidate = {
+          setup_id: 'EMA200_TREND_MATCHED:' + candidate.setup_id,
+          setup_type: 'EMA200_TREND_BASELINE',
+          status: 'CONFIRMED', direction: ema200Direction || 'NONE',
+          available_at_ms: candidate.available_at_ms
+        };
+        const ema200Outcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
+          ema200Direction ? evaluateCandidate({ candidate: ema200Candidate, candles: rows,
+            finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 }) :
+            { status: 'NO_SIGNAL', reason: 'EMA200_PRICE_AND_SLOPE_NOT_ALIGNED' };
+        baselineResults.push({ symbol, timeframe, split,
+          setup_type: 'EMA200_TREND_BASELINE', direction: ema200Direction || 'NONE',
+          candidate_setup_type: candidate.setup_type, candidate_direction: candidate.direction,
+          paired_setup_id: candidate.setup_id, setup_id: ema200Candidate.setup_id,
+          available_at_ms: candidate.available_at_ms, outcome: ema200Outcome });
       }
       // Unmatched control: sampled cutoffs where no B7 candidate of any status exists.
       // Windows are already spaced by the replay stride; every control is scored
@@ -193,25 +211,32 @@ async function main() {
         if (!isEligibleNoSetupWindow(window) || seenControlCutoffs.has(window.end_time_ms)) continue;
         seenControlCutoffs.add(window.end_time_ms);
         const availableAt = window.end_time_ms + LAG_MS;
-        const direction = directionAtAvailability(rows, emaSeries, availableAt, { lagMs: LAG_MS });
-        if (!direction) continue;
-        const pseudoCandidate = {
-          setup_id: 'NO_SETUP_EMA20_50:' + symbol + ':' + timeframe + ':' + window.end_time_ms,
-          setup_type: 'NO_SETUP_EMA20_50_BASELINE',
-          status: 'CONFIRMED', direction, available_at_ms: availableAt
-        };
-        const entryIndex = rows.findIndex(row => row.close_time_ms + LAG_MS > availableAt);
-        const outcomeEndIndex = entryIndex < 0 ? -1 : entryIndex + 20;
-        const outcomeEndMs = outcomeEndIndex >= 0 && outcomeEndIndex < rows.length
-          ? rows[outcomeEndIndex].close_time_ms + LAG_MS : null;
-        const split = chronologicalSplit(pseudoCandidate, startMs, endMs, outcomeEndMs);
-        const outcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
-          evaluateCandidate({ candidate: pseudoCandidate, candles: rows,
-            finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 });
-        baselineResults.push({ symbol, timeframe, split,
-          setup_type: 'NO_SETUP_EMA20_50_BASELINE', direction,
-          setup_id: pseudoCandidate.setup_id, available_at_ms: availableAt,
-          source_window_end_ms: window.end_time_ms, outcome });
+        const directions = [
+          { type: 'NO_SETUP_EMA20_50_BASELINE', direction: directionAtAvailability(rows, emaSeries, availableAt, { lagMs: LAG_MS }),
+            id: 'NO_SETUP_EMA20_50:' },
+          { type: 'NO_SETUP_EMA200_TREND_BASELINE', direction: ema200TrendDirectionAtAvailability(rows, emaSeries, availableAt, { lagMs: LAG_MS }),
+            id: 'NO_SETUP_EMA200_TREND:' }
+        ];
+        for (const baseline of directions) {
+          const pseudoCandidate = {
+            setup_id: baseline.id + symbol + ':' + timeframe + ':' + window.end_time_ms,
+            setup_type: baseline.type,
+            status: 'CONFIRMED', direction: baseline.direction || 'NONE', available_at_ms: availableAt
+          };
+          const entryIndex = rows.findIndex(row => row.close_time_ms + LAG_MS > availableAt);
+          const outcomeEndIndex = entryIndex < 0 ? -1 : entryIndex + 20;
+          const outcomeEndMs = outcomeEndIndex >= 0 && outcomeEndIndex < rows.length
+            ? rows[outcomeEndIndex].close_time_ms + LAG_MS : null;
+          const split = chronologicalSplit(pseudoCandidate, startMs, endMs, outcomeEndMs);
+          const outcome = split.startsWith('PURGED_') ? { status: 'PURGED', reason: split } :
+            baseline.direction ? evaluateCandidate({ candidate: pseudoCandidate, candles: rows,
+              finalitySafetyLagMs: LAG_MS, horizons: [5, 10, 20], barrierMaxBars: 20 }) :
+              { status: 'NO_SIGNAL', reason: 'BASELINE_RULE_NOT_ALIGNED' };
+          baselineResults.push({ symbol, timeframe, split,
+            setup_type: baseline.type, direction: baseline.direction || 'NONE',
+            setup_id: pseudoCandidate.setup_id, available_at_ms: availableAt,
+            source_window_end_ms: window.end_time_ms, outcome });
+        }
       }
       seriesSummary.push({
         symbol, timeframe, dataset_start: new Date(startMs).toISOString(),
@@ -262,7 +287,8 @@ async function main() {
   const candidateById = new Map(results.map(row => [row.setup_id, row]));
   const pairedValues = new Map();
   for (const baseline of baselineResults) {
-    if (baseline.setup_type !== 'EMA20_50_MATCHED_BASELINE' || !baseline.paired_setup_id) continue;
+    if (!['EMA20_50_MATCHED_BASELINE', 'EMA200_TREND_BASELINE'].includes(baseline.setup_type) ||
+        !baseline.paired_setup_id || baseline.direction === 'NONE') continue;
     const candidate = candidateById.get(baseline.paired_setup_id);
     if (!candidate || candidate.split !== baseline.split) continue;
     for (const horizon of [5, 10, 20]) {
@@ -270,39 +296,61 @@ async function main() {
       const baselineHorizon = baseline.outcome && baseline.outcome.horizons && baseline.outcome.horizons[horizon];
       if (!candidateHorizon || candidateHorizon.status !== 'AVAILABLE' ||
           !baselineHorizon || baselineHorizon.status !== 'AVAILABLE') continue;
-      const key = [candidate.symbol, candidate.timeframe, candidate.split,
+      const key = [baseline.setup_type, candidate.symbol, candidate.timeframe, candidate.split,
         candidate.setup_type, horizon].join('|');
       if (!pairedValues.has(key)) pairedValues.set(key, {
-        symbol: candidate.symbol, timeframe: candidate.timeframe, split: candidate.split,
-        setup_type: candidate.setup_type, horizon, deltas: [], candidate_returns: [],
-        ema_returns: [], candidate_direction_matches_ema: 0
+        baseline_type: baseline.setup_type, symbol: candidate.symbol, timeframe: candidate.timeframe,
+        split: candidate.split, setup_type: candidate.setup_type, horizon, deltas: [],
+        candidate_returns: [], baseline_returns: [], candidate_direction_matches_baseline: 0
       });
       const group = pairedValues.get(key);
       group.deltas.push(candidateHorizon.forward_return_pct - baselineHorizon.forward_return_pct);
       group.candidate_returns.push(candidateHorizon.forward_return_pct);
-      group.ema_returns.push(baselineHorizon.forward_return_pct);
-      if (candidate.direction === baseline.direction) group.candidate_direction_matches_ema++;
+      group.baseline_returns.push(baselineHorizon.forward_return_pct);
+      if (candidate.direction === baseline.direction) group.candidate_direction_matches_baseline++;
     }
   }
   const pairedBaselineComparison = Array.from(pairedValues.values()).map(group => {
     const wins = group.deltas.filter(value => value > 1e-12).length;
     const losses = group.deltas.filter(value => value < -1e-12).length;
     return {
-      symbol: group.symbol, timeframe: group.timeframe, split: group.split,
-      setup_type: group.setup_type, horizon: group.horizon, n: group.deltas.length,
-      candidate_minus_ema_return_pct: summarize(group.deltas),
+      baseline_type: group.baseline_type, symbol: group.symbol, timeframe: group.timeframe,
+      split: group.split, setup_type: group.setup_type, horizon: group.horizon, n: group.deltas.length,
+      candidate_minus_baseline_return_pct: summarize(group.deltas),
       candidate_return_pct: summarize(group.candidate_returns),
-      ema20_50_return_pct: summarize(group.ema_returns),
-      candidate_beats_ema_count: wins, candidate_loses_to_ema_count: losses,
+      baseline_return_pct: summarize(group.baseline_returns),
+      candidate_beats_baseline_count: wins, candidate_loses_to_baseline_count: losses,
       ties: group.deltas.length - wins - losses,
       direction_match_rate: group.deltas.length
-        ? group.candidate_direction_matches_ema / group.deltas.length : null
+        ? group.candidate_direction_matches_baseline / group.deltas.length : null
     };
-  }).sort((a, b) => a.symbol.localeCompare(b.symbol) || a.timeframe.localeCompare(b.timeframe) ||
+  }).sort((a, b) => a.baseline_type.localeCompare(b.baseline_type) ||
+    a.symbol.localeCompare(b.symbol) || a.timeframe.localeCompare(b.timeframe) ||
     a.split.localeCompare(b.split) || a.setup_type.localeCompare(b.setup_type) || a.horizon - b.horizon);
 
+  const baselineCoverageGroups = new Map();
+  for (const row of baselineResults) {
+    const key = [row.setup_type, row.symbol, row.timeframe, row.split].join('|');
+    if (!baselineCoverageGroups.has(key)) baselineCoverageGroups.set(key, {
+      baseline_type: row.setup_type, symbol: row.symbol, timeframe: row.timeframe,
+      split: row.split, total_cutoffs: 0, signal_cutoffs: 0, evaluated_cutoffs: 0,
+      no_signal_cutoffs: 0, purged_cutoffs: 0
+    });
+    const group = baselineCoverageGroups.get(key);
+    group.total_cutoffs++;
+    if (row.direction !== 'NONE') group.signal_cutoffs++;
+    if (row.outcome && row.outcome.status === 'EVALUATED') group.evaluated_cutoffs++;
+    if (row.outcome && row.outcome.status === 'NO_SIGNAL') group.no_signal_cutoffs++;
+    if (row.outcome && row.outcome.status === 'PURGED') group.purged_cutoffs++;
+  }
+  const baselineSignalCoverage = Array.from(baselineCoverageGroups.values()).map(group => ({
+    ...group, signal_coverage_rate: group.total_cutoffs ? group.signal_cutoffs / group.total_cutoffs : null,
+    evaluated_rate: group.total_cutoffs ? group.evaluated_cutoffs / group.total_cutoffs : null
+  })).sort((a, b) => a.baseline_type.localeCompare(b.baseline_type) ||
+    a.symbol.localeCompare(b.symbol) || a.timeframe.localeCompare(b.timeframe) || a.split.localeCompare(b.split));
+
   const report = {
-    report_version: 'b8-historical-validation-v1',
+    report_version: 'b8-historical-validation-v2',
     generated_at: new Date().toISOString(),
     dataset: { repository: DATASET_SOURCE, commit: LOCAL_DATA_DIR ? null : DATASET_COMMIT,
       metadata: LOCAL_DATASET_METADATA,
@@ -311,6 +359,7 @@ async function main() {
     candidate_count: candidates.length,
     baseline_sample_count: baselineResults.length,
     paired_baseline_comparison: pairedBaselineComparison,
+    baseline_signal_coverage: baselineSignalCoverage,
     invalidation_level_conflict_count: candidates.filter(c => c.invalidation_level_conflict).length,
     availability_time_conflict_count: candidates.filter(c => c.availability_time_conflict).length,
     candidate_status_counts: candidates.reduce((acc,c) => {
