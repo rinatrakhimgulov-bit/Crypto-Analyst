@@ -165,6 +165,9 @@
         last_touch_age_ms: asOf - Math.max(...sourceTimes),
         available_at_ms: Math.max(...availableTimes),
         first_visible_at_ms: membershipVisibleAt,
+        visibility_history_complete: false,
+        visibility_history_scope: 'CURRENT_SNAPSHOT_PIVOTS_ONLY',
+        projection_visible_from_ms: asOf,
         pivot_ids: pivotIds,
         touches
       };
@@ -173,14 +176,14 @@
       }
       if (base.touch_count >= minTouches) {
         zones.push({
-          zone_id: ['B2D', role, pivotIds[0], pivotIds[pivotIds.length - 1]].join(':'),
+          zone_id: ['B2D', role, ...pivotIds].join(':'),
           ...base,
           evidence_status: 'CONFIRMED_CLUSTER',
           freshness_status: 'NOT_CLASSIFIED'
         });
       } else {
         candidates.push({
-          candidate_id: ['B2D-CANDIDATE', role, pivotIds[0]].join(':'),
+          candidate_id: ['B2D-CANDIDATE', role, ...pivotIds].join(':'),
           ...base,
           evidence_status: 'INSUFFICIENT_INDEPENDENT_TOUCHES',
           required_touch_count: minTouches,
