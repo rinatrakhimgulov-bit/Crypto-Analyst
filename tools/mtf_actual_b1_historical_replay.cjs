@@ -33,17 +33,33 @@ function createStudy(api,engines){
   return {f,b2c};
  }
  function study(rows,symbol,start,end){
-  const result={symbol,cutoffs:0,qualityChecks:0,patterns:{},alignment:{},hierarchy:{},negativeChecks:0,causalChecks:0,contextChecks:0};
+  const result={symbol,cutoffs:0,qualityChecks:0,patterns:{},alignment:{},hierarchy:{},negativeChecks:0,causalChecks:0,contextChecks:0,profileChecks:0,profileValid:0,profileBlocked:{},profileByPair:{}};
   for(let t=start;t<end;t+=4*step['1h']){
    const cutoff=t+1000,{ds,mtf}=assemble(rows,symbol,cutoff),{f,b2c}=analyze(mtf);
    result.cutoffs++;result.qualityChecks+=3;
    const context=engines.M.analyze({mtf_result:mtf,maxProviderTimeSpreadMs:200});
    check(context.status==='VALID'&&context.decision_authority==='NONE'&&context.direction===null&&context.structure_pattern===f.structure_pattern&&context.alignment_status===f.alignment_status&&context.hierarchical_interpretation===f.hierarchical_interpretation&&context.evidence.length===3,'MTF context parity');result.contextChecks++;
+   check(Array.isArray(context.profiles)&&context.profiles.length===2,'missing profile pairs');
+   for(const p of context.profiles){
+    const pair=p.parent_timeframe+'/'+p.lower_timeframe;
+    const s=result.profileByPair[pair]||(result.profileByPair[pair]={valid:0,blocked:0});
+    if(p.status!=='VALID'){check(p.status==='UNAVAILABLE'&&typeof p.reason==='string','bad blocked profile');result.profileBlocked[p.reason]=(result.profileBlocked[p.reason]||0)+1;s.blocked++;continue;}
+    check(p.anchor_available_at<=p.available_at&&p.available_at<=cutoff&&p.analysis_as_of_ms===cutoff&&p.decision_authority==='NONE','profile causal authority');
+    check(p.anchor_id===b2c[p.parent_timeframe].events.find(e=>e.event_id===p.anchor_id)?.event_id,'profile anchor not admitted');
+    check(p.refined.val<=p.refined.poc&&p.refined.poc<=p.refined.vah&&p.refined.value_area_fraction>=.7-1e-10,'profile area');
+    check(Math.abs(p.refined.total_volume-p.coarse.total_volume)<=1e-5*Math.max(1,p.coarse.total_volume),'profile volume reconciliation');
+    check(p.lower_count===p.parent_count*step[p.parent_timeframe]/step[p.lower_timeframe],'profile child count');
+    result.profileValid++;s.valid++;
+   }
+   result.profileChecks+=2;
    for(const [k,v] of [['patterns',f.structure_pattern],['alignment',f.alignment_status],['hierarchy',f.hierarchical_interpretation]])result[k][v]=(result[k][v]||0)+1;
    for(const tf of tfs){check(mtf.timeframes[tf].analysis_candles.every(c=>c.close_time_ms+lag<=cutoff),'future candle');check(b2c[tf].events.every(e=>e.available_at_ms<=cutoff),'future event');result.causalChecks++;}
    if(result.cutoffs%12===1){
     const same=analyze(assemble(Object.fromEntries(tfs.map(tf=>[tf,rows[tf].filter(c=>c.close_time_ms+lag<=cutoff)])),symbol,cutoff).mtf).f;
     check(JSON.stringify(same)===JSON.stringify(f),'prefix changed');result.causalChecks++;
+    const trimmed=assemble(Object.fromEntries(tfs.map(tf=>[tf,rows[tf].filter(c=>c.close_time_ms+lag<=cutoff)])),symbol,cutoff).mtf;
+    const contextPrefix=engines.M.analyze({mtf_result:trimmed,maxProviderTimeSpreadMs:200});
+    check(JSON.stringify(context.profiles)===JSON.stringify(contextPrefix.profiles),'profile prefix changed');
     const reject=(d)=>{check(api.B1MtfEngine.assemble(d,cutoff+500,{maxProviderTimeSpreadMs:200,closedCandleCount:count}).status!=='VALID','bad MTF accepted');result.negativeChecks++};
     reject({...ds,'1h':{...ds['1h'],timeSource:'local_fallback'}});
     reject({...ds,'1h':{...ds['1h'],providerServerTimeMs:cutoff+201}});
