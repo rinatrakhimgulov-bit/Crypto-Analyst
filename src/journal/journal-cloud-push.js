@@ -22,12 +22,16 @@
     }
     return rows;
   }
-  async function push(client,envelope,owner,guard,progress=()=>{}){
+  async function push(client,envelope,owner,guard,progress=()=>{},receipts=null){
     if(!owner||typeof guard!=='function')throw Error('Owner authorization required');
     const rows=records(envelope,owner);
     let confirmed=0,inserted=0;
     for(const row of rows){
       await guard();
+      const fingerprint=receipts?await receipts.digest(row):null;
+      if(receipts&&await receipts.get(owner,row.record_key)===fingerprint){
+        confirmed++;progress(confirmed,rows.length);continue;
+      }
       const result=await client.from('journal_records').insert(row);
       if(result.error&&result.error.code!=='23505')throw Error('INSERT: '+result.error.message);
       await guard();
@@ -38,6 +42,7 @@
       if(!actual||actual.user_id!==owner||actual.record_key!==row.record_key||
         actual.record_type!==row.record_type||Number(actual.recorded_at_ms)!==row.recorded_at_ms||
         actual.schema_version!==row.schema_version||!same(actual.payload,row.payload))throw Error('Конфликт или несовпадение ID '+row.record_key);
+      if(receipts){await guard();await receipts.put(owner,row.record_key,fingerprint);}
       if(!result.error)inserted++;
       confirmed++;progress(confirmed,rows.length);
     }

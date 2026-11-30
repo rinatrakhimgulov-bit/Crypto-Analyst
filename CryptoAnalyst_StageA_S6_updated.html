@@ -12807,6 +12807,63 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   return Object.freeze({open,merge,persist});
 });
 
+(function(root,factory){
+  const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.JournalCapturePolicy=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION='closed-candle-events-v1', MIN_EVENT_MS=15*60*1000;
+  function lastClosed(record){
+    if(Number.isSafeInteger(record?.capturePolicy?.closedTs))return record.capturePolicy.closedTs;
+    const c=(record?.candleWindow||[]).filter(x=>x.finality==='closed').at(-1);
+    return c?.closeTs??null;
+  }
+  function decide(records,symbol,interval,closedTs,now,signature){
+    if(!Number.isSafeInteger(closedTs)||closedTs>now)return null;
+    const list=records.filter(r=>r.market?.symbol===symbol&&r.market?.interval===interval);
+    const latest=list.reduce((a,b)=>!a||b.capturedAtMs>a.capturedAtMs?b:a,null);
+    const maxClosed=list.reduce((a,b)=>Math.max(a,lastClosed(b)??-Infinity),-Infinity);
+    if(closedTs>maxClosed)return list.length?'CANDLE_CLOSED':'INITIAL_BASELINE';
+    if(closedTs<maxClosed||!latest||now-latest.capturedAtMs<MIN_EVENT_MS)return null;
+    // Legacy records lack a comparable signature; do not generate a duplicate on migration.
+    const previous=latest.capturePolicy?.signature;
+    return previous&&previous!==signature?'SIGNIFICANT_CHANGE':null;
+  }
+  const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o&&Object.prototype.hasOwnProperty.call(o,k)).map(k=>[k,o[k]]));
+  const meta=['engine_version','policy_version','status','snapshot_id','symbol','timeframe','analysis_as_of_ms','admission'];
+  function packet(o,keys){return o?pick(o,[...meta,...keys]):null;}
+  function compact(b){
+    if(!b||b.status!=='VALID')return pick(b||{status:'UNAVAILABLE'},['status','stage','reasons']);
+    const c=b.b2c,d=b.b2d,e=b.b2e,h=b.trendlines;
+    return {status:b.status,timeframe:b.timeframe,asOf:b.asOf,thresholds:b.thresholds,archive_policy:VERSION,
+      b2a:packet(b.b2a,['diagnostics']),
+      b2b:packet(b.b2b,['diagnostics']),
+      b2c:{...packet(c,['structure_state','protected_level','continuation_level','diagnostics']),events:(c?.events||[]).slice(-12),pivots:(c?.pivots||[]).slice(-12)},
+      b2d:{...packet(d,['diagnostics']),zones:(d?.zones||[]).map(z=>pick(z,['zone_id','role','lower_bound','upper_bound','representative_price','available_at_ms','pivot_ids','touch_count']))},
+      b2e:{...packet(e,['diagnostics','retest_policy']),lifecycles:(e?.lifecycles||[]).slice(-12)},
+      trendlines:{...packet(h,['diagnostics','current_selection_policy']),current_lines:(h?.current_lines||h?.lines||[]).map(x=>({...pick(x,['line_id','type','state','anchor_price_1','anchor_price_2','anchor_source_times_ms','slope_per_bar','available_at_ms','independent_touch_count']),events:(x.events||[]).slice(-6)}))},
+      setups:packet(b.setups,['summary','setup_candidates','latest_candle_features','diagnostics']),
+      regime:packet(b.regime,['regime','directional_bias','structure_state','features','reasons']),
+      zoneContext:packet(b.zoneContext,['active_zone_selection','diagnostics']),
+      breakoutQuality:{...packet(b.breakoutQuality,['diagnostics']),breakouts:(b.breakoutQuality?.breakouts||[]).slice(-12)},
+      impulse:packet(b.impulse,['event','diagnostics']),
+      shadowDecision:packet(b.shadowDecision,['summary','decision','diagnostics','candidates','setup_assessments']),
+      entryReadiness:packet(b.entryReadiness,['summary','diagnostics']),
+      causalEvidence:packet(b.causalEvidence,['diagnostics']),
+      technicalVision:b.technicalVision||null};
+  }
+  function signature(analysis,report,b){
+    const c=b?.b2c, v=b?.technicalVision;
+    const event=(c?.events||[]).filter(e=>/BOS|CHOCH|INITIAL/.test(e.event_type||'')).at(-1);
+    const setups=(b?.setups?.setup_candidates||[]).filter(x=>x.status==='CONFIRMED').map(x=>[x.setup_id,x.direction]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+    return JSON.stringify([report.status,analysis.decision,!!analysis.qualityGate?.blocked,c?.structure_state||null,
+      event?[event.event_type,event.breaking_candle_close_time_ms,event.source_pivot_id]:null,
+      b?.regime?.regime||null,b?.impulse?.event?.classification||null,v?.vision_decision||null,v?.selected_setup_id||null,setups,
+      (b?.b2e?.lifecycles||[]).slice(-8).map(x=>[x.lifecycle_id,x.status])]);
+  }
+  return Object.freeze({VERSION,MIN_EVENT_MS,decide,compact,signature,lastClosed});
+});
+
     const JOURNAL_STORAGE_KEY = 'cryptoAnalyst.marketJournal.v1';
     const JOURNAL_FORMAT = 'crypto-analyst-journal';
     const JOURNAL_FORMAT_VERSION = 1;
@@ -13106,6 +13163,13 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const dataset = cached.dataset;
       const analysis = cached.analysis;
       const report = dataset.qualityReport;
+      const closedTs=dataset.closedCandles?.at(-1)?.closeTs;
+      if(captureMode==='AUTO'&&(!Number.isSafeInteger(closedTs)||closedTs>Date.now()))return null;
+      // Do not rerun heavy B2 on every tick solely for the journal if the event cooldown is active.
+      const prior=journalState.envelope.observations.filter(r=>r.market.symbol===dataset.symbol&&r.market.interval===dataset.interval);
+      const newest=prior.reduce((a,b)=>!a||b.capturedAtMs>a.capturedAtMs?b:a,null);
+      const maxClosed=prior.reduce((a,b)=>Math.max(a,JournalCapturePolicy.lastClosed(b)??-Infinity),-Infinity);
+      if(captureMode==='AUTO'&&(closedTs<maxClosed||(closedTs===maxClosed&&newest&&Date.now()-newest.capturedAtMs<JournalCapturePolicy.MIN_EVENT_MS)))return null;
       const captureKey = journalCaptureKey(dataset, analysis, report);
       const existing = journalState.envelope.observations.find((entry) => entry.captureKey === captureKey);
       if (existing) {
@@ -13117,6 +13181,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       let b2;
       try { b2 = runB2Analysis(dataset); }
       catch (error) { b2 = { status: 'BLOCKED', stage: 'B2-runtime', reasons: [error && error.message ? error.message : 'B2_RUNTIME_ERROR'] }; }
+      const signature=JournalCapturePolicy.signature(analysis,report,b2);
+      const trigger=captureMode==='AUTO'?JournalCapturePolicy.decide(journalState.envelope.observations,dataset.symbol,dataset.interval,closedTs,capturedAtMs,signature):'MANUAL';
+      if(!trigger)return null;
       const startIndex = Math.max(0, dataset.allCandles.length - JOURNAL_MAX_CANDLES);
       const candleWindow = dataset.allCandles.slice(startIndex).map((candle, index) => ({
         ts: candle.ts,
@@ -13135,6 +13202,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const record = {
         id: journalId(), recordType: 'observation', schemaVersion: JOURNAL_RECORD_SCHEMA_VERSION,
         captureMode: captureMode === 'AUTO' ? 'AUTO' : 'MANUAL', captureKey,
+        capturePolicy:{version:JournalCapturePolicy.VERSION,trigger,closedTs:Number.isSafeInteger(closedTs)?closedTs:null,signature},
         capturedAt: new Date(capturedAtMs).toISOString(), capturedAtMs,
         market: { source: dataset.source || 'unknown', marketType: dataset.marketType || 'unknown',
           symbol: dataset.symbol, interval: dataset.interval, hostUsed: dataset.hostUsed || null },
@@ -13151,9 +13219,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         decision,
         analysisSnapshot: { reasons: Array.isArray(analysis.reasons) ? analysis.reasons.map(String) : [],
           metrics: journalClone(analysis.metrics || {}), levels: journalClone(analysis.levels || {}),
-          qualityGate: journalClone(analysis.qualityGate || {}), b2: journalClone(b2 || { status: 'UNAVAILABLE' }) },
+          qualityGate: journalClone(analysis.qualityGate || {}), b2: journalClone(JournalCapturePolicy.compact(b2)) },
         candleWindow,
-        appVersion: 'Crypto Analyst · B9',
+        appVersion: 'Crypto Analyst · B10 compact archive',
         engineVersions: { b1: report.validator_version || null,
           b2: b2 && (b2.engineVersion || b2.version) ? (b2.engineVersion || b2.version) : 'B2-A..G' }
       };
@@ -13175,7 +13243,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const count = setups && Array.isArray(setups.setup_candidates) ? setups.setup_candidates.length : 0;
           journalSetStatus('Автозапись выполнена · ' + record.decision + ' · ' + count + ' сценариев B7');
         }
-        return true;
+        return Boolean(record);
       } catch (error) {
         journalSetStatus('Автозапись не выполнена: ' + (error && error.message ? error.message : String(error)), 'error');
         return false;
@@ -15761,12 +15829,16 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     }
     return rows;
   }
-  async function push(client,envelope,owner,guard,progress=()=>{}){
+  async function push(client,envelope,owner,guard,progress=()=>{},receipts=null){
     if(!owner||typeof guard!=='function')throw Error('Owner authorization required');
     const rows=records(envelope,owner);
     let confirmed=0,inserted=0;
     for(const row of rows){
       await guard();
+      const fingerprint=receipts?await receipts.digest(row):null;
+      if(receipts&&await receipts.get(owner,row.record_key)===fingerprint){
+        confirmed++;progress(confirmed,rows.length);continue;
+      }
       const result=await client.from('journal_records').insert(row);
       if(result.error&&result.error.code!=='23505')throw Error('INSERT: '+result.error.message);
       await guard();
@@ -15777,6 +15849,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       if(!actual||actual.user_id!==owner||actual.record_key!==row.record_key||
         actual.record_type!==row.record_type||Number(actual.recorded_at_ms)!==row.recorded_at_ms||
         actual.schema_version!==row.schema_version||!same(actual.payload,row.payload))throw Error('Конфликт или несовпадение ID '+row.record_key);
+      if(receipts){await guard();await receipts.put(owner,row.record_key,fingerprint);}
       if(!result.error)inserted++;
       confirmed++;progress(confirmed,rows.length);
     }
@@ -15793,6 +15866,27 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     let cloudSupabaseClient = null;
     let cloudAuthBusy = false;
     let cloudPushOwner = null, cloudPushBusy = false, cloudPushTimer = null, cloudPushConsent = null, cloudPushPending = false;
+    // A receipt is written only after exact read-back, scoped to owner and payload SHA-256.
+    const cloudReceipts={
+      async digest(row){
+        const bytes=new TextEncoder().encode(JSON.stringify(journalCanonical(row)));
+        const hash=await window.crypto.subtle.digest('SHA-256',bytes);
+        return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+      },
+      async get(owner,id){
+        return new Promise((resolve,reject)=>{
+          const tx=journalDb.transaction('journal','readonly'),r=tx.objectStore('journal').get('receipt:'+owner+':'+id);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+      },
+      async put(owner,id,digest){
+        return new Promise((resolve,reject)=>{
+          const tx=journalDb.transaction('journal','readwrite');
+          tx.objectStore('journal').put(digest,'receipt:'+owner+':'+id);
+          tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Receipt transaction aborted'));tx.onerror=()=>{};
+        });
+      }
+    };
     function cloudPushStatus(message,kind=''){
       const el=document.getElementById('cloudPushStatus');
       if(el){el.textContent=message;el.className='journal-status'+(kind?' '+kind:'');}
@@ -15829,7 +15923,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         const snapshot=journalClone(journalState.envelope);
         const result=await JournalCloudPush.push(cloudSupabaseClient,snapshot,owner,guard,(n,total)=>{
           cloudPushStatus('Подтверждено сервером: '+n+'/'+total);
-        });
+        },journalDb&&window.crypto?.subtle?cloudReceipts:null);
         if(cloudPushOwner===owner&&cloudPushConsent===owner)cloudPushStatus('Отправка подтверждена · локальных записей: '+result.confirmed+'/'+result.total+' · всего в облаке: '+result.cloudCount+' · '+new Date().toLocaleString('ru-RU'),'success');
       }catch(error){
         cloudPushStatus('Отправка не завершена: '+(error?.message||String(error))+'. Локальные данные не удалены.','error');
@@ -15931,7 +16025,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushButtons();cloudPushStatus('Автоотправка остановлена. Локальные данные сохранены.');
         });
         window.addEventListener('online',()=>cloudPushSchedule(0));
-        window.setInterval(()=>cloudPushSchedule(0),60000);
+        window.setInterval(()=>cloudPushSchedule(0),300000);
         cloudSupabaseClient.auth.onAuthStateChange((_event, session) => cloudAuthRender(session));
         const { data, error } = await cloudSupabaseClient.auth.getSession();
         if (error) throw error;

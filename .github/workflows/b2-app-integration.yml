@@ -74,6 +74,8 @@ jobs:
         run: |
           node tests/technical-vision-engine.test.cjs
           node tests/technical-vision-html-integration.test.cjs
+      - name: Journal capture policy
+        run: node tests/journal-capture-policy.test.cjs
       - name: Journal cloud push contract
         run: node tests/journal-cloud-push.test.cjs
       - name: Journal IndexedDB migration browser test

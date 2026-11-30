@@ -33,6 +33,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/technical-vision-engine.test.cjs
           node tests/technical-vision-html-integration.test.cjs
+          node tests/journal-capture-policy.test.cjs
           node tests/journal-cloud-push.test.cjs
           node tests/journal-indexeddb-browser.test.cjs
           node tests/b2-app-browser-integration.cjs
