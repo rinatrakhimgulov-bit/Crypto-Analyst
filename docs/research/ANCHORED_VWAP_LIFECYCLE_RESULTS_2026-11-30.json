@@ -1,0 +1,107 @@
+{
+  "status": "DESCRIPTIVE_CAUSAL_AND_ARITHMETIC",
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "period": "2024-01-01 to 2024-04-01 UTC exclusive close",
+  "engine_commit": "cfd7180ae2459528babc02c66779be369f6a4e86",
+  "orchestrator_commit": "ed4d3b07aef230b93810aadc3beec6a39a3ad37b",
+  "limits": "Synthetic B1; event arrivals recorded every close; 260-bar upstream history; ledger full retained history; check every fifth cutoff and final; four series only in initial run; no predictive or UI claims.",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "tf": "1d",
+      "cutoffs": 91,
+      "types": {
+        "SIGNIFICANT_SWING": 21,
+        "STRUCTURAL_BREAK": 9
+      },
+      "excluded": {},
+      "replayChecks": 19,
+      "referenceChecks": 147,
+      "prefixChecks": 287,
+      "displayMax": 3,
+      "activeMax": 12,
+      "terminal": {
+        "SUPERSEDED": 13,
+        "INVALIDATED": 5
+      },
+      "futurePointErrors": 0,
+      "finalActive": 12,
+      "finalHistory": 18
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "1d",
+      "cutoffs": 91,
+      "types": {
+        "SIGNIFICANT_SWING": 17,
+        "STRUCTURAL_BREAK": 9
+      },
+      "excluded": {},
+      "replayChecks": 19,
+      "referenceChecks": 117,
+      "prefixChecks": 207,
+      "displayMax": 3,
+      "activeMax": 12,
+      "terminal": {
+        "SUPERSEDED": 10,
+        "INVALIDATED": 4
+      },
+      "futurePointErrors": 0,
+      "finalActive": 12,
+      "finalHistory": 14
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tf": "4h",
+      "cutoffs": 546,
+      "types": {
+        "SIGNIFICANT_SWING": 134,
+        "STRUCTURAL_BREAK": 36,
+        "ZONE_BREAK": 10,
+        "ZONE_RETEST": 2
+      },
+      "excluded": {
+        "ORIGINAL_ZONE_NOT_RETAINED_OR_CHANGED": 4
+      },
+      "replayChecks": 110,
+      "referenceChecks": 1844,
+      "prefixChecks": 10488,
+      "displayMax": 4,
+      "activeMax": 29,
+      "terminal": {
+        "SUPERSEDED": 124,
+        "INVALIDATED": 37
+      },
+      "futurePointErrors": 0,
+      "finalActive": 21,
+      "finalHistory": 161
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "4h",
+      "cutoffs": 546,
+      "types": {
+        "SIGNIFICANT_SWING": 130,
+        "STRUCTURAL_BREAK": 44,
+        "ZONE_BREAK": 11,
+        "ZONE_RETEST": 1
+      },
+      "excluded": {
+        "ORIGINAL_ZONE_NOT_RETAINED_OR_CHANGED": 5
+      },
+      "replayChecks": 110,
+      "referenceChecks": 2125,
+      "prefixChecks": 10374,
+      "displayMax": 4,
+      "activeMax": 34,
+      "terminal": {
+        "SUPERSEDED": 97,
+        "INVALIDATED": 59
+      },
+      "futurePointErrors": 0,
+      "finalActive": 30,
+      "finalHistory": 156
+    }
+  ]
+}

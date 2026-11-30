@@ -31,9 +31,11 @@ async function main() {
       structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
         document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
       technicalVision: document.getElementById('technicalVisionCard')?.closest('#structureTabContent') !== null,
+      avwap: document.getElementById('avwapCard')?.closest('#structureTabContent') !== null,
       scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
         document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
-      journal: document.getElementById('journalCard') !== null
+      journal: document.getElementById('journalCard') !== null,
+      obsoleteRoadmapRemoved: !document.getElementById('analysisRoadmap')
     }));
     if (Object.values(placement).some(value => !value)) {
       throw new Error('Workspace panel placement failed: ' + JSON.stringify(placement));
@@ -58,7 +60,7 @@ async function main() {
       const hooks = window.__CryptoAnalystTestHooks;
       const step = 3600000;
       const providerTime = Date.now();
-      const lastClosedOpen = Math.floor(providerTime / step) * step - 2 * step;
+      const lastClosedOpen = Math.floor((providerTime - 500) / step) * step - step;
       const count = 220;
       const rows = [];
       for (let i = 0; i < count; i++) {
@@ -81,7 +83,9 @@ async function main() {
       dataset.canonicalSnapshot = B1DataContract.toSnapshot(dataset);
       dataset.qualityReport = B1QualityValidator.validate(dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
       const analysis = hooks.runB2Analysis(dataset);
+      window.__avwapRestartFixture = {rows, providerTime, count, series: analysis.avwap?.series, display: analysis.avwap?.display};
       hooks.renderB2Panel(analysis);
+      renderAvwapPanel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
       hooks.renderTechnicalVisionPanel(analysis);
       const technicalVisionPanelAfterRender = {
@@ -111,6 +115,7 @@ async function main() {
         }, dataset.prices.currentMarketPrice);
         hooks.chart.setMarketStructure(analysis.projection);
         hooks.chart.setTrendlineStructure(analysis.trendlines);
+        hooks.chart.setAvwapStructure(analysis.avwap);
       }
       const trendlineDraw = { count: 0, status: analysis.trendlines?.status || null, lines: analysis.trendlines?.lines?.length || 0 };
       if (analysis.status === 'VALID' && dataset.closedCandles.length > 200) {
@@ -249,6 +254,13 @@ async function main() {
         }
       }
       return {
+        avwapStatus: analysis.avwap?.status || null,
+        avwapReason: analysis.avwap?.reason || null,
+        avwapLines: analysis.avwap?.display?.length || 0,
+        avwapPanelText: document.getElementById('avwapList')?.textContent || '',
+        avwapAttached: Boolean(hooks.chart.avwapStructure),
+        squeezeStatus: analysis.avwap?.context?.squeeze?.status || null,
+        volumeStatus: analysis.avwap?.context?.volume?.status || null,
         qualityStatus: dataset.qualityReport.status,
         closedCount: dataset.closedCandles.length,
         status: analysis.status,
@@ -293,6 +305,8 @@ async function main() {
     if (result.qualityStatus !== 'VALID' || result.closedCount < 100 ||
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
         result.trendlineStatus !== 'VALID' || result.trendlineLayerAttached !== true || result.trendlineDraw.count < 1 ||
+        !['VALID','PARTIAL'].includes(result.avwapStatus) || result.avwapLines < 1 || !result.avwapAttached ||
+        !result.avwapPanelText.includes('Источник / доступность') || result.squeezeStatus !== 'VALID' || result.volumeStatus !== 'VALID' ||
         result.causalEvidenceStatus !== 'VALID' ||
         result.causalEvidenceCompleteness !== 'COMPLETE' ||
         result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
@@ -384,6 +398,7 @@ async function main() {
         retests: chart.displayLayers.retests,
         emas: chart.displayLayers.emas,
         trendlines: chart.displayLayers.trendlines,
+        avwap: chart.displayLayers.avwap,
         activeMode: document.querySelector('[data-chart-mode="clean"]')?.getAttribute('aria-pressed')
       };
       document.querySelector('[data-chart-mode="structure"]').click();
@@ -400,17 +415,20 @@ async function main() {
         events: chart.displayLayers.events,
         eventsPressed: document.querySelector('[data-chart-layer="events"]')?.getAttribute('aria-pressed')
       };
+      document.querySelector('[data-chart-layer="avwap"]').click();
+      const avwapToggle = { enabled: chart.displayLayers.avwap, pressed: document.querySelector('[data-chart-layer="avwap"]')?.getAttribute('aria-pressed') };
       document.querySelector('[data-chart-mode="full"]').click();
       const full = {
         mode: chart.displayMode,
         legacyLevels: chart.displayLayers.legacyLevels,
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
-        trendlines: chart.displayLayers.trendlines
+        trendlines: chart.displayLayers.trendlines,
+        avwap: chart.displayLayers.avwap
       };
       document.querySelector('[data-chart-mode="clean"]').click();
       const cleanHeight = document.getElementById('chartCanvas').getBoundingClientRect().height;
-      return { initial, structure, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
+      return { initial, structure, custom, avwapToggle, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
     });
     if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== false ||
         displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false || displayChecks.initial.trendlines !== false ||
@@ -421,12 +439,68 @@ async function main() {
         displayChecks.custom.eventsPressed !== 'false' ||
         displayChecks.full.mode !== 'full' || displayChecks.full.legacyLevels !== true ||
         displayChecks.full.events !== true || displayChecks.full.retests !== true || displayChecks.full.trendlines !== true ||
-        displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
+        displayChecks.initial.avwap !== false || displayChecks.avwapToggle.enabled !== true || displayChecks.avwapToggle.pressed !== 'true' || displayChecks.full.avwap !== false ||
+        displayChecks.layerButtons !== 8 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }
+    const fixture = await page.evaluate(() => window.__avwapRestartFixture);
+    const cached = await page.evaluate(() => {
+      const raw=localStorage.getItem('crypto-analyst:avwap:checkpoint:v1');
+      return {length:raw?.length||0,key:raw?JSON.parse(raw).key:null};
+    });
+    if(!cached.length||cached.length>384*1024||!fixture.series)throw new Error('VWAP checkpoint missing or too large');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => window.__CryptoAnalystTestHooks?.runB2Analysis, {timeout:15000});
+    const restored=await page.evaluate(f=>{
+      const dataset=BybitAdapter.normalize(f.rows,{
+        symbol:'BTCUSDT',interval:'60',hostUsed:'api.bybit.com',
+        serverTimeMs:f.providerTime,providerServerTimeMs:f.providerTime,
+        timeSource:'provider',clockSkewMs:0,requestedCount:f.count,
+        tickerStatus:{available:false,price:null,timeMs:null,hostUsed:'api.bybit.com',error:'Restart fixture'}
+      });
+      dataset.canonicalSnapshot=B1DataContract.toSnapshot(dataset);
+      dataset.qualityReport=B1QualityValidator.validate(dataset.canonicalSnapshot,B1_QUALITY_POLICY,Date.now()).report;
+      const a=window.__CryptoAnalystTestHooks.runB2Analysis(dataset).avwap;
+      return {status:a?.status,reason:a?.reason,restore:a?.checkpoint_restore,mode:a?.session_mode,
+        storage:a?.checkpoint_storage,seriesEqual:JSON.stringify(a?.series)===JSON.stringify(f.series),
+        displayEqual:JSON.stringify(a?.display)===JSON.stringify(f.display)};
+    },fixture);
+    if(!['VALID','PARTIAL'].includes(restored.status)||restored.restore!=='RESTORED'||restored.mode!=='RESEARCH_RESTORED_LOCAL'||!restored.seriesEqual||!restored.displayEqual)throw new Error('VWAP restart mismatch: '+JSON.stringify(restored));
+    // Exercise the real read-only MTF button and B1/B2 modules with deterministic provider fixtures.
+    const mtfBefore=await page.evaluate(()=>{
+      const old=BybitAdapter.fetchMarketSnapshot;
+      window.__restoreMtfFixture=()=>{BybitAdapter.fetchMarketSnapshot=old};
+      window.__mtfFixtureSpread=200;
+      BybitAdapter.fetchMarketSnapshot=async (symbol,interval,signal,limit)=>{
+        const step=BybitAdapter.intervalToMs(interval),tfIndex=['D','240','60'].indexOf(interval);
+        const base=Date.now()-10000,providerTime=base+Math.round(tfIndex*window.__mtfFixtureSpread/2);
+        // All three requests use a common synthetic close boundary.
+        const last=Math.floor((base-500)/step)*step-step;
+        const rows=Array.from({length:limit},(_,j)=>{
+          const i=limit-1-j,ts=last-j*step,p=50000+i*.08+Math.sin(i*.47)*4;
+          return [String(ts),p.toFixed(6),(p+2).toFixed(6),(p-2).toFixed(6),p.toFixed(6),'10',String(p*10)];
+        });
+        return BybitAdapter.normalize(rows,{symbol,interval,hostUsed:'api.bybit.com',serverTimeMs:providerTime,providerServerTimeMs:providerTime,timeSource:'provider',clockSkewMs:0,requestedCount:limit,tickerStatus:{available:false,price:null,timeMs:null,hostUsed:'api.bybit.com',error:'MTF fixture'}});
+      };
+      return document.getElementById('decisionBadge').textContent;
+    });
+    await page.locator('#structureTabBtn').click();
+    await page.locator('#mtfReadOnlyBtn').click();
+    await page.waitForFunction(()=>document.getElementById('mtfReadOnlyStatus').textContent.includes('исследовательский срез, не сигнал'),{timeout:10000});
+    const mtfText=await page.locator('#mtfReadOnlyStatus').textContent();
+    const profileText=await page.locator('#mtfProfileList').textContent();
+    if(!profileText.includes('1D / 4H')||!profileText.includes('4H / 1H'))throw new Error('Missing profile pair diagnostics: '+profileText);
+    await page.evaluate(()=>{window.__mtfFixtureSpread=4000});
+    await page.locator('#mtfReadOnlyBtn').click();
+    await page.waitForFunction(()=>document.getElementById('mtfReadOnlyStatus').textContent.includes('Нет допуска'),{timeout:10000});
+    const mtfBlocked=await page.locator('#mtfReadOnlyStatus').textContent();
+    const profileBlocked=await page.locator('#mtfProfileList').textContent();
+    if(!profileBlocked.includes('Нет допуска MTF')||profileBlocked.includes('POC '))throw new Error('Stale profile after rejected MTF: '+profileBlocked);
+    const mtfAfter=await page.evaluate(()=>{window.__restoreMtfFixture();return document.getElementById('decisionBadge').textContent});
+    if(!['1D:','4H:','1H:'].every(x=>mtfText.includes(x))||!mtfBlocked.includes('MTF_PROVIDER_TIME_SPREAD_EXCEEDED')||mtfBefore!==mtfAfter)throw new Error('MTF read-only browser assertions failed: '+JSON.stringify({mtfText,mtfBlocked,mtfBefore,mtfAfter}));
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
-    console.log(JSON.stringify({ b2: result, mobileLayout: layout, pageErrors }, null, 2));
+    console.log(JSON.stringify({ b2: result, mobileLayout: layout, checkpointRestart:restored, mtfReadOnly:{mtfText,mtfBlocked,profileText,profileBlocked,decisionUnchanged:mtfBefore===mtfAfter}, pageErrors }, null, 2));
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
