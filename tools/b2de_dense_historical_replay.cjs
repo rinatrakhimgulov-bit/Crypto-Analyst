@@ -177,6 +177,7 @@ async function replaySeries(symbol, timeframe) {
           confirmation: lifecycle.confirmation || null,
           touch: lifecycle.touch || null,
           first_seen_cutoff_ms: prior ? prior.first_seen_cutoff_ms : cutoff,
+          late_discovery: prior ? prior.late_discovery : lifecycle.breakout_available_at_ms < cutoff,
           last_observed_cutoff_ms: cutoff
         });
       }
@@ -194,6 +195,32 @@ async function replaySeries(symbol, timeframe) {
   for (const h of HORIZONS) returnSummary[h] = summarize(breakouts.map(x => x.returns_pct[h]));
   const zoneOutcomes = zones.filter(z => z.outcome && z.outcome.first_touch);
   const zoneOutcomeCounts = countBy(zoneOutcomes.map(z => z.outcome.first_touch), 'outcome');
+  const unmatchedReasonCounts = countBy([...unmatchedById.values()], 'reason');
+  const retestConfirmationReturns = {};
+  for (const lifecycle of lifecycles) {
+    if (lifecycle.late_discovery || !['RETEST_SUCCESSFUL', 'RETEST_FAILED'].includes(lifecycle.status) ||
+        !lifecycle.confirmation || !Number.isSafeInteger(lifecycle.confirmation.candle_close_time_ms) ||
+        !Number.isFinite(lifecycle.confirmation.candle_close)) continue;
+    const confirmationOpen = lifecycle.confirmation.candle_close_time_ms - STEP[timeframe];
+    const confirmationIndex = firstIndexAfter(rows, confirmationOpen);
+    const pseudoEvent = {
+      direction: lifecycle.direction,
+      breaking_candle_close: lifecycle.confirmation.candle_close
+    };
+    const returns = directionalReturns(pseudoEvent, rows, confirmationIndex);
+    retestConfirmationReturns[lifecycle.status] ||= {};
+    for (const h of HORIZONS) {
+      retestConfirmationReturns[lifecycle.status][h] ||= [];
+      if (Number.isFinite(returns[h])) retestConfirmationReturns[lifecycle.status][h].push(returns[h]);
+    }
+  }
+  const retestConfirmationSummary = {};
+  for (const [status, horizons] of Object.entries(retestConfirmationReturns)) {
+    retestConfirmationSummary[status] = {};
+    for (const [h, values] of Object.entries(horizons)) {
+      retestConfirmationSummary[status][h] = summarize(values);
+    }
+  }
 
   return {
     symbol, timeframe, dataset_file: file,
@@ -211,14 +238,19 @@ async function replaySeries(symbol, timeframe) {
     },
     b2d: {
       first_touch_outcomes: zoneOutcomeCounts,
+      first_touch_scored_zones: zoneOutcomes.length,
       no_touch_20_bars: zones.filter(z => z.outcome && z.outcome.no_touch_within_20_bars).length,
       censored: zones.filter(z => z.outcome && z.outcome.horizon_censored).length,
-      late_discovery_excluded_from_outcomes: lateZoneDiscovery
+      late_discovery_excluded_from_outcomes: lateZoneDiscovery,
+      note: 'First touch is a descriptive event label, not a zone-accuracy score. HELD_OR_CLOSED_INSIDE includes closes within the zone.'
     },
     b2e: {
       final_lifecycle_statuses: finalLifecycleCounts,
-      forward_directional_close_returns_pct: returnSummary,
-      lifecycle_sample: lifecycles.length
+      forward_directional_close_returns_pct_from_breakout: returnSummary,
+      forward_directional_close_returns_pct_after_retest_confirmation: retestConfirmationSummary,
+      late_lifecycle_discoveries_excluded_from_confirmation_scoring: lifecycles.filter(x => x.late_discovery).length,
+      lifecycle_sample: lifecycles.length,
+      unmatched_breakout_reasons: unmatchedReasonCounts
     },
     provenance: {
       engine_source: 'repository candidate commit; recorded by workflow metadata',
