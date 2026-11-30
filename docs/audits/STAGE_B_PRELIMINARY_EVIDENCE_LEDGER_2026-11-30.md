@@ -16,9 +16,16 @@ Research branch: `research/b2-module-validation-2026-11-30`
 | B2-F MTF confluence | Deterministic tests and one synthetic synchronized 1D/4H/1H fixture per asset | NOT YET VALIDATED | Dense multi-boundary replay; observed provider timestamp spread and stale/missing-feed cases |
 | B2-G chart projection | Deterministic tests and one historical projection per asset | NOT YET VALIDATED | Dense projection parity and browser-render correctness at historical cutoffs |
 | B7 setup candidates | Deterministic tests; current-source replay now targets separate Bybit/Binance datasets, with 5/10/20-bar outcomes and matched/no-setup EMA20/EMA50 controls; prior B8 study of 2,546 candidates used an older B7 revision | NEEDS IMPROVEMENT / NOT YET VALIDATED | Exact-head CI artifacts; current sampled 160-candle windows at 80-bar stride; unique lifecycle/late-discovery audit; post-availability utility by setup type and regime; blinded setup labels |
-| B2-H trendlines/rays | v1.0.0 baseline: 18/18 future-pivot prefix checks and 576-cutoff Bybit comparator; v1.1.0 now adds falling-support and rising-resistance rays, which are not covered by the comparator | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Re-run all four orientations; blinded dual-venue ray annotations and anchor-price deviation; geometry/contact classification; cap/lifetime censoring |
+| B2-I channels and formations | New deterministic engine detects rising/falling/range channels, symmetrical/ascending/descending triangles and rising/falling wedges; integrated as non-directional Technical Vision context; blinded pack now collects channel/formation labels | NEEDS IMPROVEMENT / NOT YET VALIDATED | Exact-head unit/HTML parity CI; dual-venue manual labels; channel width drift, convergence/apex, wick/close-break state agreement; no directional authority |
+| B2-H trendlines/rays | v1.0.0 baseline: 18/18 future-pivot prefix checks and 576-cutoff Bybit comparator; v1.1.0 now supports all four orientations: rising/falling support and rising/falling resistance | NEEDS IMPROVEMENT / NOT ACCURACY-VALIDATED | Exact-head v1.1 replay; blinded dual-venue ray annotations and anchor-price deviation; geometry/contact classification; cap/lifetime censoring |
 | Market Regime | Deterministic synthetic regime tests; regime is included in sampled Shadow research | NOT YET VALIDATED | Dense full-history classification; blinded regime labels; transition delay and false-flip rates |
 | Candle/volume features | Deterministic feature extraction in B7; candle anatomy and 20-bar volume ratio are emitted | NOT YET VALIDATED | Blinded candle-pattern labels; volume anomaly ground truth; incremental utility |
+
+## B2-I geometric patterns
+
+B2-I v1.0.0 is a new descriptive module consuming only admitted active B2-H rays and finalized candles. It classifies parallel channels, triangles and wedges, and records INSIDE/WICK_TEST/close-break state. Projected apex values are geometric extrapolations only. It does not produce direction or trade recommendations.
+
+Deterministic tests cover rising/falling/range channels, symmetrical/ascending/descending triangles, rising/falling wedges, close-confirmed breaks, future candle/line rejection and snapshot provenance. These tests are not empirical accuracy validation. The 64-chart blinded workbench now includes manual channel and formation label sets; no manual labels have yet been returned.
 
 ## B2-H dense historical replay evidence
 
@@ -42,6 +49,8 @@ All 18 prefix checks passed. Median second-anchor confirmation lag was approxima
 **Status decision:** no APPROVED accuracy claim. Keep B2-H as descriptive geometry only, with break/reclaim state visible and no directional trade authority.
 
 ## B2-H versus trendln exploratory benchmark
+The comparator and the earlier dense replay in this ledger are v1.0.0 evidence only; they do not validate the four-orientation v1.1.0 engine.
+
 
 See [TRENDLN_B2H_BENCHMARK_RESULTS_2026-11-30.md](TRENDLN_B2H_BENCHMARK_RESULTS_2026-11-30.md). The raw report is workflow run `46358100018`, artifact `15350740756`. It covers 96 cutoffs per series across six Bybit series. B2-H has the strongest coverage/contact yield, while trendln methods have somewhat lower later close-through rates and higher median post-touch MFE. The artifact's paired summary omitted zero-line cutoffs; the linked report recomputes all-cutoff metrics from the raw records. This remains descriptive research, not manual accuracy validation or trading-edge evidence.
 
