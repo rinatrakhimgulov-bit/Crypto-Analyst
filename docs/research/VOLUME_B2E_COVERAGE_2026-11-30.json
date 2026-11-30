@@ -1,0 +1,97 @@
+{
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "period": "2024",
+  "status": "DESCRIPTIVE",
+  "note": "same fixed decision cadence and start for both lookbacks, 1D every bar, 4H every third bar; only event availability on decision bar; no live data or future outcomes",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "tf": "1d",
+      "window": 120,
+      "stride": 1,
+      "cutoffs": 366,
+      "structuralEventBars": 29,
+      "structuralEvents": 29,
+      "lifecycleBars": 0,
+      "lifecycles": 0
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tf": "1d",
+      "window": 260,
+      "stride": 1,
+      "cutoffs": 366,
+      "structuralEventBars": 29,
+      "structuralEvents": 29,
+      "lifecycleBars": 0,
+      "lifecycles": 0
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "1d",
+      "window": 120,
+      "stride": 1,
+      "cutoffs": 366,
+      "structuralEventBars": 25,
+      "structuralEvents": 25,
+      "lifecycleBars": 0,
+      "lifecycles": 0
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "1d",
+      "window": 260,
+      "stride": 1,
+      "cutoffs": 366,
+      "structuralEventBars": 25,
+      "structuralEvents": 25,
+      "lifecycleBars": 0,
+      "lifecycles": 0
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tf": "4h",
+      "window": 120,
+      "stride": 3,
+      "cutoffs": 732,
+      "structuralEventBars": 41,
+      "structuralEvents": 41,
+      "lifecycleBars": 8,
+      "lifecycles": 8
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tf": "4h",
+      "window": 260,
+      "stride": 3,
+      "cutoffs": 732,
+      "structuralEventBars": 41,
+      "structuralEvents": 41,
+      "lifecycleBars": 13,
+      "lifecycles": 13
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "4h",
+      "window": 120,
+      "stride": 3,
+      "cutoffs": 732,
+      "structuralEventBars": 53,
+      "structuralEvents": 53,
+      "lifecycleBars": 7,
+      "lifecycles": 7
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tf": "4h",
+      "window": 260,
+      "stride": 3,
+      "cutoffs": 732,
+      "structuralEventBars": 53,
+      "structuralEvents": 53,
+      "lifecycleBars": 12,
+      "lifecycles": 12
+    }
+  ]
+}
