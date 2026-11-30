@@ -5,8 +5,9 @@ from tools.trendln_reference_runner import evaluate_line, filter_active_lines
 
 def candles(count=220):
     return [
-        {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0}
-        for _ in range(count)
+        {"open": 100.0 + i * 0.02, "high": 101.0 + i * 0.02,
+         "low": 99.0 + i * 0.02, "close": 100.0 + i * 0.02}
+        for i in range(count)
     ]
 
 
