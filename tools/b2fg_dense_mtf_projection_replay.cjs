@@ -68,8 +68,17 @@ function sameIds(a, b) {
   const aa = [...a].sort(), bb = [...b].sort();
   return aa.length === bb.length && aa.every((x, i) => x === bb[i]);
 }
+async function loadBybitRows(file, timeframe) {
+  const prior = process.env.SHADOW_REPLAY_DATA_DIR;
+  delete process.env.SHADOW_REPLAY_DATA_DIR;
+  try { return await loadRows(file, timeframe); }
+  finally {
+    if (prior === undefined) delete process.env.SHADOW_REPLAY_DATA_DIR;
+    else process.env.SHADOW_REPLAY_DATA_DIR = prior;
+  }
+}
 async function loadSeries(symbol, timeframe, source) {
-  if (source === 'bybit') return loadRows(FILES[symbol][timeframe], timeframe);
+  if (source === 'bybit') return loadBybitRows(FILES[symbol][timeframe], timeframe);
   const filename = symbol + '_' + BINANCE_FILES[timeframe] + '.csv';
   const fullPath = path.join(BINANCE_DIR, filename);
   assert(fs.existsSync(fullPath), 'BINANCE_MTF_FILE_MISSING:' + fullPath);
