@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  firstIndexAfter, summarize, summarizeZoneOutcome, directionalReturns
+  firstIndexAfter, parseNormalizedCsv, summarize, summarizeZoneOutcome, directionalReturns
 } = require('../tools/b2de_dense_historical_replay.cjs');
 
 test('firstIndexAfter returns the first candle opening at or after the cutoff', () => {
@@ -41,4 +41,20 @@ test('summary reports sample size and positive rate without dropping negatives',
     n: 3, positive: 1, positive_rate: 0.333333,
     mean_pct: 0.333333, median_pct: 0
   });
+});
+
+test('normalized Binance CSV parser preserves OHLCV and rejects gaps', () => {
+  const step = 3600000;
+  const base = 1700000000000 - (1700000000000 % step);
+  const csv = [
+    'open_time,open,high,low,close,volume,turnover',
+    [base, 100, 102, 99, 101, 10, 1010].join(','),
+    [base + step, 101, 103, 100, 102, 11, 1122].join(',')
+  ].join('\n');
+  const parsed = parseNormalizedCsv(csv, '1h');
+  assert.equal(parsed.rows.length, 2);
+  assert.equal(parsed.rows[0].volume_base, 10);
+  assert.equal(parsed.rows[1].volume_quote, 1122);
+  const broken = csv.replace(String(base + step), String(base + 2 * step));
+  assert.throws(() => parseNormalizedCsv(broken, '1h'), /INTEGRITY_FAILED/);
 });
