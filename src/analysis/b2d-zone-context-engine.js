@@ -183,6 +183,8 @@
         report.policy_version !== policy.b1_quality_policy_version ||
         !Number.isSafeInteger(report.checked_at_ms) || report.checked_at_ms < 0) return blocked('B1_QUALITY_REPORT_IDENTITY_MISMATCH_OR_INVALID', meta);
     if (b2d.status !== 'VALID' || b2d.engine_version !== policy.b2d_engine_version ||
+        b2d.cluster_visibility_policy_version !== 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1' ||
+        b2d.zone_identity_scope !== 'MEMBERSHIP_DERIVED_V2' ||
         b2d.policy_version !== policy.b2d_policy_version ||
         b2d.zone_policy_version !== policy.b2d_zone_policy_version ||
         b2d.snapshot_id !== snapshot.snapshot_id || b2d.symbol !== snapshot.canonical_symbol ||
