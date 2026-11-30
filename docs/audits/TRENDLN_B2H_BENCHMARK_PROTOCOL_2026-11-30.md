@@ -36,6 +36,7 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 - After the first forward contact, five-bar favorable and adverse excursions are measured in ATR.
 - The report includes candidate counts, contact rate, close-through rate, anchor span/age, and median post-contact excursions.
 - Primary B2-H metrics include only lines in ACTIVE or THIRD_TOUCH_CONFIRMED state at cutoff. BROKEN, BROKEN_AGAIN, EXPIRED, RECLAIMED and missing-state lines are counted separately and excluded from the clean-active comparison.
+- To avoid comparing B2-H active lines against stale external geometry, trendln candidates also pass a common as-of-cutoff lifecycle filter: any prior close-through after the rightmost anchor (rolling ATR(14) × 0.25) or age of 200 bars excludes the line. Raw candidate counts and rejection reasons remain in the report.
 - Median touch episodes is reported both across all eligible lines and among lines that received at least one forward touch, so a zero overall median is not mistaken for a broken counter.
 
 ## Interpretation limits
@@ -54,4 +55,5 @@ On identical closed-candle windows and identical decision cutoffs, does trendln 
 2. All six series pass archive integrity checks and have the expected cutoff count.
 3. All methods are evaluated on the same cutoff windows; method-specific failures are reported, not silently dropped.
 4. B2-H state filtering is verified; invalid and reclaimed lines are not mixed into clean-active metrics.
-5. The report's provenance, caveats and per-series breakdown are reviewed before any conclusion.
+5. External trendln candidates pass the same as-of-cutoff active-line admission concept as B2-H; raw and admitted counts are reviewed separately.
+6. The report's provenance, caveats and per-series breakdown are reviewed before any conclusion.
