@@ -6,6 +6,9 @@ const { runStructure, runZones, STEP, LAG, QUALITY } = require('./shadow_context
 const { analyze: analyzeH } = require('../src/analysis/b2h-trendline-engine.js');
 
 const DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || 'shadow_recent_data';
+const BYBIT_REPOSITORY = 'mestoness/btc-eth-candles-history';
+const BYBIT_COMMIT = '9ca04178df06ce649f00779a49e11094fe5b1c70';
+const BYBIT_RAW_BASE = 'https://raw.githubusercontent.com/' + BYBIT_REPOSITORY + '/' + BYBIT_COMMIT + '/';
 const FILES = {
   BTCUSDT: { '1h': 'BTCUSDT_60.csv', '4h': 'BTCUSDT_240.csv', '1d': 'BTCUSDT_D.csv' },
   ETHUSDT: { '1h': 'ETHUSDT_60.csv', '4h': 'ETHUSDT_240.csv', '1d': 'ETHUSDT_D.csv' }
@@ -43,11 +46,18 @@ function assert(ok, message) { if (!ok) throw new Error(message); }
 function sha256(text) { return crypto.createHash('sha256').update(text).digest('hex'); }
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
 function cell(s) { return '"' + String(s ?? '').replace(/"/g, '""') + '"'; }
-function loadCsv(symbol, timeframe) {
+async function loadCsv(symbol, timeframe, source) {
   const filename = FILES[symbol][timeframe];
-  const full = path.join(DATA_DIR, filename);
-  assert(fs.existsSync(full), 'MISSING_SERIES:' + full);
-  const csv = fs.readFileSync(full, 'utf8');
+  let csv;
+  if (source === 'binance') {
+    const full = path.join(DATA_DIR, filename);
+    assert(fs.existsSync(full), 'MISSING_SERIES:' + full);
+    csv = fs.readFileSync(full, 'utf8');
+  } else {
+    const response = await fetch(BYBIT_RAW_BASE + filename);
+    assert(response.ok, 'BYBIT_ARCHIVE_FETCH_FAILED:' + filename + ':' + response.status);
+    csv = await response.text();
+  }
   const lines = csv.trim().split(/\r?\n/);
   const rows = lines.slice(1).filter(Boolean).map((line, i) => {
     const p = line.split(',').map(Number);
@@ -104,7 +114,7 @@ function svg(bars) {
 }
 function makeCard(sample) {
   return '<section class="card" data-id="'+esc(sample.sample_id)+'">'+
-    '<div class="meta">'+esc(sample.sample_id)+' · '+esc(sample.symbol)+' · '+esc(sample.timeframe)+' · cutoff '+esc(sample.cutoff_utc)+'</div>'+
+    '<div class="meta">'+esc(sample.sample_id)+' · '+esc(sample.source)+' · '+esc(sample.symbol)+' · '+esc(sample.timeframe)+' · cutoff '+esc(sample.cutoff_utc)+'</div>'+
     '<p class="hint">Only closed candles through this cutoff are shown. Candle indices are printed along the bottom (0–259).</p>'+
     svg(sample.bars)+
     '<div class="grid">'+
@@ -135,11 +145,13 @@ function makeHtml(samples) {
 }
 async function main() {
   const samples=[], answerKey=[], metadata={};
-  for (const symbol of Object.keys(FILES)) {
-    metadata[symbol]={};
-    for (const timeframe of ['1h','4h','1d']) {
-      const loaded=loadCsv(symbol,timeframe), rows=loaded.rows;
-      metadata[symbol][timeframe]={filename:loaded.filename,sha256:loaded.sha256,...loaded.integrity};
+  for (const source of ['bybit','binance']) {
+    metadata[source]={};
+    for (const symbol of Object.keys(FILES)) {
+      metadata[source][symbol]={};
+      for (const timeframe of ['1h','4h','1d']) {
+      const loaded=await loadCsv(symbol,timeframe,source), rows=loaded.rows;
+      metadata[source][symbol][timeframe]={filename:loaded.filename,sha256:loaded.sha256,...loaded.integrity};
       const count=K[timeframe], maxEnd=rows.length-1, minEnd=WINDOW-1;
       const used=[];
       for(let i=0;i<count;i++){
@@ -151,9 +163,10 @@ async function main() {
         used.push(end);
         const bars=rows.slice(end-WINDOW+1,end+1);
         const cutoff=rows[end].close_time_ms+LAG;
-        const sampleId=crypto.createHash('sha256').update('stage-b-blind-structure-v1|'+symbol+'|'+timeframe+'|'+cutoff).digest('hex').slice(0,12).toUpperCase();
-        samples.push({sample_id:sampleId,symbol,timeframe,cutoff_utc:new Date(cutoff).toISOString(),bars});
-        const structure=runStructure(bars,symbol,timeframe,cutoff,'manual-review:'+sampleId,2,'binance-um-archive','binance');
+        const sampleId=crypto.createHash('sha256').update('stage-b-blind-structure-v1|'+source+'|'+symbol+'|'+timeframe+'|'+cutoff).digest('hex').slice(0,12).toUpperCase();
+        const providerId=source==='binance'?'binance-um-archive':'bybit-v5-rest-archive';
+        const structure=runStructure(bars,symbol,timeframe,cutoff,'manual-review:'+sampleId,2,providerId,source);
+        samples.push({sample_id:sampleId,source,symbol,timeframe,cutoff_utc:new Date(cutoff).toISOString(),bars});
         const zones=runZones(structure,symbol,timeframe);
         const trendlines=analyzeH({
           policy: POLICY_H, snapshot: structure.snapshot, quality_report: structure.quality,
@@ -162,7 +175,7 @@ async function main() {
         });
         assert(trendlines.status==='VALID','B2H_REVIEW_ENGINE_BLOCKED:'+JSON.stringify(trendlines.admission));
         answerKey.push({
-          sample_id:sampleId,symbol,timeframe,analysis_as_of_ms:cutoff,
+          sample_id:sampleId,source,symbol,timeframe,analysis_as_of_ms:cutoff,
           bar_times:bars.map(bar=>({open_time_ms:bar.open_time_ms,close_time_ms:bar.close_time_ms})),
           engine_versions:{b2a:structure.a.engine_version,b2c:structure.c.engine_version,b2d:zones.d.engine_version,b2e:zones.e.engine_version,b2h:trendlines.engine_version},
           statuses:{b2a:structure.a.status,b2c:structure.c.status,b2d:zones.d.status,b2e:zones.e.status,b2h:trendlines.status},
@@ -172,16 +185,17 @@ async function main() {
           b2d:{zones:zones.d.zones,candidate_levels:zones.d.candidate_levels,admission:zones.d.admission},
           b2e:{lifecycles:zones.e.lifecycles,unmatched_breakouts:zones.e.unmatched_breakouts,admission:zones.e.admission},
           b2h:{lines:trendlines.lines,diagnostics:trendlines.diagnostics,admission:trendlines.admission},
-          provenance:{synthetic_b1_wrapper:true,provider_id:'binance-um-archive',venue:'binance',source_file:loaded.filename,source_sha256:loaded.sha256}
+          provenance:{synthetic_b1_wrapper:true,provider_id:providerId,venue:source,dataset_repository:source==='bybit'?BYBIT_REPOSITORY:'Binance official USD-M futures archive',dataset_commit:source==='bybit'?BYBIT_COMMIT:null,source_file:loaded.filename,source_sha256:loaded.sha256}
         });
       }
+    }
     }
   }
   samples.sort((a,b)=>a.sample_id.localeCompare(b.sample_id));
   answerKey.sort((a,b)=>a.sample_id.localeCompare(b.sample_id));
   fs.writeFileSync(OUT_HTML,makeHtml(samples));
   fs.writeFileSync(OUT_KEY,JSON.stringify({version:'stage-b-blind-answer-key-v1',generated_at:new Date().toISOString(),samples:answerKey},null,2)+'\n');
-  fs.writeFileSync(OUT_META,JSON.stringify({version:'stage-b-blind-structure-review-v1',sample_count:samples.length,chart_bars:WINDOW,dataset:'Binance official USD-M monthly archives; SHA-256 per normalized CSV',timeframes:K,source_metadata:metadata,labels_hidden_from_workbench:true,answer_key_separate_artifact:true,limitations:['Manual labels are not yet collected.','B1 admission in the answer-key replay is a synthetic archive wrapper.','This is a blinded annotation pack, not a validation result.']},null,2)+'\n');
+  fs.writeFileSync(OUT_META,JSON.stringify({version:'stage-b-blind-structure-review-v1',sample_count:samples.length,chart_bars:WINDOW,dataset:'Separate pinned Bybit USDT-M and Binance official USD-M archives; SHA-256 per normalized CSV',timeframes:K,source_metadata:metadata,labels_hidden_from_workbench:true,answer_key_separate_artifact:true,limitations:['Manual labels are not yet collected.','B1 admission in the answer-key replay is a synthetic archive wrapper.','This is a blinded annotation pack, not a validation result.']},null,2)+'\n');
   console.log(JSON.stringify({samples:samples.length,html:OUT_HTML,answer_key:OUT_KEY,metadata:OUT_META,series:metadata},null,2));
 }
 if(require.main===module)main().catch(e=>{console.error(e.stack||e);process.exitCode=1;});
