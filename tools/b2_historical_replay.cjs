@@ -408,7 +408,7 @@ async function main() {
           },
           parameter_grid: parameterGrid });
       }
-      const denseScanStrideBars = 80;
+      const denseScanStrideBars = 8;
       const denseScanEndIndices = [];
       for (let index = 159; index < rows.length; index += denseScanStrideBars) denseScanEndIndices.push(index);
       if (denseScanEndIndices[denseScanEndIndices.length - 1] !== rows.length - 1) denseScanEndIndices.push(rows.length - 1);
