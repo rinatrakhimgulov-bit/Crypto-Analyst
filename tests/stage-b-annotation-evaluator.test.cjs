@@ -58,6 +58,7 @@ const answerKey = { samples: [{
     { role: 'RESISTANCE', lower_bound: 105, upper_bound: 108 }
   ] },
   b2e: { lifecycles: [{ status: 'RETEST_SUCCESSFUL', breakout_available_at_ms: 4 * 3600000 + 500 }] },
+  b2i: { channels: [{ pattern_type: 'RISING_CHANNEL' }], formations: [{ pattern_type: 'SYMMETRICAL_TRIANGLE' }] },
   b2h: { lines: [
     { type: 'RISING_SUPPORT', anchor_index_1: 2, anchor_index_2: 7, anchor_price_1: 100, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'THIRD_TOUCH_CONFIRMED' },
     { type: 'FALLING_RESISTANCE', anchor_index_1: 1, anchor_index_2: 8, anchor_price_1: 110, slope_per_bar: 0, atr_at_second_anchor: 2, state: 'ACTIVE' },
@@ -71,6 +72,7 @@ const annotations = [{
   structure_event: 'BULLISH_BOS', structure_event_index: '4',
   support_zones: '98-100', resistance_zones: '105-108',
   rising_support_rays: '2-7', falling_resistance_rays: '1-8',
+  channel_types: 'RISING_CHANNEL', geometric_patterns: 'SYMMETRICAL_TRIANGLE',
   falling_support_rays: '3-6', rising_resistance_rays: '4-9',
   trendline_status: 'BOTH', trendline_confidence: '5',
   breakout_retest: 'SUCCESSFUL_RETEST'
@@ -93,6 +95,8 @@ assert.equal(result.falling_support_rays.f1, 1);
 assert.equal(result.rising_resistance_rays.f1, 1);
 assert.equal(result.falling_support_rays.mean_anchor_price_error_atr, 0);
 assert.equal(result.rising_resistance_rays.mean_anchor_price_error_pct, 0);
+assert.equal(result.channel_types.f1, 1);
+assert.equal(result.geometric_patterns.f1, 1);
 assert.equal(result.trendline_status.accuracy, 1);
 const wickKey = structuredClone(answerKey);
 wickKey.samples[0].b2h.lines = [{
@@ -102,6 +106,17 @@ wickKey.samples[0].b2h.lines = [{
 const wickAnnotation = [{ ...annotations[0], rising_support_rays: '2-7', falling_support_rays: '', rising_resistance_rays: '', falling_resistance_rays: '', trendline_status: 'WICK_ONLY_TEST' }];
 const wickResult = evaluateStageBAnnotations(wickKey, wickAnnotation);
 assert.equal(wickResult.trendline_status.accuracy, 1);
+assert.deepEqual(parseCategorySet('RISING_CHANNEL; RANGE_CHANNEL',
+  new Set(['RISING_CHANNEL', 'FALLING_CHANNEL', 'RANGE_CHANNEL']), 'TEST'), {
+    ignored: false, values: ['RISING_CHANNEL', 'RANGE_CHANNEL']
+  });
+assert.deepEqual(matchCategorySets(['RISING_CHANNEL', 'RANGE_CHANNEL'], ['RISING_CHANNEL']), {
+  predicted_types: ['RISING_CHANNEL', 'RANGE_CHANNEL'], annotated_types: ['RISING_CHANNEL'],
+  matched_types: ['RISING_CHANNEL'], predicted_count: 2, annotated_count: 1,
+  true_positive: 1, false_positive: 1, false_negative: 0,
+  precision: 0.5, recall: 1, f1: 2 / 3
+});
+
 const incompleteResult = evaluateStageBAnnotations(answerKey, [{ sample_id: 'S1', reviewer: 'R' }]);
 assert.equal(incompleteResult.reviewed_sample_count, 0);
 assert.equal(incompleteResult.incomplete_sample_count, 1);
