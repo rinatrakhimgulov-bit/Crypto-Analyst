@@ -162,7 +162,7 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
   const lifecyclesById = new Map();
   const breakoutsById = new Map();
   const unmatchedById = new Map();
-  let snapshots = 0, blocked = 0, lateZoneDiscovery = 0, lateLifecycleDiscovery = 0;
+  let snapshots = 0, blocked = 0, backdatedZoneProjection = 0, membershipEarlierThanFirstObserved = 0, lateLifecycleDiscovery = 0;
   let zoneAppearances = 0, lifecycleAppearances = 0;
 
   for (let end = WINDOW - 1; end < rows.length; end++) {
@@ -182,10 +182,12 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
       zoneAppearances++;
       if (zone.available_at_ms > cutoff) continue;
       if (!zonesById.has(zone.zone_id)) {
-        const availableIndex = firstCandleAvailableAfter(rows, zone.available_at_ms);
+        const projectionBackdated = zone.projection_visible_from_ms < cutoff;
+        const membershipEarlier = zone.first_visible_at_ms < cutoff;
         const firstSeenIndex = end;
-        const late = zone.available_at_ms < cutoff;
-        if (late) lateZoneDiscovery++;
+        const projectionIndex = firstCandleAvailableAfter(rows, zone.projection_visible_from_ms);
+        if (projectionBackdated) backdatedZoneProjection++;
+        if (membershipEarlier) membershipEarlierThanFirstObserved++;
         zonesById.set(zone.zone_id, {
           zone_id: zone.zone_id, role: zone.role,
           lower_bound: zone.lower_bound, upper_bound: zone.upper_bound,
@@ -194,10 +196,14 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
           first_touch_time_ms: zone.first_touch_time_ms,
           last_touch_time_ms: zone.last_touch_time_ms,
           available_at_ms: zone.available_at_ms,
+          membership_first_observed_at_ms: zone.first_visible_at_ms,
+          projection_visible_from_ms: zone.projection_visible_from_ms,
+          visibility_history_complete: zone.visibility_history_complete,
           first_seen_cutoff_ms: cutoff,
           first_seen_index: firstSeenIndex,
-          late_discovery: late,
-          outcome: late ? null : summarizeZoneOutcome(zone, rows, availableIndex)
+          membership_reconstructed_earlier_than_first_seen: membershipEarlier,
+          projection_backdated: projectionBackdated,
+          outcome: projectionBackdated ? null : summarizeZoneOutcome(zone, rows, projectionIndex)
         });
       }
     }
@@ -287,7 +293,8 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
       rolling_window_candles: WINDOW, stride_candles: 1,
       snapshots_evaluated: snapshots, blocked_snapshots: blocked,
       zone_appearances: zoneAppearances, unique_zones: zones.length,
-      late_zone_discoveries: lateZoneDiscovery,
+      backdated_zone_projections: backdatedZoneProjection,
+      membership_visibility_reconstructed_earlier_than_first_seen: membershipEarlierThanFirstObserved,
       breakout_events_unique: breakouts.length,
       lifecycle_appearances: lifecycleAppearances,
       unique_retest_lifecycles: lifecycles.length,
@@ -299,8 +306,8 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
       first_touch_scored_zones: zoneOutcomes.length,
       no_touch_20_bars: zones.filter(z => z.outcome && z.outcome.no_touch_within_20_bars).length,
       censored: zones.filter(z => z.outcome && z.outcome.horizon_censored).length,
-      late_discovery_excluded_from_outcomes: lateZoneDiscovery,
-      note: 'First touch is a descriptive event label, not a zone-accuracy score. HELD_OR_CLOSED_INSIDE includes closes within the zone.'
+      backdated_projections_excluded_from_outcomes: backdatedZoneProjection,
+      note: 'First touch is scored only after the conservative projection_visible_from_ms (the current cutoff), not the constituent evidence availability. It is a descriptive event label, not a zone-accuracy score. HELD_OR_CLOSED_INSIDE includes closes within the zone.'
     },
     b2e: {
       final_lifecycle_statuses: finalLifecycleCounts,
