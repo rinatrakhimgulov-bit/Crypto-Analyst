@@ -125,26 +125,6 @@
     };
   }
 
-  function geometricPatternsView(patterns) {
-    if (!isObject(patterns) || patterns.status !== 'VALID') {
-      return { available: false, channels: [], formations: [], note: 'B2-I_UNAVAILABLE_OR_BLOCKED' };
-    }
-    const mapPattern = p => ({
-      pattern_id: p.pattern_id || null,
-      pattern_type: p.pattern_type || null,
-      current_state: p.current_state || null,
-      width_atr: Number.isFinite(p.width_atr) ? p.width_atr : null,
-      bars_to_projected_apex: Number.isFinite(p.bars_to_projected_apex) ? p.bars_to_projected_apex : null,
-      visible_at_ms: p.visible_at_ms ?? null
-    });
-    const channels = Array.isArray(patterns.channels) ? patterns.channels.map(mapPattern) : [];
-    const formations = Array.isArray(patterns.formations) ? patterns.formations.map(mapPattern) : [];
-    return {
-      available: true, channel_count: channels.length, formation_count: formations.length,
-      channels, formations, note: 'B2-I descriptive geometry; not directional authority'
-    };
-  }
-
   function mtfView(mtf) {
     if (!isObject(mtf) || mtf.status !== 'VALID') {
       return { available: false, alignment: 'UNKNOWN', note: 'MTF_NOT_PROVIDED' };
@@ -306,7 +286,7 @@
       if (!sameScope(packet, meta)) return blocked('TV_STRUCTURE_SCOPE_MISMATCH', meta);
     }
 
-    for (const key of ['regime', 'impulse', 'setups', 'shadow_decision', 'zone_context', 'breakout_quality', 'trendlines', 'patterns', 'mtf']) {
+    for (const key of ['regime', 'impulse', 'setups', 'shadow_decision', 'zone_context', 'breakout_quality', 'trendlines', 'mtf']) {
       const packet = input[key];
       if (packet == null) continue;
       if (!isObject(packet)) return blocked('TV_PACKET_NOT_OBJECT_' + key.toUpperCase(), meta);
@@ -316,7 +296,7 @@
     }
 
     // A VALID packet cannot smuggle post-cutoff evidence into an otherwise valid snapshot.
-    for (const key of ['structure', 'regime', 'impulse', 'setups', 'shadow_decision', 'zone_context', 'breakout_quality', 'trendlines', 'patterns', 'mtf']) {
+    for (const key of ['structure', 'regime', 'impulse', 'setups', 'shadow_decision', 'zone_context', 'breakout_quality', 'trendlines', 'mtf']) {
       const packet = input[key];
       if (!isObject(packet) || packet.status !== 'VALID') continue;
       const causalError = findFutureAvailability(packet, meta.analysis_as_of_ms, key);
@@ -376,7 +356,6 @@
     if (shortSide.against.includes('IMPULSE_UNAVAILABLE')) pushUnique(uncertainty, 'IMPULSE_PARTIAL');
     if (!input.mtf || input.mtf.status !== 'VALID') pushUnique(uncertainty, 'MTF_NOT_CALIBRATED');
     if (!input.trendlines || input.trendlines.status !== 'VALID') pushUnique(uncertainty, 'TRENDLINES_PARTIAL');
-    if (!input.patterns || input.patterns.status !== 'VALID') pushUnique(uncertainty, 'GEOMETRIC_PATTERNS_PARTIAL');
 
     let visionDecision = 'WAIT';
     let decisionReason = 'INSUFFICIENT_CONFLUENCE';
@@ -478,7 +457,6 @@
       structure: structureView(input.structure),
       zones,
       trendlines: trendlinesView(input.trendlines),
-      geometric_patterns: geometricPatternsView(input.patterns),
       mtf: mtfView(input.mtf),
       impulse: isObject(input.impulse) && input.impulse.status === 'VALID' && input.impulse.event ? {
         classification: input.impulse.event.classification || null,
@@ -499,7 +477,7 @@
       risk_reward_diagnostic: rr,
       summary: {
         headline,
-        detail: 'Единое техническое зрение объединяет B2/B7/regime/impulse/shadow/B2-H/B2-I без подмены BasicAnalyticsEngine.'
+        detail: 'Единое техническое зрение объединяет B2/B7/regime/impulse/shadow/B2-H без подмены BasicAnalyticsEngine.'
       },
       limitations: [
         'RESEARCH_ONLY: не доказательство прибыльности',
@@ -509,7 +487,7 @@
         'Directional LONG/SHORT requires one exact, time-matched B7 + ALIGNED Shadow pair with a positive B7 invalidation level',
         'Shadow is scored as dependent overlay on the matching B7 setup, not an independent second confirmation',
         'B2-H selected line evidence is contextual only and does not independently create a direction',
-        'B2-I channels and geometric formations are descriptive only and do not influence LONG/SHORT scoring',
+        'B2-I is deferred and is not part of the active Technical Vision output or Stage B acceptance',
         'All nested evidence availability timestamps must be at or before analysis_as_of_ms'
       ]
     });
