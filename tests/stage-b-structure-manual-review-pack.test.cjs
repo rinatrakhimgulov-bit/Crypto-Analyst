@@ -19,8 +19,9 @@ test('blinded structure review workbench has a separate answer key and 32 unique
   const scriptEnd = html.indexOf('</script>', scriptStart);
   assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, 'workbench inline script must exist');
   assert.doesNotThrow(() => new vm.Script(html.slice(scriptStart + 8, scriptEnd)), 'workbench inline JavaScript must parse');
-  assert.ok(!html.includes('B2A') && !html.includes('B2B') && !html.includes('B2C') &&
-    !html.includes('B2D') && !html.includes('B2E'), 'model outputs must not leak into the blinded workbench');
+  assert.ok(!['engine_version', 'engine_versions', 'structure_state', 'pivot_id', 'zone_id',
+    'candidate_id', 'lifecycles', 'admission'].some(field => html.includes(field)),
+    'model output fields must not leak into the blinded workbench');
   for (const sample of key.samples) {
     assert.ok(sample.sample_id && sample.provenance.synthetic_b1_wrapper === true);
     assert.ok(['BTCUSDT', 'ETHUSDT'].includes(sample.symbol));
