@@ -56,4 +56,25 @@ function directionAtAvailability(rows, emaSeries, availableAtMs, options = {}) {
   return fast > slow ? 'LONG' : fast < slow ? 'SHORT' : null;
 }
 
-module.exports = { buildEmaSeries, lastAvailableIndex, directionAtAvailability };
+function ema200TrendDirectionAtAvailability(rows, emaSeries, availableAtMs, options = {}) {
+  const period = options.period == null ? 200 : options.period;
+  const lagMs = options.lagMs == null ? 500 : options.lagMs;
+  if (!Number.isSafeInteger(period) || period < 2 ||
+      !emaSeries || !Array.isArray(emaSeries[period]) ||
+      emaSeries[period].length !== rows.length) {
+    throw new Error('B8_EMA200_SERIES_INVALID');
+  }
+  const index = lastAvailableIndex(rows, availableAtMs, lagMs);
+  if (index < period - 1) return null;
+  const currentEma = emaSeries[period][index];
+  const previousEma = emaSeries[period][index - 1];
+  const close = rows[index].close;
+  if (close > currentEma && currentEma > previousEma) return 'LONG';
+  if (close < currentEma && currentEma < previousEma) return 'SHORT';
+  return null;
+}
+
+module.exports = {
+  buildEmaSeries, lastAvailableIndex, directionAtAvailability,
+  ema200TrendDirectionAtAvailability
+};
