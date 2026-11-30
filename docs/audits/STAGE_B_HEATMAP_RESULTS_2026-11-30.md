@@ -1,0 +1,3 @@
+# Pivot density heatmap results
+
+Exact head 5f8a8f4cb0672103d40fea624f4d9651e2463caf; run https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46426766478. 2,896 snapshots, zero blocked, 36,621 bin appearances; 4,546 paired comparisons, 1,436 changed selections, 1,246 missing. Strongest versus nearest: contact without close-through 2,217 vs 2,647, close-through 444 vs 462, no contact 1,879 vs 1,431, censored 6 each. No superiority established. Keep descriptive panel only. Published preview and integration succeeded. Pinned Bybit, synthetic B1, no independent labels or profitability claim.

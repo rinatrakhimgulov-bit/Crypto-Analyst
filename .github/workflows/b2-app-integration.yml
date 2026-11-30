@@ -80,6 +80,8 @@ jobs:
         run: node tests/journal-cloud-push.test.cjs
       - name: Journal IndexedDB migration browser test
         run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Stage B anchored VWAP contract
+        run: node tests/stage-b-anchored-vwap.test.cjs
       - name: Stage B pivot density heatmap contract
         run: node tests/stage-b-level-heatmap.test.cjs
       - name: Stage B multiscale swings contract
