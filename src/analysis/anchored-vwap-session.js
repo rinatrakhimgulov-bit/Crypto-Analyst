@@ -18,7 +18,7 @@
    if(now<p.now||now>p.now+step||p.rows.at(-1).close_time_ms+lag!==p.now)return fail('CHECKPOINT_GAP_OR_FUTURE');
    const old=new Map(p.rows.map(c=>[c.open_time_ms,c]));let overlap=0;
    for(const c of rows){const x=old.get(c.open_time_ms);if(!x)continue;overlap++;if(candleKeys.some(k=>x[k]!==c[k]))return fail('CHECKPOINT_CANDLE_REVISION');}
-   if(overlap<Math.min(100,rows.length-1,p.rows.length))return fail('CHECKPOINT_OVERLAP');
+   if(overlap<100)return fail('CHECKPOINT_OVERLAP');
    if(p.rows.some((c,i)=>!c||c.canonical_symbol!==s.canonical_symbol||c.timeframe!==tf||c.market_type!==s.market_type||!['CONFIRMED','TIME_DERIVED'].includes(c.closed_state)||c.close_time_ms-c.open_time_ms!==step||i>0&&c.open_time_ms-p.rows[i-1].open_time_ms!==step))return fail('CHECKPOINT_ROWS');
    if(p.records.some(r=>!r||r.symbol!==s.canonical_symbol||r.timeframe!==tf||r.venue!==s.provider_metadata.venue||r.marketType!==s.market_type||r.breakAt>p.now))return fail('CHECKPOINT_RECORD_SCOPE');
    const copy=clone(p),v=E.analyze({candles:copy.rows.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors:copy.anchors,cutoff:copy.now,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
@@ -45,7 +45,7 @@
    const anchors=[...(prior?.anchors||[]),...r.anchors],records=[...(prior?.records||[]),...r.zoneRecords];
    const v=E.analyze({candles:retained.map(c=>({...c,closed:true,closeTime:c.close_time_ms+lag})),anchors,cutoff:s.analysis_as_of_ms,intervalMs:step,symbol:s.canonical_symbol,timeframe:tf,snapshotId:s.snapshot_id,qualityStatus:'VALID'});
    if(!['VALID','PARTIAL'].includes(v.status))return fail(v.reason||'VWAP_BLOCKED');
-   const result={...v,context:r.context,session_mode:'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','In-memory session, resets on symbol/timeframe change or gaps; no journal storage','Current selection is not a historical as-of chart replay']};
+   const result={...v,context:r.context,session_mode:prior?.result.session_mode==='RESEARCH_RESTORED_LOCAL'?'RESEARCH_RESTORED_LOCAL':'RESEARCH_SESSION_ONLY',bootstrap_reason:reason||prior.result.bootstrap_reason,bootstrap_at:bootstrap?now:prior.result.bootstrap_at,limitations:[...v.limitations,'Initial structure reconstructed from current accepted B2-C history; earlier zone lifecycles not reconstructed','Session resets on symbol/timeframe change or gaps; checkpoint is local and unauthenticated','Current selection is not a historical as-of chart replay']};
    state={key,now,rows:retained,anchors,records,result};return result;
   }
   return {update,reset,checkpoint,restore};
