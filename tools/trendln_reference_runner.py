@@ -70,24 +70,37 @@ def evaluate_line(line, candles, future, atr):
     first_touch = None
     broke = False
     broke_before_touch = False
+    first_break = None
     for i, candle in enumerate(future):
         x = len(candles) + i
         y = slope * x + intercept
         intersects = candle["low"] <= y + tolerance and candle["high"] >= y - tolerance
+        through = candle["close"] < y - buffer if support else candle["close"] > y + buffer
+
+        # A close-through invalidates the projected line. A candle that both
+        # intersects and closes through is treated as a break, not a successful
+        # contact. Contacts after invalidation are not counted as reactions.
+        if through:
+            broke = True
+            if first_break is None:
+                first_break = i
+            if first_touch is None:
+                broke_before_touch = True
+            continue
+        if first_break is not None:
+            continue
         if intersects and i - last_touch >= MIN_EPISODE_GAP:
             touches += 1
             last_touch = i
             if first_touch is None:
                 first_touch = i
-        through = candle["close"] < y - buffer if support else candle["close"] > y + buffer
-        if through:
-            broke = True
-            if first_touch is None:
-                broke_before_touch = True
+
     mfe, mae = None, None
     if first_touch is not None:
         start = first_touch
         end = min(len(future), start + 5)
+        if first_break is not None:
+            end = min(end, first_break + (1 if first_break >= start else 0))
         window = future[start:end]
         y = slope * (len(candles) + start) + intercept
         if window:
@@ -97,8 +110,6 @@ def evaluate_line(line, candles, future, atr):
             else:
                 mfe = y - min(c["low"] for c in window)
                 mae = max(c["high"] for c in window) - y
-            # Excursions are distances, never negative. A move that never
-            # becomes favorable/adverse within the horizon is recorded as zero.
             mfe, mae = max(0.0, mfe / atr), max(0.0, mae / atr)
     return {
         "touch_episodes_20b": touches,
@@ -106,6 +117,7 @@ def evaluate_line(line, candles, future, atr):
         "close_through_20b": broke,
         "close_through_before_first_touch": broke_before_touch,
         "first_touch_bar": first_touch,
+        "first_break_bar": first_break,
         "first_touch_mfe_5b_atr": mfe,
         "first_touch_mae_5b_atr": mae,
         "anchor_span_bars": line["anchor_indices"][1] - line["anchor_indices"][0],
