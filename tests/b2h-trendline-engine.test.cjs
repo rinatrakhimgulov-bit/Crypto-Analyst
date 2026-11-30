@@ -76,6 +76,8 @@ function run() {
     const f=fixture(); const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='RISING_SUPPORT' && x.anchor_pivot_ids.join(',')==='L5,L15'));
+    assert.ok(r.lines.every(line=>line.available_at_ms<=f.asOf));
+    assert.ok(r.lines.every(line=>line.events.every(event=>event.available_at_ms<=f.asOf)));
   });
   test('ray equation and ATR-normalized slope match anchor prices',()=>{
     const f=fixture();
