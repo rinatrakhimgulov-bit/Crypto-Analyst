@@ -31,6 +31,7 @@ async function main() {
       structure: document.getElementById('b2StructureCard')?.closest('#structureTabContent') !== null &&
         document.getElementById('connStatus')?.closest('#structureTabContent') !== null,
       technicalVision: document.getElementById('technicalVisionCard')?.closest('#structureTabContent') !== null,
+      avwap: document.getElementById('avwapCard')?.closest('#structureTabContent') !== null,
       scenarios: document.getElementById('b7SetupCard')?.closest('#scenarioTabContent') !== null &&
         document.getElementById('decisionBadge')?.closest('#scenarioTabContent') !== null,
       journal: document.getElementById('journalCard') !== null
@@ -58,7 +59,7 @@ async function main() {
       const hooks = window.__CryptoAnalystTestHooks;
       const step = 3600000;
       const providerTime = Date.now();
-      const lastClosedOpen = Math.floor(providerTime / step) * step - 2 * step;
+      const lastClosedOpen = Math.floor((providerTime - 500) / step) * step - step;
       const count = 220;
       const rows = [];
       for (let i = 0; i < count; i++) {
@@ -82,6 +83,7 @@ async function main() {
       dataset.qualityReport = B1QualityValidator.validate(dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
       const analysis = hooks.runB2Analysis(dataset);
       hooks.renderB2Panel(analysis);
+      renderAvwapPanel(analysis);
       hooks.renderB7Panel(analysis.status === 'VALID' ? analysis.setups : null);
       hooks.renderTechnicalVisionPanel(analysis);
       const technicalVisionPanelAfterRender = {
@@ -111,6 +113,7 @@ async function main() {
         }, dataset.prices.currentMarketPrice);
         hooks.chart.setMarketStructure(analysis.projection);
         hooks.chart.setTrendlineStructure(analysis.trendlines);
+        hooks.chart.setAvwapStructure(analysis.avwap);
       }
       const trendlineDraw = { count: 0, status: analysis.trendlines?.status || null, lines: analysis.trendlines?.lines?.length || 0 };
       if (analysis.status === 'VALID' && dataset.closedCandles.length > 200) {
@@ -249,6 +252,13 @@ async function main() {
         }
       }
       return {
+        avwapStatus: analysis.avwap?.status || null,
+        avwapReason: analysis.avwap?.reason || null,
+        avwapLines: analysis.avwap?.display?.length || 0,
+        avwapPanelText: document.getElementById('avwapList')?.textContent || '',
+        avwapAttached: Boolean(hooks.chart.avwapStructure),
+        squeezeStatus: analysis.avwap?.context?.squeeze?.status || null,
+        volumeStatus: analysis.avwap?.context?.volume?.status || null,
         qualityStatus: dataset.qualityReport.status,
         closedCount: dataset.closedCandles.length,
         status: analysis.status,
@@ -293,6 +303,8 @@ async function main() {
     if (result.qualityStatus !== 'VALID' || result.closedCount < 100 ||
         result.status !== 'VALID' || result.chartProjectionAttached !== true ||
         result.trendlineStatus !== 'VALID' || result.trendlineLayerAttached !== true || result.trendlineDraw.count < 1 ||
+        !['VALID','PARTIAL'].includes(result.avwapStatus) || result.avwapLines < 1 || !result.avwapAttached ||
+        !result.avwapPanelText.includes('Источник / доступность') || result.squeezeStatus !== 'VALID' || result.volumeStatus !== 'VALID' ||
         result.causalEvidenceStatus !== 'VALID' ||
         result.causalEvidenceCompleteness !== 'COMPLETE' ||
         result.causalDecisionAuthority !== 'READ_ONLY_NO_SIGNAL' ||
@@ -384,6 +396,7 @@ async function main() {
         retests: chart.displayLayers.retests,
         emas: chart.displayLayers.emas,
         trendlines: chart.displayLayers.trendlines,
+        avwap: chart.displayLayers.avwap,
         activeMode: document.querySelector('[data-chart-mode="clean"]')?.getAttribute('aria-pressed')
       };
       document.querySelector('[data-chart-mode="structure"]').click();
@@ -400,17 +413,20 @@ async function main() {
         events: chart.displayLayers.events,
         eventsPressed: document.querySelector('[data-chart-layer="events"]')?.getAttribute('aria-pressed')
       };
+      document.querySelector('[data-chart-layer="avwap"]').click();
+      const avwapToggle = { enabled: chart.displayLayers.avwap, pressed: document.querySelector('[data-chart-layer="avwap"]')?.getAttribute('aria-pressed') };
       document.querySelector('[data-chart-mode="full"]').click();
       const full = {
         mode: chart.displayMode,
         legacyLevels: chart.displayLayers.legacyLevels,
         events: chart.displayLayers.events,
         retests: chart.displayLayers.retests,
-        trendlines: chart.displayLayers.trendlines
+        trendlines: chart.displayLayers.trendlines,
+        avwap: chart.displayLayers.avwap
       };
       document.querySelector('[data-chart-mode="clean"]').click();
       const cleanHeight = document.getElementById('chartCanvas').getBoundingClientRect().height;
-      return { initial, structure, custom, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
+      return { initial, structure, custom, avwapToggle, full, cleanHeight, layerButtons: layers.length, modeButtons: modes.length };
     });
     if (displayChecks.initial.mode !== 'clean' || displayChecks.initial.zones !== false ||
         displayChecks.initial.pivots !== false || displayChecks.initial.events !== false || displayChecks.initial.emas !== false || displayChecks.initial.trendlines !== false ||
@@ -421,7 +437,8 @@ async function main() {
         displayChecks.custom.eventsPressed !== 'false' ||
         displayChecks.full.mode !== 'full' || displayChecks.full.legacyLevels !== true ||
         displayChecks.full.events !== true || displayChecks.full.retests !== true || displayChecks.full.trendlines !== true ||
-        displayChecks.layerButtons !== 7 || displayChecks.modeButtons !== 3 ||
+        displayChecks.initial.avwap !== false || displayChecks.avwapToggle.enabled !== true || displayChecks.avwapToggle.pressed !== 'true' || displayChecks.full.avwap !== false ||
+        displayChecks.layerButtons !== 8 || displayChecks.modeButtons !== 3 ||
         displayChecks.cleanHeight < 440) {
       throw new Error('B3 chart display control assertions failed: ' + JSON.stringify(displayChecks));
     }
