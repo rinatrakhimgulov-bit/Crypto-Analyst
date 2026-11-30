@@ -27,10 +27,37 @@ function parseZones(value) {
   });
 }
 
+function reviewArray(value, parser, maxIndex) {
+  const raw = value == null ? '' : String(value).trim().toUpperCase();
+  if (!raw) return { status: 'UNREVIEWED', values: null };
+  if (['UNCLEAR', 'AMBIGUOUS', 'UNSCORABLE'].includes(raw)) {
+    return { status: 'UNCLEAR', values: null };
+  }
+  if (raw === 'NONE') return { status: 'REVIEWED', values: [] };
+  return { status: 'REVIEWED', values: parser(value, maxIndex) };
+}
+function isAnswered(value) {
+  return value != null && String(value).trim() !== '';
+}
+function isUnscoredCategory(value) {
+  return ['UNCLEAR', 'AMBIGUOUS', 'UNSCORABLE'].includes(String(value || '').trim().toUpperCase());
+}
+function validAnnotatedIndex(value, maxIndex) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return false;
+  const number = Number(raw);
+  return Number.isSafeInteger(number) && number >= 0 && number <= maxIndex;
+}
+
 function parseCategorySet(value, allowed, code) {
   if (value == null || String(value).trim() === '') return { ignored: true, values: [] };
   const raw = String(value).split(';').map(part => part.trim().toUpperCase()).filter(Boolean);
-  if (!raw.length || raw.includes('UNCLEAR') || raw.includes('OTHER')) return { ignored: true, values: [] };
+  if (!raw.length) return { ignored: true, values: [] };
+  const unscored = raw.filter(value => ['UNCLEAR', 'OTHER', 'AMBIGUOUS', 'UNSCORABLE'].includes(value));
+  if (unscored.length) {
+    if (raw.length !== 1) throw new Error(code + '_UNSCORABLE_MIXED_WITH_LABELS');
+    return { ignored: true, values: [] };
+  }
   if (raw.includes('NONE')) {
     if (raw.length !== 1) throw new Error(code + '_NONE_MIXED_WITH_LABELS');
     return { ignored: false, values: [] };
@@ -295,21 +322,37 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
   for (const sample of answerKey.samples) {
     const annotation = byId.get(sample.sample_id);
     if (!annotation) { missing++; continue; }
-    const requiredReviewFields = ['structure', 'confidence', 'reviewer',
-      'trendline_status', 'trendline_confidence', 'channel_types', 'geometric_patterns'];
-    if (requiredReviewFields.every(key => annotation[key] != null &&
-        String(annotation[key]).trim() !== '')) reviewed++;
-    else incomplete++;
     const maxIndex = Array.isArray(sample.bar_times) ? sample.bar_times.length - 1 : 259;
-    const annotatedHighs = parseIndices(annotation.swing_high_indices, maxIndex);
-    const annotatedLows = parseIndices(annotation.swing_low_indices, maxIndex);
+    const requiredReviewFields = [
+      'structure', 'confidence', 'reviewer', 'swing_high_indices', 'swing_low_indices',
+      'structure_event', 'support_zones', 'resistance_zones',
+      'rising_support_rays', 'falling_support_rays', 'rising_resistance_rays', 'falling_resistance_rays',
+      'trendline_status', 'trendline_confidence', 'channel_types', 'geometric_patterns', 'breakout_retest'
+    ];
+    const requiredAnswered = requiredReviewFields.every(key => isAnswered(annotation[key]));
+    const structureIndexComplete = isUnscoredCategory(annotation.structure_event) ||
+      String(annotation.structure_event || '').trim().toUpperCase() === 'NONE' ||
+      validAnnotatedIndex(annotation.structure_event_index, maxIndex);
+    const breakoutIndexComplete = isUnscoredCategory(annotation.breakout_retest) ||
+      String(annotation.breakout_retest || '').trim().toUpperCase() === 'NONE' ||
+      validAnnotatedIndex(annotation.breakout_retest_index, maxIndex);
+    if (requiredAnswered && structureIndexComplete && breakoutIndexComplete) reviewed++;
+    else incomplete++;
+
+    const highReview = reviewArray(annotation.swing_high_indices, parseIndices, maxIndex);
+    const lowReview = reviewArray(annotation.swing_low_indices, parseIndices, maxIndex);
+    const annotatedHighs = highReview.values;
+    const annotatedLows = lowReview.values;
     const predictedHighs = (sample.b2a && sample.b2a.pivots || [])
       .filter(p => p.type === 'SWING_HIGH').map(p => p.source_index);
     const predictedLows = (sample.b2a && sample.b2a.pivots || [])
       .filter(p => p.type === 'SWING_LOW').map(p => p.source_index);
-    const highMetric = matchIndices(predictedHighs, annotatedHighs, toleranceBars);
-    const lowMetric = matchIndices(predictedLows, annotatedLows, toleranceBars);
-    pivotHigh.push(highMetric); pivotLow.push(lowMetric);
+    const highMetric = highReview.status === 'REVIEWED'
+      ? matchIndices(predictedHighs, annotatedHighs, toleranceBars) : null;
+    const lowMetric = lowReview.status === 'REVIEWED'
+      ? matchIndices(predictedLows, annotatedLows, toleranceBars) : null;
+    if (highMetric) pivotHigh.push(highMetric);
+    if (lowMetric) pivotLow.push(lowMetric);
 
     const engineState = sample.b2c && sample.b2c.structure_state || 'UNKNOWN';
     if (annotation.structure && annotation.structure !== 'UNCLEAR') {
@@ -342,26 +385,38 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       .filter(zone => zone.role === 'RESISTANCE').map(zone => ({
         lower_bound: zone.lower_bound, upper_bound: zone.upper_bound
       }));
-    const annotatedSupport = parseZones(annotation.support_zones);
-    const annotatedResistance = parseZones(annotation.resistance_zones);
-    support.push(matchZones(predictedSupport, annotatedSupport, zoneIouThreshold));
-    resistance.push(matchZones(predictedResistance, annotatedResistance, zoneIouThreshold));
+    const supportReview = reviewArray(annotation.support_zones, parseZones);
+    const resistanceReview = reviewArray(annotation.resistance_zones, parseZones);
+    const annotatedSupport = supportReview.values;
+    const annotatedResistance = resistanceReview.values;
+    const supportMetric = supportReview.status === 'REVIEWED'
+      ? matchZones(predictedSupport, annotatedSupport, zoneIouThreshold) : null;
+    const resistanceMetric = resistanceReview.status === 'REVIEWED'
+      ? matchZones(predictedResistance, annotatedResistance, zoneIouThreshold) : null;
+    if (supportMetric) support.push(supportMetric);
+    if (resistanceMetric) resistance.push(resistanceMetric);
 
     const predictedLines = sample.b2h && Array.isArray(sample.b2h.lines) ? sample.b2h.lines : [];
     const predictedRisingSupport = predictedLines.filter(line => line.type === 'RISING_SUPPORT');
     const predictedFallingSupport = predictedLines.filter(line => line.type === 'FALLING_SUPPORT');
     const predictedRisingResistance = predictedLines.filter(line => line.type === 'RISING_RESISTANCE');
     const predictedFallingResistance = predictedLines.filter(line => line.type === 'FALLING_RESISTANCE');
-    const annotatedRisingSupport = parseRayPairs(annotation.rising_support_rays, maxIndex);
-    const annotatedFallingSupport = parseRayPairs(annotation.falling_support_rays, maxIndex);
-    const annotatedRisingResistance = parseRayPairs(annotation.rising_resistance_rays, maxIndex);
-    const annotatedFallingResistance = parseRayPairs(annotation.falling_resistance_rays, maxIndex);
-    const risingSupportMetric = matchRayPairs(predictedRisingSupport, annotatedRisingSupport, toleranceBars, { barOhlc: sample.bar_ohlc });
-    const fallingSupportMetric = matchRayPairs(predictedFallingSupport, annotatedFallingSupport, toleranceBars, { barOhlc: sample.bar_ohlc });
-    const risingResistanceMetric = matchRayPairs(predictedRisingResistance, annotatedRisingResistance, toleranceBars, { barOhlc: sample.bar_ohlc });
-    const fallingResistanceMetric = matchRayPairs(predictedFallingResistance, annotatedFallingResistance, toleranceBars, { barOhlc: sample.bar_ohlc });
-    risingRays.push(risingSupportMetric); fallingSupportRays.push(fallingSupportMetric);
-    risingResistanceRays.push(risingResistanceMetric); fallingResistanceRays.push(fallingResistanceMetric);
+    const risingSupportReview = reviewArray(annotation.rising_support_rays, parseRayPairs, maxIndex);
+    const fallingSupportReview = reviewArray(annotation.falling_support_rays, parseRayPairs, maxIndex);
+    const risingResistanceReview = reviewArray(annotation.rising_resistance_rays, parseRayPairs, maxIndex);
+    const fallingResistanceReview = reviewArray(annotation.falling_resistance_rays, parseRayPairs, maxIndex);
+    const risingSupportMetric = risingSupportReview.status === 'REVIEWED'
+      ? matchRayPairs(predictedRisingSupport, risingSupportReview.values, toleranceBars, { barOhlc: sample.bar_ohlc }) : null;
+    const fallingSupportMetric = fallingSupportReview.status === 'REVIEWED'
+      ? matchRayPairs(predictedFallingSupport, fallingSupportReview.values, toleranceBars, { barOhlc: sample.bar_ohlc }) : null;
+    const risingResistanceMetric = risingResistanceReview.status === 'REVIEWED'
+      ? matchRayPairs(predictedRisingResistance, risingResistanceReview.values, toleranceBars, { barOhlc: sample.bar_ohlc }) : null;
+    const fallingResistanceMetric = fallingResistanceReview.status === 'REVIEWED'
+      ? matchRayPairs(predictedFallingResistance, fallingResistanceReview.values, toleranceBars, { barOhlc: sample.bar_ohlc }) : null;
+    if (risingSupportMetric) risingRays.push(risingSupportMetric);
+    if (fallingSupportMetric) fallingSupportRays.push(fallingSupportMetric);
+    if (risingResistanceMetric) risingResistanceRays.push(risingResistanceMetric);
+    if (fallingResistanceMetric) fallingResistanceRays.push(fallingResistanceMetric);
     const predictedChannels = (sample.b2i && sample.b2i.channels || []).map(item => item.pattern_type);
     const predictedFormations = (sample.b2i && sample.b2i.formations || []).map(item => item.pattern_type);
     const channelLabels = parseCategorySet(annotation.channel_types,
@@ -387,8 +442,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       swing_highs: highMetric, swing_lows: lowMetric,
       structure_state: { human: annotation.structure || null, engine: engineState },
       predicted_structure_events: predictedEvents,
-      zone_metrics: { support: matchZones(predictedSupport, annotatedSupport, zoneIouThreshold),
-        resistance: matchZones(predictedResistance, annotatedResistance, zoneIouThreshold) },
+      zone_metrics: { support: supportMetric, resistance: resistanceMetric },
       trendlines: { rising_support: risingSupportMetric, falling_support: fallingSupportMetric,
         rising_resistance: risingResistanceMetric, falling_resistance: fallingResistanceMetric,
         human_status: humanTrendlineStatus || null, engine_status: expectedTrendlineStatus(sample) },
@@ -398,6 +452,9 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
     });
   }
   const aggregate = metrics => {
+    if (!metrics.length) return { tp: 0, fp: 0, fn: 0, precision: null, recall: null, f1: null,
+      mean_anchor_error_bars: null, mean_anchor_price_error_pct: null,
+      mean_anchor_price_error_atr: null, mean_absolute_index_error_bars: null, mean_iou: null };
     const total = metrics.reduce((acc, metric) => ({
       tp: acc.tp + metric.true_positive, fp: acc.fp + metric.false_positive,
       fn: acc.fn + metric.false_negative
@@ -432,7 +489,7 @@ function evaluateStageBAnnotations(answerKey, annotations, options = {}) {
       'Pivot matching uses a fixed bar tolerance and does not score price-distance error.',
       'Zone matching uses interval intersection-over-union, not a volatility-normalized price-distance metric.',
       'B2-H ray matching scores anchor-index pairs within the configured bar tolerance and anchor-price deviation against the annotated candle low/high, normalized by the model ATR; it does not score full-ray slope error.',
-      'Unreviewed and UNCLEAR labels are excluded from categorical agreement metrics.'
+      'Blank fields are unreviewed; NONE is an explicit negative label; UNCLEAR/AMBIGUOUS/UNSCORABLE fields are excluded from agreement metrics.'
     ]
   };
 }
