@@ -105,6 +105,9 @@ function finishAccumulator(acc) {
   };
 }
 function updateCount(target,key) { target[key]=(target[key]||0)+1; }
+function appendValues(target, values) {
+  for (const value of values) target.push(value);
+}
 
 async function replaySeries(symbol,timeframe,file) {
   const loaded=await loadRows(file,timeframe);
