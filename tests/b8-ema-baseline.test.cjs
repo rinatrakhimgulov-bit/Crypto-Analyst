@@ -61,8 +61,10 @@ assert.equal(directionAtAvailability(futureMutated, futureMutatedEma, causalCuto
   'future candle mutations must not change the EMA baseline at an earlier cutoff');
 const ema200Cutoff = rows[220].close_time_ms + 500;
 const originalEma200Direction = ema200TrendDirectionAtAvailability(rows, ema, ema200Cutoff);
-const futureMutatedEma200 = buildEmaSeries(futureMutated, [20, 50, 200]);
-assert.equal(ema200TrendDirectionAtAvailability(futureMutated, futureMutatedEma200, ema200Cutoff),
+const futureMutatedAfter220 = rows.map((row, index) =>
+  index > 220 ? { ...row, close: row.close * 10 } : { ...row });
+const futureMutatedEma200 = buildEmaSeries(futureMutatedAfter220, [20, 50, 200]);
+assert.equal(ema200TrendDirectionAtAvailability(futureMutatedAfter220, futureMutatedEma200, ema200Cutoff),
   originalEma200Direction, 'future candles must not change EMA200 direction at an earlier cutoff');
 assert.throws(() => buildEmaSeries([]), /B8_EMA_ROWS_INVALID/);
 assert.throws(() => lastAvailableIndex(rows, NaN), /B8_EMA_CUTOFF_INVALID/);
