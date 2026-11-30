@@ -1,0 +1,37 @@
+'use strict';
+const R=require('./b2_historical_replay.cjs'),O=require('../src/analysis/anchored-vwap-orchestrator.js'),E=require('../src/analysis/anchored-vwap-engine.js');
+function study(rows,symbol,tf,R,O,E){
+ const step=R.STEP[tf],lag=R.LAG,start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1),anchors=[],records=[],collected=new Set(),stats={symbol,tf,cutoffs:0,types:{},excluded:{},replayChecks:0,referenceChecks:0,prefixChecks:0,displayMax:0,activeMax:0,terminal:{},futurePointErrors:0};
+ let first=-1,last=-1,previous=null;
+ const check=(v,m)=>{if(!v)throw Error(m)};
+ const c=(row)=>({...row,canonical_symbol:symbol,timeframe:tf,market_type:'linear_perpetual',closed_state:'TIME_DERIVED'});
+ for(let i=259;i<rows.length;i++){
+  const t=rows[i].close_time_ms;if(t<start||t>=end)continue;if(first<0)first=i-259;last=i;
+  const r=R.runStructure(rows.slice(i-259,i+1),symbol,tf,t+lag,`avwap-${symbol}-${tf}-${t}`),z=R.runZones(r,symbol,tf),input={snapshot:r.snapshot,quality_report:r.quality,timeframe:tf,structure:r.c,zone_lifecycles:z.e,priorZoneRecords:records};
+  const v=O.collect(input);check(v.status==='VALID','collect '+v.reason);stats.cutoffs++;
+  for(const a of v.anchors){check(!collected.has(a.anchorId),'duplicate collected anchor');collected.add(a.anchorId);anchors.push(a);stats.types[a.type]=(stats.types[a.type]||0)+1;}
+  records.push(...v.zoneRecords);for(const x of v.excluded)stats.excluded[x.reason]=(stats.excluded[x.reason]||0)+1;
+  if(stats.cutoffs%5!==0&&i+1<rows.length&&rows[i+1].close_time_ms<end)continue;
+  const retained=rows.slice(first,i+1).map(c),result=O.replay({...input,priorAnchors:anchors,priorZoneRecords:records,retainedCandles:retained});check(result.status==='VALID'||result.status==='PARTIAL','replay '+JSON.stringify(result).slice(0,300));const w=result.vwap;
+  stats.replayChecks++;stats.displayMax=Math.max(stats.displayMax,w.display.length);stats.activeMax=Math.max(stats.activeMax,w.active.length);
+  for(const a of w.active){const source=retained.filter(x=>x.close_time_ms+lag>=a.sourceAt);const b=source.reduce((n,x)=>n+x.volume_base,0),q=source.reduce((n,x)=>n+x.volume_quote,0);check(b===0?a.vwap===null:Math.abs(a.vwap-q/b)<=1e-8*Math.max(1,q/b),'direct sum');stats.referenceChecks++;}
+  for(const a of [...w.active,...w.history])check(w.series[a.anchorId].every(p=>p.at>=a.availableAt&&p.at<=t+lag),'future point');
+  if(previous){check(JSON.stringify(previous.transitions)===JSON.stringify(w.transitions.filter(x=>x.at<=previous.available_at)),'transition rewrite');for(const [id,points] of Object.entries(previous.series)){check(JSON.stringify(points)===JSON.stringify(w.series[id].filter(p=>p.at<=previous.available_at)),'point rewrite');stats.prefixChecks++;}}
+  previous=w;
+ }
+ if(previous){for(const k of previous.history)stats.terminal[k.status]=(stats.terminal[k.status]||0)+1;stats.finalActive=previous.active.length;stats.finalHistory=previous.history.length;}
+ return stats;
+}
+const fs=require('node:fs'),path=require('node:path');
+async function loadVerified(file,tf){
+ const dir=process.argv[2];if(!dir)return R.loadRows(file,tf);
+ const step=R.STEP[tf],lines=fs.readFileSync(path.join(dir,file),'utf8').trim().split(/\r?\n/);
+ if(lines.shift()!=='timestamp,open,high,low,close,volume,turnover,timestamp_string')throw Error('archive header');
+ const rows=lines.map((l,i)=>{const a=l.split(','),[open_time_ms,open,high,low,close,volume_base,volume_quote]=a.slice(0,7).map(Number);
+ if(a.length!==8||!Number.isSafeInteger(open_time_ms)||open_time_ms%step||![open,high,low,close].every(v=>Number.isFinite(v)&&v>0)||high<Math.max(open,close)||low>Math.min(open,close)||![volume_base,volume_quote].every(v=>Number.isFinite(v)&&v>=0))throw Error('archive row '+i);
+ return {open_time_ms,close_time_ms:open_time_ms+step,open,high,low,close,volume_base,volume_quote};});
+ if(rows.length<260||rows.some((c,i)=>i&&c.open_time_ms-rows[i-1].open_time_ms!==step))throw Error('archive gaps');
+ return {rows};
+}
+
+(async()=>{const out=[];for(const tf of ['1d','4h','1h'])for(const s of ['BTCUSDT','ETHUSDT']){const {rows}=await loadVerified(R.FILES[s][tf],tf);out.push(study(rows,s,tf,R,O,E));}console.log(JSON.stringify(out,null,2));})().catch(e=>{console.error(e);process.exitCode=1;});
