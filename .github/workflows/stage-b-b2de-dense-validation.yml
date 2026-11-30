@@ -20,6 +20,7 @@ on:
       - 'tests/b7-explainable-setup-engine.test.cjs'
       - 'CryptoAnalyst_StageA_S6_updated.html'
       - 'src/analysis/b2g-chart-projection-engine.js'
+      - 'src/analysis/b2h-trendline-engine.js'
       - 'src/analysis/b2d-zone-context-engine.js'
       - 'src/analysis/b7-explainable-setup-engine.js'
       - 'tools/shadow_context_replay_base.cjs'
