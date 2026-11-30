@@ -270,8 +270,22 @@ def filter_active_lines(lines, candles, atr_period=14, break_buffer_atr=0.25,
     return selected, rejected
 
 
+def _cutoff_contact_rate(metrics):
+    if not metrics or metrics.get("line_count", 0) <= 0:
+        return 0.0
+    value = metrics.get("forward_contact_rate")
+    return float(value) if value is not None else 0.0
+
+
+def _cutoff_break_rate(metrics):
+    if not metrics or metrics.get("line_count", 0) <= 0:
+        return 0.0
+    value = metrics.get("forward_close_through_rate")
+    return float(value) if value is not None else 0.0
+
+
 def cutoff_macro_metrics(samples, method_name):
-    """Equal-weight each cutoff so prolific algorithms do not dominate the summary."""
+    """Equal-weight cutoffs; zero-line cutoffs contribute zero to all-cutoff yield."""
     values = []
     for sample in samples:
         record = sample["b2h"] if method_name == "B2H" else sample["trendln"].get(method_name)
@@ -281,15 +295,23 @@ def cutoff_macro_metrics(samples, method_name):
     mean = lambda xs: round(float(statistics.mean(xs)), 6) if xs else None
     med = lambda xs: round(float(statistics.median(xs)), 6) if xs else None
     total_cutoffs = len(samples)
+    all_contact_rates = [_cutoff_contact_rate(x) for x in values]
+    all_break_rates = [_cutoff_break_rate(x) for x in values]
+    contact_cutoffs = sum(1 for x in values if x.get("lines_with_forward_touch", 0) > 0)
+    break_cutoffs = sum(1 for x in values if x.get("lines_with_close_through", 0) > 0)
     return {
         "cutoffs_total": total_cutoffs,
         "cutoffs_evaluated": len(values),
         "cutoffs_with_lines": sum(1 for x in values if x["line_count"] > 0),
         "cutoff_coverage_rate": round(sum(1 for x in values if x["line_count"] > 0) / total_cutoffs, 6) if total_cutoffs else None,
         "mean_lines_per_cutoff": mean([x["line_count"] for x in values]),
-        "mean_cutoff_contact_rate": mean(rates("forward_contact_rate")),
-        "median_cutoff_contact_rate": med(rates("forward_contact_rate")),
-        "mean_cutoff_close_through_rate": mean(rates("forward_close_through_rate")),
+        "mean_cutoff_contact_rate_when_lines_present": mean(rates("forward_contact_rate")),
+        "median_cutoff_contact_rate_when_lines_present": med(rates("forward_contact_rate")),
+        "mean_cutoff_contact_rate_all_cutoffs": mean(all_contact_rates),
+        "cutoff_contact_yield_rate": round(contact_cutoffs / total_cutoffs, 6) if total_cutoffs else None,
+        "mean_cutoff_close_through_rate_when_lines_present": mean(rates("forward_close_through_rate")),
+        "mean_cutoff_close_through_rate_all_cutoffs": mean(all_break_rates),
+        "cutoff_close_through_yield_rate": round(break_cutoffs / total_cutoffs, 6) if total_cutoffs else None,
         "mean_cutoff_pre_touch_break_rate": mean(rates("close_through_before_first_touch_rate")),
         "median_cutoff_mfe_5b_atr": med(rates("median_first_touch_mfe_5b_atr")),
         "median_cutoff_mae_5b_atr": med(rates("median_first_touch_mae_5b_atr")),
@@ -297,15 +319,18 @@ def cutoff_macro_metrics(samples, method_name):
 
 
 def paired_cutoff_contact_comparison(samples, method_name):
-    """Paired B2-H minus external contact rate on identical cutoffs."""
+    """Paired B2-H minus external contact rate on identical cutoffs; no-line is zero yield."""
     differences = []
     b2h_wins = external_wins = ties = 0
+    excluded_method_failures = 0
     for sample in samples:
-        base = sample["b2h"]["metrics"].get("forward_contact_rate")
-        record = sample["trendln"].get(method_name, {})
-        external = record.get("metrics", {}).get("forward_contact_rate")
-        if base is None or external is None:
+        base_record = sample.get("b2h", {})
+        external_record = sample.get("trendln", {}).get(method_name, {})
+        if "metrics" not in base_record or "metrics" not in external_record:
+            excluded_method_failures += 1
             continue
+        base = _cutoff_contact_rate(base_record["metrics"])
+        external = _cutoff_contact_rate(external_record["metrics"])
         delta = base - external
         differences.append(delta)
         if delta > 1e-12:
@@ -316,6 +341,7 @@ def paired_cutoff_contact_comparison(samples, method_name):
             ties += 1
     return {
         "paired_cutoffs": len(differences),
+        "excluded_method_failures": excluded_method_failures,
         "mean_b2h_minus_external_contact_rate": round(float(statistics.mean(differences)), 6) if differences else None,
         "median_b2h_minus_external_contact_rate": round(float(statistics.median(differences)), 6) if differences else None,
         "b2h_higher_contact_cutoffs": b2h_wins,
