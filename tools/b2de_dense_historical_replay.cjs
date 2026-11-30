@@ -164,6 +164,10 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
   const unmatchedById = new Map();
   let snapshots = 0, blocked = 0, backdatedZoneProjection = 0, membershipEarlierThanFirstObserved = 0, lateLifecycleDiscovery = 0;
   let zoneAppearances = 0, lifecycleAppearances = 0;
+  let b2hBlockedSnapshots = 0, b2iBlockedSnapshots = 0;
+  let b2hLineAppearances = 0, b2iPatternAppearances = 0, b2iChannels = 0, b2iFormations = 0;
+  let b2hFutureVisibilityViolations = 0, b2iFutureVisibilityViolations = 0;
+  const b2hLineIds = new Set(), b2hLineTypes = {}, b2iPatternIds = new Set(), b2iPatternTypes = {}, b2iPatternStates = {};
 
   for (let end = WINDOW - 1; end < rows.length; end++) {
     const windowRows = rows.slice(end - WINDOW + 1, end + 1);
@@ -171,6 +175,23 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
     const structure = runStructure(windowRows, symbol, timeframe, cutoff,
       'dense-b2de:' + source + ':' + symbol + ':' + timeframe + ':' + rows[end].open_time_ms,
       2, providerId, venue);
+    if (structure.h && structure.h.status === 'VALID') {
+      for (const line of structure.h.lines || []) {
+        b2hLineAppearances++; b2hLineIds.add(line.line_id);
+        b2hLineTypes[line.type] = (b2hLineTypes[line.type] || 0) + 1;
+        if (!Number.isSafeInteger(line.available_at_ms) || line.available_at_ms > cutoff) b2hFutureVisibilityViolations++;
+      }
+    } else b2hBlockedSnapshots++;
+    if (structure.i && structure.i.status === 'VALID') {
+      b2iChannels += (structure.i.channels || []).length;
+      b2iFormations += (structure.i.formations || []).length;
+      for (const pattern of structure.i.patterns || []) {
+        b2iPatternAppearances++; b2iPatternIds.add(pattern.pattern_id);
+        b2iPatternTypes[pattern.pattern_type] = (b2iPatternTypes[pattern.pattern_type] || 0) + 1;
+        b2iPatternStates[pattern.current_state] = (b2iPatternStates[pattern.current_state] || 0) + 1;
+        if (pattern.visible_at_ms > cutoff || pattern.evidence_available_at_ms > cutoff) b2iFutureVisibilityViolations++;
+      }
+    } else b2iBlockedSnapshots++;
     const zones = runZones(structure, symbol, timeframe);
     snapshots++;
     if (zones.d.status !== 'VALID' || zones.e.status !== 'VALID') {
@@ -293,6 +314,14 @@ async function replaySeries(symbol, timeframe, source = 'bybit') {
     replay: {
       rolling_window_candles: WINDOW, stride_candles: 1,
       snapshots_evaluated: snapshots, blocked_snapshots: blocked,
+      b2h_blocked_snapshots: b2hBlockedSnapshots,
+      b2h_line_appearances: b2hLineAppearances, b2h_unique_line_ids: b2hLineIds.size,
+      b2h_line_types: b2hLineTypes, b2h_future_visibility_violations: b2hFutureVisibilityViolations,
+      b2i_blocked_snapshots: b2iBlockedSnapshots,
+      b2i_pattern_appearances: b2iPatternAppearances, b2i_unique_pattern_ids: b2iPatternIds.size,
+      b2i_channels: b2iChannels, b2i_formations: b2iFormations,
+      b2i_pattern_types: b2iPatternTypes, b2i_pattern_states: b2iPatternStates,
+      b2i_future_visibility_violations: b2iFutureVisibilityViolations,
       zone_appearances: zoneAppearances, unique_zones: zones.length,
       backdated_zone_projections: backdatedZoneProjection,
       membership_visibility_reconstructed_earlier_than_first_seen: membershipEarlierThanFirstObserved,
