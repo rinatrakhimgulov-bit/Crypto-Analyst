@@ -205,6 +205,7 @@ def main():
         },
         "series": [],
         "methods": {},
+        "method_failures": {name: 0 for name, _ in METHODS},
     }
     method_records = {"B2H": []}
     for _, method_name in METHODS:
@@ -232,6 +233,7 @@ def main():
                     sample_result["trendln"][method_name] = result
                     local[method_name].extend(result["evaluations"])
                 except Exception as exc:
+                    output["method_failures"][method_name] += 1
                     sample_result["trendln"][method_name] = {
                         "error": f"{type(exc).__name__}: {exc}"
                     }
