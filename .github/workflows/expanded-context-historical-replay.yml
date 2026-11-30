@@ -39,7 +39,7 @@ jobs:
           EOF
       - name: Run event study
         run: |
-          node tools/expanded_context_historical_replay.cjs > expanded-context-report.json
+          node tools/expanded_context_historical_replay.cjs expanded_data > expanded-context-report.json
           node -e "const r=require('./expanded-context-report.json'); if(r.length!==6||r.some(s=>!s.cutoffs||s.independent_levels!==s.structural_events))process.exit(1); console.log(JSON.stringify(r,null,2))"
       - uses: actions/upload-artifact@v4
         with:
