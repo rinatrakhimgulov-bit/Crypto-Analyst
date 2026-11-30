@@ -11,7 +11,7 @@ const LAG = 500;
 const SNAPSHOT_ID = 'fixture:BTCUSDT:1h:b2d';
 
 const POLICY = Object.freeze({
-  version: 'b2d-zone-engine-v1',
+  version: 'b2d-zone-engine-v2',
   b2c_engine_version: '2.1.0-b2c',
   b2c_policy_version: 'b2c-state-v2',
   b2b_engine_version: '2.2.0-b2b',
@@ -471,7 +471,7 @@ run('full B1 snapshot → B2-A → B2-B → B2-C → B2-D chain builds support a
   assert.equal(b2c.status, 'VALID');
   const b2d = analyze({
     policy: {
-      version: 'b2d-zone-engine-v1',
+      version: 'b2d-zone-engine-v2',
       b2c_engine_version: '2.1.0-b2c',
       b2c_policy_version: 'b2c-state-v2',
       b2b_engine_version: '2.2.0-b2b',
@@ -500,4 +500,37 @@ run('full B1 snapshot → B2-A → B2-B → B2-C → B2-D chain builds support a
   assert.equal(b2d.status, 'VALID');
   assert.equal(b2d.zones.length, 2);
   assert.deepEqual(b2d.zones.map(z => z.role).sort(), ['RESISTANCE', 'SUPPORT']);
+});
+
+
+run('later pivot that splits a prior cluster cannot backdate the newly formed upper cluster', () => {
+  const pivots = [
+    pivot('s90', 'SWING_LOW', 90, 0, 1),
+    pivot('s91', 'SWING_LOW', 91, 1, 2),
+    pivot('s92', 'SWING_LOW', 92, 2, 3),
+    pivot('s87-late', 'SWING_LOW', 87, 4, 5)
+  ];
+  const result = analyze(fixture(pivots));
+  assert.equal(result.status, 'VALID');
+  const upper = result.zones.find(z => z.lower_bound === 91 && z.upper_bound === 92);
+  assert.ok(upper, 'expected a newly split upper cluster');
+  assert.equal(upper.available_at_ms, Math.max(pivots[1].available_at_ms, pivots[2].available_at_ms));
+  assert.equal(upper.first_visible_at_ms, pivots[3].available_at_ms);
+  assert.ok(upper.first_visible_at_ms > upper.available_at_ms);
+  assert.equal(upper.projection_visible_from_ms, result.analysis_as_of_ms);
+  assert.equal(upper.visibility_history_complete, false);
+  assert.equal(upper.visibility_history_scope, 'CURRENT_SNAPSHOT_PIVOTS_ONLY');
+});
+
+run('cluster identity changes when exact pivot membership changes', () => {
+  const first = analyze(fixture([
+    pivot('s90', 'SWING_LOW', 90, 0, 1),
+    pivot('s91', 'SWING_LOW', 91, 1, 2)
+  ]));
+  const second = analyze(fixture([
+    pivot('s90', 'SWING_LOW', 90, 0, 1),
+    pivot('s91', 'SWING_LOW', 91, 1, 2),
+    pivot('s92', 'SWING_LOW', 92, 2, 3)
+  ]));
+  assert.notEqual(first.zones[0].zone_id, second.zones[0].zone_id);
 });
