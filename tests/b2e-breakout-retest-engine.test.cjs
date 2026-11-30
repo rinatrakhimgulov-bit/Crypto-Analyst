@@ -229,7 +229,7 @@ function fixture(options = {}) {
   };
   const b2d = {
     engine_version: '2.1.0-b2d', policy_version: 'b2d-zone-engine-v2',
-    zone_policy_version: 'b2d-absolute-span-v1', cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1', status: 'VALID',
+    zone_policy_version: 'b2d-absolute-span-v1', cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1', zone_identity_scope: 'MEMBERSHIP_DERIVED_V2', status: 'VALID',
     admission: {
       status: 'ADMITTED', snapshot_id: SNAPSHOT_ID,
       b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-state-v2',
