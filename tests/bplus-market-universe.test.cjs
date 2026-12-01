@@ -19,10 +19,12 @@ const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(
  assert.deepEqual(fetched,result);assert.equal(calls.length,2);
  await assert.rejects(U.fetchUniverse({now:()=>now,request:async()=>({code:'50011',data:[]})}),/50011/);
  const abort=new AbortController();abort.abort();await assert.rejects(U.fetchUniverse({signal:abort.signal,request:()=>{throw Error('must not fetch')}}));
- let clock=now,starts=[],concurrent=0,maxConcurrent=0;const scanner=createScanner({now:()=>clock,sleep:async ms=>{clock+=ms},analyze:async(symbol,interval)=>{starts.push(clock);maxConcurrent=Math.max(maxConcurrent,++concurrent);await Promise.resolve();concurrent--;if(symbol==='SOLUSDT')throw Error('HTTP_429');return {symbol,interval,asOfMs:clock,quality:symbol==='ETHUSDT'?'STALE':'VALID',status:'VALID',features:{event:'test'}}}});
+ let clock=now,starts=[],concurrent=0,maxConcurrent=0;const scanner=createScanner({now:()=>clock,sleep:async ms=>{clock+=ms},analyze:async(symbol,interval)=>{starts.push(clock);maxConcurrent=Math.max(maxConcurrent,++concurrent);await Promise.resolve();concurrent--;if(symbol==='SOLUSDT')throw Error('NETWORK_FAILURE');return {symbol,interval,asOfMs:clock,quality:symbol==='ETHUSDT'?'STALE':'VALID',status:'VALID',features:{event:'test'}}}});
  const output=await scanner.run(result.markets,'240');assert.equal(output.status,'COMPLETE');assert.deepEqual(output.rows.map(x=>x.status),['VALID','ERROR','BLOCKED']);assert.equal(output.rows[2].features,null);assert.equal(maxConcurrent,1);assert.ok(starts.slice(1).every((x,i)=>x-starts[i]>=600));
  let resolve;const cancelled=createScanner({analyze:()=>new Promise(r=>resolve=r),now:()=>now});
- const pending=cancelled.run(result.markets,'240');await assert.rejects(cancelled.run(result.markets,'240'),/SCAN_ALREADY_RUNNING/);cancelled.cancel();resolve({symbol:'BTCUSDT',interval:'240',asOfMs:now,quality:'VALID',status:'VALID'});assert.equal((await pending).rows.length,0);
+ const pending=cancelled.run(result.markets,'240');await assert.rejects(cancelled.run(result.markets,'240'),/SCAN_ALREADY_RUNNING/);cancelled.cancel();await assert.rejects(cancelled.run(result.markets,'240'),/SCAN_ALREADY_RUNNING/);resolve({symbol:'BTCUSDT',interval:'240',asOfMs:now,quality:'VALID',status:'VALID'});assert.equal((await pending).rows.length,0);
+ const rate=createScanner({now:()=>now,analyze:async()=>{throw Error('OKX_HTTP_429')}});
+ const limited=await rate.run(result.markets,'240');assert.equal(limited.status,'RATE_LIMITED');assert.equal(limited.rows.length,1);
  const mismatch=createScanner({now:()=>now,analyze:async()=>({symbol:'WRONG',interval:'240',asOfMs:now,quality:'VALID',status:'VALID'})});
  assert.equal((await mismatch.run(result.markets.slice(0,1),'240')).rows[0].reason,'SCAN_IDENTITY');
  const stale=createScanner({now:()=>now,analyze:async(symbol,interval)=>({symbol,interval,asOfMs:now-120001,quality:'VALID',status:'VALID'})});

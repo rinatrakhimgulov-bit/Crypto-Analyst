@@ -3,12 +3,12 @@
 function createScanner({analyze,now=Date.now,sleep=(ms)=>new Promise(resolve=>setTimeout(resolve,ms)),minSpacingMs=600,maxMarkets=25,maxAgeMs=120000}={}){
  if(typeof analyze!=='function'||typeof now!=='function'||typeof sleep!=='function'||!Number.isFinite(minSpacingMs)||minSpacingMs<0||!Number.isInteger(maxMarkets)||maxMarkets<1||maxMarkets>30||!Number.isFinite(maxAgeMs)||maxAgeMs<=0)throw Error('SCANNER_CONFIG');
  let current=null,generation=0;
- function cancel(){if(current){current.abort();current=null}generation++}
+ function cancel(){if(current)current.abort();generation++}
  async function run(markets,interval,{onProgress=()=>{}}={}){
   if(current)throw Error('SCAN_ALREADY_RUNNING');
   if(!Array.isArray(markets)||markets.length>maxMarkets||!['60','240','D'].includes(interval)||markets.some(m=>!m||typeof m.symbol!=='string'||!/^[A-Z0-9]+USDT$/.test(m.symbol))||new Set(markets.map(x=>x.symbol)).size!==markets.length)throw Error('SCAN_INPUT');
   const controller=new AbortController(),id=++generation;current=controller;
-  const startedAtMs=now(),rows=[];let lastStart=-Infinity;
+  const startedAtMs=now(),rows=[];let lastStart=-Infinity,rateLimited=false;
   const active=()=>current===controller&&generation===id&&!controller.signal.aborted;
   try{
    for(const market of markets){
@@ -23,10 +23,10 @@ function createScanner({analyze,now=Date.now,sleep=(ms)=>new Promise(resolve=>se
      const asOf=result.asOfMs;
      if(!Number.isSafeInteger(asOf)||asOf>now()+2000||now()-asOf>maxAgeMs)throw Error('SCAN_STALE');
      row={symbol:market.symbol,interval,asOfMs:asOf,status:result.quality==='VALID'&&result.status==='VALID'?'VALID':'BLOCKED',quality:result.quality||'UNKNOWN',reason:result.reason||null,features:result.quality==='VALID'&&result.status==='VALID'?result.features:null};
-    }catch(error){if(!active())break;row={symbol:market.symbol,interval,status:'ERROR',reason:String(error?.message||error),features:null}}
-    rows.push(row);onProgress({generation:id,done:rows.length,total:markets.length,row:{...row}});
+    }catch(error){if(!active())break;const reason=String(error?.message||error);rateLimited=/(?:HTTP[_ ]429|50011|RATE_LIMIT)/i.test(reason);row={symbol:market.symbol,interval,status:'ERROR',reason,features:null}}
+    rows.push(row);onProgress({generation:id,done:rows.length,total:markets.length,row:{...row}});if(rateLimited)break;
    }
-   return {generation:id,status:active()?'COMPLETE':'CANCELLED',startedAtMs,finishedAtMs:now(),total:markets.length,rows};
+   return {generation:id,status:active()?(rateLimited?'RATE_LIMITED':'COMPLETE'):'CANCELLED',startedAtMs,finishedAtMs:now(),total:markets.length,rows};
   }finally{if(current===controller)current=null}
  }
  return Object.freeze({run,cancel,isRunning:()=>current!==null});

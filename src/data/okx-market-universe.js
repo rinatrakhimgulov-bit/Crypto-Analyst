@@ -29,7 +29,7 @@ function select(instruments,tickers,now,policy=POLICY){
  return {status:accepted.length?'VALID':'EMPTY',policyVersion:policy.version,venue:'okx',asOfMs:now,markets:accepted.slice(0,policy.maxMarkets),eligibleCount:accepted.length,excluded};
 }
 async function fetchUniverse({request,now=Date.now,signal,policy=POLICY}={}){
- const transport=request||async(path,signal)=>{const timeout=AbortSignal.timeout(12000),res=await fetch('https://www.okx.com'+path,{cache:'no-store',redirect:'error',signal:signal?AbortSignal.any([signal,timeout]):timeout});if(!res.ok)throw Error('OKX_HTTP_'+res.status);return res.json()};
+ const transport=request||(async(path,signal)=>{const timeout=AbortSignal.timeout(12000),res=await fetch('https://www.okx.com'+path,{cache:'no-store',redirect:'error',signal:signal?AbortSignal.any([signal,timeout]):timeout});if(!res.ok)throw Error('OKX_HTTP_'+res.status);return res.json()});
  async function get(path){if(signal?.aborted)throw signal.reason||Error('ABORTED');const j=await transport(path,signal);if(j?.code!=='0'||!Array.isArray(j.data))throw Error('OKX_UNIVERSE_API_'+(j?.code||'INVALID'));return j.data}
  const instruments=await get('/api/v5/public/instruments?instType=SWAP');
  const tickers=await get('/api/v5/market/tickers?instType=SWAP');
