@@ -43,6 +43,32 @@ function modularRender(rootDir=root){
       assert.ok(receiptBlock.includes("journalDb.transaction('journal','readonly')")&&receiptBlock.includes("journalDb.transaction('journal','readwrite')"),'cloud receipt IndexedDB operations changed');
       const receiptBinding="const cloudReceipts=createJournalCloudReceiptStore({window,getDatabase:()=>journalService.getDatabase(),canonical:journalService.canonical});";
       let transformed=text.slice(0,ri)+receiptFactory+'\n'+receiptBinding+'\n'+text.slice(rj);
+      const syncFactory=readFactory('src/app/journal/journal-cloud-sync-controller.cjs');
+      const pushStart="    function cloudPushStatus(message,kind=''){";
+      const authStart="    function cloudAuthSetStatus(message, kind = '') {";
+      const pushI=transformed.indexOf(pushStart),pushJ=transformed.indexOf(authStart,pushI);
+      assert.ok(pushI>=0&&pushJ>pushI,'cloud sync orchestration boundary changed');
+      const pushBlock=transformed.slice(pushI,pushJ);
+      assert.ok(pushBlock.includes('async function cloudPushRun(manual)'),'cloud push runner missing');
+      const syncBinding=[
+        syncFactory,
+        "const cloudPushController=createJournalCloudSyncController({document,window,journalState,journalClone,journalValidateEnvelope,JournalCloudPush,cloudReceipts,getClient:()=>cloudSupabaseClient,getDatabase:()=>journalService.getDatabase(),Date});",
+        "function cloudPushStatus(message,kind=''){return cloudPushController.setStatus(message,kind);}",
+        "function cloudPushButtons(){return cloudPushController.renderButtons();}",
+        "function cloudPushSchedule(delay=1500){return cloudPushController.schedule(delay);}",
+        "function cloudPushRun(manual){return cloudPushController.run(manual);}"
+      ].join('\n')+'\n';
+      transformed=transformed.slice(0,pushI)+syncBinding+transformed.slice(pushJ);
+      const stateDeclaration="    let cloudPushOwner = null, cloudPushBusy = false, cloudPushTimer = null, cloudPushConsent = null, cloudPushPending = false;";
+      assert.ok(transformed.includes(stateDeclaration),'cloud sync state declaration changed');
+      transformed=transformed.replace(stateDeclaration,'');
+      const ownerBlock="      if(nextOwner!==cloudPushOwner){cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushStatus(nextOwner?'Нажмите «Сохранить журнал в Supabase», чтобы включить автоотправку на эту сессию.':'Войдите для облачной отправки.');}\n      cloudPushOwner=nextOwner;cloudPushButtons();";
+      assert.ok(transformed.includes(ownerBlock),'cloud auth owner binding changed');
+      transformed=transformed.replace(ownerBlock,"      cloudPushController.setOwner(nextOwner);\n      cloudPushButtons();");
+      const pauseBlock="        document.getElementById('cloudPauseBtn').addEventListener('click',()=>{\n          cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushButtons();cloudPushStatus('Автоотправка остановлена. Локальные данные сохранены.');\n        });";
+      assert.ok(transformed.includes(pauseBlock),'cloud pause binding changed');
+      transformed=transformed.replace(pauseBlock,"        document.getElementById('cloudPauseBtn').addEventListener('click',()=>cloudPushController.pause());");
+
 
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
@@ -171,10 +197,9 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+9,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+10,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
-    ["},journalDb&&window.crypto?.subtle?cloudReceipts:null);","},journalService.getDatabase()&&window.crypto?.subtle?cloudReceipts:null);"],
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']
   ]){assert.equal(html.split(from).length,2,'unexpected binding '+from);html=html.replace(from,to);}
   return {html,factories:[...used]};

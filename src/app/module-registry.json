@@ -965,6 +965,20 @@
       "dependsOn": [
         "application.journal-service"
       ]
+    },
+    {
+      "id": "application.journal-cloud-sync-controller",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-cloud-sync-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service",
+        "journal.journal-cloud-push",
+        "application.journal-cloud-receipt-store"
+      ]
     }
   ]
 }
