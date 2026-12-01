@@ -23,4 +23,8 @@ function clone(){return JSON.parse(JSON.stringify(registry));}
 {const v=clone();const a=v.modules.find(x=>x.id==='core.module-contract');const b={id:'core.cycle-probe',layer:'core',files:['src/core/cycle-probe.cjs'],format:'commonjs',migrationState:'isolated-factory',dependsOn:[a.id]};a.dependsOn=[b.id];v.modules.push(b);expectCode(v,'DEPENDENCY_CYCLE');}
 {const v=clone();v.modules.find(x=>x.layer==='analysis').dependsOn=['ui.future-workspace'];expectCode(v,'LAYER_DEPENDENCY_FORBIDDEN');}
 {const v=clone();v.modules[0].files=['../outside.js'];expectCode(v,'MODULE_PATH_INVALID');}
-console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG and safe paths');
+for (const sourcePath of ['src/data/bybit-websocket-client.cjs','src/app/runtime/stage-b-mtf-controller.cjs']) {
+  const source = fs.readFileSync(path.join(__dirname, '..', sourcePath), 'utf8');
+  assert.equal(source.includes('globalThis'), false, sourcePath + ' must use explicit injected browser/clock dependencies');
+}
+console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG, safe paths and explicit dependency injection');

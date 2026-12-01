@@ -1,18 +1,11 @@
 'use strict';
 
 function createBybitWebSocketClient(deps = {}) {
-  const window = deps.window || globalThis.window;
-  const document = deps.document || globalThis.document;
-  const navigator = deps.navigator || (typeof globalThis.navigator !== 'undefined' ? globalThis.navigator : undefined);
-  const WebSocket = deps.WebSocket || globalThis.WebSocket;
-  const Date = deps.Date || globalThis.Date;
-  const console = deps.console || globalThis.console;
-  const setTimeout = deps.setTimeout || globalThis.setTimeout;
-  const clearTimeout = deps.clearTimeout || globalThis.clearTimeout;
-  const setInterval = deps.setInterval || globalThis.setInterval;
-  const clearInterval = deps.clearInterval || globalThis.clearInterval;
+  const { window, document, navigator, WebSocket, Date, console,
+    setTimeout, clearTimeout, setInterval, clearInterval } = deps;
   if (!window || typeof window.addEventListener !== 'function' ||
       !document || typeof document.addEventListener !== 'function' ||
+      !navigator || typeof navigator !== 'object' ||
       typeof WebSocket !== 'function' || !Date || typeof Date.now !== 'function' ||
       !console || typeof setTimeout !== 'function' || typeof clearTimeout !== 'function' ||
       typeof setInterval !== 'function' || typeof clearInterval !== 'function') {

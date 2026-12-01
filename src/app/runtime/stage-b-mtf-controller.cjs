@@ -8,7 +8,7 @@ function createStageBMtfController(deps = {}) {
     B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B1DataContract, B1QualityValidator,
     B1_QUALITY_POLICY, B1_FINALITY_SAFETY_LAG_MS, renderKvRows
   } = deps;
-  const DateCtor = deps.Date || globalThis.Date;
+  const DateCtor = deps.Date;
 
   if (!document || typeof document.getElementById !== 'function' ||
       !state || typeof state.symbol !== 'string' ||
@@ -56,7 +56,7 @@ function createStageBMtfController(deps = {}) {
     const controller = new AbortControllerCtor();
     activeController = controller;
     button.disabled = true;
-    status.textContent = 'Измерение времени Bybit · ' + symbol;
+    status.textContent = 'Измерение синхронизации источника · ' + symbol;
     const current = () => runGeneration === generation &&
       symbol === state.symbol && !controller.signal.aborted;
 

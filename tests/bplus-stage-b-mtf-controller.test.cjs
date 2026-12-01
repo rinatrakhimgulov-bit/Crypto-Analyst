@@ -126,6 +126,7 @@ async function main() {
       }
     });
     const pending = f.controller.run();
+    assert.equal(f.status.textContent, 'Измерение синхронизации источника · BTCUSDT');
     assert.equal(f.controller.isRunning(), true);
     f.state.symbol = 'ETHUSDT';
     f.controller.reset();
@@ -153,6 +154,7 @@ async function main() {
   assert.throws(() => createStageBMtfController({}), /STAGE_B_MTF_CONTROLLER_DEPS/);
   assert.throws(() => createStageBMtfController({
     document: { getElementById: () => null },
+    Date,
     state: { symbol: 'BTCUSDT' },
     AbortController,
     StageBMtfProbe: { run() {} },
