@@ -14,6 +14,7 @@ function createFutureWorkspaceController(deps = {}) {
   let mounted = false;
   function mount() {
     if (mounted) return false;
+    // @future-workspace-body:start
 const by=id=>document.getElementById(id);
   const main=document.querySelector('.ca-main'), panel=by('analysisTabContent'), brand=document.querySelector('.ca-sidebar .brand');
   if(!main||!panel||!brand||document.body.classList.contains('ca-future'))return false;
@@ -245,6 +246,7 @@ const by=id=>document.getElementById(id);
   }
   render();window.dispatchEvent(new Event('resize'));
 
+    // @future-workspace-body:end
     mounted = true;
     return true;
   }

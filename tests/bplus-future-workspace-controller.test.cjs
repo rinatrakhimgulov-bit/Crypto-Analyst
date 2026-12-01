@@ -41,4 +41,5 @@ assert.equal(controller.mount(), false, 'repeated absent-host mount remains safe
 const source = fs.readFileSync(require.resolve('../src/app/ui/future-workspace-controller.cjs'), 'utf8');
 assert.equal(source.includes('globalThis'), false, 'workspace controller must use injected browser dependencies');
 assert.ok(source.includes('FUTURE_WORKSPACE_COMPAT_BLOB'), 'controller carries the frozen-source parity fingerprint');
+assert.ok(source.includes('@future-workspace-body:start')&&source.includes('@future-workspace-body:end'),'controller body parity boundaries are present');
 console.log('PASS future workspace controller: explicit dependencies, fail-closed mount, idempotent host guard and no hidden globals');

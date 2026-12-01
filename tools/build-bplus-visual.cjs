@@ -14,7 +14,15 @@ function renderVisual(rootDir=root){
   assert.equal(gitBlob(legacyJs),signature[1],'future workspace source drifted from extracted controller');
   const exportFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
   assert.ok(exportFooter.test(controllerSource),'future workspace controller export missing');
-  const factory=controllerSource.replace(exportFooter,'').replace(/^'use strict';\s*/,'').replace(/^const FUTURE_WORKSPACE_COMPAT_BLOB = '[0-9a-f]{40}';\s*/m,'');
+  const legacyStart=legacyJs.indexOf('(function initFutureWorkspace(){');
+  const legacyEnd=legacyJs.lastIndexOf('})();');
+  assert.ok(legacyStart>=0&&legacyEnd>legacyStart,'legacy workspace IIFE boundary');
+  const legacyBody=legacyJs.slice(legacyJs.indexOf('\n',legacyStart)+1,legacyEnd).replace(/^\s*'use strict';\s*/,'');
+  const expectedBody=legacyBody.replace("if(!main||!panel||!brand||document.body.classList.contains('ca-future'))return;","if(!main||!panel||!brand||document.body.classList.contains('ca-future'))return false;");
+  const bodyMatch=controllerSource.match(/\/\/ @future-workspace-body:start\n([\s\S]*?)\n\s*\/\/ @future-workspace-body:end/);
+  assert.ok(bodyMatch,'future workspace extracted body markers missing');
+  assert.equal(bodyMatch[1].trim(),expectedBody.trim(),'future workspace controller must preserve the frozen legacy UI body');
+  const factory=controllerSource.replace(exportFooter,'').replace(/^'use strict';\s*/,'').replace(/^const FUTURE_WORKSPACE_COMPAT_BLOB = '[0-9a-f]{40}';\s*/m,'').replace(/\/\/ @future-workspace-body:start\n|\n\s*\/\/ @future-workspace-body:end/g,'');
   const js=[factory,
     '/* @future-workspace-host:start */',
     '(function bootFutureWorkspace(){',
