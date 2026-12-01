@@ -16,7 +16,7 @@ const policy = {
   b2a_engine_version: '2.0.0-b2a', b2a_policy_version: 'b2a-policy-v1',
   b2b_engine_version: '2.2.0-b2b', b2b_policy_version: 'b2b-policy-v1',
   b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-policy-v2',
-  b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-policy-v1',
+  b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-policy-v1',
   b2e_engine_version: '2.0.0-b2e', b2e_policy_version: 'b2e-policy-v1',
   finality_safety_lag_ms: LAG,
   max_candidates: 20,
@@ -76,7 +76,7 @@ function fixture() {
   const b2c_result = scoped('2.1.0-b2c', 'b2c-policy-v2', {
     events: [], structure_state: 'UNESTABLISHED', protected_level: null
   });
-  const b2d_result = scoped('2.0.0-b2d', 'b2d-policy-v1', { zones: [] });
+  const b2d_result = scoped('2.1.0-b2d', 'b2d-policy-v1', { zones: [] });
   const b2e_result = scoped('2.0.0-b2e', 'b2e-policy-v1', { lifecycles: [] });
   return {
     policy: structuredClone(policy), snapshot, quality_report,
@@ -183,6 +183,27 @@ run('waiting retest is pending and never confirmed', () => {
   attachLifecycles(input, [lifecycle('WAITING_RETEST')]);
   const result = analyze(input);
   assert.equal(result.setup_candidates[0].status, 'PENDING');
+  assert.equal(result.diagnostics.confirmed_count, 0);
+  assert.equal(result.diagnostics.pending_count, 1);
+});
+
+run('touched retest awaiting confirmation remains pending and is not backdated to breakout', () => {
+  const input = fixture();
+  const item = lifecycle('RETEST_PENDING_CONFIRMATION');
+  item.confirmation = null;
+  item.touch = {
+    candle_open_time_ms: 12 * STEP,
+    candle_close_time_ms: 13 * STEP,
+    candle_low: 99,
+    candle_high: 101,
+    candle_close: 100,
+    bars_after_break: 2
+  };
+  attachLifecycles(input, [item]);
+  const result = analyze(input);
+  assert.equal(result.setup_candidates.length, 1);
+  assert.equal(result.setup_candidates[0].status, 'PENDING');
+  assert.equal(result.setup_candidates[0].available_at_ms, 13 * STEP + LAG);
   assert.equal(result.diagnostics.confirmed_count, 0);
   assert.equal(result.diagnostics.pending_count, 1);
 });

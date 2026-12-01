@@ -15,8 +15,11 @@ on:
       - feature/ta1-causal-chart-annotations-2026-11-29
       - feature/ta2-tabbed-workspace-2026-11-29
       - feature/b2h-trendline-ray-engine-2026-11-29
+      - integration/stage-b-pr89-resolved-2026-11-30
+      - research/b2h-relevance-validation-2026-11-30
   pull_request:
     branches:
+      - integration/restore-unified-stage-b-2026-11-30
       - feature/b8-statistical-validation-2026-11-28
       - main
       - feature/b4-live-data-hardening-2026-11-28
@@ -63,5 +66,32 @@ jobs:
         run: node tests/b2h-trendline-engine.test.cjs
       - name: B2-H source and inline parity
         run: node tests/b2h-source-inline-parity.test.cjs
+      - name: B2-D source parity
+        run: node tests/b2d-source-inline-parity.test.cjs
+      - name: B2-H and B2-I source parity
+        run: node tests/b2hi-source-inline-parity.test.cjs
+      - name: Technical Vision unit and HTML checks
+        run: |
+          node tests/technical-vision-engine.test.cjs
+          node tests/technical-vision-html-integration.test.cjs
+      - name: Journal capture policy
+        run: node tests/journal-capture-policy.test.cjs
+      - name: Journal cloud push contract
+        run: node tests/journal-cloud-push.test.cjs
+      - name: Journal IndexedDB migration browser test
+        run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Stage B anchored VWAP contract
+        run: node tests/stage-b-anchored-vwap.test.cjs
+      - name: Stage B pivot density heatmap contract
+        run: node tests/stage-b-level-heatmap.test.cjs
+      - name: Stage B multiscale swings contract
+        run: node tests/stage-b-multiscale-swings.test.cjs
+      - name: Stage B zone relevance contract
+        run: node tests/stage-b-zone-relevance.test.cjs
+      - name: Stage B MTF diagnostic contract
+        run: node tests/stage-b-mtf-probe.test.cjs && node tests/stage-b-mtf-browser.test.cjs
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs
+
+      - name: OKX unified browser preview regression
+        run: node tests/okx-preview-browser.test.cjs

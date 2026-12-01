@@ -76,6 +76,8 @@ function run() {
     const f=fixture(); const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'VALID');
     assert.ok(r.lines.some(x=>x.type==='RISING_SUPPORT' && x.anchor_pivot_ids.join(',')==='L5,L15'));
+    assert.ok(r.lines.every(line=>line.available_at_ms<=f.asOf));
+    assert.ok(r.lines.every(line=>line.events.every(event=>event.available_at_ms<=f.asOf)));
   });
   test('ray equation and ATR-normalized slope match anchor prices',()=>{
     const f=fixture();
@@ -115,6 +117,66 @@ function run() {
     const f=fixture(); f.snapshot.candles_by_timeframe['1h'][59].closed_state='FORMING';
     const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
     assert.equal(r.status,'INVALID');
+  });
+  test('falling support uses descending swing-low geometry',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[5].low=120;rows[5].high=123;rows[5].open=121;rows[5].close=122;
+    rows[15].low=110;rows[15].high=113;rows[15].open=111;rows[15].close=112;
+    const pivots=[
+      {pivot_id:'L5D',type:'SWING_LOW',price:120,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'L15D',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
+    ];
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.ok(r.lines.some(x=>x.type==='FALLING_SUPPORT' && x.anchor_pivot_ids.join(',')==='L5D,L15D'));
+  });
+  test('falling support closes through below its projected ray',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[5].low=120;rows[5].high=123;rows[5].open=121;rows[5].close=122;
+    rows[15].low=110;rows[15].high=113;rows[15].open=111;rows[15].close=112;
+    rows[20].low=99;rows[20].high=102;rows[20].open=101;rows[20].close=100;
+    const pivots=[
+      {pivot_id:'L5D',type:'SWING_LOW',price:120,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'L15D',type:'SWING_LOW',price:110,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
+    ];
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.type==='FALLING_SUPPORT');
+    assert.ok(line);
+    assert.ok(line.events.some(x=>x.type==='CLOSE_THROUGH' && x.candle_time_ms===20*HOUR));
+  });
+  test('rising resistance uses ascending swing-high geometry',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[5].high=130;rows[5].low=127;rows[5].open=127.8;rows[5].close=128;
+    rows[15].high=140;rows[15].low=137;rows[15].open=137.8;rows[15].close=138;
+    const pivots=[
+      {pivot_id:'H5R',type:'SWING_HIGH',price:130,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'H15R',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
+    ];
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    assert.equal(r.status,'VALID');
+    assert.ok(r.lines.some(x=>x.type==='RISING_RESISTANCE' && x.anchor_pivot_ids.join(',')==='H5R,H15R'));
+  });
+  test('rising resistance closes through above its projected ray',()=>{
+    const f=fixture();
+    const rows=f.snapshot.candles_by_timeframe['1h'];
+    rows[5].high=130;rows[5].low=127;rows[5].open=127.8;rows[5].close=128;
+    rows[15].high=140;rows[15].low=137;rows[15].open=137.8;rows[15].close=138;
+    rows[20].high=151;rows[20].low=148;rows[20].open=149;rows[20].close=150;
+    const pivots=[
+      {pivot_id:'H5R',type:'SWING_HIGH',price:130,source_time_ms:5*HOUR,confirmed_at_ms:7*HOUR,available_at_ms:7*HOUR+1000,sequence_status:'ACCEPTED'},
+      {pivot_id:'H15R',type:'SWING_HIGH',price:140,source_time_ms:15*HOUR,confirmed_at_ms:17*HOUR,available_at_ms:17*HOUR+1000,sequence_status:'ACCEPTED'}
+    ];
+    f.b2a.pivots=pivots.slice();f.b2b.raw_pivots=pivots.slice();f.b2b.sequence_history=pivots.map(p=>({...p,sequence_status:'ACCEPTED_AT_AVAILABILITY'}));
+    const r=B2H.analyze({...f,policy,timeframe:'1h',analysis_as_of_ms:f.asOf});
+    const line=r.lines.find(x=>x.type==='RISING_RESISTANCE');
+    assert.ok(line);
+    assert.ok(line.events.some(x=>x.type==='CLOSE_THROUGH' && x.candle_time_ms===20*HOUR));
   });
   test('falling resistance uses symmetric high-pivot geometry',()=>{
     const f=fixture();
@@ -255,6 +317,8 @@ function run() {
     const r=B2H.analyze({...f,policy:p,timeframe:'1h',analysis_as_of_ms:f.asOf});
     const line=r.lines.find(x=>x.anchor_pivot_ids.join(',')==='L5,L15');
     assert.equal(line.state,'EXPIRED');
+    assert.ok(!r.current_lines.some(x=>x.line_id===line.line_id));
+    assert.ok(r.candidate_lines.some(x=>x.line_id===line.line_id&&x.current_selection_status==='INELIGIBLE_STATE'));
     assert.ok(line.events.some(x=>x.type==='EXPIRED' && x.available_at_ms===36*HOUR+1000));
   });
   test('near-line approach is not mislabeled as a wick touch',()=>{
@@ -312,6 +376,12 @@ function run() {
     assert.equal(a.lines.length,3);
     assert.equal(JSON.stringify(a.lines.map(x=>x.line_id)),JSON.stringify(b.lines.map(x=>x.line_id)));
     assert.ok(a.candidate_lines.length>=a.lines.length);
+    assert.deepEqual(a.current_lines,b.current_lines);
+    for(const side of ['SUPPORT','RESISTANCE']) {
+      const expected=a.candidate_lines.filter(x=>x.type.endsWith('_'+side)&&['ACTIVE','THIRD_TOUCH_CONFIRMED','RECLAIMED'].includes(x.state)).slice(0,p.max_active_lines_per_side);
+      assert.deepEqual(a.current_lines.filter(x=>x.type.endsWith('_'+side)).map(x=>x.line_id),expected.map(x=>x.line_id));
+    }
+    assert.ok(a.current_lines.every(x=>x.current_selection_status==='SELECTED'));
   });
   test('B2A pivot price must match its source candle extreme',()=>{
     const f=fixture();f.b2a.pivots[0].price+=1;
@@ -375,6 +445,6 @@ function run() {
     assert.equal(JSON.stringify(f),before);
     assert.ok(Object.isFrozen(r) && Object.isFrozen(r.lines));
   });
-  process.stdout.write('B2-H tests: '+passed+'/33 PASS\n');
+  process.stdout.write('B2-H tests: '+passed+'/37 PASS\n');
 }
 run();

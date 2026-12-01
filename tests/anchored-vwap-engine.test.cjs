@@ -1,0 +1,31 @@
+'use strict';
+const assert=require('node:assert/strict'),E=require('../src/analysis/anchored-vwap-engine.js');
+function testAll(E,A){
+ const step=3600000,a=Array.from({length:80},(_,i)=>({open:100,high:102,low:98,close:100,volume_base:10,volume_quote:1000,closeTime:(i+1)*step,closed:true}));
+ const input={candles:a,cutoff:80*step,intervalMs:step,symbol:'BTCUSDT',timeframe:'1h',snapshotId:'s',qualityStatus:'VALID',anchors:[]};
+ const anchor=(id,type,source,available,dir='BULLISH',referencePrice=type==='STRUCTURAL_BREAK'?99:98)=>({anchorId:id,type,sourceModule:type==='STRUCTURAL_BREAK'?'B2C':'B2B',sourceId:id,symbol:input.symbol,timeframe:input.timeframe,sourceAt:source*step,availableAt:available*step,referencePrice,sourceClose:100,direction:dir});
+ const s=anchor('s','SIGNIFICANT_SWING',25,27),b=anchor('b','STRUCTURAL_BREAK',40,40),opp=anchor('o','SIGNIFICANT_SWING',35,37,'BEARISH',102);
+ const cases=[];const test=(n,f)=>{f();cases.push(n);};const run=(anchors,extra={})=>E.analyze({...input,anchors,...extra});
+ test('exact turnover',()=>A.equal(run([s]).active[0].vwap,100));
+ test('anchor source vs availability',()=>{let r=run([s]);A.equal(r.active[0].volumeBase,560);A.equal(r.series.s[0].at,27*step);});
+ test('future anchor invalid',()=>A.equal(run([b],{cutoff:39*step}).reason,'ANCHOR_PROVENANCE'));
+ test('bad source candle',()=>A.equal(run([{...s,sourceClose:99}]).reason,'ANCHOR_SOURCE_CLOSE'));
+ test('break reference differs from candle',()=>A.equal(run([b]).status,'VALID'));
+ test('duplicate id identical',()=>A.equal(run([s,s]).active.length,1));
+ test('duplicate conflicting rejected',()=>A.equal(run([s,{...s,sourceId:'x'}]).reason,'ANCHOR_ID_CONFLICT'));
+ test('cross symbol rejected',()=>A.equal(run([{...s,symbol:'ETHUSDT'}]).reason,'ANCHOR_PROVENANCE'));
+ test('supersession',()=>{let r=run([s,b]);A.equal(r.active[0].anchorId,'b');A.equal(r.history[0].status,'SUPERSEDED');A.equal(r.history[0].statusAt,40*step);});
+ test('opposite direction coexists',()=>A.equal(run([s,opp]).active.length,2));
+ test('display cap not data loss',()=>{let r=run([s,opp],{policy:{displayLimit:1}});A.equal(r.active.length,2);A.equal(r.display.length,1);});
+ test('soft age',()=>{let r=run([s],{policy:{softAgeBars:10}});A.equal(r.active[0].status,'WEAKENING');A.equal(r.history.length,0);});
+ test('same-source alias',()=>{let r=run([b,{...b,anchorId:'alias',sourceId:'alias'}]);A.equal(r.active.length,1);A.equal(r.history.length,1);});
+ test('future candle excluded',()=>A.deepEqual(run([s],{cutoff:50*step}),run([s],{cutoff:50*step,candles:a.slice(0,50)})));
+ test('chronological prefix history',()=>{let all=run([s,b,opp]);for(let j=27;j<=80;j++){let v=run([s,b,opp].filter(k=>k.availableAt<=j*step),{cutoff:j*step,candles:a.slice(0,j)});A.deepEqual(v.transitions,all.transitions.filter(t=>t.at<=j*step));for(const [id,points] of Object.entries(v.series))A.deepEqual(points,all.series[id].filter(p=>p.at<=j*step));}});
+ test('opposite adverse break',()=>{const c=a.map((x,i)=>i>=39?{...x,open:70,close:70,low:68,high:72,volume_quote:700}:x),o={...anchor('o','STRUCTURAL_BREAK',40,40,'BEARISH',95),sourceClose:70};const r=run([s,o],{candles:c});A.equal(r.history[0].status,'INVALIDATED');});
+ test('zero volume partial',()=>{const c=a.map(x=>({...x,volume_base:0,volume_quote:0}));A.equal(run([s],{candles:c}).status,'PARTIAL');});
+ test('gap rejected',()=>A.equal(run([s],{candles:a.filter((_,i)=>i!==10)}).reason,'SEQUENCE'));
+ test('bad turnover rejected',()=>A.equal(run([s],{candles:a.map((x,i)=>i===0?{...x,volume_quote:1}:x)}).reason,'CANDLE_OR_TURNOVER'));
+ test('quality blocked',()=>A.equal(run([s],{qualityStatus:'STALE'}).reason,'INPUT_SCOPE'));
+ return cases;
+}
+const r=testAll(E,assert);console.log(r.length+'/'+r.length+' PASS');for(const n of r)console.log(n);

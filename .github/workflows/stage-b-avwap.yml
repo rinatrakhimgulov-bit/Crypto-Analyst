@@ -1,0 +1,29 @@
+name: Stage B anchored VWAP replay
+on:
+  push:
+    branches:
+      - integration/stage-b-pr89-resolved-2026-11-30
+    paths:
+      - 'src/analysis/stage-b-anchored-vwap.js'
+      - 'tools/stage_b_avwap_replay.cjs'
+      - '.github/workflows/stage-b-avwap.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/stage-b-anchored-vwap.test.cjs
+      - run: node tools/stage_b_avwap_replay.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-b-avwap-report
+          path: stage_b_avwap_report.json
+          if-no-files-found: warn

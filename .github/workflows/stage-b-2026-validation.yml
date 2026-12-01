@@ -1,0 +1,41 @@
+name: Stage B fixed 2026 validation
+on:
+  pull_request:
+    paths:
+      - 'tools/stage_b_2026_validation.cjs'
+      - 'docs/research/STAGE_B_2026_VALIDATION_PROTOCOL.md'
+      - '.github/workflows/stage-b-2026-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate arithmetic
+        run: node tools/stage_b_2026_validation.cjs selftest
+      - name: Download fixed official archive and verify SHA-256
+        run: node tools/stage_b_2026_validation.cjs fetch
+      - name: Compute causal predictions and seal
+        run: node tools/stage_b_2026_validation.cjs predict
+      - name: Archive predictions before outcome evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-2026-sealed-predictions
+          path: |
+            stage_b_2026_data/metadata.json
+            stage_b_2026_data/predictions.json
+            stage_b_2026_data/predictions.sha256
+          if-no-files-found: error
+      - name: Verify seal and evaluate outcomes
+        run: node tools/stage_b_2026_validation.cjs evaluate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-b-2026-validation-report
+          path: stage_b_2026_data/report.json
+          if-no-files-found: error

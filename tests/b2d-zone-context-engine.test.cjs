@@ -8,8 +8,8 @@ const LAG = 500;
 const AS_OF = 40 * STEP + STEP + LAG;
 const POLICY = Object.freeze({
   version: 'b2d-zone-context-v1',
-  b2d_engine_version: '2.0.0-b2d',
-  b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d',
+  b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b1_contract_version: '1.1.0',
   b1_validator_version: '1.1.0',
@@ -86,10 +86,18 @@ function fixture(options = {}) {
     makeZone('support-stale', 'SUPPORT', 90, 91, 2, 2),
     makeZone('resistance-far', 'RESISTANCE', 130, 131, 30, 2)
   ];
+  for (const zone of zones) {
+    zone.first_visible_at_ms = zone.available_at_ms;
+    zone.visibility_history_complete = false;
+    zone.visibility_history_scope = 'CURRENT_SNAPSHOT_PIVOTS_ONLY';
+    zone.projection_visible_from_ms = asOf;
+  }
   const b2d = {
-    status: 'VALID', engine_version: '2.0.0-b2d',
-    policy_version: 'b2d-zone-engine-v1',
+    status: 'VALID', engine_version: '2.1.0-b2d',
+    policy_version: 'b2d-zone-engine-v2',
     zone_policy_version: 'b2d-absolute-span-v1',
+    cluster_visibility_policy_version: 'B2D_CLUSTER_MEMBERSHIP_FIRST_VISIBLE_V1',
+    zone_identity_scope: 'MEMBERSHIP_DERIVED_V2',
     snapshot_id: snapshot.snapshot_id, symbol: snapshot.canonical_symbol,
     timeframe: '1h', analysis_as_of_ms: asOf,
     admission: { status: 'ADMITTED', snapshot_id: snapshot.snapshot_id },
@@ -212,3 +220,12 @@ run('same input and policy produce deterministic output', () => {
 });
 
 if (process.exitCode) process.exit(process.exitCode);
+
+
+run('rejects a B2D zone whose projection visibility is backdated', () => {
+  const input = fixture();
+  input.b2d_result.zones[0].projection_visible_from_ms = input.analysis_as_of_ms - STEP;
+  const result = analyze(input);
+  assert.equal(result.status, 'BLOCKED');
+  assert.equal(result.admission.reasons[0].code, 'B2D_ZONE_EVIDENCE_INVALID');
+});

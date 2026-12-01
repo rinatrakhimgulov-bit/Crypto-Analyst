@@ -1,0 +1,242 @@
+{
+  "status": "DESCRIPTIVE_NOT_HOLDOUT",
+  "archive": "mestoness/btc-eth-candles-history",
+  "archive_commit": "9ca04178df06ce649f00779a49e11094fe5b1c70",
+  "engine_blob": "c8192c9d646ea77a9ade0781f409d500858dbc23",
+  "period": "2022-01-01 to before 2025-12-05 UTC",
+  "method": "20 prior candles, median volume; close beyond prior 20 high/low is proxy only, not B2-E; select nonoverlap 6-bar events before grouping, compare high and normal matched by year, direction, broad range/body bins; follow=6th close in direction vs event close, holds=6th close beyond prior level, failed=any subsequent close back at or inside level; 500ms synthetic finality",
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "timeframe": "1D",
+      "candles": 2081,
+      "gaps": 0,
+      "comparisons": 2061,
+      "counts": {
+        "NORMAL": 712,
+        "HIGH": 240,
+        "LOW": 393,
+        "MIXED": 89
+      },
+      "rawBreakouts": 134,
+      "excluded": 65,
+      "selected": 69,
+      "outcomes": {
+        "HIGH": {
+          "n": 37,
+          "follow": 18,
+          "holds": 23,
+          "failed": 20
+        },
+        "NORMAL": {
+          "n": 25,
+          "follow": 10,
+          "holds": 13,
+          "failed": 17
+        },
+        "LOW": {
+          "n": 2,
+          "follow": 2,
+          "holds": 2,
+          "failed": 1
+        },
+        "MIXED": {
+          "n": 5,
+          "follow": 3,
+          "holds": 3,
+          "failed": 2
+        }
+      },
+      "matched": {
+        "HIGH": {
+          "n": 11,
+          "follow": 7,
+          "holds": 8,
+          "failed": 4
+        },
+        "NORMAL": {
+          "n": 11,
+          "follow": 4,
+          "holds": 6,
+          "failed": 9
+        }
+      },
+      "path": "BTCUSDT_D.csv",
+      "blob_sha": "23de24d2530ec17b546528107d6cc09406bfee9b"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "timeframe": "1D",
+      "candles": 1726,
+      "gaps": 0,
+      "comparisons": 1706,
+      "counts": {
+        "NORMAL": 676,
+        "LOW": 374,
+        "HIGH": 255,
+        "MIXED": 129
+      },
+      "rawBreakouts": 134,
+      "excluded": 64,
+      "selected": 70,
+      "outcomes": {
+        "HIGH": {
+          "n": 41,
+          "follow": 18,
+          "holds": 22,
+          "failed": 21
+        },
+        "NORMAL": {
+          "n": 16,
+          "follow": 7,
+          "holds": 9,
+          "failed": 9
+        },
+        "LOW": {
+          "n": 4,
+          "follow": 2,
+          "holds": 2,
+          "failed": 3
+        },
+        "MIXED": {
+          "n": 9,
+          "follow": 7,
+          "holds": 7,
+          "failed": 2
+        }
+      },
+      "matched": {
+        "HIGH": {
+          "n": 7,
+          "follow": 3,
+          "holds": 3,
+          "failed": 4
+        },
+        "NORMAL": {
+          "n": 7,
+          "follow": 1,
+          "holds": 3,
+          "failed": 5
+        }
+      },
+      "path": "ETHUSDT_D.csv",
+      "blob_sha": "f3b0bfa1fa36611c9bf93ade8d0b4c06958fd125"
+    },
+    {
+      "symbol": "BTCUSDT",
+      "timeframe": "4H",
+      "candles": 12489,
+      "gaps": 0,
+      "comparisons": 12469,
+      "counts": {
+        "NORMAL": 2836,
+        "LOW": 2927,
+        "MIXED": 183,
+        "HIGH": 2658
+      },
+      "rawBreakouts": 727,
+      "excluded": 344,
+      "selected": 383,
+      "outcomes": {
+        "HIGH": {
+          "n": 338,
+          "follow": 174,
+          "holds": 218,
+          "failed": 177
+        },
+        "MIXED": {
+          "n": 11,
+          "follow": 5,
+          "holds": 6,
+          "failed": 9
+        },
+        "NORMAL": {
+          "n": 32,
+          "follow": 15,
+          "holds": 19,
+          "failed": 22
+        },
+        "LOW": {
+          "n": 2,
+          "follow": 1,
+          "holds": 1,
+          "failed": 1
+        }
+      },
+      "matched": {
+        "HIGH": {
+          "n": 31,
+          "follow": 15,
+          "holds": 16,
+          "failed": 20
+        },
+        "NORMAL": {
+          "n": 31,
+          "follow": 15,
+          "holds": 18,
+          "failed": 21
+        }
+      },
+      "path": "BTCUSDT_240.csv",
+      "blob_sha": "1628d548488c28bacb7c237383895f46e4571831"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "timeframe": "4H",
+      "candles": 10361,
+      "gaps": 0,
+      "comparisons": 10341,
+      "counts": {
+        "NORMAL": 3072,
+        "LOW": 2768,
+        "HIGH": 2506,
+        "MIXED": 258
+      },
+      "rawBreakouts": 737,
+      "excluded": 331,
+      "selected": 406,
+      "outcomes": {
+        "HIGH": {
+          "n": 333,
+          "follow": 154,
+          "holds": 191,
+          "failed": 173
+        },
+        "LOW": {
+          "n": 3,
+          "follow": 1,
+          "holds": 1,
+          "failed": 2
+        },
+        "NORMAL": {
+          "n": 61,
+          "follow": 25,
+          "holds": 32,
+          "failed": 46
+        },
+        "MIXED": {
+          "n": 9,
+          "follow": 4,
+          "holds": 6,
+          "failed": 5
+        }
+      },
+      "matched": {
+        "HIGH": {
+          "n": 45,
+          "follow": 18,
+          "holds": 21,
+          "failed": 30
+        },
+        "NORMAL": {
+          "n": 45,
+          "follow": 19,
+          "holds": 24,
+          "failed": 35
+        }
+      },
+      "path": "ETHUSDT_240.csv",
+      "blob_sha": "538a834150c6c6c01df402ecd0f2ec2c3d57f55d"
+    }
+  ]
+}

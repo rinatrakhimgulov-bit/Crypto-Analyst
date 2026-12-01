@@ -1,0 +1,37 @@
+name: B8 fixed 2R risk reward research
+on:
+  pull_request:
+    paths:
+      - 'src/research/b8-risk-reward-study.js'
+      - 'tests/b8-risk-reward-study.test.cjs'
+      - 'tools/b8_historical_validation.cjs'
+      - '.github/workflows/b8-fixed-2r-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deterministic research tests
+        run: |
+          node tests/b8-risk-reward-study.test.cjs
+          node tests/b8-outcome-evaluator.test.cjs
+          node tests/b8-statistics.test.cjs
+          node tests/b8-candidate-collection.test.cjs
+      - name: Generate causal B7 observations on pinned Bybit archive
+        run: node tools/b2_historical_replay.cjs
+      - name: Score fixed 1 to 2 risk reward hypothesis
+        run: |
+          node tools/b8_historical_validation.cjs
+          node -e "const r=require('./b8_risk_reward_2r_report.json'); if(r.series.length!==6||r.series.some(s=>!Number.isSafeInteger(s.observed_confirmed)||s.observed_confirmed!==s.scored+Object.values(s.skipped).reduce((a,b)=>a+b,0))||!r.series.some(s=>s.scored>0))process.exit(1); for(const s of r.series){ console.log(s.symbol,s.timeframe,s.observed_confirmed,s.scored,JSON.stringify(s.metrics.filter(m=>m.family==='ALL_SETUPS'&&m.sample==='NONOVERLAP'))); }"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-fixed-2r-evidence
+          path: b8_risk_reward_2r_report.json
+          if-no-files-found: error

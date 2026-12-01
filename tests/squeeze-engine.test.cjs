@@ -1,0 +1,32 @@
+'use strict';
+const assert=require('node:assert/strict');
+const engine=require('../src/analysis/squeeze-engine.js');
+function runTests(engine,assert){
+  const tests=[];
+  const test=(name,fn)=>{fn();tests.push(name);};
+  const ms=3600000;
+  const make=(n,price=()=>100,range=1)=>Array.from({length:n},(_,i)=>{const p=price(i);return {open:p,high:p+range,low:p-range,close:p,closed:true,closeTime:(i+1)*ms};});
+  const input=(candles,extra={})=>({candles,cutoff:candles.length*ms,intervalMs:ms,symbol:'BTCUSDT',timeframe:'1H',qualityStatus:'VALID',...extra});
+  const analyze=(candles,extra)=>engine.analyze(input(candles,extra));
+  test('quality rejects invalid',()=>assert.equal(analyze(make(30),{qualityStatus:'INVALID'}).reason,'QUALITY_NOT_VALID'));
+  test('quality required',()=>assert.equal(analyze(make(30),{qualityStatus:undefined}).status,'INVALID'));
+  test('warmup 20',()=>assert.equal(analyze(make(20)).status,'INSUFFICIENT_DATA'));
+  test('first available bar',()=>assert.equal(analyze(make(21)).available_at,21*ms));
+  test('constant close with range squeeze',()=>assert.equal(analyze(make(30)).state,'SQUEEZE'));
+  test('exact band arithmetic',()=>{const r=analyze(make(30));assert.equal(r.bb_upper,100);assert.equal(r.kc_upper,103);assert.equal(r.kc_lower,97);assert.equal(r.atr,2);});
+  test('duration censored',()=>{const r=analyze(make(30));assert.equal(r.duration_bars,10);assert.equal(r.duration_left_censored,true);});
+  test('zero range flat not squeeze',()=>assert.equal(analyze(make(30,()=>100,0)).state,'FLAT'));
+  test('linear price expansion',()=>assert.equal(analyze(make(30,i=>100+i*2)).state,'EXPANSION'));
+  test('release and no repeated event',()=>{const c=make(45,i=>i<30?100:100+(i-29)*5);const all=c.slice(21).map((_,i)=>analyze(c,{cutoff:(i+22)*ms}));const releases=all.filter(x=>x.event==='RELEASE');assert.equal(releases.length,1);assert.equal(typeof releases[0].event_id,'string');assert.equal(releases[0].direction,null);assert.equal(all[all.length-1].event,null);});
+  test('future bars cannot change prefix',()=>{const c=make(45,i=>i<30?100:100+(i-29)*5);for(let n=21;n<=45;n++){assert.deepEqual(analyze(c,{cutoff:n*ms}),analyze(c.slice(0,n)));}});
+  test('unclosed admitted bar rejected',()=>{const c=make(30);c[29].closed=false;assert.equal(analyze(c).reason,'CANDLE_NOT_FINAL');});
+  test('future unclosed not admitted',()=>{const c=make(31);c[30].closed=false;assert.deepEqual(analyze(c,{cutoff:30*ms}),analyze(c.slice(0,30)));});
+  test('missing candle rejected',()=>{const c=make(30);c.splice(10,1);assert.equal(analyze(c,{cutoff:30*ms}).reason,'CANDLE_SEQUENCE_INVALID');});
+  test('duplicate rejected',()=>{const c=make(30);c[10].closeTime=c[9].closeTime;assert.equal(analyze(c).reason,'CANDLE_SEQUENCE_INVALID');});
+  test('stale cutoff rejected',()=>assert.equal(analyze(make(30),{cutoff:31*ms}).reason,'STALE_SNAPSHOT'));
+  test('invalid OHLC rejected',()=>{const c=make(30);c[29].high=50;assert.equal(analyze(c).reason,'OHLC_INVALID');});
+  test('no trading direction',()=>assert.equal(analyze(make(30,i=>100+i*2)).direction,null));
+  test('scale invariant',()=>{const c=make(30,i=>100+i*2);const d=c.map(x=>({...x,open:x.open*10,high:x.high*10,low:x.low*10,close:x.close*10}));assert.equal(analyze(c).state,analyze(d).state);assert.ok(Math.abs(analyze(c).ratio-analyze(d).ratio)<1e-12);});
+  return tests;
+}
+const passed=runTests(engine,assert);console.log(`${passed.length}/${passed.length} PASS`);for(const n of passed)console.log(n);

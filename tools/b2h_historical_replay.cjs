@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const { analyze: analyzeH } = require('../src/analysis/b2h-trendline-engine.js');
+const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
 const { loadRows, runStructure, FILES, STEP, LAG, QUALITY } = require('./shadow_context_replay_base.cjs');
 
 const REPORT = 'b2h_historical_replay_report.json';
@@ -32,7 +32,8 @@ function makePolicy(p){return {...BASE,...p};}
 function runHCorrect(rows,symbol,tf,strength,policy,id){
   const end=rows[rows.length-1],asOf=end.close_time_ms+LAG;
   const s=runStructure(rows,symbol,tf,asOf,id,strength);
-  const h=analyzeH({policy:makePolicy(policy),snapshot:s.snapshot,quality_report:s.quality,
+  const hp=makePolicy(policy);
+  const h=analyzeH({policy:hp,snapshot:s.snapshot,quality_report:s.quality,
     b2a_result:s.a,b2b_result:s.b,timeframe:tf,analysis_as_of_ms:asOf});
   return {structure:s,result:h,asOf};
 }
@@ -70,7 +71,7 @@ function summarize(result,rows){
     contact_events_per_candidate:candidates.length?Number(((wickTouches+contacts)/candidates.length).toFixed(4)):null,
     close_through_share_of_candidates:Number((linesWithBreak/Math.max(1,candidates.length)).toFixed(4)),
     median_terminal_lifetime_bars:median(lineAges),
-    rejection_reasons:result.diagnostics.rejections
+    rejection_reasons:result.diagnostics.rejections,
   };
 }
 function compareGeometry(a,b){
@@ -264,7 +265,7 @@ async function replaySeries(symbol,tf,file){
       quality_report:prefixStructure.quality,b2a_result:prefixStructure.a,b2b_result:prefixStructure.b,
       timeframe:tf,analysis_as_of_ms:cutoff});
     assert(standalone.status==='VALID','B2H prefix blocked '+symbol+' '+tf+' '+fraction);
-    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.
+    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.    // Keep future pivots in sequence_history, but constrain B2B raw pivots to the exact B2A prefix.
     // Assert the injection is non-vacuous: otherwise a passing comparison could test no future data at all.
     const prefixPivotIds=new Set(prefixStructure.a.pivots.map(x=>x.pivot_id));
     const futureSequenceRecords=fullStrengthTwo.b.sequence_history.filter(x=>x.available_at_ms>cutoff);
@@ -294,7 +295,8 @@ async function replaySeries(symbol,tf,file){
     rolling_replay:runRollingReplay(rows,symbol,tf),
     full_history:Object.fromEntries(STRENGTHS.map(k=>[k,fullByStrength[k].summary])),
     policy_sensitivity:sensitivity,
-    prefix_invariance:{checks:prefixChecks.length,passed:prefixChecks.filter(x=>x.identical_prefix_output).length,results:prefixChecks}
+    prefix_invariance:{checks:prefixChecks.length,passed:prefixChecks.filter(x=>x.identical_prefix_output).length,
+      results:prefixChecks}
   };
 }
 async function main(){

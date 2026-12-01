@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {
   POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,
-  validatePolicies,summarizeOutcomeGroups
+  validatePolicies,summarizeOutcomeGroups,createVisionAudit,recordVision,finishVisionAudit,createSequenceAudit,observeSequence,recordSequenceOutcomes,finishSequenceAudit
 }=require('../tools/shadow_impulse_policy_sensitivity_replay.cjs');
 assert.equal(WINDOW_BARS,260);
 assert.deepEqual(HORIZONS,[5,10,20]);
@@ -22,4 +22,44 @@ const summary=summarizeOutcomeGroups({ALIGNED:{5:[1,-1,2],10:[-2,1]}});
 assert.equal(summary.ALIGNED[5].n,3);
 assert.equal(summary.ALIGNED[5].median_directional_return_atr,1);
 assert.equal(summary.ALIGNED[5].positive_rate,0.6667);
-process.stdout.write('PASS impulse policy sensitivity helper tests 14/14\n');
+const a=createVisionAudit(),rows=Array.from({length:25},(_,i)=>({close_time_ms:Date.UTC(2025,0,1)+i*3600000,close:100+i}));
+const wait={status:'VALID',vision_decision:'WAIT',decision_reason:'CONFLICTING_EVIDENCE',symbol:'BTCUSDT',timeframe:'1h'};
+const long={...wait,vision_decision:'LONG',selected_setup_id:'x',invalidation:{setup_id:'x',level:98}};
+const sh={decisions:[{shadow_state:'ALIGNED',setup_status:'CONFIRMED',invalidation_level:98}]};
+recordVision(a,wait,sh,wait,rows,0,10);
+recordVision(a,long,sh,wait,rows,1,10);
+recordVision(a,long,sh,wait,rows,2,10);
+recordVision(a,{...wait,decision_reason:'NO_CLEAR_CONFLUENCE'},{decisions:[]},wait,rows,3,10);
+const v=finishVisionAudit(a);
+assert.deepEqual(v.decisions,{WAIT:2,LONG:2});
+assert.equal(v.wait_gate.ALIGNED_BUT_CONFLICT_VETO,1);
+assert.equal(v.wait_gate.NO_ELIGIBLE_ALIGNED_PAIR,1);
+assert.equal(v.unique_setups,1);
+assert.equal(v.first_new_vs_baseline_wait,1);
+assert.equal(v.unique_outcomes.ALL[5].n,1);
+assert.equal(v.new_vs_baseline_wait_outcomes.ADDED[5].median_directional_return_atr,0.5);
+assert.equal(v.by_period.from_2025.unique_setups,1);
+assert.equal(v.missing_invalidation,0);
+const seq=createSequenceAudit();
+const imp=(i,classification='NO_IMPULSE',direction='NEUTRAL')=>({window_end_close_time_ms:i*1000,classification,direction});
+const bos={event_id:'b',event_type:'BULLISH_BOS',direction:'BULLISH',available_at_ms:2000};
+observeSequence(seq,1,1000,[],imp(1,'BULLISH_IMPULSE','BULLISH'),100,10);
+const at=observeSequence(seq,2,2000,[bos],imp(2),100,10);
+assert.equal(at[0].key,'BOS|AGE_0|BEFORE_ONLY|NO_OPPOSITE_BREAK');
+const later=observeSequence(seq,3,3000,[bos],imp(3,'BULLISH_IMPULSE','BULLISH'),101,10);
+assert.equal(later[0].key,'BOS|AGE_1|AFTER_EVENT|NO_OPPOSITE_BREAK');
+assert.equal(at[0].key,'BOS|AGE_0|BEFORE_ONLY|NO_OPPOSITE_BREAK');
+assert.equal(finishSequenceAudit(seq).events,1);
+recordSequenceOutcomes(seq,later,rows,3);
+assert.equal(finishSequenceAudit(seq).outcomes[later[0].key][5].n,1);
+assert.throws(()=>observeSequence(createSequenceAudit(),1,1000,[bos],imp(1),100,10),/FUTURE_STRUCTURE/);
+assert.throws(()=>observeSequence(createSequenceAudit(),1,1000,[],imp(2),100,10),/FUTURE_IMPULSE/);
+assert.throws(()=>observeSequence(seq,5,5000,[],imp(5),100,10),/SEQUENCE_GAP/);
+const s2=createSequenceAudit();
+const initial=observeSequence(s2,2,2000,[bos],imp(2),100,10);
+assert.equal(initial[0].key,'BOS|AGE_0|NOT_YET_OBSERVED|NO_OPPOSITE_BREAK');
+const opp={event_id:'s',event_type:'BEARISH_CHOCH',direction:'BEARISH',available_at_ms:3000};
+const opposite=observeSequence(s2,3,3000,[bos,opp],imp(3,'BEARISH_IMPULSE','BEARISH'),99,10);
+assert.ok(opposite.some(x=>x.key==='BOS|AGE_1|NOT_YET_OBSERVED|OPPOSITE_BREAK_SEEN'));
+assert.ok(opposite.some(x=>x.key==='CHOCH|AGE_0|AT_EVENT|NO_OPPOSITE_BREAK'));
+process.stdout.write('PASS impulse sensitivity, Technical Vision and causal sequence audit helper tests\n');

@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 
 // Research-only historical replay. The archive is fetched at runtime and is not committed.
 const { analyze: analyzeA } = require('../src/analysis/b2-causal-swing-engine.js');
@@ -17,6 +18,10 @@ const QUALITY = 'b1-quality-policy-2026-11-27-v1';
 const DATASET_REPOSITORY = 'mestoness/btc-eth-candles-history';
 const DATASET_COMMIT = '9ca04178df06ce649f00779a49e11094fe5b1c70';
 const RAW_BASE = 'https://raw.githubusercontent.com/' + DATASET_REPOSITORY + '/' + DATASET_COMMIT + '/';
+const LOCAL_DATA_DIR = process.env.SHADOW_REPLAY_DATA_DIR || null;
+const LOCAL_DATASET_METADATA = LOCAL_DATA_DIR && fs.existsSync(path.join(LOCAL_DATA_DIR, 'metadata.json'))
+  ? JSON.parse(fs.readFileSync(path.join(LOCAL_DATA_DIR, 'metadata.json'), 'utf8')) : null;
+const DATASET_SOURCE = LOCAL_DATA_DIR ? 'Binance official public USD-M futures archive' : DATASET_REPOSITORY + ' (Bybit USDT-M perpetual archive)';
 const FILES = {
   BTCUSDT: { '1h': 'BTCUSDT_60.csv', '4h': 'BTCUSDT_240.csv', '1d': 'BTCUSDT_D.csv' },
   ETHUSDT: { '1h': 'ETHUSDT_60.csv', '4h': 'ETHUSDT_240.csv', '1d': 'ETHUSDT_D.csv' }
@@ -61,7 +66,7 @@ const POLICY_G = {
   b2b_engine_version: '2.2.0-b2b', b2b_policy_version: 'b2b-swing-sequence-v3',
   b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
   b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-state-v2',
-  b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-zone-engine-v2',
   b2d_zone_policy_version: 'b2d-absolute-span-v1',
   b2e_engine_version: '2.0.0-b2e', b2e_policy_version: 'b2e-retest-engine-v1',
   b2e_retest_policy_version: 'retest-policy-v1',
@@ -75,9 +80,17 @@ function median(values) {
   return a.length ? a[Math.floor(a.length / 2)] : 0;
 }
 async function loadRows(file, timeframe) {
-  const response = await fetch(RAW_BASE + file);
-  assert(response.ok, 'Dataset download failed: ' + file + ' HTTP ' + response.status);
-  const lines = (await response.text()).trim().split(/\r?\n/);
+  let csvText;
+  if (LOCAL_DATA_DIR) {
+    const localPath = path.join(LOCAL_DATA_DIR, file);
+    assert(fs.existsSync(localPath), 'Local dataset file missing: ' + localPath);
+    csvText = fs.readFileSync(localPath, 'utf8');
+  } else {
+    const response = await fetch(RAW_BASE + file);
+    assert(response.ok, 'Dataset download failed: ' + file + ' HTTP ' + response.status);
+    csvText = await response.text();
+  }
+  const lines = csvText.trim().split(/\r?\n/);
   const rows = lines.slice(1).filter(Boolean).map(line => {
     const p = line.split(',');
     const openTime = Number(p[0]);
@@ -123,7 +136,7 @@ function makeSnapshot(rows, symbol, timeframe, asOf, snapshotId) {
     canonical_symbol: symbol, market_type: 'linear_perpetual',
     analysis_as_of_ms: asOf, provider_server_time_ms: asOf, received_at_ms: asOf,
     provider_metadata: {
-      provider_id: 'bybit-v5-rest-archive', venue: 'bybit',
+      provider_id: LOCAL_DATA_DIR ? 'binance-usdm-public-archive' : 'bybit-v5-rest-archive', venue: LOCAL_DATA_DIR ? 'binance' : 'bybit',
       provider_symbol: symbol, market_type: 'linear_perpetual',
       host: 'archive-replay', time_source: 'provider'
     },
@@ -160,7 +173,7 @@ function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio =
     min_independent_touches: 2
   };
   const policyD = {
-    version: 'b2d-zone-engine-v1', b2c_engine_version: '2.1.0-b2c',
+    version: 'b2d-zone-engine-v2', b2c_engine_version: '2.1.0-b2c',
     b2c_policy_version: 'b2c-state-v2', b2b_engine_version: '2.2.0-b2b',
     b2b_policy_version: 'b2b-swing-sequence-v3',
     b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
@@ -186,7 +199,7 @@ function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio =
     b2b_policy_version: 'b2b-swing-sequence-v3',
     b2b_same_candle_dual_pivot_policy: 'EXCLUDE_BOTH_FROM_SEQUENCE_V1',
     b2c_engine_version: '2.1.0-b2c', b2c_policy_version: 'b2c-state-v2',
-    b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-zone-engine-v1',
+    b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-zone-engine-v2',
     b2d_zone_policy_version: zonePolicy.version,
     b1_contract_version: '1.1.0', b1_validator_version: '1.1.0',
     b1_quality_policy_version: QUALITY, finality_safety_lag_ms: LAG,
@@ -206,7 +219,7 @@ const POLICY_B7 = {
   b2a_engine_version: '2.0.0-b2a', b2a_policy_version: POLICY_A.version,
   b2b_engine_version: '2.2.0-b2b', b2b_policy_version: POLICY_B.version,
   b2c_engine_version: '2.1.0-b2c', b2c_policy_version: POLICY_C.version,
-  b2d_engine_version: '2.0.0-b2d', b2d_policy_version: 'b2d-zone-engine-v1',
+  b2d_engine_version: '2.1.0-b2d', b2d_policy_version: 'b2d-zone-engine-v2',
   b2e_engine_version: '2.0.0-b2e', b2e_policy_version: 'b2e-retest-engine-v1',
   finality_safety_lag_ms: LAG,
   max_candidates: 20,
@@ -281,8 +294,9 @@ function summarizeZones(result) {
 async function main() {
   const datasets = {};
   const output = {
-    dataset_source: DATASET_REPOSITORY + ' (Bybit USDT-M perpetual archive)',
-    dataset_commit: DATASET_COMMIT,
+    dataset_source: DATASET_SOURCE,
+    dataset_commit: LOCAL_DATA_DIR ? null : DATASET_COMMIT,
+    dataset_metadata: LOCAL_DATASET_METADATA,
     replay_mode: 'synthetic B1-valid wrapper; full B2 engines; no live provider or trading-edge claim',
     replay_assumptions: {
       b1_quality: 'synthetic VALID wrapper after structural CSV integrity checks; actual B1 validator is not run',
@@ -398,7 +412,8 @@ async function main() {
           ambiguous_pivot_count: structure.b.diagnostics.ambiguous_dual_pivot_count,
           ...summarizeZones(zones),
           b7: {
-            status: setups.status, summary: setups.summary,
+            status: setups.status, admission_status: setups.admission && setups.admission.status || null,
+            summary: setups.summary,
             candidate_count: setups.diagnostics.candidate_count,
             confirmed_count: setups.diagnostics.confirmed_count,
             pending_count: setups.diagnostics.pending_count,
@@ -408,7 +423,7 @@ async function main() {
           },
           parameter_grid: parameterGrid });
       }
-      const denseScanStrideBars = 80;
+      const denseScanStrideBars = 8;
       const denseScanEndIndices = [];
       for (let index = 159; index < rows.length; index += denseScanStrideBars) denseScanEndIndices.push(index);
       if (denseScanEndIndices[denseScanEndIndices.length - 1] !== rows.length - 1) denseScanEndIndices.push(rows.length - 1);
@@ -428,6 +443,9 @@ async function main() {
             symbol + ' ' + tf + ' dense B7 candidate available after window cutoff');
         }
         denseB7Scan.windows.push({ end_time_ms: end.close_time_ms, analysis_as_of_ms: windowAsOf,
+          b7_status: setups.status, b7_admission_status: setups.admission && setups.admission.status || null,
+          b7_block_reasons: setups.admission && Array.isArray(setups.admission.reasons)
+            ? setups.admission.reasons.map(reason => reason.code) : [],
           candidates });
         denseB7Scan.windows_evaluated++;
         denseB7Scan.candidate_appearances += candidates.length;
@@ -510,7 +528,30 @@ async function main() {
   }
   const report = JSON.stringify(output, null, 2);
   fs.writeFileSync('b2_historical_replay_report.json', report + '\n');
-  console.log(report);
+  const seriesSummary = [];
+  for (const [symbol, symbolData] of Object.entries(output.symbols)) {
+    for (const [timeframe, history] of Object.entries(symbolData.history)) {
+      seriesSummary.push({
+        symbol, timeframe, integrity: history.integrity,
+        full_history: history.full_history,
+        sampled_windows: history['160_candle_windows'].length,
+        b7_dense_scan: {
+          window_size_bars: history.b7_dense_scan.window_size_bars,
+          stride_bars: history.b7_dense_scan.stride_bars,
+          windows_evaluated: history.b7_dense_scan.windows_evaluated,
+          candidate_appearances: history.b7_dense_scan.candidate_appearances
+        }
+      });
+    }
+  }
+  console.log(JSON.stringify({
+    report: 'b2_historical_replay_report.json',
+    dataset_source: output.dataset_source,
+    dataset_commit: output.dataset_commit,
+    series: seriesSummary,
+    synchronized_mtf: Object.fromEntries(Object.entries(output.symbols).map(([symbol, value]) =>
+      [symbol, value.synchronized_mtf_window]))
+  }, null, 2));
 }
 if (require.main === module) {
   main().catch(error => { console.error(error && error.stack ? error.stack : error); process.exitCode = 1; });

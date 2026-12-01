@@ -1,0 +1,42 @@
+name: Stage B merged application verification
+on:
+  push:
+    branches:
+      - integration/stage-b-pr115-preview-2026-11-30
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test research modules
+        run: |
+          set -e
+          for name in squeeze-engine volume-context-engine expanded-context-engine anchored-vwap-engine anchored-vwap-session anchored-vwap-chart anchored-vwap-checkpoint anchored-vwap-checkpoint-store frozen-zone-retest-engine event-anchored-profile-engine mtf_provider_time_diagnostics technical-vision-engine; do
+            node "tests/$name.test.cjs"
+          done
+      - name: Verify inherited application modules
+        run: |
+          set -e
+          for name in b2-inline-source-parity b2h-source-inline-parity b2h-trendline-engine technical-vision-html-integration journal-capture-policy journal-cloud-push stage-b-anchored-vwap stage-b-level-heatmap stage-b-multiscale-swings stage-b-zone-relevance stage-b-mtf-probe; do
+            node "tests/$name.test.cjs"
+          done
+      - name: Browser integration
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tests/b2-app-browser-integration.cjs
+          node tests/stage-b-mtf-browser.test.cjs
+          node tests/journal-indexeddb-browser.test.cjs
+      - name: Archive standalone HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crypto-Analyst-Stage-B-integrated
+          path: CryptoAnalyst_StageA_S6_updated.html
+          if-no-files-found: error
