@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { createGoogleDriveBackupController } = require('../src/app/journal/google-drive-backup-controller.cjs');
 
+async function main() {
+
 const legacy = fs.readFileSync(require.resolve('../src/app/legacy/fragment-034.jsfrag'), 'utf8');
 const moduleSource = fs.readFileSync(require.resolve('../src/app/journal/google-drive-backup-controller.cjs'), 'utf8');
 const start = legacy.indexOf("    const GOOGLE_DRIVE_API_KEY =");
@@ -180,3 +182,9 @@ function harness({ googleReady = true, readOnly = false, savedFolder = null, res
 }
 assert.throws(() => createGoogleDriveBackupController({}), /dependencies incomplete/);
 console.log('PASS Google Drive backup controller: exact legacy parity, OAuth/Picker, folder persistence, explicit upload, read-only guard, error handling and idempotent lifecycle');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
