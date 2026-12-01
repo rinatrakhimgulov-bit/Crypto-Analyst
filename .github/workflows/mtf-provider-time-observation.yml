@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tools/mtf_provider_time_diagnostics.cjs'
+      - 'tools/observe_alternative_market_providers.cjs'
+      - 'tests/alternative-market-providers.test.cjs'
       - 'tools/observe_bybit_mtf_provider_time.cjs'
       - 'tests/mtf_provider_time_diagnostics.test.cjs'
       - '.github/workflows/mtf-provider-time-observation.yml'
@@ -26,4 +28,22 @@ jobs:
         with:
           name: mtf-provider-time-report
           path: mtf-provider-time-report.json
+          if-no-files-found: warn
+
+  alternatives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/alternative-market-providers.test.cjs
+      - name: Observe alternative public futures APIs
+        run: node tools/observe_alternative_market_providers.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alternative-market-provider-report
+          path: alternative-market-provider-report.json
           if-no-files-found: warn

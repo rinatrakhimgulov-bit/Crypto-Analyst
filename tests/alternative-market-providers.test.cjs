@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {validateRows,PROVIDERS}=require('../tools/observe_alternative_market_providers.cjs');
+const step=3600000,now=3*step+1000;
+const row=t=>({t,o:10,h:11,l:9,c:10,vol:2,quote:20,confirmed:true});
+const rows=[row(step),row(2*step),{...row(3*step),confirmed:false}];
+assert.equal(validateRows(rows,'1h',now,2).last_close_ms,3*step);
+assert.throws(()=>validateRows([row(step),row(step),row(2*step)],'1h',now,2),/GAP_OR_DUPLICATE/);
+assert.throws(()=>validateRows([row(step),{...row(2*step),confirmed:false}],'1h',now,2),/INSUFFICIENT_CLOSED/);
+assert.throws(()=>validateRows([row(step),row(2*step),row(3*step)],'1h',now,2),/CONFIRMED_FUTURE/);
+assert.throws(()=>validateRows([row(0),row(step)],'1h',now,2),/STALE_LAST_CLOSED/);
+assert.throws(()=>validateRows([row(step),{...row(2*step),quote:NaN}],'1h',now,2),/VOLUME_INVALID/);
+assert.equal(PROVIDERS.okx.rows({code:'0',data:[[String(step),'10','11','9','10','100','2','20','1']]} )[0].vol,2);
+assert.equal(PROVIDERS.gate.rows([{t:3600,o:'10',h:'11',l:'9',c:'10',v:'100',sum:'20'}])[0].t,step);
+assert.equal(PROVIDERS.binance.rows([[step,'10','11','9','10','2',2*step-1,'20']])[0].inclusiveClose,2*step-1);
+console.log('PASS provider probe normalization, UTC alignment, finality, volume, gaps and freshness');
