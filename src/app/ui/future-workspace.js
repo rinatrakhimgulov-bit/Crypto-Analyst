@@ -73,7 +73,7 @@
   const nav=el('nav','ca-bottom-nav');nav.setAttribute('aria-label','Главная навигация');
   const paths={chart:'<path d="M3 19V9m5 7V4m5 16V10m5 7V5"/><path d="M1 12h4v4H1zM6 7h4v5H6zM11 12h4v4h-4zM16 8h4v5h-4z"/>',scanner:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',analysis:'<path d="M3 19V12m6 7V6m6 13V9m6 10V3"/>',journal:'<path d="M12 5c-3-3-7-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2v16"/>',menu:'<path d="M3 5h18M3 12h18M3 19h18"/>'};
   let active='chart';const navButtons={};
-  function highlight(key){active=key;Object.entries(navButtons).forEach(([k,b])=>{if(k===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+  function highlight(key){active=key;main.classList.toggle('ca-chart-only',key==='chart');Object.entries(navButtons).forEach(([k,b])=>{if(k===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
   function open(key){
     menu.hidden=true;scanner.hidden=true;
     if(key==='scanner'){panels.forEach(p=>p.hidden=true);scanner.hidden=false;highlight('scanner');return}
@@ -93,11 +93,12 @@
   const settings=btn('',()=>{menu.hidden=!menu.hidden},'ca-header-button');settings.setAttribute('aria-label','Меню');settings.innerHTML=svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>');
   headerActions.append(statusButton,settings);header.append(headerActions);
   document.body.append(nav,menu);highlight('chart');
-  const insights=el('div','ca-insights'),summary=el('section','ca-summary'),journal=el('section','ca-summary');
+  const summary=el('section','ca-summary'),journal=el('section','ca-summary');
   const summaryTabs=el('div','ca-summary-tabs'),rows=el('div',''),timeline=el('div','ca-timeline'),counts=el('div','ca-journal-counts');
   summary.append(summaryTabs,rows,btn('Открыть подробный анализ',()=>open(view==='scenario'?'scenarios':view==='impulse'?'data':'analysis')));
-  const journalHead=el('div','ca-journal-heading');journalHead.innerHTML=svg(iconPaths.book);const journalTitle=el('div');journalTitle.append(el('h2','','Журнал рынка'),el('p','ca-sub','История наблюдений · выводы · стратегия'));journalHead.append(journalTitle);journal.append(journalHead,timeline,counts,btn('Открыть журнал',()=>open('journal')));
-  insights.append(summary,journal);panel.append(insights);
+  const journalHead=el('div','ca-journal-heading');journalHead.innerHTML=svg(iconPaths.book);const journalTitle=el('div');journalTitle.append(el('h2','','Журнал рынка'),el('p','ca-sub','История наблюдений · выводы · стратегия'));journalHead.append(journalTitle);journal.append(journalHead,timeline,counts);
+  const analysisOverview=el('div','ca-analysis-overview');analysisOverview.append(summary);by('structureTabContent').prepend(analysisOverview);
+  journal.classList.add('ca-journal-overview');const journalCard=by('journalCard');journalCard.insertBefore(journal,journalCard.querySelector('.card-header')?.nextSibling||null);
   const scenario=el('section','ca-scenario'),scenarioText=el('div'),scenarioReason=el('p'),scenarioBadge=el('span','decision-pill decision-WAIT','WAIT');
   const scenarioMeta=el('div','ca-scenario-meta');
   scenarioMeta.append(el('span','','Цель: не определена'),el('span','','Отмена: см. сценарии B7'),el('span','','Вероятность: Не рассчитана'));
@@ -105,7 +106,13 @@
   const scenarioIcon=el('div','ca-scenario-icon');scenarioIcon.innerHTML=svg(iconPaths.target);
   const scenarioLink=btn('Подробнее о решении',()=>open('decision'));scenarioLink.classList.add('ca-scenario-link');
   scenario.append(scenarioIcon,scenarioText,scenarioBadge,scenarioMeta,scenarioLink);
-  panel.append(scenario);
+  analysisOverview.append(scenario);
+  menu.append(by('analysisDisclaimer'));
+  // Keep the existing zoom/reset/cursor handlers; replace only the layer shortcut.
+  const rail=chartStage.querySelector('.ca-chart-tools');rail.classList.add('ca-tool-rail');
+  const oldLayer=rail.querySelector('[data-ca-chart-action="layers"]');if(oldLayer)oldLayer.hidden=true;
+  const railLayers=btn('',()=>layers.click(),'ca-chart-tool');railLayers.id='caRailLayers';railLayers.setAttribute('aria-label','Слои графика');railLayers.title='Слои графика';railLayers.innerHTML=svg(iconPaths.layers);rail.append(railLayers);
+  new MutationObserver(()=>railLayers.setAttribute('aria-expanded',layers.getAttribute('aria-expanded'))).observe(layers,{attributes:true,attributeFilter:['aria-expanded']});railLayers.setAttribute('aria-expanded','false');
   let view='structure';const tabs={};
   for(const [key,label] of [['structure','Структура'],['scenario','Сценарий'],['impulse','Импульс']]){
     const b=btn('',()=>{view=key;render()},'');b.innerHTML=svg(iconPaths[key==='structure'?'trend':key==='scenario'?'target':'bars']);b.append(el('span','',label));b.setAttribute('aria-pressed',String(key===view));summaryTabs.append(b);tabs[key]=b;

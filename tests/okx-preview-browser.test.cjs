@@ -51,7 +51,7 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
     const layers=await page.evaluate(()=>window.__CryptoAnalystTestHooks.chart.displayLayers);
     for(const key of ['zones','pivots','trendlines','volume'])assert.equal(layers[key],true,key);
     for(const key of ['emas','events','retests'])assert.equal(layers[key],false,key);
-    assert.match(await page.locator('.ca-source-compact').textContent(),/OKX REST/);
+    assert.match(await page.locator('.ca-source-compact').textContent(),/OKX\s*·\s*REST/);
     assert.equal(await page.locator('#priceSourceLabel').evaluate(n=>getComputedStyle(n).clipPath),'inset(50%)','legacy source label must stay visually compact after renderer resets class');
     assert.match(await page.locator('.ca-source-compact').getAttribute('title'),/OKX REST/);
     for(const [width,height,name] of [[390,844,'portrait'],[430,932,'large'],[844,390,'landscape'],[1440,900,'desktop']]){
@@ -60,10 +60,10 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
       assert.ok(await page.locator('#livePrice').isVisible(),'quote must remain visible '+name);
       const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top,chart:document.querySelector('#chartCanvas').getBoundingClientRect().width}));
       assert.ok(geometry.app<=geometry.nav+1&&geometry.chart>=280,JSON.stringify(geometry));
-      if(name==='portrait'||name==='large'){
-        const strip=await page.locator('.ca-scenario').boundingBox();
-        assert.ok(strip&&strip.y+strip.height<=geometry.nav+1,'scenario strip on first viewport '+name+' '+JSON.stringify({strip,geometry}));
-      }
+      assert.equal(await page.locator('#analysisTabContent .ca-summary,#analysisTabContent .ca-scenario').count(),0);
+      const chart=await page.locator('#chartCanvas').boundingBox();
+      assert.ok(chart&&chart.y+chart.height<=geometry.nav+1,'chart fits '+name+' '+JSON.stringify({chart,geometry}));
+      if(name==='portrait'||name==='large')assert.ok(chart.height>=height*.5,'chart occupies at least half portrait viewport');
       await page.screenshot({path:'dist/bplus-populated-'+name+'.png',animations:'disabled'});
     }
     assert.deepEqual(faults,[]);console.log('PASS populated visual review',snapshot);

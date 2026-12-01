@@ -18,8 +18,10 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
   assert.equal(await page.locator('.ca-timeline').textContent(),'Пока нет сохранённых наблюдений.');
   assert.equal(await page.locator('.ca-chart-key').isVisible(),false,'no legend on empty graph');
   assert.ok(!(await page.locator('.ca-scenario').textContent()).includes('68%'));
-  await page.locator('[data-ca-nav="journal"]').click();assert.ok(await page.locator('#journalCard').isVisible());
-  await page.locator('[data-ca-nav="analysis"]').click();assert.ok(await page.locator('#structureTabContent').isVisible());
+  assert.equal(await page.locator('#analysisTabContent .ca-summary,#analysisTabContent .ca-scenario').count(),0);
+  assert.ok(await page.locator('#analysisTabContent .ca-tool-rail').isVisible());
+  await page.locator('[data-ca-nav="journal"]').click();assert.ok(await page.locator('#journalCard').isVisible());assert.ok(await page.locator('#journalCard .ca-journal-overview').isVisible());
+  await page.locator('[data-ca-nav="analysis"]').click();assert.ok(await page.locator('#structureTabContent').isVisible());assert.ok(await page.locator('#structureTabContent .ca-scenario').isVisible());
   await page.locator('[data-ca-nav="scanner"]').click();assert.ok(await page.locator('#caScanner').isVisible());
   await page.locator('[data-ca-nav="menu"]').click();await page.locator('.ca-menu button').filter({hasText:'Качество'}).click();assert.ok(await page.locator('#dataTabContent').isVisible());
   await page.locator('[data-ca-nav="chart"]').click();assert.ok(await page.locator('#chartCanvas').isVisible());
@@ -34,7 +36,7 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
   await page.locator('#caInterval').selectOption('60');
   assert.equal(await page.evaluate(()=>window.__CryptoAnalystTestHooks.state.interval),'60');
   await page.locator('#caInterval').selectOption('240');
-  await page.locator('#caLayerToggle').click();
+  await page.locator('#caRailLayers').click();
   assert.ok(await page.locator('#chartLayerControls').isVisible());
   await page.locator('#caLayerToggle').click();
   assert.ok(!(await page.locator('#chartLayerControls').isVisible()));
@@ -48,7 +50,7 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
     assert.ok(m.w<=m.client+1,JSON.stringify(m));assert.ok(m.chart>=280,JSON.stringify(m));
     const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top}));
     assert.ok(geometry.app<=geometry.nav+1,'navigation must reserve its own row: '+JSON.stringify(geometry));
-    if(width===390){await page.locator('.ca-scenario-link').scrollIntoViewIfNeeded();const box=await page.locator('.ca-scenario-link').boundingBox();assert.ok(box.y+box.height<=geometry.nav+1,'scenario action must be reachable above nav');await page.locator('.app').evaluate(e=>e.scrollTop=0);}
+    const chart=await page.locator('#chartCanvas').boundingBox();assert.ok(chart&&chart.y+chart.height<=geometry.nav+1,'chart fits above nav '+JSON.stringify({chart,geometry}));if(width===390)assert.ok(chart.height>=height*.5,'chart should occupy at least half the portrait viewport');
     if(width===844){assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.screenshot({path:'dist/bplus-empty-landscape.png',fullPage:true,animations:'disabled'});}
     if(width===1440)await page.screenshot({path:'dist/bplus-empty-desktop.png',fullPage:true,animations:'disabled'});
   }
