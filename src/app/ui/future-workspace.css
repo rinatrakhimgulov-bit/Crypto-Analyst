@@ -236,3 +236,19 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future .ca-menu{max-height:75dvh;overflow:auto}
 @media(min-width:1000px){.ca-future .ca-analysis-overview{grid-template-columns:1fr 1fr}.ca-future .ca-analysis-overview .ca-scenario{grid-column:auto;align-self:start}}
 @media(orientation:landscape) and (max-height:600px){.ca-future .ca-chart-only #analysisTabContent .chart-wrap.ca-chart-stage{min-height:100px}.ca-future #analysisTabContent .ca-tool-rail .ca-chart-tool{height:30px;min-height:30px}.ca-future .ca-chart-only .chart-toolbar{max-height:27dvh}.ca-future .ca-analysis-overview .ca-scenario{display:grid}}
+
+/* Automatic chart-only focus on phone landscape; native browser/OS chrome is not controlled here. */
+.ca-future .ca-landscape-toggle,.ca-future .ca-landscape-quote{display:none}
+@media(orientation:landscape) and (max-width:1100px) and (max-height:600px){
+ .ca-future .ca-chart-only .ca-landscape-toggle:not([hidden]){display:inline-grid;place-items:center}
+ body.ca-future.ca-landscape-focus{grid-template-rows:minmax(0,1fr)}
+ body.ca-future.ca-landscape-focus>.ca-bottom-nav{display:none}
+ body.ca-future.ca-landscape-focus>.app{height:100%;overflow:hidden}
+ .ca-future.ca-landscape-focus .ca-main.ca-chart-only{padding:max(2px,env(safe-area-inset-top,0px)) max(2px,env(safe-area-inset-right,0px)) max(2px,env(safe-area-inset-bottom,0px)) max(2px,env(safe-area-inset-left,0px));gap:0}
+ .ca-future.ca-landscape-focus .ca-main.ca-chart-only>.topbar,.ca-future.ca-landscape-focus .ca-brandbar{display:none!important}
+ .ca-future.ca-landscape-focus #analysisTabContent .chart-card{border:0;border-radius:0;padding:0}
+ .ca-future.ca-landscape-focus .ca-chart-only #analysisTabContent .chart-wrap.ca-chart-stage{border-radius:0;min-height:0}
+ .ca-future.ca-landscape-focus #analysisTabContent .ca-landscape-quote{display:block;position:absolute;top:3px;left:45px;right:75px;z-index:4;width:max-content;max-width:calc(100% - 120px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;background:#101923ed;border-radius:4px;padding:2px 6px;font-size:10px;color:#c4d2e3}
+ .ca-future.ca-landscape-focus #analysisTabContent .ca-landscape-quote.status-warn{color:#e3aa5b}
+ .ca-future.ca-landscape-focus #analysisTabContent .ca-chart-key{top:23px}
+}

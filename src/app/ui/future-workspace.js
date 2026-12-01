@@ -72,8 +72,8 @@
   const menu=el('div','ca-menu');menu.hidden=true;menu.setAttribute('aria-label','Другие разделы');
   const nav=el('nav','ca-bottom-nav');nav.setAttribute('aria-label','Главная навигация');
   const paths={chart:'<path d="M3 19V9m5 7V4m5 16V10m5 7V5"/><path d="M1 12h4v4H1zM6 7h4v5H6zM11 12h4v4h-4zM16 8h4v5h-4z"/>',scanner:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',analysis:'<path d="M3 19V12m6 7V6m6 13V9m6 10V3"/>',journal:'<path d="M12 5c-3-3-7-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2v16"/>',menu:'<path d="M3 5h18M3 12h18M3 19h18"/>'};
-  let active='chart';const navButtons={};
-  function highlight(key){active=key;main.classList.toggle('ca-chart-only',key==='chart');Object.entries(navButtons).forEach(([k,b])=>{if(k===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+  let active='chart';const navButtons={};let syncLandscape=()=>{};
+  function highlight(key){active=key;main.classList.toggle('ca-chart-only',key==='chart');syncLandscape();Object.entries(navButtons).forEach(([k,b])=>{if(k===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
   function open(key){
     menu.hidden=true;scanner.hidden=true;
     if(key==='scanner'){panels.forEach(p=>p.hidden=true);scanner.hidden=false;highlight('scanner');return}
@@ -113,6 +113,35 @@
   const oldLayer=rail.querySelector('[data-ca-chart-action="layers"]');if(oldLayer)oldLayer.hidden=true;
   const railLayers=btn('',()=>layers.click(),'ca-chart-tool');railLayers.id='caRailLayers';railLayers.setAttribute('aria-label','Слои графика');railLayers.title='Слои графика';railLayers.innerHTML=svg(iconPaths.layers);rail.append(railLayers);
   new MutationObserver(()=>railLayers.setAttribute('aria-expanded',layers.getAttribute('aria-expanded'))).observe(layers,{attributes:true,attributeFilter:['aria-expanded']});railLayers.setAttribute('aria-expanded','false');
+  // Automatic landscape chart focus, not the browser Fullscreen API.
+  const landscape=window.matchMedia('(orientation: landscape) and (max-width: 1100px) and (max-height: 600px)');
+  let landscapePanels=false;
+  const landscapeToggle=btn('',()=>{landscapePanels=!landscapePanels;syncLandscape();},'ca-chart-tool ca-landscape-toggle');
+  landscapeToggle.id='caLandscapePanels';landscapeToggle.innerHTML=svg(iconPaths.expand);rail.prepend(landscapeToggle);
+  const landscapeQuote=el('div','ca-landscape-quote');landscapeQuote.setAttribute('aria-label','Инструмент и источник цены');chartStage.append(landscapeQuote);
+  const refreshLandscapeQuote=()=>{
+    landscapeQuote.textContent=[symbol.value,timeframe.selectedOptions[0]?.textContent,by('livePrice').textContent.trim(),compactSource.textContent].filter(Boolean).join(' · ');
+    landscapeQuote.title=sourceLabel.textContent;
+    landscapeQuote.classList.toggle('status-warn',compactSource.classList.contains('status-warn'));
+  };
+  const quoteObserver=new MutationObserver(refreshLandscapeQuote);
+  [by('livePrice'),compactSource].forEach(n=>quoteObserver.observe(n,{subtree:true,childList:true,characterData:true,attributes:true}));
+  symbol.addEventListener('change',refreshLandscapeQuote);timeframe.addEventListener('change',refreshLandscapeQuote);
+  syncLandscape=()=>{
+    const eligible=landscape.matches&&active==='chart';
+    const focus=eligible&&!landscapePanels;
+    document.body.classList.toggle('ca-landscape-focus',focus);
+    landscapeToggle.hidden=!eligible;
+    landscapeToggle.setAttribute('aria-label',focus?'Показать панели':'Развернуть график');
+    landscapeToggle.title=landscapeToggle.getAttribute('aria-label');
+    landscapeToggle.setAttribute('aria-pressed',String(focus));
+    if(focus){menu.hidden=true;document.querySelector('.app')?.scrollTo(0,0);}
+    refreshLandscapeQuote();
+  };
+  const onOrientation=()=>{landscapePanels=false;syncLandscape();};
+  if(landscape.addEventListener)landscape.addEventListener('change',onOrientation);else landscape.addListener(onOrientation);
+  syncLandscape();
+
   let view='structure';const tabs={};
   for(const [key,label] of [['structure','Структура'],['scenario','Сценарий'],['impulse','Импульс']]){
     const b=btn('',()=>{view=key;render()},'');b.innerHTML=svg(iconPaths[key==='structure'?'trend':key==='scenario'?'target':'bars']);b.append(el('span','',label));b.setAttribute('aria-pressed',String(key===view));summaryTabs.append(b);tabs[key]=b;

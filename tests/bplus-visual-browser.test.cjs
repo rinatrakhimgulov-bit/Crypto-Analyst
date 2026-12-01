@@ -49,9 +49,17 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
     const m=await page.evaluate(()=>({w:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,chart:document.getElementById('chartCanvas').getBoundingClientRect().width}));
     assert.ok(m.w<=m.client+1,JSON.stringify(m));assert.ok(m.chart>=280,JSON.stringify(m));
     const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top}));
-    assert.ok(geometry.app<=geometry.nav+1,'navigation must reserve its own row: '+JSON.stringify(geometry));
-    const chart=await page.locator('#chartCanvas').boundingBox();assert.ok(chart&&chart.y+chart.height<=geometry.nav+1,'chart fits above nav '+JSON.stringify({chart,geometry}));if(width===390)assert.ok(chart.height>=height*.5,'chart should occupy at least half the portrait viewport');
-    if(width===844){assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.screenshot({path:'dist/bplus-empty-landscape.png',fullPage:true,animations:'disabled'});}
+    const chart=await page.locator('#chartCanvas').boundingBox();
+    if(width===844){
+      assert.equal(await page.locator('.ca-bottom-nav').isVisible(),false);assert.equal(await page.locator('.topbar').isVisible(),false);
+      assert.ok(chart&&chart.height>=height*.85&&chart.width>=width*.85,'automatic landscape focus '+JSON.stringify(chart));
+      assert.ok(await page.locator('#caLandscapePanels').isVisible());assert.ok(await page.locator('.ca-landscape-quote').isVisible());
+      await page.screenshot({path:'dist/bplus-empty-landscape.png',fullPage:true,animations:'disabled'});
+      await page.locator('#caLandscapePanels').click();assert.ok(await page.locator('.ca-bottom-nav').isVisible());assert.ok(await page.locator('.topbar').isVisible());
+      await page.locator('#caLandscapePanels').click();assert.equal(await page.locator('.ca-bottom-nav').isVisible(),false);
+      await page.locator('#caRailLayers').click();assert.ok(await page.locator('#chartLayerControls').isVisible());await page.locator('#caRailLayers').click();
+      await page.setViewportSize({width:390,height:844});await page.waitForTimeout(120);assert.ok(await page.locator('.ca-bottom-nav').isVisible());assert.ok(await page.locator('.topbar').isVisible());assert.equal(await page.locator('#caLandscapePanels').isVisible(),false);
+    }else{assert.ok(geometry.app<=geometry.nav+1,'navigation row');assert.ok(chart&&chart.y+chart.height<=geometry.nav+1,'chart fits above nav');if(width===390)assert.ok(chart.height>=height*.5,'portrait chart height');}
     if(width===1440)await page.screenshot({path:'dist/bplus-empty-desktop.png',fullPage:true,animations:'disabled'});
   }
   assert.deepStrictEqual(errors,[]);await c.close();

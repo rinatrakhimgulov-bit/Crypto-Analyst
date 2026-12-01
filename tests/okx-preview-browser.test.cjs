@@ -57,12 +57,12 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
     for(const [width,height,name] of [[390,844,'portrait'],[430,932,'large'],[844,390,'landscape'],[1440,900,'desktop']]){
       await page.setViewportSize({width,height});await page.waitForTimeout(180);
       await page.locator('.app').evaluate(e=>e.scrollTop=0);
-      assert.ok(await page.locator('#livePrice').isVisible(),'quote must remain visible '+name);
+      if(name==='landscape'){assert.ok(await page.locator('.ca-landscape-quote').isVisible());assert.match(await page.locator('.ca-landscape-quote').textContent(),/OKX/);assert.equal(await page.locator('.topbar').isVisible(),false);assert.equal(await page.locator('.ca-bottom-nav').isVisible(),false);}else assert.ok(await page.locator('#livePrice').isVisible(),'quote must remain visible '+name);
       const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top,chart:document.querySelector('#chartCanvas').getBoundingClientRect().width}));
-      assert.ok(geometry.app<=geometry.nav+1&&geometry.chart>=280,JSON.stringify(geometry));
+      assert.ok(geometry.chart>=280,JSON.stringify(geometry));if(name!=='landscape')assert.ok(geometry.app<=geometry.nav+1,JSON.stringify(geometry));
       assert.equal(await page.locator('#analysisTabContent .ca-summary,#analysisTabContent .ca-scenario').count(),0);
       const chart=await page.locator('#chartCanvas').boundingBox();
-      assert.ok(chart&&chart.y+chart.height<=geometry.nav+1,'chart fits '+name+' '+JSON.stringify({chart,geometry}));
+      if(name==='landscape')assert.ok(chart&&chart.height>=height*.85&&chart.width>=width*.85,'automatic focus '+JSON.stringify(chart));else assert.ok(chart&&chart.y+chart.height<=geometry.nav+1,'chart fits '+name+' '+JSON.stringify({chart,geometry}));
       if(name==='portrait'||name==='large')assert.ok(chart.height>=height*.5,'chart occupies at least half portrait viewport');
       await page.screenshot({path:'dist/bplus-populated-'+name+'.png',animations:'disabled'});
     }
