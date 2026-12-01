@@ -29,18 +29,20 @@ function modularRender(rootDir=root){
       const compat=code.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
       assert.ok(compat,'missing live lifecycle compatibility body');
       assert.equal(originalBody.trim(),compat[1].trim(),'live lifecycle body drifted from legacy source');
-      const binding=String.raw\`const liveDataLifecycle=createLiveDataLifecycle({
-        state,makeKey,document,OKX_PREVIEW,okxTicker,BybitWsClient,fmtPrice,
-        B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,
-        loadAndAnalyze:(...args)=>loadAndAnalyze(...args),BybitAdapter,
-        Date,setTimeout,clearTimeout,setInterval,clearInterval,console
-      });
-      const {
-        LIVE_TICKER_STALE_MS,LIVE_KLINE_STALE_MS,LIVE_CONFIRM_RECONCILE_DELAY_MS,
-        clearLiveDataState,renderLiveDiagnostics,freshLiveTicker,isOlderProviderEvent,
-        renderLivePrice,scheduleLiveRestReconciliation,handleLiveTicker,freshLiveKline,
-        reapplyLiveKlineAfterRest,handleLiveKline,startPeriodicPoll,stopPeriodicPoll
-      }=liveDataLifecycle;\`;
+      const binding=[
+        "const liveDataLifecycle=createLiveDataLifecycle({",
+        "  state,makeKey,document,OKX_PREVIEW,okxTicker,BybitWsClient,fmtPrice,",
+        "  B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,",
+        "  loadAndAnalyze:(...args)=>loadAndAnalyze(...args),BybitAdapter,",
+        "  Date,setTimeout,clearTimeout,setInterval,clearInterval,console",
+        "});",
+        "const {",
+        "  LIVE_TICKER_STALE_MS,LIVE_KLINE_STALE_MS,LIVE_CONFIRM_RECONCILE_DELAY_MS,",
+        "  clearLiveDataState,renderLiveDiagnostics,freshLiveTicker,isOlderProviderEvent,",
+        "  renderLivePrice,scheduleLiveRestReconciliation,handleLiveTicker,freshLiveKline,",
+        "  reapplyLiveKlineAfterRest,handleLiveKline,startPeriodicPoll,stopPeriodicPoll",
+        "}=liveDataLifecycle;"
+      ].join('\\n');
       let output=text.slice(0,start)+factory+'\n'+binding+text.slice(end);
       const chartLine="    const chart = new CandleChart(document.getElementById('chartCanvas'));";
       assert.equal(output.split(chartLine).length,2,'chart attach point changed');
