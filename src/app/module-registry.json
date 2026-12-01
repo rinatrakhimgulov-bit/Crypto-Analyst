@@ -980,7 +980,8 @@
         "legacy.inline-runtime",
         "application.live-data-lifecycle",
         "application.bybit-live-hooks-controller",
-        "application.startup-controller"
+        "application.startup-controller",
+        "application.stage-b-mtf-controller"
       ]
     },
     {
@@ -1103,6 +1104,24 @@
         "application.journal-auth-controller",
         "data.okx-live-ticker",
         "data.bybit-websocket-client"
+      ]
+    },
+    {
+      "id": "application.stage-b-mtf-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/stage-b-mtf-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "analysis.stage-b-mtf-probe",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "application.market-data-runtime",
+        "legacy.inline-runtime"
       ]
     }
   ]

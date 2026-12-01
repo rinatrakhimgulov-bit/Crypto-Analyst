@@ -114,8 +114,10 @@ function fixture({ okxPreview = true } = {}) {
     onJournalError:error=>events.push(['journal-error',error.message]),
     startPeriodicPoll:()=>events.push('poll-start'),
     stopPeriodicPoll:()=>events.push('poll-stop'),
-    resetStageBMtf: () => {},
-    runStageBMtf: event => events.push(['run-mtf', event.target]),
+    stageBMtfController: {
+      reset: () => events.push('reset-mtf'),
+      run: () => events.push(['run-mtf'])
+    },
     loadAndAnalyze: (...args) => loads.push(args),
     freshLiveTicker: () => null,
     renderLivePrice: () => {},
@@ -140,7 +142,9 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.bootstrap.attach(), false, 'attach is idempotent');
   assert.deepEqual(f.events.slice(2), ['chart-attach', 'lifecycle-attach']);
   f.stageBMtfButton.click();
-  assert.deepEqual(f.events[4], ['run-mtf', f.stageBMtfButton], 'MTF action is attached by the application composition root');
+  assert.deepEqual(f.events[4], ['run-mtf'], 'MTF action is delegated to the isolated diagnostic controller');
+  f.calls.find(x=>x[0]==='selection')[1].resetStageBMtf();
+  assert.ok(f.events.includes('reset-mtf'), 'market selection cancels and clears the active MTF diagnostic');
   assert.equal(f.bootstrap.start(), true);
   assert.equal(f.bootstrap.start(), false);
   assert.deepEqual(f.loads, [[true]]);

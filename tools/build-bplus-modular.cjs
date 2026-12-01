@@ -183,7 +183,7 @@ function modularRender(rootDir=root){
         bybitHooksFactory,
         "applicationBootstrap=createApplicationBootstrap({",
         "  document,window,state,chart,makeKey,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient,",
-        "  resetStageBMtf,runStageBMtf,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
+        "  stageBMtfController,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
         "  intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
         "  createMarketSelectionController,createMarketLifecycleController,createBybitLiveHooksController,bybitHooks:{onStatus:()=>{renderConnStatus();renderLivePrice();},onRecovered:(_reason,syncMeta)=>loadAndAnalyze(false,syncMeta),onTicker:handleLiveTicker,onKline:handleLiveKline},",
         "  createApplicationStartupController,initializeAuth:()=>journalAuthController.initialize(),initializeJournal:journalInitialize,onJournalError:error=>journalSetStatus(error?.message||String(error),'error'),startPeriodicPoll,stopPeriodicPoll,",
@@ -349,7 +349,24 @@ function modularRender(rootDir=root){
         'journalOperationsController=createJournalOperationsController({document,window,state,makeKey,journalState,JOURNAL_MAX_OBSERVATIONS,JOURNAL_MAX_CANDLES,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,JOURNAL_RECORD_SCHEMA_VERSION,journalWriteEnvelope,journalValidateEnvelope,journalId,journalClone,journalSameRecord,JournalCapturePolicy,fmtPrice,freshLiveTicker,runB2Analysis,OKX_PREVIEW,Blob,URL,setStatus:journalSetStatus,Date});'
       ].join('\n')+'\n';
       used.add(operationsPath);
-      return withCan.slice(0,operationI)+operationBinding+testHooksBlock+withCan.slice(tfI);
+      const mtfPath='src/app/runtime/stage-b-mtf-controller.cjs';
+      const mtfCode=fs.readFileSync(path.resolve(rootDir,mtfPath),'utf8');
+      const mtfFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(mtfFooter.test(mtfCode),'missing Stage B MTF controller export');
+      const mtfFactory=mtfCode.replace(mtfFooter,'').replace(/^'use strict';\s*/,'');
+      const result=withCan.slice(0,operationI)+operationBinding+testHooksBlock+withCan.slice(tfI);
+      const mtfStart="    let stageBMtfController=null,stageBMtfGeneration=0;";
+      const mtfEnd="    function renderStageBAvwap(result){";
+      const mtfI=result.indexOf(mtfStart),mtfJ=result.indexOf(mtfEnd,mtfI);
+      assert.ok(mtfI>=0&&mtfJ>mtfI,'Stage B MTF probe boundary changed');
+      const originalMtf=result.slice(mtfI,mtfJ);
+      assert.ok(originalMtf.includes('async function runStageBMtf()')&&originalMtf.includes('StageBMtfProbe.run(')&&originalMtf.includes('B2FMtfStructureConfluenceEngine.analyze('),'Stage B MTF probe implementation changed');
+      const mtfBinding=[
+        mtfFactory,
+        "const stageBMtfController=createStageBMtfController({document,state,AbortController,StageBMtfProbe,B1MtfEngine,selectedMarketAdapter,B2CausalSwingEngine,B2BSwingSequenceEngine,B2CSwingStructureEngine,B2FMtfStructureConfluenceEngine,B2_POLICY_A,B2_POLICY_B,B2_POLICY_C,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,B1_FINALITY_SAFETY_LAG_MS,renderKvRows,Date});"
+      ].join('\n')+'\n';
+      used.add(mtfPath);
+      return result.slice(0,mtfI)+mtfBinding+result.slice(mtfJ);
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
@@ -372,7 +389,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+18,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+19,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

@@ -11,7 +11,7 @@ function createApplicationBootstrap({
   okxPreview,
   okxTicker,
   bybitWsClient,
-  resetStageBMtf,
+  stageBMtfController,
   loadAndAnalyze,
   freshLiveTicker,
   renderLivePrice,
@@ -35,7 +35,8 @@ function createApplicationBootstrap({
       typeof document.querySelectorAll !== 'function' || typeof document.createElement !== 'function' ||
       !window || typeof window.addEventListener !== 'function' || typeof window.removeEventListener !== 'function' || !state || !chart || typeof makeKey !== 'function' ||
       typeof okxPreview !== 'boolean' ||
-      typeof resetStageBMtf !== 'function' || typeof runStageBMtf !== 'function' || typeof loadAndAnalyze !== 'function' ||
+      !stageBMtfController || typeof stageBMtfController.reset !== 'function' ||
+      typeof stageBMtfController.run !== 'function' || typeof loadAndAnalyze !== 'function' ||
       typeof freshLiveTicker !== 'function' || typeof renderLivePrice !== 'function' ||
       typeof scheduleLiveRestReconciliation !== 'function' || typeof intervalToMs !== 'function' ||
       typeof createApplicationStartupController !== 'function' || typeof initializeAuth !== 'function' ||
@@ -75,7 +76,7 @@ function createApplicationBootstrap({
   const marketSelectionController = createMarketSelectionController({
     state,
     chart,
-    resetStageBMtf,
+    resetStageBMtf: () => stageBMtfController.reset(),
     loadAndAnalyze,
     okxPreview,
     okxTicker,
@@ -136,7 +137,7 @@ function createApplicationBootstrap({
       ? event.target.closest('button[data-tf]') : null;
     if (button) selectChartMarket(state.symbol, button.dataset.tf);
   }
-  function onStageBMtfClick(event) { return runStageBMtf(event); }
+  function onStageBMtfClick() { return stageBMtfController.run(); }
 
   function onScannerOpen(event) {
     const detail = event && event.detail;
@@ -192,7 +193,8 @@ function createApplicationBootstrap({
     marketSelectionController,
     marketLifecycleController,
     bybitLiveHooksController,
-    startupController
+    startupController,
+    stageBMtfController
   });
 }
 

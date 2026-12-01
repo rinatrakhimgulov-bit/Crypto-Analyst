@@ -34,4 +34,8 @@ Added `createApplicationStartupController` and composed it through the market-wo
 
 
 ### M2 checkpoint — Stage B MTF action binding
-The remaining direct Stage B MTF button listener is now owned by the application composition root. The root validates the button, attaches the existing `runStageBMtf` callback with the original event argument, and removes the listener on detach. The modular host transform no longer installs this direct listener. The MTF analysis implementation itself is unchanged.
+The Stage B MTF diagnostic execution is now owned by `createStageBMtfController`. The application composition root still owns the button listener and delegates the click to the isolated controller. The controller preserves the B1-MTF → B2A/B2B/B2C → B2F diagnostic chain, generation-based cancellation, status/progress rendering and `DIAGNOSTIC_ONLY` authority. Market changes reset and abort the previous run. No thresholds, analytical formulas or trading-decision authority changed.
+
+
+### M2 checkpoint — Stage B MTF diagnostic execution
+The MTF probe implementation is now isolated in `createStageBMtfController`; the application composition root delegates its existing button action to the module and uses its `reset` method when the selected market changes. The controller injects the existing MTF fetcher and B2A/B2B/B2C/B2F engines, preserves their policy versions and keeps the result strictly `DIAGNOSTIC_ONLY`. Generation tokens and AbortController prevent stale runs from writing into the current panel.

@@ -693,3 +693,11 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - The application composition root now owns the Stage B MTF button listener.
 - Added idempotent lifecycle and post-detach tests.
 - Removed the corresponding direct binding from the modular legacy host.
+
+
+## 2026-12-01 — B+ Stage B MTF diagnostic execution
+
+- Added `application.stage-b-mtf-controller` and registered its analysis/data/legacy dependencies.
+- Moved MTF diagnostic execution, cancellation and panel rendering out of the legacy fragment.
+- Delegated the existing button action through the application composition root.
+- Added isolated and integration regression coverage; diagnostic authority remains read-only.

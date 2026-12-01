@@ -1523,3 +1523,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added attach/detach and post-detach regression assertions.
 - Removed the direct event listener from the modular fragment transform.
 - The underlying MTF calculations and B2 logic were not modified.
+
+
+## 2026-12-01 — B+ Stage B MTF diagnostic execution extraction
+
+- Added `createStageBMtfController` to own the MTF probe's B1-MTF fetch, B2A/B2B/B2C structure analysis and B2F confluence orchestration.
+- Preserved existing policy versions, finality safety lag and the `DIAGNOSTIC_ONLY` authority.
+- Moved generation-based cancellation, progress/status output and stale-result rejection into the isolated controller.
+- The application composition root delegates its existing MTF button action and resets the controller on market changes.
+- Added isolated pipeline, error, cancellation and bootstrap regression coverage.
+- No trading scenario or decision authority changed.
+- Exact-head CI is pending for this checkpoint.
