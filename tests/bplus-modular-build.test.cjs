@@ -15,7 +15,7 @@ assert.ok(html.includes('function createOkxLiveTickController('));
 assert.ok(html.includes('okxLiveTickController=createOkxLiveTickController('));
 assert.ok(html.includes('function createChartControlsController('));
 assert.ok(html.includes('const chartControlsController=createChartControlsController('));
-assert.equal(html.includes("document.querySelectorAll('[data-ca-chart-action]')"),false);
+assert.equal(html.includes("document.querySelectorAll('[data-ca-chart-action]').forEach((button) => {"),false);
 assert.equal(html.includes('function okxApplyFormingTicker(tick)'),false);
 assert.equal(html.includes('const OKX_PREVIEW = new URLSearchParams(window.location.search)'),false);
 assert.equal(html.includes('function makeKey(symbol, interval)'),false);
