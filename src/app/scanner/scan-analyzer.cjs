@@ -12,7 +12,7 @@ function scanFeatures(result,squeeze,asOf,step){
   if(z&&Number.isFinite(z.distance_atr)&&z.distance_atr>=0&&z.distance_atr<=0.75&&Number.isFinite(z.lower_bound)&&Number.isFinite(z.upper_bound)&&z.lower_bound<=z.upper_bound)zones.push({side,lower:z.lower_bound,upper:z.upper_bound,distanceAtr:z.distance_atr});
  }
  const events=(result.projection?.structure_events||[]).filter(e=>recent(e.visible_at_ms)).slice(-8).map(e=>({id:e.id,type:e.event_type,direction:e.direction,availableAtMs:e.visible_at_ms}));
- const retests=(result.projection?.retest_lifecycles||[]).filter(e=>recent(e.visible_at_ms)&&['RETEST_SUCCESSFUL','RETEST_FAILED'].includes(e.status)).slice(-8).map(e=>({id:e.lifecycle_id,status:e.status,availableAtMs:e.visible_at_ms}));
+ const retests=(result.projection?.retest_lifecycles||[]).filter(e=>typeof e.id==='string'&&recent(e.event_evidence_visible_at_ms)&&['RETEST_SUCCESSFUL','RETEST_FAILED'].includes(e.status)).sort((a,b)=>a.event_evidence_visible_at_ms-b.event_evidence_visible_at_ms).slice(-8).map(e=>({id:e.id,status:e.status,availableAtMs:e.event_evidence_visible_at_ms,reconstructed:true}));
  const i=result.impulse?.status==='VALID'?result.impulse.event:null;
  const impulse=i&&recent(i.window_end_close_time_ms)?{classification:i.classification,direction:i.direction,displacementAtr:i.metrics?.displacement_atr,closeAtMs:i.window_end_close_time_ms}:null;
  const setups=result.setups?.status==='VALID'?(result.setups.setup_candidates||[]).filter(e=>recent(e.available_at_ms)&&['CONFIRMED','PENDING'].includes(e.status)).slice(-8).map(e=>({id:e.setup_id,type:e.setup_type,status:e.status,direction:e.direction,availableAtMs:e.available_at_ms})):null;

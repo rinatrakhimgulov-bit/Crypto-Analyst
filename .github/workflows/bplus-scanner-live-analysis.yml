@@ -21,11 +21,15 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install --with-deps chromium
       - run: node tools/build-bplus-scanner-phone.cjs
+      - name: Diagnose ZEC daily history depth without changing admission
+        run: node tests/bplus-zec-history-diagnostic.cjs
       - name: Real OKX data through B1 B2 scanner, 25 markets 4H plus 3 each 1H and 1D
         run: node tests/bplus-scanner-live-analysis.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bplus-scanner-live-analysis-evidence
-          path: dist/bplus-scanner-live-analysis.json
+          path: |
+            dist/bplus-scanner-live-analysis.json
+            dist/bplus-zec-history-diagnostic.json
           if-no-files-found: warn

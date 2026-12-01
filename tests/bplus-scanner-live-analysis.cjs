@@ -36,7 +36,9 @@ const gate=createOkxRequestGate();
    for(const r of valid){
     const f=r.features;
     assert.ok(f&&r.quality==='VALID'&&r.interval===interval);
-    assert.ok([...f.events,...f.retests,...(f.setups||[])].every(e=>e.availableAtMs<=r.asOfMs),'FUTURE_EVIDENCE');
+    const step={'60':3600000,'240':14400000,D:86400000}[interval];
+    assert.ok([...f.events,...f.retests,...(f.setups||[])].every(e=>Number.isSafeInteger(e.availableAtMs)&&e.availableAtMs<=r.asOfMs&&e.availableAtMs>=r.asOfMs-3*step),'STALE_OR_FUTURE_EVIDENCE');
+    assert.ok(f.retests.every(e=>typeof e.id==='string'&&e.reconstructed===true),'RETEST_PROVENANCE');
     featureCounts.zones+=f.zones.length;featureCounts.events+=f.events.length;featureCounts.retests+=f.retests.length;
     featureCounts.impulse+=Number(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF','SELL_OFF_PARTIAL_EVIDENCE'].includes(f.impulse?.classification));
     featureCounts.squeeze+=Number(f.squeeze?.state==='SQUEEZE'||f.squeeze?.event==='RELEASE');featureCounts.setups+=(f.setups||[]).length;

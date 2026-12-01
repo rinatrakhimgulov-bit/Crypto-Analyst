@@ -23,7 +23,7 @@ function mountScannerUI({scanner,request,gate}){
   const out=[];
   for(const z of f.zones||[])out.push(['ZONE',(z.side==='SUPPORT'?'Поддержка':'Сопротивление')+' · '+z.distanceAtr.toFixed(2)+' ATR']);
   for(const e of f.events||[])out.push(['EVENT',e.type+' · '+(e.direction||'')]);
-  for(const r of f.retests||[])out.push(['RETEST',r.status==='RETEST_SUCCESSFUL'?'Ретест удержан':'Ретест не удержан']);
+  for(const r of f.retests||[])out.push(['RETEST',(r.status==='RETEST_SUCCESSFUL'?'Ретест удержан':'Ретест не удержан')+' · реконструкция']);
   if(f.impulse&&isImpulseWatch(f.impulse.classification))out.push(['IMPULSE',f.impulse.classification+' · '+(f.impulse.direction||'')]);
   if(f.squeeze?.state==='SQUEEZE'||f.squeeze?.event==='RELEASE')out.push(['SQUEEZE',f.squeeze.event==='RELEASE'?'Выход из Squeeze':'Squeeze · '+f.squeeze.bars+' баров']);
   for(const s of f.setups||[])out.push(['SETUP',s.type+' · '+s.status]);
