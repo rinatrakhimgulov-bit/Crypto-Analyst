@@ -711,3 +711,11 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - Live OKX scanner admission: SUCCESS; 169 requests, 25/25 4H, 3/3 1H, 3/4 1D; ZEC 1D correctly blocked for insufficient listing history.
 - Registry: 93 modules, 26 isolated factories; generated browser release: 25 runtime factories.
 - M2 accepted; M3 global-compat/legacy-fragment migration is next. PR #122 remains Draft and unmerged.
+
+
+## 2026-12-01 — M3 future workspace controller
+
+- Added isolated `ui.future-workspace-controller` and explicit browser dependency injection.
+- Kept the frozen compatibility UI source unchanged; build enforces Git blob and extracted-body parity.
+- Preserved the scanner-specific workspace host override.
+- B+ compatibility/browser suite passed on code head `8fbff3e`; R2 and live scanner workflows were pending.

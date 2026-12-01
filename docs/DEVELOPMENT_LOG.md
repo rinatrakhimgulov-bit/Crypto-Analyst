@@ -1544,3 +1544,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - MTF diagnostic authority remains `DIAGNOSTIC_ONLY`; no B1/B2 formulas, LONG/SHORT/WAIT policy, journal schema or Stage B compatibility baseline changed.
 - Hardening commit `f9f49d4` removes implicit global fallbacks from new Bybit/MTF factories. Architecture/unit/build verification passed; its full browser rerun is still pending.
 - Next phase: M3 migration of remaining global-compat browser modules and ordered legacy fragments.
+
+
+## 2026-12-01 — M3 future workspace controller extraction
+
+- Added `ui.future-workspace-controller` as an isolated CommonJS factory used by the modular visual browser release.
+- Injected `window`, `document`, `journalState`, `Event`, `MutationObserver`, `Date` and `requestAnimationFrame`; no hidden `globalThis` dependencies.
+- Preserved the original `future-workspace.js` for the frozen compatibility path.
+- Added Git blob fingerprint and extracted-body parity checks so the modular controller cannot silently drift from the compatibility source.
+- Kept the scanner-core candidate's dynamic OKX catalogue workspace override intact.
+- Registry: 94 modules, 27 isolated factories; base modular core 25 runtime factories; visual browser release 26.
+- B+ compatibility/browser suite passed on `8fbff3e` with all 22 functional browser steps. R2 mobile integration and live OKX scanner admission were still in progress at the time of this entry.
