@@ -74,9 +74,9 @@ function modularRender(rootDir=root){
       transformed=transformed.replace(pauseBlock,"        document.getElementById('cloudPauseBtn').addEventListener('click',()=>cloudPushController.pause());");
 
 
-      const authStart="    function cloudAuthSetStatus(message, kind = '') {";
-      const authEnd="    document.getElementById('driveChooseFolderBtn').addEventListener('click', async () => {";
-      const authI=transformed.indexOf(authStart),authJ=transformed.indexOf(authEnd,authI);
+      const authBoundaryStart="    function cloudAuthSetStatus(message, kind = '') {";
+      const authBoundaryEnd="    document.getElementById('driveChooseFolderBtn').addEventListener('click', async () => {";
+      const authI=transformed.indexOf(authBoundaryStart),authJ=transformed.indexOf(authBoundaryEnd,authI);
       assert.ok(authI>=0&&authJ>authI,'journal authentication boundary changed');
       const authBlock=transformed.slice(authI,authJ);
       assert.ok(authBlock.includes('async function cloudAuthInitialize()')&&authBlock.includes('auth.onAuthStateChange'),'journal authentication flow changed');
