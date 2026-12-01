@@ -29,6 +29,7 @@ jobs:
       - run: node tests/bplus-scanner-request-gate.test.cjs
       - run: node tools/build-bplus-scanner-core.cjs
       - run: node tests/bplus-market-data-runtime.test.cjs
+      - run: node tests/bplus-okx-live-tick-controller.test.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
       - run: node tools/build-bplus-visual.cjs

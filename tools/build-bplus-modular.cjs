@@ -88,12 +88,38 @@ function modularRender(rootDir=root){
       return text.slice(0,i)+factory+'\n'+binding+text.slice(j+end.length);
     }
     if(part.path==='src/app/legacy/fragment-022-before-state.jsfrag'){
-      const keyStart="    function makeKey(symbol, interval) {";
-      const keyEnd="    function setStatusText(el, text, cls) {";
-      const i=text.indexOf(keyStart),j=text.indexOf(keyEnd,i);
-      assert.ok(i>=0&&j>i&&text.indexOf(keyStart,i+1)===-1,'makeKey boundary changed');
-      assert.ok(text.slice(i,j).includes('return OKX_PREVIEW ?'),'makeKey implementation changed');
-      return text.slice(0,i)+text.slice(j);
+      const start="    const okxTicker = OKX_PREVIEW ? OkxLiveTicker.create({";
+      const end="    function setStatusText(el, text, cls) {";
+      const i=text.indexOf(start),j=text.indexOf(end,i);
+      assert.ok(i>=0&&j>i&&text.indexOf(start,i+1)===-1,'OKX tick callback boundary changed');
+      const original=text.slice(i,j);
+      assert.ok(original.includes('function okxApplyFormingTicker(tick)')&&original.includes('function handleOkxTick(tick)')&&original.includes('function makeKey(symbol, interval)'),'legacy live-tick functions changed');
+      const replacement=[
+        "    let okxLiveTickController=null;",
+        "    const okxTicker = OKX_PREVIEW ? OkxLiveTicker.create({",
+        "      onTick:handleOkxTick,onStatus:()=>{renderConnStatus();renderLivePrice();renderLiveDiagnostics();}",
+        "    }) : null;",
+        "    function handleOkxTick(tick){",
+        "      if(okxLiveTickController)okxLiveTickController.handleTick(tick);",
+        "    }",
+        ""
+      ].join('\n')+'\n';
+      return text.slice(0,i)+replacement+text.slice(j);
+    }
+    if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
+      const controllerPath='src/app/runtime/okx-live-tick-controller.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,controllerPath),'utf8');
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(footer.test(code),'missing OKX live-tick controller export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const binding=[
+        "okxLiveTickController=createOkxLiveTickController({",
+        "  state,chart,makeKey,intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
+        "  freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation",
+        "});"
+      ].join('\n');
+      used.add(controllerPath);
+      return text+'\n'+factory+'\n'+binding+'\n';
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
@@ -116,7 +142,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+4,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+5,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],

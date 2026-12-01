@@ -894,6 +894,21 @@
         "data.okx-rest-adapter",
         "legacy.inline-runtime"
       ]
+    },
+    {
+      "id": "application.okx-live-tick-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/okx-live-tick-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.market-data-runtime",
+        "chart.candle-chart",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }
