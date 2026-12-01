@@ -6,7 +6,7 @@ const squeeze={status:'VALID',state:'SQUEEZE',duration_bars:3,available_at:now};
 (async()=>{
  const f=scanFeatures(result,squeeze,now,step);assert.equal(f.zones.length,1);assert.deepEqual(f.events.map(x=>x.id),['recent']);assert.deepEqual(f.retests.map(x=>x.id),['r']);assert.equal(f.setups.length,1);assert.equal(f.squeeze.state,'SQUEEZE');
  let calls=0,quality='VALID',count=400;
- const deps={fetchDataset:async(symbol,interval)=>({symbol,interval,source:'OKX',closedCandles:Array.from({length:count},()=>({closeTs:now,open:1,high:2,low:1,close:2}))}),toSnapshot:d=>({canonical_symbol:d.symbol.slice(0,-4)+'/USDT',timeframe:'4h',analysis_as_of_ms:now}),validate:()=>({status:quality}),analyzeB2:()=>{calls++;return result},analyzeSqueeze:()=>squeeze,now:()=>now};
+ const deps={fetchDataset:async(symbol,interval)=>({symbol,interval,source:'OKX',closedCandles:Array.from({length:count},()=>({closeTs:now,open:1,high:2,low:1,close:2}))}),toSnapshot:d=>({canonical_symbol:d.symbol.slice(0,-4)+'/USDT',provider_metadata:{venue:'okx'},candles_by_timeframe:{'4h':[]},analysis_as_of_ms:now}),validate:()=>({status:quality}),analyzeB2:()=>{calls++;return result},analyzeSqueeze:()=>squeeze,now:()=>now};
  const run=createScanAnalyzer(deps);
  assert.equal((await run('SOLUSDT','240')).status,'VALID');assert.equal(calls,1);
  quality='STALE';assert.equal((await run('SOLUSDT','240')).reason,'B1_STALE');assert.equal(calls,1);

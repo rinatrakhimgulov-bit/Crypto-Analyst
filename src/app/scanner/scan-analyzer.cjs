@@ -24,15 +24,16 @@ function createScanAnalyzer({fetchDataset,toSnapshot,validate,analyzeB2,analyzeS
   aborted();const dataset=await fetchDataset(symbol,interval,signal);aborted();
   if(dataset.symbol!==symbol||dataset.interval!==interval||dataset.source!=='OKX')throw Error('SCAN_DATASET_IDENTITY');
   const snapshot=toSnapshot(dataset);
-  if(snapshot.canonical_symbol!==symbol.slice(0,-4)+'/USDT'||snapshot.timeframe!==({'60':'1h','240':'4h',D:'1d'})[interval])throw Error('SCAN_SNAPSHOT_IDENTITY');
+  const timeframe=({'60':'1h','240':'4h',D:'1d'})[interval];
+  if(snapshot.canonical_symbol!==symbol.slice(0,-4)+'/USDT'||snapshot.provider_metadata?.venue!=='okx'||Object.keys(snapshot.candles_by_timeframe||{}).length!==1||!Array.isArray(snapshot.candles_by_timeframe[timeframe]))throw Error('SCAN_SNAPSHOT_IDENTITY');
   const quality=validate(snapshot,now()),asOf=snapshot.analysis_as_of_ms;
   const base={symbol,interval,asOfMs:asOf,quality:quality.status,status:'BLOCKED',reason:null,features:null};
   if(quality.status!=='VALID')return {...base,reason:'B1_'+quality.status};
   if(dataset.closedCandles.length!==400)return {...base,reason:'SCAN_HISTORY_COUNT'};
   const result=analyzeB2({...dataset,canonicalSnapshot:snapshot,qualityReport:quality});aborted();
   if(result.status!=='VALID')return {...base,reason:'B2_'+(result.stage||'BLOCKED')};
-  if(result.asOf!==asOf||result.timeframe!==snapshot.timeframe)throw Error('SCAN_RESULT_IDENTITY');
-  const squeeze=analyzeSqueeze({symbol:snapshot.canonical_symbol,timeframe:snapshot.timeframe,cutoff:asOf,intervalMs:step,qualityStatus:quality.status,candles:dataset.closedCandles.map(c=>({closeTime:c.closeTs,closed:true,open:c.open,high:c.high,low:c.low,close:c.close}))});
+  if(result.asOf!==asOf||result.timeframe!==timeframe)throw Error('SCAN_RESULT_IDENTITY');
+  const squeeze=analyzeSqueeze({symbol:snapshot.canonical_symbol,timeframe,cutoff:asOf,intervalMs:step,qualityStatus:quality.status,candles:dataset.closedCandles.map(c=>({closeTime:c.closeTs,closed:true,open:c.open,high:c.high,low:c.low,close:c.close}))});
   return {...base,status:'VALID',features:scanFeatures(result,squeeze,asOf,step)};
  };
 }
