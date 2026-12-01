@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const { createJournalAuthController } = require('../src/app/journal/journal-auth-controller.cjs');
 
 class FakeElement {
-  constructor() { this.textContent = ''; this.className = ''; this.hidden = false; this.disabled = false; this.listeners = {}; }
+  constructor() { this._textContent = ''; this.textHistory = []; this.className = ''; this.hidden = false; this.disabled = false; this.listeners = {}; }
+  get textContent() { return this._textContent; }
+  set textContent(value) { this._textContent = value; this.textHistory.push(value); }
   addEventListener(type, handler) { this.listeners[type] = handler; }
   async click() { if (this.listeners.click) return this.listeners.click({ type: 'click', target: this }); }
 }
@@ -114,7 +116,8 @@ function setup({ protocol = 'https:', withSupabase = true, initialSession = null
       provider: 'github',
       options: { redirectTo: 'https://example.test/app/' }
     });
-    assert.match(h.elements.get('cloudAuthStatus').textContent, /OAuth unavailable/);
+    assert.ok(h.elements.get('cloudAuthStatus').textHistory.some(value => /OAuth unavailable/.test(value)), 'OAuth error is surfaced before the current session is rendered');
+    assert.match(h.elements.get('cloudAuthStatus').textContent, /Не выполнен вход/, 'current local-only session state is rendered after the error');
     assert.equal(h.elements.get('cloudSignInBtn').disabled, false, 'failed sign-in restores the button');
   }
   {
