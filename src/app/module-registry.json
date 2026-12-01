@@ -1,0 +1,836 @@
+{
+  "schemaVersion": 1,
+  "name": "Crypto Analyst",
+  "architecture": "modular-monolith",
+  "baseline": {
+    "branch": "architecture/crypto-analyst-v2",
+    "commit": "09e537712015c101ad99dbfcd7c871880adba395",
+    "stageBImmutable": true
+  },
+  "runtime": {
+    "releaseArtifact": "single-html",
+    "sourceOfTruth": "src/",
+    "compatibilityBuilder": "tools/build-stage-b-compat.cjs",
+    "modularBuilder": "tools/build-bplus-modular.cjs",
+    "moduleRegistry": "src/app/module-registry.json"
+  },
+  "modules": [
+    {
+      "id": "analysis.anchored-vwap-checkpoint-store",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/anchored-vwap-checkpoint-store.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.anchored-vwap-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/anchored-vwap-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.anchored-vwap-orchestrator",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/anchored-vwap-orchestrator.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.anchored-vwap-session",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/anchored-vwap-session.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2-causal-swing-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2-causal-swing-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2b-swing-sequence-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2b-swing-sequence-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2c-swing-structure-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2c-swing-structure-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2d-support-resistance-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2d-support-resistance-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2d-zone-context-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2d-zone-context-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2e-breakout-quality-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2e-breakout-quality-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2e-breakout-retest-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2e-breakout-retest-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2f-mtf-structure-confluence-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2f-mtf-structure-confluence-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2g-chart-projection-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2g-chart-projection-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2h-trendline-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2h-trendline-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b2i-chart-pattern-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b2i-chart-pattern-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.b7-explainable-setup-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b7-explainable-setup-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.causal-evidence-pipeline",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/causal-evidence-pipeline.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.entry-readiness-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/entry-readiness-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.event-anchored-profile-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/event-anchored-profile-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.expanded-context-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/expanded-context-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.frozen-zone-retest-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/frozen-zone-retest-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.market-impulse-event-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/market-impulse-event-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.market-regime-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/market-regime-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.mtf-read-only-context",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/mtf-read-only-context.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.shadow-decision-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/shadow-decision-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.squeeze-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/squeeze-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.stage-b-anchored-vwap",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/stage-b-anchored-vwap.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.stage-b-context-adapter",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/stage-b-context-adapter.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.stage-b-level-heatmap",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/stage-b-level-heatmap.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.stage-b-mtf-probe",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/stage-b-mtf-probe.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.stage-b-multiscale-swings",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/stage-b-multiscale-swings.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.stage-b-zone-relevance",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/stage-b-zone-relevance.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.technical-vision-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/technical-vision-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "analysis.volume-context-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/volume-context-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "application.application-state",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/application-state.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": []
+    },
+    {
+      "id": "application.b2-analysis-coordinator",
+      "layer": "application",
+      "files": [
+        "src/app/analysis/b2-analysis-coordinator.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "analysis.b2-causal-swing-engine",
+        "analysis.stage-b-multiscale-swings",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2h-trendline-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine",
+        "analysis.b2d-zone-context-engine",
+        "analysis.stage-b-zone-relevance",
+        "analysis.stage-b-level-heatmap",
+        "analysis.stage-b-anchored-vwap",
+        "analysis.b2e-breakout-quality-engine",
+        "analysis.market-regime-engine",
+        "analysis.market-impulse-event-engine",
+        "analysis.b2g-chart-projection-engine",
+        "analysis.b7-explainable-setup-engine",
+        "analysis.shadow-decision-engine",
+        "analysis.entry-readiness-engine",
+        "analysis.causal-evidence-pipeline",
+        "analysis.technical-vision-engine"
+      ]
+    },
+    {
+      "id": "application.basic-analytics-engine",
+      "layer": "application",
+      "files": [
+        "src/app/analysis/basic-analytics-engine.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "legacy.inline-runtime"
+      ]
+    },
+    {
+      "id": "application.journal-service",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-service.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "journal.journal-capture-policy",
+        "journal.journal-cloud-push",
+        "journal.journal-local-archive"
+      ]
+    },
+    {
+      "id": "application.load-and-analyze",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/load-and-analyze.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.basic-analytics-engine",
+        "application.journal-service",
+        "data.okx-rest-adapter",
+        "legacy.inline-runtime"
+      ]
+    },
+    {
+      "id": "application.market-presentation",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/market-presentation.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.b2-analysis-coordinator"
+      ]
+    },
+    {
+      "id": "build.compat-manifest",
+      "layer": "build",
+      "files": [
+        "src/app/build-manifest.json"
+      ],
+      "format": "json",
+      "migrationState": "build-only",
+      "dependsOn": []
+    },
+    {
+      "id": "build.index-template",
+      "layer": "build",
+      "files": [
+        "src/app/index.template.html"
+      ],
+      "format": "html-template",
+      "migrationState": "asset",
+      "dependsOn": []
+    },
+    {
+      "id": "build.module-registry",
+      "layer": "build",
+      "files": [
+        "src/app/module-registry.json"
+      ],
+      "format": "json",
+      "migrationState": "build-only",
+      "dependsOn": []
+    },
+    {
+      "id": "build.pwa-manifest",
+      "layer": "build",
+      "files": [
+        "src/app/bootstrap/pwa-manifest.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "asset",
+      "dependsOn": []
+    },
+    {
+      "id": "chart.candle-chart",
+      "layer": "chart",
+      "files": [
+        "src/app/chart/candle-chart.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": []
+    },
+    {
+      "id": "core.module-contract",
+      "layer": "core",
+      "files": [
+        "src/core/module-contract.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": []
+    },
+    {
+      "id": "data.okx-live-ticker",
+      "layer": "data",
+      "files": [
+        "src/data/okx-live-ticker.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "data.okx-market-universe",
+      "layer": "data",
+      "files": [
+        "src/data/okx-market-universe.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "data.okx-rest-adapter",
+      "layer": "data",
+      "files": [
+        "src/data/okx-rest-adapter.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "data.scanner-starter-markets",
+      "layer": "data",
+      "files": [
+        "src/app/scanner/starter-markets.json"
+      ],
+      "format": "json",
+      "migrationState": "asset",
+      "dependsOn": []
+    },
+    {
+      "id": "journal.journal-capture-policy",
+      "layer": "journal",
+      "files": [
+        "src/journal/journal-capture-policy.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "journal.journal-cloud-push",
+      "layer": "journal",
+      "files": [
+        "src/journal/journal-cloud-push.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "journal.journal-local-archive",
+      "layer": "journal",
+      "files": [
+        "src/journal/journal-local-archive.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "legacy.inline-runtime",
+      "layer": "legacy",
+      "files": [
+        "src/app/legacy/fragment-001.jsfrag",
+        "src/app/legacy/fragment-002.jsfrag",
+        "src/app/legacy/fragment-003.jsfrag",
+        "src/app/legacy/fragment-004.jsfrag",
+        "src/app/legacy/fragment-005.jsfrag",
+        "src/app/legacy/fragment-007.jsfrag",
+        "src/app/legacy/fragment-008-residual-1.jsfrag",
+        "src/app/legacy/fragment-009.jsfrag",
+        "src/app/legacy/fragment-010.jsfrag",
+        "src/app/legacy/fragment-011.jsfrag",
+        "src/app/legacy/fragment-012.jsfrag",
+        "src/app/legacy/fragment-013.jsfrag",
+        "src/app/legacy/fragment-014.jsfrag",
+        "src/app/legacy/fragment-015.jsfrag",
+        "src/app/legacy/fragment-016.jsfrag",
+        "src/app/legacy/fragment-020.jsfrag",
+        "src/app/legacy/fragment-021.jsfrag",
+        "src/app/legacy/fragment-022-after-state.jsfrag",
+        "src/app/legacy/fragment-022-before-state.jsfrag",
+        "src/app/legacy/fragment-023-after-journal.jsfrag",
+        "src/app/legacy/fragment-024-before-load.jsfrag",
+        "src/app/legacy/fragment-025.jsfrag",
+        "src/app/legacy/fragment-026.jsfrag",
+        "src/app/legacy/fragment-027.jsfrag",
+        "src/app/legacy/fragment-028.jsfrag",
+        "src/app/legacy/fragment-029.jsfrag",
+        "src/app/legacy/fragment-030.jsfrag",
+        "src/app/legacy/fragment-031.jsfrag",
+        "src/app/legacy/fragment-032.jsfrag",
+        "src/app/legacy/fragment-033.jsfrag",
+        "src/app/legacy/fragment-034.jsfrag",
+        "src/app/legacy/fragment-035.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "legacy",
+      "dependsOn": []
+    },
+    {
+      "id": "research.b8-candidate-collection",
+      "layer": "research",
+      "files": [
+        "src/research/b8-candidate-collection.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "research.b8-ema-baseline",
+      "layer": "research",
+      "files": [
+        "src/research/b8-ema-baseline.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "research.b8-journal-adapter",
+      "layer": "research",
+      "files": [
+        "src/research/b8-journal-adapter.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "research.b8-journal-report",
+      "layer": "research",
+      "files": [
+        "src/research/b8-journal-report.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": [
+        "research.b8-journal-adapter"
+      ]
+    },
+    {
+      "id": "research.b8-outcome-evaluator",
+      "layer": "research",
+      "files": [
+        "src/research/b8-outcome-evaluator.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "research.b8-risk-reward-study",
+      "layer": "research",
+      "files": [
+        "src/research/b8-risk-reward-study.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": [
+        "research.b8-outcome-evaluator",
+        "research.b8-statistics",
+        "research.b8-candidate-collection"
+      ]
+    },
+    {
+      "id": "research.b8-statistics",
+      "layer": "research",
+      "files": [
+        "src/research/b8-statistics.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "research.stage-b-annotation-evaluator",
+      "layer": "research",
+      "files": [
+        "src/research/stage-b-annotation-evaluator.js"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "scanner.okx-request-gate",
+      "layer": "scanner",
+      "files": [
+        "src/app/scanner/okx-request-gate.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "scanner.runtime",
+      "layer": "scanner",
+      "files": [
+        "src/app/scanner/scanner-runtime.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "global-compat",
+      "dependsOn": [
+        "application.b2-analysis-coordinator",
+        "data.okx-market-universe",
+        "scanner.okx-request-gate",
+        "scanner.scan-analyzer",
+        "scanner.scan-scheduler"
+      ]
+    },
+    {
+      "id": "scanner.scan-analyzer",
+      "layer": "scanner",
+      "files": [
+        "src/app/scanner/scan-analyzer.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "scanner.scan-scheduler",
+      "layer": "scanner",
+      "files": [
+        "src/app/scanner/scan-scheduler.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.dashboard-bootstrap",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/dashboard-bootstrap.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.future-workspace",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/future-workspace.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "global-compat",
+      "dependsOn": [
+        "application.journal-service",
+        "application.load-and-analyze",
+        "application.market-presentation",
+        "chart.candle-chart",
+        "scanner.runtime",
+        "ui.scanner"
+      ]
+    },
+    {
+      "id": "ui.future-workspace-styles",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/future-workspace.css"
+      ],
+      "format": "css",
+      "migrationState": "asset",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.scanner",
+      "layer": "ui",
+      "files": [
+        "src/app/scanner/scanner-ui.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "global-compat",
+      "dependsOn": [
+        "scanner.runtime"
+      ]
+    },
+    {
+      "id": "ui.scanner-styles",
+      "layer": "ui",
+      "files": [
+        "src/app/scanner/scanner.css"
+      ],
+      "format": "css",
+      "migrationState": "asset",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.tabs-bootstrap",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/tabs-bootstrap.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "global-compat",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.workspace-styles",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/workspace.css"
+      ],
+      "format": "css",
+      "migrationState": "asset",
+      "dependsOn": []
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 # B+1 — Crypto Analyst 2.0: архитектурный контракт
-Дата: 2026-12-01. Статус: начальный проектный контракт, миграция еще не начата.
+Дата: 2026-12-01. Статус: архитектурный контракт; B+2 уже выделил отдельные factory boundaries, полная миграция legacy/global runtime еще не завершена.
 Рабочая ветка: `architecture/crypto-analyst-v2`. Основа: `536d0ab93a2fbd33b487104e4ffd35e02ebc0f5c`.
 Эталон: [Stage B backup](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/tree/backup/stage-b-baseline-2026-12-01), [PR 111](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/111). Дальнейшие исследования: [#117](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/issues/117).
 Сохраняются принципы docs/ARCHITECTURE_DECISIONS_V1_2026-11-27.md; этот документ обновляет план архитектурной миграции, но не заменяет проверенные расчетные контракты.
@@ -44,3 +44,7 @@
 
 ## Ограничения
 Историческая точность и прибыльность Stage B не сертифицированы. Сборка технически зафиксирована; forward observations остаются неполными при закрытом приложении. C, probabilistic models, pattern recognition and self-learning deferred (#117); только предусмотреть interfaces. Никаких LLM внутри расчетного ядра. Main, эталон и опубликованная сборка B остаются неизменными. Решения по tooling и UX предварительные до прототипа и проверки.
+
+
+## Актуализация 2026-12-01
+Фактический план модульной миграции и обязательные dependency rules зафиксированы в `docs/architecture/MODULAR_ARCHITECTURE_V1.md`. Машинно-проверяемый реестр всех исходников находится в `src/app/module-registry.json`; его валидатор вызывается перед модульной сборкой. Текущая реализация смешивает UMD/global engines, CommonJS factories, browser scripts и 32 legacy fragments. Vite отложен до появления чистого ESM entry point, чтобы не создавать конкурирующие production build pipelines. Stage B baseline, `main`, формулы, журнал и cloud persistence не меняются.
