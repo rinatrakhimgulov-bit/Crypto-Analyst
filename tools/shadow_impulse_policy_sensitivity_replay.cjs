@@ -92,6 +92,7 @@ const SEQUENCE_AGES=[0,1,3,5,8,12];
 const STRUCTURE_EVENTS=new Set(['BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
 const IMPULSE_EVENTS=new Set(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF']);
 const {createLedger,observe:observeLedger,finishLedger}=require('./stage_b_evidence_ledger.cjs');
+const {createLifecycle,observeLifecycle,finishLifecycle}=require('./stage_b_scenario_lifecycle.cjs');
 function createSequenceAudit(){
   return {lastIndex:null,recent:[],active:[],seen:new Set(),events:0,landmarks:{},outcomes:{}};
 }
@@ -252,6 +253,8 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
   const local=Object.fromEntries(POLICIES.map(p=>[p.id,createAccumulator(p)]));
   const sequence=createSequenceAudit();
   const ledger=createLedger(symbol,timeframe,'binance',LAG);
+  const lifecycle=createLifecycle(ledger.step,LAG);
+  const lifecycleOutcomes={}, lifecycleLandmarks=new Set();
   for(const endIndex of indices){
     const slice=rows.slice(endIndex-WINDOW_BARS+1,endIndex+1);
     const end=slice[slice.length-1],asOf=end.close_time_ms+LAG;
@@ -274,7 +277,16 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       zone_context:context.zoneContext
     };
     // The tracker receives only admitted current/past packets; outcome labels are computed separately.
-    observeLedger(ledger,structure.c,context.impulse);
+    const evidence=observeLedger(ledger,structure.c,context.impulse);
+    const hypotheses=observeLifecycle(lifecycle,structure.c,evidence,end);
+    for(const h of hypotheses){
+      if(['INVALIDATED','EXPIRED'].includes(h.state))continue;
+      const key=h.id+'|'+h.state;
+      if(lifecycleLandmarks.has(key))continue;
+      lifecycleLandmarks.add(key);
+      for(const horizon of HORIZONS)addOutcome(lifecycleOutcomes,h.event_type.endsWith('_CHOCH')?'CHOCH|'+h.state:'BOS|'+h.state,horizon,
+        directionalForwardReturn(h.direction==='BULLISH'?'LONG':'SHORT',end.close,rows[endIndex+horizon]?.close,context.zoneContext.atr));
+    }
     const landmarks=observeSequence(sequence,endIndex,asOf,structure.c.events,context.impulse.event,end.close,context.zoneContext.atr);
     recordSequenceOutcomes(sequence,landmarks,rows,endIndex);
     const future={};
@@ -322,6 +334,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       outcome_rule:'future close at 5/10/20 bars only labels direction-adjusted return in pre-cutoff ATR units'},
     sequence:finishSequenceAudit(sequence),
     evidence_ledger:finishLedger(ledger),
+    scenario_lifecycle:{...finishLifecycle(lifecycle),unique_state_landmarks:lifecycleLandmarks.size,outcomes:summarizeOutcomeGroups(lifecycleOutcomes)},
     policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
   };
 }
@@ -342,6 +355,7 @@ async function main(){
       horizons_bars:HORIZONS,production_baseline:IMPULSE_POLICY,technical_vision_version:VISION_VERSION,technical_vision_scope:'Same causal input for each existing impulse policy; B2-H and MTF are contextual and omitted; no decision rule changes',period_split_utc:'2025-01-01T00:00:00Z'},
     series:{},
     sequence_protocol:{ages_bars:SEQUENCE_AGES,prior_window_bars:8,event_types:[...STRUCTURE_EVENTS],impulse_types:[...IMPULSE_EVENTS],observation:'Only structure events available on the current cutoff; no retrospective seeds. Impulse evidence uses baseline policy. AT_EVENT takes precedence, AFTER_EVENT means later impulse already observed at this landmark, BEFORE_ONLY uses preceding eight observed cutoffs, NOT_YET_OBSERVED is not a forecast of future absence. Opposite structural event is a diagnostic flag, not a full lifecycle invalidation. Forward outcomes begin at each landmark; compare within same age and series.'},
+    lifecycle_protocol:'Research-only: freeze admitted B2-C protected pivot at observed BOS/CHoCH, expiry at 12 bars, invalidate on closed-price cross or opposite observed CHoCH. Distinct later impulse requires its source window to start after seed candle. No retest persistence, calibrated probability or entry permission. First occurrence of each nonterminal state has descriptive forward returns; cohorts overlap and start at different ages, not controlled performance comparisons.',
     limitations:[
       'The replay uses Binance USD-M futures archives, not the live provider currently configured in the app.',
       'B1 is a synthetic VALID wrapper after CSV integrity checks; live provider timestamp quality is not replayed.',
@@ -368,6 +382,7 @@ async function main(){
   };
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
   process.stdout.write('EVIDENCE_LEDGER_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.evidence_ledger]))))+'\n');
+  process.stdout.write('SCENARIO_LIFECYCLE_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.scenario_lifecycle]))))+'\n');
   process.stdout.write('SEQUENCE_SUMMARY '+JSON.stringify(output.summary.sequence_by_series)+'\n');
   process.stdout.write(JSON.stringify(Object.fromEntries(POLICIES.map(p=>{
     const x=output.summary.policy_comparison[p.id];
