@@ -87,6 +87,55 @@ function summarizeOutcomeGroups(groups){
   return out;
 }
 // Same frozen cutoffs, no future-dependent selection, no changes to decision authority.
+// Fixed causal landmarks: observe evidence as it arrives, never assign later impulse to an earlier decision.
+const SEQUENCE_AGES=[0,1,3,5,8,12];
+const STRUCTURE_EVENTS=new Set(['BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
+const IMPULSE_EVENTS=new Set(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF']);
+function createSequenceAudit(){
+  return {lastIndex:null,recent:[],active:[],seen:new Set(),events:0,landmarks:{},outcomes:{}};
+}
+function observeSequence(a,index,asOf,events,impulse,close,atr){
+  assert(Number.isSafeInteger(index)&&Number.isSafeInteger(asOf),'SEQUENCE_CUTOFF_INVALID');
+  assert(a.lastIndex===null||index===a.lastIndex+1,'SEQUENCE_GAP');
+  a.lastIndex=index;
+  assert(impulse&&Number.isSafeInteger(impulse.window_end_close_time_ms)&&impulse.window_end_close_time_ms<=asOf,'SEQUENCE_FUTURE_IMPULSE');
+  const direction=IMPULSE_EVENTS.has(impulse.classification)&&['BULLISH','BEARISH'].includes(impulse.direction)?impulse.direction:null;
+  const fresh=[];
+  for(const e of events){
+    assert(Number.isSafeInteger(e.available_at_ms)&&e.available_at_ms<=asOf,'SEQUENCE_FUTURE_STRUCTURE');
+    if(!STRUCTURE_EVENTS.has(e.event_type)||!['BULLISH','BEARISH'].includes(e.direction)||e.available_at_ms!==asOf||a.seen.has(e.event_id))continue;
+    assert(typeof e.event_id==='string'&&e.event_id.length>0,'SEQUENCE_EVENT_ID');
+    a.seen.add(e.event_id);a.events++;fresh.push(e);
+  }
+  for(const x of a.active){
+    if(fresh.some(e=>e.direction!==x.direction))x.opposite=true;
+    if(direction===x.direction&&x.firstAfter===null)x.firstAfter=index-x.index;
+  }
+  for(const e of fresh){
+    a.active.push({id:e.event_id,type:e.event_type.endsWith('_CHOCH')?'CHOCH':'BOS',direction:e.direction,index,
+      prior:a.recent.some(x=>x.direction===e.direction),same:direction===e.direction,firstAfter:null,opposite:false});
+  }
+  const landmarks=[];
+  for(const x of a.active){
+    const age=index-x.index;
+    if(!SEQUENCE_AGES.includes(age))continue;
+    const sequence=x.same?'AT_EVENT':x.firstAfter!==null?'AFTER_EVENT':x.prior?'BEFORE_ONLY':'NOT_YET_OBSERVED';
+    const key=[x.type,'AGE_'+age,sequence,x.opposite?'OPPOSITE_BREAK_SEEN':'NO_OPPOSITE_BREAK'].join('|');
+    updateCount(a.landmarks,key);
+    landmarks.push({key,direction:x.direction==='BULLISH'?'LONG':'SHORT',close,atr});
+  }
+  a.active=a.active.filter(x=>index-x.index<12);
+  a.recent.push({index,direction});a.recent=a.recent.filter(x=>index-x.index<8);
+  return landmarks;
+}
+function recordSequenceOutcomes(a,landmarks,rows,index){
+  for(const x of landmarks)for(const h of HORIZONS){
+    addOutcome(a.outcomes,x.key,h,directionalForwardReturn(x.direction,x.close,rows[index+h]?.close,x.atr));
+  }
+}
+function finishSequenceAudit(a){
+  return {events:a.events,landmarks:a.landmarks,outcomes:summarizeOutcomeGroups(a.outcomes)};
+}
 function createVisionAudit(){
   return {decisions:{},wait_reasons:{},wait_gate:{},baseline_transitions:{},
     unique_keys:new Set(),first_new_vs_baseline_wait:0,unique_outcomes:{},new_vs_baseline_wait_outcomes:{},
@@ -200,6 +249,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
   const loaded=await loadRows(file,timeframe),rows=loaded.rows;
   const indices=sampleEndIndices(rows.length);
   const local=Object.fromEntries(POLICIES.map(p=>[p.id,createAccumulator(p)]));
+  const sequence=createSequenceAudit();
   for(const endIndex of indices){
     const slice=rows.slice(endIndex-WINDOW_BARS+1,endIndex+1);
     const end=slice[slice.length-1],asOf=end.close_time_ms+LAG;
@@ -221,6 +271,9 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       setups,regime:context.regime,breakout_quality:context.breakoutQuality,
       zone_context:context.zoneContext
     };
+    // The tracker receives only admitted current/past packets; outcome labels are computed separately.
+    const landmarks=observeSequence(sequence,endIndex,asOf,structure.c.events,context.impulse.event,end.close,context.zoneContext.atr);
+    recordSequenceOutcomes(sequence,landmarks,rows,endIndex);
     const future={};
     for(const horizon of HORIZONS)future[horizon]=rows[endIndex+horizon]?.close??null;
     const byPolicy={},baselineStates=new Map();
@@ -264,6 +317,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
     method:{lookback_bars:WINDOW_BARS,breakout_context_window_bars:WINDOW_BARS,stride_bars:1,sampling_mode:'every_closed_candle',
       sampled_snapshots:indices.length,cutoff_rule:'same closed-candle cutoff across all impulse policy variants',
       outcome_rule:'future close at 5/10/20 bars only labels direction-adjusted return in pre-cutoff ATR units'},
+    sequence:finishSequenceAudit(sequence),
     policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
   };
 }
@@ -283,6 +337,7 @@ async function main(){
     method:{lookback_bars:WINDOW_BARS,breakout_context_window_bars:WINDOW_BARS,sampling:'every closed candle',policies:POLICIES,
       horizons_bars:HORIZONS,production_baseline:IMPULSE_POLICY,technical_vision_version:VISION_VERSION,technical_vision_scope:'Same causal input for each existing impulse policy; B2-H and MTF are contextual and omitted; no decision rule changes',period_split_utc:'2025-01-01T00:00:00Z'},
     series:{},
+    sequence_protocol:{ages_bars:SEQUENCE_AGES,prior_window_bars:8,event_types:[...STRUCTURE_EVENTS],impulse_types:[...IMPULSE_EVENTS],observation:'Only structure events available on the current cutoff; no retrospective seeds. Impulse evidence uses baseline policy. AT_EVENT takes precedence, AFTER_EVENT means later impulse already observed at this landmark, BEFORE_ONLY uses preceding eight observed cutoffs, NOT_YET_OBSERVED is not a forecast of future absence. Opposite structural event is a diagnostic flag, not a full lifecycle invalidation. Forward outcomes begin at each landmark; compare within same age and series.'},
     limitations:[
       'The replay uses Binance USD-M futures archives, not the live provider currently configured in the app.',
       'B1 is a synthetic VALID wrapper after CSV integrity checks; live provider timestamp quality is not replayed.',
@@ -291,6 +346,7 @@ async function main(){
       'Forward close returns are descriptive labels, not trade PnL. No entries, exits, fees, funding, slippage, leverage or drawdown are modeled.',
       'Policy variants are sensitivity probes, not optimized or production-approved parameters.',
       'A higher impulse confirmation rate is not itself evidence of better decisions.',
+      'Sequence landmarks can overlap; descriptive event cohorts only. No causal effect, calibrated probability or independent held-out performance is claimed.',
       'Technical Vision first unique setup is deduplicated separately per policy and series; added means baseline WAIT at that exact first qualifying cutoff, not necessarily absent from baseline at all other times. Period split is descriptive, not an untouched holdout. Unique setups can still overlap in time.'
     ]
   };
@@ -303,9 +359,11 @@ async function main(){
   output.summary={
     series_count:Object.values(output.series).reduce((n,x)=>n+Object.keys(x).length,0),
     sampled_snapshots:globalAcc.baseline_3bar.snapshot_count,
-    policy_comparison:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(globalAcc[p.id])]))
+    policy_comparison:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(globalAcc[p.id])])),
+    sequence_by_series:Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.sequence])))
   };
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
+  process.stdout.write('SEQUENCE_SUMMARY '+JSON.stringify(output.summary.sequence_by_series)+'\n');
   process.stdout.write(JSON.stringify(Object.fromEntries(POLICIES.map(p=>{
     const x=output.summary.policy_comparison[p.id];
     return [p.id,{snapshots:x.snapshot_count,candidates:x.candidate_count,shadow_states:x.shadow_states,
@@ -314,4 +372,4 @@ async function main(){
   })),null,2)+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,validatePolicies,summarizeOutcomeGroups,createVisionAudit,recordVision,finishVisionAudit};
+module.exports={POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,validatePolicies,summarizeOutcomeGroups,createVisionAudit,recordVision,finishVisionAudit,SEQUENCE_AGES,createSequenceAudit,observeSequence,recordSequenceOutcomes,finishSequenceAudit};

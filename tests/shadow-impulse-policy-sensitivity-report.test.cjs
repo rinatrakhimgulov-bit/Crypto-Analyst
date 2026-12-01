@@ -42,6 +42,16 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
     assert.equal(series.method.stride_bars,1);
     assert.equal(series.method.breakout_context_window_bars,260);
     assert.equal(Object.keys(series.policies).length,7);
+    const seq=series.sequence;
+    assert.ok(Number.isInteger(seq.events)&&seq.events>=0);
+    const zero=Object.entries(seq.landmarks).filter(([k])=>k.includes('|AGE_0|')).reduce((n,[,v])=>n+v,0);
+    assert.equal(zero,seq.events);
+    for(const [key,n] of Object.entries(seq.landmarks)){
+      assert.ok(n<=seq.events);
+      assert.match(key,/^(BOS|CHOCH)\|AGE_(0|1|3|5|8|12)\|(AT_EVENT|AFTER_EVENT|BEFORE_ONLY|NOT_YET_OBSERVED)\|(OPPOSITE_BREAK_SEEN|NO_OPPOSITE_BREAK)$/);
+      for(const h of ['5','10','20'])assert.ok((seq.outcomes[key]?.[h]?.n||0)<=n);
+    }
+    assert.deepEqual(report.summary.sequence_by_series[symbol+'|'+timeframe],seq);
   }
 }
 process.stdout.write('PASS impulse policy sensitivity report validation\n');
