@@ -142,7 +142,7 @@ function modularRender(rootDir=root){
       const replacement=[
         factory,
         'var journalViewController=null;',
-        'function journalSetStatus(message,kind=\\'\\'){if(journalViewController)return journalViewController.setStatus(message,kind);}',
+        "function journalSetStatus(message,kind=''){if(journalViewController)return journalViewController.setStatus(message,kind);}",
         'function journalRender(){if(journalViewController)return journalViewController.render();}',
         'function journalRenderSelectors(){if(journalViewController)return journalViewController.renderSelectors();}',
         'journalViewController=createJournalViewController({document,journalState,fmtPrice,Date});'
