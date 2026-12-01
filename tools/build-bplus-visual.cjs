@@ -16,11 +16,13 @@ function renderVisual(rootDir=root){
   assert.ok(exportFooter.test(controllerSource),'future workspace controller export missing');
   const factory=controllerSource.replace(exportFooter,'').replace(/^'use strict';\s*/,'').replace(/^const FUTURE_WORKSPACE_COMPAT_BLOB = '[0-9a-f]{40}';\s*/m,'');
   const js=[factory,
+    '/* @future-workspace-host:start */',
     '(function bootFutureWorkspace(){',
     '  const controller=createFutureWorkspaceController({window,document,journalState,Event:window.Event,MutationObserver:window.MutationObserver,Date:window.Date,requestAnimationFrame:window.requestAnimationFrame.bind(window)});',
     '  controller.mount();',
     '  window.__BplusFutureWorkspaceController=controller;',
-    '})();'
+    '})();',
+    '/* @future-workspace-host:end */'
   ].join('\n');
   assert.equal(original.split('</body>').length,2);
   assert.ok(!/<\/script/i.test(js));assert.ok(!/<\/style/i.test(css));
