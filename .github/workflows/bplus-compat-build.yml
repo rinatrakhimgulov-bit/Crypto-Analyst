@@ -23,12 +23,14 @@ jobs:
       - run: node tests/bplus-market-presentation.test.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
+      - run: node tools/build-bplus-visual.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
           path: |
             dist/stage-b-compat.html
             dist/bplus-modular.html
+            dist/bplus-visual.html
           if-no-files-found: error
 
   browser:
@@ -56,3 +58,16 @@ jobs:
         run: node tests/b2-app-browser-integration.cjs
       - name: Full analytical result parity between frozen and modular browser builds
         run: node tests/bplus-browser-analytics-parity.test.cjs
+
+      - name: Approved visual candidate browser build
+        run: node tools/build-bplus-visual.cjs
+      - name: Approved visual candidate navigation and responsive layout
+        run: node tests/bplus-visual-browser.test.cjs
+      - name: Approved visual candidate OKX market and live-price regression
+        env:
+          CA_TEST_HTML: dist/bplus-visual.html
+        run: node tests/okx-preview-browser.test.cjs
+      - name: Approved visual candidate journal regression
+        env:
+          CA_TEST_HTML: dist/bplus-visual.html
+        run: node tests/journal-indexeddb-browser.test.cjs
