@@ -38,6 +38,8 @@ assert.ok(html.includes('function createApplicationStartupController('));
 assert.ok(html.includes('applicationBootstrap=createApplicationBootstrap('));
 assert.ok(html.includes('applicationBootstrap.initialize();'));
 assert.ok(html.includes('applicationBootstrap.attach();'));
+assert.ok(html.includes('runStageBMtf,loadAndAnalyze'));
+assert.equal(html.includes("document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf)"),false);
 assert.ok(html.includes('applicationBootstrap.start();'));
 assert.ok(html.includes('function createBybitLiveHooksController('));
 assert.ok(html.includes('bybitLiveHooksController = createBybitLiveHooksController('));

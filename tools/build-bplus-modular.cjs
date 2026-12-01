@@ -44,6 +44,8 @@ function modularRender(rootDir=root){
       const original=text.slice(start,finish);
       assert.ok(original.includes("document.querySelectorAll('#tfSeg button')"),'timeframe handler boundary changed');
       let transformed=text.slice(0,start)+'    // Market selection bindings are attached by applicationBootstrap.\\n'+text.slice(finish);
+      assert.equal(transformed.split("    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);").length,2,'Stage B MTF action binding changed');
+      transformed=transformed.replace("    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);",'');
       const journalStart="    document.getElementById('journalSaveBtn').addEventListener('click', async () => {";
       const journalEnd="    const GOOGLE_DRIVE_API_KEY =";
       const journalI=transformed.indexOf(journalStart),journalJ=transformed.indexOf(journalEnd,journalI);
@@ -181,7 +183,7 @@ function modularRender(rootDir=root){
         bybitHooksFactory,
         "applicationBootstrap=createApplicationBootstrap({",
         "  document,window,state,chart,makeKey,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient,",
-        "  resetStageBMtf,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
+        "  resetStageBMtf,runStageBMtf,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
         "  intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
         "  createMarketSelectionController,createMarketLifecycleController,createBybitLiveHooksController,bybitHooks:{onStatus:()=>{renderConnStatus();renderLivePrice();},onRecovered:(_reason,syncMeta)=>loadAndAnalyze(false,syncMeta),onTicker:handleLiveTicker,onKline:handleLiveKline},",
         "  createApplicationStartupController,initializeAuth:()=>journalAuthController.initialize(),initializeJournal:journalInitialize,onJournalError:error=>journalSetStatus(error?.message||String(error),'error'),startPeriodicPoll,stopPeriodicPoll,",

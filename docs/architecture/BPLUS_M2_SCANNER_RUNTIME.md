@@ -18,7 +18,7 @@ No B1/B2/Squeeze formulas, thresholds, request pacing, market universe policy, 4
 A new isolated test checks dependency forwarding, REST request injection, canonical conversion, B1 report wiring, market-universe forwarding, scheduler wiring and fail-closed construction. Runs 46642741090, 46645002809 and 46646175772 passed the architecture validator, isolated composition tests, compatibility builds, modular analytical parity, OKX live-price browser regression, journal browser regression, scanner browser regression and isolated phone-preview storage/cloud/navigation checks. The separate live OKX replay passed in run [46643198805](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46643198805): 25/25 selected markets passed B1/B2 on 4H; 3/3 representative markets passed on 1H; on 1D, 3/4 passed and ZEC was correctly blocked by the 400-closed-candle history requirement. The 4H sample contained 1 nearby zone, 15 structure events, 3 reconstructed retests, 1 impulse event, 9 Squeeze observations and 6 B7 candidates; 1H contained 2 structure events and 1 B7 candidate. The run used 169 requests with zero transport or browser errors. These are live snapshot coverage counts, not accuracy or profitability evidence.
 
 ## Remaining M2 work
-This is one boundary, not completion of M2. Remaining work includes the Stage B MTF action binding and final browser workspace/scanner integration audit. Each boundary will be migrated individually with browser parity checks.
+This is one boundary, not completion of M2. Remaining work includes the final browser workspace/scanner integration audit. Each boundary will be migrated individually with browser parity checks.
 
 
 ### M2 checkpoint — Bybit live-hook controller
@@ -31,3 +31,7 @@ The chart controls controller now owns the explicit Refresh and Reset View butto
 
 ### M2 checkpoint — application startup composition
 Added `createApplicationStartupController` and composed it through the market-workspace root. The root now explicitly sequences Supabase auth initialization, local journal initialization/error reporting, initial market analysis, periodic polling and the selected provider's live stream. Startup is idempotent; stop clears polling and the active stream; a partial startup failure rolls back any polling/stream work already attempted. The previous direct initialization and market-start calls are removed from the modular host transform. No analytics, candle, journal schema or provider protocol logic changed.
+
+
+### M2 checkpoint — Stage B MTF action binding
+The remaining direct Stage B MTF button listener is now owned by the application composition root. The root validates the button, attaches the existing `runStageBMtf` callback with the original event argument, and removes the listener on detach. The modular host transform no longer installs this direct listener. The MTF analysis implementation itself is unchanged.

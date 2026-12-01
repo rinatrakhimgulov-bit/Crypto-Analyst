@@ -43,10 +43,11 @@ function fixture({ okxPreview = true } = {}) {
   const timeframeButtons = ['60', '240', 'D'].map(tf => new FakeElement({ tf }));
   const symbolSegment = new FakeElement();
   const timeframeSegment = new FakeElement();
+  const stageBMtfButton = new FakeElement();
   const document = {
     createElement: () => new FakeElement(),
     getElementById(id) {
-      return id === 'symbolSeg' ? symbolSegment : id === 'tfSeg' ? timeframeSegment : null;
+      return id === 'symbolSeg' ? symbolSegment : id === 'tfSeg' ? timeframeSegment : id === 'stageBMtfBtn' ? stageBMtfButton : null;
     },
     querySelectorAll(selector) {
       return selector === '#symbolSeg button' ? [...symbolButtons, ...symbolSegment.children] :
@@ -114,6 +115,7 @@ function fixture({ okxPreview = true } = {}) {
     startPeriodicPoll:()=>events.push('poll-start'),
     stopPeriodicPoll:()=>events.push('poll-stop'),
     resetStageBMtf: () => {},
+    runStageBMtf: event => events.push(['run-mtf', event.target]),
     loadAndAnalyze: (...args) => loads.push(args),
     freshLiveTicker: () => null,
     renderLivePrice: () => {},
@@ -124,7 +126,7 @@ function fixture({ okxPreview = true } = {}) {
     createMarketSelectionController: deps => { calls.push(['selection', deps]); return marketSelectionController; },
     createMarketLifecycleController: deps => { calls.push(['lifecycle', deps]); return marketLifecycleController; }
   });
-  return { bootstrap, events, calls, loads, state, window, bybitWsClient, previousHooks, bybitHooks, symbolButtons, timeframeButtons, symbolSegment, timeframeSegment };
+  return { bootstrap, events, calls, loads, state, window, bybitWsClient, previousHooks, bybitHooks, symbolButtons, timeframeButtons, symbolSegment, timeframeSegment, stageBMtfButton };
 }
 
 {
@@ -137,6 +139,8 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.bootstrap.attach(), true);
   assert.equal(f.bootstrap.attach(), false, 'attach is idempotent');
   assert.deepEqual(f.events.slice(2), ['chart-attach', 'lifecycle-attach']);
+  f.stageBMtfButton.click();
+  assert.deepEqual(f.events[4], ['run-mtf', f.stageBMtfButton], 'MTF action is attached by the application composition root');
   assert.equal(f.bootstrap.start(), true);
   assert.equal(f.bootstrap.start(), false);
   assert.deepEqual(f.loads, [[true]]);
@@ -177,6 +181,9 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.timeframeSegment.listenerCount(), 0);
   assert.equal(f.window.__BplusSelectChartMarket, undefined);
   assert.equal(f.window.listenerCount('ca-scan-open'), 0, 'scanner event listener is removed on detach');
+  const mtfCalls = f.events.filter(x => Array.isArray(x) && x[0] === 'run-mtf').length;
+  f.stageBMtfButton.click();
+  assert.equal(f.events.filter(x => Array.isArray(x) && x[0] === 'run-mtf').length, mtfCalls, 'detached MTF listener is removed');
   f.window.dispatchEvent({ type: 'ca-scan-open', detail: { symbol: 'ADAUSDT', interval: '60' } });
   assert.equal(f.state.symbol, 'BNBUSDT', 'detached workspace ignores scanner events');
 }

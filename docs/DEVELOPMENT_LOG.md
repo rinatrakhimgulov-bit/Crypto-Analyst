@@ -1514,3 +1514,12 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added isolated startup tests and expanded bootstrap integration coverage.
 - No B1/B2 algorithms, data contracts, WebSocket protocol, candle finality or journal schema changed.
 - Exact-head browser and live-scanner CI is pending for this checkpoint.
+
+
+## 2026-12-01 — B+ Stage B MTF action binding
+
+- Moved the Stage B MTF button listener into the application composition root.
+- Preserved the original `runStageBMtf(event)` callback and its execution order.
+- Added attach/detach and post-detach regression assertions.
+- Removed the direct event listener from the modular fragment transform.
+- The underlying MTF calculations and B2 logic were not modified.

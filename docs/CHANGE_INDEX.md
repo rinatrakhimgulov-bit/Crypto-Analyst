@@ -686,3 +686,10 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - Composed initialize, attach and start through the application workspace root.
 - Added rollback, idempotency, market switching/restart and startup error regression coverage.
 - Removed direct startup calls from the modular host transform.
+
+
+## 2026-12-01 — B+ Stage B MTF action ownership
+
+- The application composition root now owns the Stage B MTF button listener.
+- Added idempotent lifecycle and post-detach tests.
+- Removed the corresponding direct binding from the modular legacy host.
