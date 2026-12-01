@@ -131,11 +131,11 @@ function fixture({ okxPreview = true } = {}) {
   const f = fixture({ okxPreview: true });
   assert.deepEqual(f.calls.map(x => x[0]), ['chart', 'tick', 'selection', 'lifecycle']);
   assert.equal(f.bootstrap.okxLiveTickController.handleTick instanceof Function, true);
-  assert.equal(f.bootstrap.attach(), true);
-  assert.equal(f.bootstrap.attach(), false, 'attach is idempotent');
   assert.equal(f.bootstrap.initialize(), true);
   assert.equal(f.bootstrap.initialize(), false);
   assert.deepEqual(f.events.slice(0,2), ['auth-init','journal-init']);
+  assert.equal(f.bootstrap.attach(), true);
+  assert.equal(f.bootstrap.attach(), false, 'attach is idempotent');
   assert.deepEqual(f.events.slice(2), ['chart-attach', 'lifecycle-attach']);
   assert.equal(f.bootstrap.start(), true);
   assert.equal(f.bootstrap.start(), false);
