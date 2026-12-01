@@ -52,6 +52,28 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
     assert.equal(life.created,life.active+life.invalidated+life.expired);
     assert.equal(Object.values(life.terminal_reasons).reduce((n,v)=>n+v,0),life.invalidated+life.expired);
     assert.ok(life.unique_state_landmarks>=life.created);
+    const alt=series.anchor_lifecycle;
+    assert.equal(alt.seeds,life.seeds);
+    assert.equal(alt.created,life.created);
+    assert.equal(alt.created,alt.active+alt.invalidated+alt.expired);
+    for(const id of ['2025_H1','2025_H2']){
+      const p=series.sequential_comparison[id];
+      assert.ok(p.cutoffs>0,'chronological comparison coverage missing');
+      for(const h of ['5','10','20']){
+        const x=p.horizons[h];
+        assert.equal(x.eligible+x.excluded,p.cutoffs);
+        for(const v of Object.values(x.variants)){
+          const pairs=v.pairs,common=(pairs.BOTH_SAME||0)+(pairs.BOTH_OPPOSITE||0);
+          assert.equal(Object.values(pairs).reduce((a,b)=>a+b,0),x.eligible);
+          assert.equal(v.control_common.n,common);assert.equal(v.variant_common.n,common);
+          assert.equal(v.paired_difference.n,common);
+          assert.equal(v.control_only.n,pairs.CONTROL_ONLY||0);
+          assert.equal(v.variant_only.n,pairs.VARIANT_ONLY||0);
+          assert.equal(v.own.n,common+v.variant_only.n);
+          assert.equal(x.control.n,common+v.control_only.n);
+        }
+      }
+    }
     assert.equal(Object.keys(series.filter_ablation).length,5);
     for(const [id,v] of Object.entries(series.filter_ablation)){
       assert.equal(Object.values(v.decisions).reduce((a,b)=>a+b,0),series.method.sampled_snapshots);

@@ -50,3 +50,22 @@ assert.throws(()=>observeLifecycle(m,...packets(2,[event(3)])),/LIFE_FUTURE_EVEN
 assert.throws(()=>observeLifecycle(m,...packets(2,[],[ep(3,'future','BULLISH',2)])),/LIFE_FUTURE_EVIDENCE/);
 assert.equal(finishLifecycle(m).cutoffs,1);
 console.log('PASS scenario lifecycle: immutable anchor, sequential evidence, challenge, expiry, invalidation and no resurrection');
+
+const flexible=createLifecycle(step,lag,'ANCHOR_CHALLENGE');
+observeLifecycle(flexible,...packets(1,[b]));
+let y=observeLifecycle(flexible,...packets(2,[b,s],[],109,120,'DOWN'));
+assert.equal(y[0].state,'CHALLENGED');
+assert.equal(y[1].state,'OBSERVED');
+assert.equal(finishLifecycle(flexible).parallel_cutoffs,1);
+y=observeLifecycle(flexible,...packets(3,[b,s],[],99,120,'DOWN'));
+assert.equal(y[0].state,'INVALIDATED');
+assert.equal(y[0].terminal_reason,'FROZEN_PROTECTED_LEVEL_CLOSE_CROSS');
+assert.equal(observeLifecycle(flexible,...packets(4,[b,s],[],110,120,'DOWN')).some(x=>x.id==='b'),false);
+const aging=createLifecycle(step,lag,'ANCHOR_CHALLENGE');
+observeLifecycle(aging,...packets(1,[b]));
+observeLifecycle(aging,...packets(2,[b]));
+const confirmation=ep(3,'later','BULLISH',2);
+assert.equal(observeLifecycle(aging,...packets(3,[b],[confirmation]))[0].state,'DEVELOPING');
+for(let i=4;i<=6;i++)assert.equal(observeLifecycle(aging,...packets(i,[b],[confirmation]))[0].state,'DEVELOPING');
+assert.equal(observeLifecycle(aging,...packets(7,[b],[confirmation]))[0].state,'SUPPORT_AGED');
+console.log('PASS research alternative: parallel anchored hypotheses, close invalidation and aging');

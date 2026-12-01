@@ -94,6 +94,7 @@ const IMPULSE_EVENTS=new Set(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_O
 const {createLedger,observe:observeLedger,finishLedger}=require('./stage_b_evidence_ledger.cjs');
 const {createLifecycle,observeLifecycle,finishLifecycle}=require('./stage_b_scenario_lifecycle.cjs');
 const {VARIANTS:ABLATION_VARIANTS,ablate}=require('./stage_b_filter_ablation.cjs');
+const {directionsAt,createComparison,recordComparison,finishComparison}=require('./stage_b_sequential_comparison.cjs');
 function createSequenceAudit(){
   return {lastIndex:null,recent:[],active:[],seen:new Set(),events:0,landmarks:{},outcomes:{}};
 }
@@ -255,6 +256,8 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
   const sequence=createSequenceAudit();
   const ledger=createLedger(symbol,timeframe,'binance',LAG);
   const lifecycle=createLifecycle(ledger.step,LAG);
+  const anchorLifecycle=createLifecycle(ledger.step,LAG,'ANCHOR_CHALLENGE');
+  const sequentialComparison=createComparison(ledger.step);
   const lifecycleOutcomes={}, lifecycleLandmarks=new Set();
   const ablations=Object.fromEntries(ABLATION_VARIANTS.map(id=>[id,{vision:createVisionAudit(),promoted:0}]));
   for(const endIndex of indices){
@@ -281,6 +284,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
     // The tracker receives only admitted current/past packets; outcome labels are computed separately.
     const evidence=observeLedger(ledger,structure.c,context.impulse);
     const hypotheses=observeLifecycle(lifecycle,structure.c,evidence,end);
+    const anchorHypotheses=observeLifecycle(anchorLifecycle,structure.c,evidence,end);
     for(const h of hypotheses){
       if(['INVALIDATED','EXPIRED'].includes(h.state))continue;
       const key=h.id+'|'+h.state;
@@ -293,6 +297,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
     recordSequenceOutcomes(sequence,landmarks,rows,endIndex);
     const future={};
     for(const horizon of HORIZONS)future[horizon]=rows[endIndex+horizon]?.close??null;
+    recordComparison(sequentialComparison,end.close_time_ms,end.close,context.zoneContext.atr,directionsAt(structure.c,hypotheses,anchorHypotheses),future);
     const byPolicy={},baselineStates=new Map();
     for(const policy of POLICIES){
       const impulse=policy.id==='baseline_3bar'?context.impulse:
@@ -344,6 +349,8 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
     sequence:finishSequenceAudit(sequence),
     evidence_ledger:finishLedger(ledger),
     scenario_lifecycle:{...finishLifecycle(lifecycle),unique_state_landmarks:lifecycleLandmarks.size,outcomes:summarizeOutcomeGroups(lifecycleOutcomes)},
+    anchor_lifecycle:finishLifecycle(anchorLifecycle),
+    sequential_comparison:finishComparison(sequentialComparison),
     filter_ablation:Object.fromEntries(Object.entries(ablations).map(([id,a])=>[id,{promoted_appearances:a.promoted,...finishVisionAudit(a.vision)}])),
     policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
   };
@@ -367,6 +374,7 @@ async function main(){
     sequence_protocol:{ages_bars:SEQUENCE_AGES,prior_window_bars:8,event_types:[...STRUCTURE_EVENTS],impulse_types:[...IMPULSE_EVENTS],observation:'Only structure events available on the current cutoff; no retrospective seeds. Impulse evidence uses baseline policy. AT_EVENT takes precedence, AFTER_EVENT means later impulse already observed at this landmark, BEFORE_ONLY uses preceding eight observed cutoffs, NOT_YET_OBSERVED is not a forecast of future absence. Opposite structural event is a diagnostic flag, not a full lifecycle invalidation. Forward outcomes begin at each landmark; compare within same age and series.'},
     lifecycle_protocol:'Research-only: freeze admitted B2-C protected pivot at observed BOS/CHoCH, expiry at 12 bars, invalidate on closed-price cross or opposite observed CHoCH. Distinct later impulse requires its source window to start after seed candle. No retest persistence, calibrated probability or entry permission. First occurrence of each nonterminal state has descriptive forward returns; cohorts overlap and start at different ages, not controlled performance comparisons.',
     filter_ablation_protocol:{variants:ABLATION_VARIANTS,control:'baseline_3bar',note:'Single gate at a time; missing impulse distinct from opposing, neutral regime distinct from opposing, near distinct from very near, waiting distinct from failed retest. Global veto removed without changing scores or matched setup eligibility. Synthetic research overlays only, no production authority. Not a sequential hypothesis model and not held-out validation.'},
+    sequential_comparison_protocol:'Fixed 2025 H1/H2 chronological windows, no tuning, future labels crossing boundary excluded. Same closed cutoffs versus raw B2-C structure context, not trading signals. Strict lifecycle versus anchored alternative (opposite CHoCH challenges without invalidating frozen level, evidence freshness 3 bars); overlapping outcomes, known historical period, not pristine holdout. WAIT retained as abstention; paired common-cutoff returns and skipped cohorts reported separately.',
     limitations:[
       'The replay uses Binance USD-M futures archives, not the live provider currently configured in the app.',
       'B1 is a synthetic VALID wrapper after CSV integrity checks; live provider timestamp quality is not replayed.',
@@ -395,6 +403,7 @@ async function main(){
   process.stdout.write('EVIDENCE_LEDGER_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.evidence_ledger]))))+'\n');
   process.stdout.write('SCENARIO_LIFECYCLE_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.scenario_lifecycle]))))+'\n');
   process.stdout.write('FILTER_ABLATION_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.filter_ablation]))))+'\n');
+  process.stdout.write('SEQUENTIAL_COMPARISON_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,{anchor_lifecycle:v.anchor_lifecycle,comparison:v.sequential_comparison}]))))+'\n');
   process.stdout.write('SEQUENCE_SUMMARY '+JSON.stringify(output.summary.sequence_by_series)+'\n');
   process.stdout.write(JSON.stringify(Object.fromEntries(POLICIES.map(p=>{
     const x=output.summary.policy_comparison[p.id];

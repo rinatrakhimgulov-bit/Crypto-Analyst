@@ -11,6 +11,8 @@ on:
       - 'tests/stage-b-evidence-ledger.test.cjs'
       - 'tools/stage_b_scenario_lifecycle.cjs'
       - 'tests/stage-b-scenario-lifecycle.test.cjs'
+      - 'tools/stage_b_sequential_comparison.cjs'
+      - 'tests/stage-b-sequential-comparison.test.cjs'
       - 'tools/stage_b_filter_ablation.cjs'
       - 'tests/stage-b-filter-ablation.test.cjs'
       - 'tests/fetch-binance-um-recent-history.test.cjs'
@@ -43,6 +45,8 @@ jobs:
         run: node tests/stage-b-evidence-ledger.test.cjs
       - name: Test structural scenario lifecycle
         run: node tests/stage-b-scenario-lifecycle.test.cjs
+      - name: Test paired sequential comparison
+        run: node tests/stage-b-sequential-comparison.test.cjs
       - name: Test single-filter ablation
         run: node tests/stage-b-filter-ablation.test.cjs
       - name: Test Shadow Decision Engine regression

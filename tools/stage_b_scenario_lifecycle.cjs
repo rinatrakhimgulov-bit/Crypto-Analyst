@@ -4,9 +4,10 @@ const assert=require('node:assert/strict');
 const LIFE_BARS=12;
 const TYPES=new Set(['BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
 const TERMINAL=new Set(['INVALIDATED','EXPIRED']);
-function createLifecycle(step,lag=500){
+function createLifecycle(step,lag=500,policy='STRICT_BASELINE'){
+  assert(['STRICT_BASELINE','ANCHOR_CHALLENGE'].includes(policy),'LIFE_POLICY_VARIANT');
   assert(Number.isSafeInteger(step)&&step>0&&Number.isSafeInteger(lag)&&lag>=0&&lag<step,'LIFE_POLICY');
-  return {step,lag,last:null,scope:null,active:[],seen:new Set(),stats:{cutoffs:0,seeds:0,missing_protection:0,inconsistent_seed:0,created:0,invalidated:0,expired:0,parallel_cutoffs:0,active_cutoffs:0},states:{},transitions:{},terminal_reasons:{}};
+  return {step,lag,policy,last:null,scope:null,active:[],seen:new Set(),stats:{cutoffs:0,seeds:0,missing_protection:0,inconsistent_seed:0,created:0,invalidated:0,expired:0,parallel_cutoffs:0,active_cutoffs:0},states:{},transitions:{},terminal_reasons:{}};
 }
 function count(obj,key){obj[key]=(obj[key]||0)+1;}
 function observeLifecycle(l,structure,evidence,candle){
@@ -36,17 +37,19 @@ function observeLifecycle(l,structure,evidence,candle){
     const age=(t-h.born_at_ms)/l.step;
     const crossed=h.direction==='BULLISH'?candle.close<h.invalidation_level:candle.close>h.invalidation_level;
     const opposite=fresh.some(e=>e.event_type.endsWith('_CHOCH')&&e.direction!==h.direction);
-    if(crossed||opposite)update(h,'INVALIDATED',crossed?'FROZEN_PROTECTED_LEVEL_CLOSE_CROSS':'OPPOSITE_CHOCH');
+    if(opposite&&l.policy==='ANCHOR_CHALLENGE')h.opposite_choch_seen=true;
+    if(crossed||(opposite&&l.policy==='STRICT_BASELINE'))update(h,'INVALIDATED',crossed?'FROZEN_PROTECTED_LEVEL_CLOSE_CROSS':'OPPOSITE_CHOCH');
     else if(age>=LIFE_BARS)update(h,'EXPIRED','FIXED_RESEARCH_LIFETIME');
     else{
       // Exclude episodes whose source window overlaps the seed candle; these may describe the same move.
       const later=evidence.active.filter(e=>e.kind==='IMPULSE_EPISODE'&&e.first_at_ms>h.born_at_ms&&Number.isSafeInteger(e.source_start_open_time_ms)&&e.source_start_open_time_ms>h.born_at_ms-l.lag);
-      const same=later.filter(e=>e.direction===h.direction);
-      const opposing=later.filter(e=>e.direction!==h.direction);
+      const usable=l.policy==='ANCHOR_CHALLENGE'?later.filter(e=>(t-e.last_at_ms)/l.step<=3):later;
+      const same=usable.filter(e=>e.direction===h.direction);
+      const opposing=usable.filter(e=>e.direction!==h.direction);
       if(same.length)h.ever_supported=true;
       h.support_ids=same.map(e=>e.id);
       h.opposition_ids=opposing.map(e=>e.id);
-      update(h,opposing.length?'CHALLENGED':same.length?'DEVELOPING':h.ever_supported?'SUPPORT_AGED':'OBSERVED',null);
+      update(h,opposing.length||h.opposite_choch_seen?'CHALLENGED':same.length?'DEVELOPING':h.ever_supported?'SUPPORT_AGED':'OBSERVED',null);
     }
     observed.push({...h,support_ids:[...h.support_ids],opposition_ids:[...h.opposition_ids],age_bars:age});
   }
@@ -60,7 +63,7 @@ function observeLifecycle(l,structure,evidence,candle){
        !['BULLISH','BEARISH'].includes(e.direction)){l.stats.inconsistent_seed++;continue;}
     const h={id:e.event_id,event_type:e.event_type,direction:e.direction,born_at_ms:t,state:'OBSERVED',state_since_ms:t,
       invalidation_level:p.price,invalidation_pivot_id:p.pivot_id,invalidation_available_at_ms:p.available_at_ms,
-      ever_supported:false,support_ids:[],opposition_ids:[],terminal_reason:null};
+      ever_supported:false,opposite_choch_seen:false,support_ids:[],opposition_ids:[],terminal_reason:null};
     l.active.push(h);l.stats.created++;
     count(l.transitions,'NEW -> OBSERVED');
     observed.push({...h,support_ids:[],opposition_ids:[],age_bars:0});
@@ -73,6 +76,6 @@ function observeLifecycle(l,structure,evidence,candle){
 }
 function finishLifecycle(l){
   return {...l.stats,active:l.active.length,states:{...l.states},transitions:{...l.transitions},
-    terminal_reasons:{...l.terminal_reasons},lifetime_bars:LIFE_BARS};
+    terminal_reasons:{...l.terminal_reasons},lifetime_bars:LIFE_BARS,policy:l.policy};
 }
 module.exports={createLifecycle,observeLifecycle,finishLifecycle};
