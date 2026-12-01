@@ -192,6 +192,7 @@ function modularRender(rootDir=root){
       const operationStart="    function journalCaptureKey(dataset, analysis, report) {";
       const tfStart="    function tfLabel(interval) {";
       const hooksStart="    if (new URLSearchParams(window.location.search).get('test') === '1') {";
+      const operationI=withCan.indexOf(operationStart);
       const hooksI=withCan.indexOf(hooksStart,operationI),tfI=withCan.indexOf(tfStart,hooksI);
       assert.ok(operationI>=0&&hooksI>operationI&&tfI>hooksI,'journal operation/test-hook boundary changed');
       const operationBlock=withCan.slice(operationI,hooksI);
