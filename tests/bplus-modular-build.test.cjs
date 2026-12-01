@@ -42,4 +42,4 @@ assert.equal(html.includes('function renderSuccess(dataset, analysis) {'),false)
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 assert.equal(scripts.length,4);
 for(let i=0;i<scripts.length;i++)new vm.Script(scripts[i],{filename:'modular-inline-'+i+'.js'});
-console.log('PASS modular composition syntax and seventeen real factory bindings; frozen compatibility build unchanged');
+console.log('PASS modular composition syntax and eighteen real factory bindings; frozen compatibility build unchanged');
