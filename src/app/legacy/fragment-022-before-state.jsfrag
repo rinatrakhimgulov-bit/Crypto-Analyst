@@ -26,6 +26,10 @@
       okxApplyFormingTicker(fresh);
     }
 
+    function makeKey(symbol, interval) {
+      return OKX_PREVIEW ? `okx:${symbol}:${interval}` : `${symbol}:${interval}`;
+    }
+
     function setStatusText(el, text, cls) {
       el.textContent = text;
       el.className = cls ? `meta ${cls}` : 'meta';

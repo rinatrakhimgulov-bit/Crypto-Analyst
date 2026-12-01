@@ -881,6 +881,19 @@
         "application.load-and-analyze",
         "data.okx-live-ticker"
       ]
+    },
+    {
+      "id": "application.market-data-runtime",
+      "layer": "application",
+      "files": [
+        "src/app/data/market-data-runtime.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "data.okx-rest-adapter",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }
