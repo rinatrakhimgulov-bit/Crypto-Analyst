@@ -96,13 +96,13 @@ The modular candidate now selects OKX REST/WS when no venue query is supplied. T
 ### M2 checkpoint — Bybit live-data lifecycle bridge
 `createLiveDataLifecycle` now owns the existing Bybit ticker/kline freshness checks, forming-candle updates, stale-state handling, REST reconciliation and periodic polling. The extracted compatibility body is checked byte-for-byte against the legacy fragment before the modular builder composes it. The module receives the existing WebSocket client, chart, provider adapter, clock and application loader through injected dependencies. No B1 finality policy, candle values, analytical formulas or closed-candle inputs are changed.
 
-The underlying Bybit WebSocket transport client itself remains in the quarantined legacy fragment; this checkpoint isolates the application lifecycle bridge, not the transport implementation. That transport extraction and Google Drive backup UI remain separate follow-up boundaries.
+The Bybit WebSocket transport client is extracted into `createBybitWebSocketClient`; application callbacks are owned by `createBybitLiveHooksController`. Both boundaries have isolated tests and are composed without changing the frozen Stage B compatibility source.
 
 
 ### M2 checkpoint — Google Drive backup controller
 `createGoogleDriveBackupController` now owns the existing Google OAuth token request, Google Picker folder selection, folder preference in localStorage, immutable journal snapshot validation and explicit multipart upload. The existing client ID, API key, Drive scope, folder storage key, JSON envelope, filename pattern and upload endpoint are preserved. The controller attaches and detaches its two UI listeners idempotently; upload still occurs only after the user presses the backup button. Exact legacy-body parity and isolated mock tests cover OAuth/Picker flow, folder persistence, read-only journal protection, upload success/failure and local-data preservation. Tests use synthetic journal data and do not access the owner's Google account.
 
-The remaining Bybit WebSocket transport extraction and scanner UI composition are still open; the Drive extraction does not change the journal schema or cloud sync.
+The Bybit transport, hook ownership and Drive backup controller are now isolated. Remaining work includes chart-host startup bindings, journal initialization orchestration and a final scanner-to-workspace integration audit.
 
 
 ### M2 checkpoint — Bybit WebSocket transport

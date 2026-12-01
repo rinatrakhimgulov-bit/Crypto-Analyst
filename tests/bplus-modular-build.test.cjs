@@ -36,7 +36,7 @@ assert.ok(html.includes('function createApplicationBootstrap('));
 assert.ok(html.includes('applicationBootstrap=createApplicationBootstrap('));
 assert.ok(html.includes('applicationBootstrap.attach();'));
 assert.ok(html.includes('function createBybitLiveHooksController('));
-assert.ok(html.includes('const bybitLiveHooksController=createBybitLiveHooksController('));
+assert.ok(html.includes('bybitLiveHooksController = createBybitLiveHooksController('));
 assert.equal(html.includes('BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };'),false);
 assert.ok(html.includes('window.__BplusSelectChartMarket=selectChartMarket;'));
 assert.ok(html.includes('function createChartControlsController('));
@@ -56,4 +56,4 @@ assert.equal(html.includes('function renderSuccess(dataset, analysis) {'),false)
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 assert.equal(scripts.length,4);
 for(let i=0;i<scripts.length;i++)new vm.Script(scripts[i],{filename:'modular-inline-'+i+'.js'});
-console.log('PASS modular composition syntax and twenty runtime factory bindings; frozen compatibility build unchanged');
+console.log('PASS modular composition syntax and twenty-three runtime factory bindings; frozen compatibility build unchanged');
