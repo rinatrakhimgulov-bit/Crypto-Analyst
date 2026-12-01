@@ -36,8 +36,7 @@ function modularRender(rootDir=root){
       return text.slice(0,clientI)+binding+text.slice(clientJ);
     }
     if(part.path==='src/app/legacy/fragment-034.jsfrag'){
-      assert.ok(transformed.includes("    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };\n    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);\n    BybitWsClient.hooks.onTicker = handleLiveTicker;\n    BybitWsClient.hooks.onKline = handleLiveKline;"),'Bybit live hook binding block changed');
-      transformed=transformed.replace("    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };\n    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);\n    BybitWsClient.hooks.onTicker = handleLiveTicker;\n    BybitWsClient.hooks.onKline = handleLiveKline;",'');
+
       const header="    document.querySelectorAll('#symbolSeg button').forEach(btn => {";
       const end="    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);";
       const start=text.indexOf(header),finish=text.indexOf(end,start);
@@ -160,6 +159,8 @@ function modularRender(rootDir=root){
       const tickFactory=readFactory('src/app/runtime/okx-live-tick-controller.cjs');
       const chartFactory=readFactory('src/app/ui/chart-controls-controller.cjs');
       const bootstrapFactory=readFactory('src/app/bootstrap/application-bootstrap.cjs');
+      assert.ok(transformed.includes("    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };\n    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);\n    BybitWsClient.hooks.onTicker = handleLiveTicker;\n    BybitWsClient.hooks.onKline = handleLiveKline;"),'Bybit live hook binding block changed');
+      transformed=transformed.replace("    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };\n    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);\n    BybitWsClient.hooks.onTicker = handleLiveTicker;\n    BybitWsClient.hooks.onKline = handleLiveKline;",'');
       const header="    if (!OKX_PREVIEW) BybitWsClient.attachLifecycle();\n    else {\n      document.addEventListener('visibilitychange',()=>{";
       const start=transformed.indexOf(header);
       const endMarker="    }\n\n    loadAndAnalyze(true);";
