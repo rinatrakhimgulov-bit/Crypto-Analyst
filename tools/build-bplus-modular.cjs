@@ -18,22 +18,22 @@ function modularRender(rootDir=root){
     if(part.path==='src/app/legacy/fragment-021.jsfrag'){
       const adapterPath='src/app/runtime/market-adapter-selection.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,adapterPath),'utf8');
-      const footer=/\\nmodule\\.exports\\s*=\\s*\\{[^}]+\\};\\s*$/;
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
       assert.ok(footer.test(code),'missing market adapter selection export');
-      const factory=code.replace(footer,'').replace(/^'use strict';\\s*/,'');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
       const from="    const OKX_PREVIEW = new URLSearchParams(window.location.search).get('venue') === 'okx';";
       const to="\n    // BEGIN EMBEDDED OKX LIVE TICKER";
       const start=text.indexOf(from),end=text.indexOf(to,start);
       assert.ok(start>=0&&end>start,'market adapter source boundary changed');
       const originalBody=text.slice(start,end);
-      const compat=code.match(/\\/\\/ @ca-compat-body:start\\n([\\s\\S]*?)\\n\\s*\\/\\/ @ca-compat-body:end/);
+      const compat=code.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
       assert.ok(compat,'missing market adapter compatibility body');
       assert.equal(originalBody.trim(),compat[1].trim(),'market adapter body drifted from legacy source');
       const binding=[
         'const marketAdapterSelection=createMarketAdapterSelection({window,URLSearchParams,OkxRestAdapter,B1DataContract,BybitAdapter});',
         'const {OKX_PREVIEW,OkxPreviewAdapter,selectedMarketAdapter}=marketAdapterSelection;'
       ].join(String.fromCharCode(10));
-      const output=text.slice(0,start)+factory+'\\n'+binding+text.slice(end);
+      const output=text.slice(0,start)+factory+'\n'+binding+text.slice(end);
       used.add(adapterPath);
       return output;
     }
