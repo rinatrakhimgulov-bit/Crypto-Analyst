@@ -42,7 +42,24 @@ function modularRender(rootDir=root){
         "const journalUiController=createJournalUiController({document,captureObservation:journalCaptureObservation,exportJournal:journalExport,importFile:journalImportFile,addFollowup:journalAddFollowup,addActualTrade:journalAddActualTrade,setStatus:journalSetStatus});",
         "journalUiController.attach();"
       ].join('\n')+'\n';
-      return transformed.slice(0,journalI)+uiBinding+transformed.slice(journalJ);
+      const withJournal=transformed.slice(0,journalI)+uiBinding+transformed.slice(journalJ);
+      const drivePath='src/app/journal/google-drive-backup-controller.cjs';
+      const driveCode=fs.readFileSync(path.resolve(rootDir,drivePath),'utf8');
+      const driveFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(driveFooter.test(driveCode),'missing Google Drive backup controller export');
+      const driveFactory=driveCode.replace(driveFooter,'').replace(/^'use strict';\s*/,'');
+      const driveStart="    const GOOGLE_DRIVE_API_KEY =";
+      const driveI=withJournal.indexOf(driveStart);
+      assert.ok(driveI>=0,'Google Drive backup boundary changed');
+      const driveCompat=driveCode.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
+      assert.ok(driveCompat,'missing Google Drive backup parity markers');
+      assert.equal(driveCompat[1].trim(),withJournal.slice(driveI).trim(),'Google Drive backup implementation must remain byte-equivalent to legacy body');
+      const driveBinding=[
+        driveFactory,
+        "const googleDriveBackupController=createGoogleDriveBackupController({window,document,journalState,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,journalValidateEnvelope,fetch,Blob,Date,google:window.google,gapi:window.gapi});"
+      ].join('\n')+'\n';
+      used.add(drivePath);
+      return withJournal.slice(0,driveI)+driveBinding;
     }
     if(part.path==='src/app/legacy/fragment-035.jsfrag'){
       const readFactory=(factoryPath,conditional=false)=>{
@@ -108,6 +125,13 @@ function modularRender(rootDir=root){
       const authInitCall="    cloudAuthInitialize();";
       assert.equal(transformed.split(authInitCall).length,2,'journal auth initialization call changed');
       transformed=transformed.replace(authInitCall,"    journalAuthController.initialize();");
+      const driveEventStart="    document.getElementById('driveChooseFolderBtn').addEventListener('click', async () => {";
+      const driveEventEnd="    driveInitialize();";
+      const driveI=transformed.indexOf(driveEventStart),driveJ=transformed.indexOf(driveEventEnd,driveI);
+      assert.ok(driveI>=0&&driveJ>driveI,'Google Drive UI binding boundary changed');
+      const driveBlock=transformed.slice(driveI,driveJ+driveEventEnd.length);
+      assert.ok(driveBlock.includes('driveChooseFolder()')&&driveBlock.includes('driveUploadBackup()'),'Google Drive UI handlers changed');
+      transformed=transformed.slice(0,driveI)+"    googleDriveBackupController.attach();\n"+transformed.slice(driveJ+driveEventEnd.length);
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
       const tickFactory=readFactory('src/app/runtime/okx-live-tick-controller.cjs');
@@ -306,7 +330,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+14,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+15,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

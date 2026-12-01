@@ -1041,6 +1041,18 @@
         "ui.journal-view-controller",
         "legacy.inline-runtime"
       ]
+    },
+    {
+      "id": "ui.google-drive-backup-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/journal/google-drive-backup-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service"
+      ]
     }
   ]
 }
