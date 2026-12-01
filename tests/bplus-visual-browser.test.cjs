@@ -43,6 +43,8 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
   assert.equal(await page.locator('#symbolSeg button[data-symbol="SOLUSDT"]').count(),1);
   await page.locator('#caSymbol').selectOption('BTCUSDT');
   await page.waitForFunction(()=>document.getElementById('caSymbol')?.value==='BTCUSDT');
+  await page.locator('#caInterval').selectOption('240');
+  await page.waitForFunction(()=>document.getElementById('caInterval')?.value==='240');
   await page.locator('[data-ca-nav="menu"]').click();await page.locator('.ca-menu button').filter({hasText:'Качество'}).click();assert.ok(await page.locator('#dataTabContent').isVisible());
   await page.locator('[data-ca-nav="chart"]').click();assert.ok(await page.locator('#chartCanvas').isVisible());
   await page.locator('#caFullscreen').click();assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.locator('#caFullscreen').click();
