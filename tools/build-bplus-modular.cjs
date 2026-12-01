@@ -22,7 +22,27 @@ function modularRender(rootDir=root){
       assert.ok(start>=0&&finish>start,'market selection event boundary changed');
       const original=text.slice(start,finish);
       assert.ok(original.includes("document.querySelectorAll('#tfSeg button')"),'timeframe handler boundary changed');
-      return text.slice(0,start)+'    // Market selection bindings are attached by applicationBootstrap.\\n'+text.slice(finish);
+      let transformed=text.slice(0,start)+'    // Market selection bindings are attached by applicationBootstrap.\\n'+text.slice(finish);
+      const journalStart="    document.getElementById('journalSaveBtn').addEventListener('click', async () => {";
+      const journalEnd="    const GOOGLE_DRIVE_API_KEY =";
+      const journalI=transformed.indexOf(journalStart),journalJ=transformed.indexOf(journalEnd,journalI);
+      assert.ok(journalI>=0&&journalJ>journalI,'journal UI event boundary changed');
+      const journalBlock=transformed.slice(journalI,journalJ);
+      for(const id of ['journalSaveBtn','journalExportBtn','journalImportBtn','journalImportInput','journalAddFollowup','journalAddTrade']) {
+        assert.ok(journalBlock.includes(id),'journal UI binding missing '+id);
+      }
+      const uiPath='src/app/journal/journal-ui-controller.cjs';
+      const uiCode=fs.readFileSync(path.resolve(rootDir,uiPath),'utf8');
+      const uiFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(uiFooter.test(uiCode),'missing journal UI controller export');
+      const uiFactory=uiCode.replace(uiFooter,'').replace(/^'use strict';\s*/,'');
+      used.add(uiPath);
+      const uiBinding=[
+        uiFactory,
+        "const journalUiController=createJournalUiController({document,captureObservation:journalCaptureObservation,exportJournal:journalExport,importFile:journalImportFile,addFollowup:journalAddFollowup,addActualTrade:journalAddActualTrade,setStatus:journalSetStatus});",
+        "journalUiController.attach();"
+      ].join('\n')+'\n';
+      return transformed.slice(0,journalI)+uiBinding+transformed.slice(journalJ);
     }
     if(part.path==='src/app/legacy/fragment-035.jsfrag'){
       const readFactory=(factoryPath,conditional=false)=>{
@@ -256,7 +276,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+12,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+13,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

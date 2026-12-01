@@ -1009,6 +1009,20 @@
         "application.journal-cloud-sync-controller",
         "legacy.inline-runtime"
       ]
+    },
+    {
+      "id": "ui.journal-ui-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/journal/journal-ui-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-operations-controller",
+        "ui.journal-view-controller",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }

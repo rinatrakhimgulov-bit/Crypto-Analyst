@@ -43,7 +43,7 @@ Allowed dependency direction is encoded in `src/core/module-contract.cjs`. The r
 
 ## Phases
 - **M1 — inventory and enforcement (this commit):** module registry, dependency policy, source coverage, npm scripts and CI gate.
-- **M2 — application composition and boundaries (in progress):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation and the top-level market-workspace composition root are now isolated. Scanner analysis is composed separately from its UI. The Supabase authentication controller is now isolated; remaining legacy event bindings and the final scanner-to-main-workspace mount still require extraction and browser parity.
+- **M2 — application composition and boundaries (in progress):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation and the top-level market-workspace composition root are now isolated. Scanner analysis is composed separately from its UI. Supabase authentication and journal UI bindings are now isolated; remaining legacy event bindings and the final scanner-to-main-workspace mount still require extraction and browser parity.
 - **M3 — migrate browser globals/legacy fragments:** move to explicit ES modules in small batches with exact output parity. Keep CommonJS only for Node tooling where useful.
 - **M4 — single ESM build pipeline:** select/pin Vite only after an ESM entrypoint exists; commit lockfile and build ID; no parallel source-of-truth.
 - **M5 — UI and platform shells:** preserve one domain/application core and create browser, iOS, Android and desktop shells only after browser parity.
@@ -59,7 +59,7 @@ No B1/B2/B7 formula changes, no new indicators, no LONG/SHORT/WAIT policy change
 - **Live market lifecycle:** the OKX tick controller owns freshness-gated ticker updates to the forming candle and one-time REST reconciliation at the next candle boundary. The lifecycle controller handles hidden/visible, `pagehide` and persisted `pageshow` transitions. Closed-candle analytical inputs remain separate from display-only live ticks.
 - **Market selection and chart controls:** symbol/timeframe changes share one controller path for manual and scanner-driven navigation. Chart zoom, fit, cursor, display modes and layer toggles are isolated behind an attach/detach controller.
 - **Composition root:** one application bootstrap composes the chart controls, live-tick controller, market selection and venue lifecycle. It does not duplicate chart instances, analytical calculations or storage.
-- **Journal:** persistence remains in the existing journal service. Cloud receipt storage and the read-only journal presentation view are separate injected modules. Capture, import/export, cloud authentication/push orchestration and Drive backup remain transitional host responsibilities.
+- **Journal:** persistence remains in the existing journal service. Cloud receipts, read-only presentation, record operations, UI event bindings, Supabase authentication and cloud-sync orchestration are separate injected modules. Google Drive backup remains a transitional host responsibility.
 - **Scanner:** analysis and scheduling are composed through an injected scanner runtime; the scanner UI is mounted by a separate UI entry. Live OKX admission is tested independently from chart decisions.
 
 The architecture and browser tests establish structural parity and runtime behavior only. They do not establish predictive accuracy or profitability.
@@ -75,3 +75,7 @@ Observation capture, event-driven auto-capture, snapshot deduplication, immutabl
 
 ### M2 checkpoint — journal authentication
 Supabase authentication UI and session lifecycle now run through `createJournalAuthController`. The controller preserves the existing HTTPS gate, publishable key, GitHub OAuth provider, PKCE flow, redirect cleanup, session restoration, sign-in/out state and local-only fallback. It does not own upload consent or cloud writes; the cloud-sync controller receives its client through an injected getter. Tests use a fake Supabase client and do not contact the user's account.
+
+
+### M2 checkpoint — journal UI bindings
+The new `createJournalUiController` owns the existing save, JSON export/import, follow-up and actual-trade form listeners. It delegates all record operations and status reporting to injected functions, preserves the original field mapping and clear-on-success behavior, and supports idempotent attach/detach. It does not change journal schemas, validation, capture policy or persistence. Tests use synthetic DOM elements and operations only.
