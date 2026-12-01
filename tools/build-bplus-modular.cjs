@@ -15,6 +15,22 @@ function modularRender(rootDir=root){
   validateRepository(rootDir);
   const used=new Set();
   const result=render(rootDir,{transformPart(part,text){
+    if(part.path==='src/app/legacy/fragment-034.jsfrag'){
+      const selectionPath='src/app/runtime/market-selection-controller.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,selectionPath),'utf8');
+      const footer=/\\nmodule\\.exports\\s*=\\s*\\{[^}]+\\};\\s*$/;
+      assert.ok(footer.test(code),'missing market selection export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\\s*/,'');
+      const header="    document.querySelectorAll('#symbolSeg button').forEach(btn => {";
+      const end="    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);";
+      const start=text.indexOf(header),finish=text.indexOf(end,start);
+      assert.ok(start>=0&&finish>start,'market selection event boundary changed');
+      const original=text.slice(start,finish);
+      assert.ok(original.includes("document.querySelectorAll('#tfSeg button')"),'timeframe handler boundary changed');
+      const replacement='\\n'+factory+'\\n    const marketSelectionController=createMarketSelectionController({state,chart,resetStageBMtf,loadAndAnalyze,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient});\\n    function selectChartMarket(nextSymbol,nextTf){\\n      const symbolButtons=[...document.querySelectorAll('#symbolSeg button')],tfButtons=[...document.querySelectorAll('#tfSeg button')];\\n      const symbolBtn=symbolButtons.find(b=>b.dataset.symbol===nextSymbol),tfBtn=tfButtons.find(b=>b.dataset.tf===nextTf);\\n      if(!symbolBtn||!tfBtn)return false;\\n      const changed=marketSelectionController.select(nextSymbol,nextTf);\\n      if(!changed)return false;\\n      symbolButtons.forEach(b=>b.classList.toggle('active',b===symbolBtn));\\n      tfButtons.forEach(b=>b.classList.toggle('active',b===tfBtn));\\n      return true;\\n    }\\n    window.__BplusSelectChartMarket=selectChartMarket;\\n    document.getElementById('symbolSeg').addEventListener('click',event=>{\\n      const btn=event.target.closest('button[data-symbol]');if(btn)selectChartMarket(btn.dataset.symbol,state.interval);\\n    });\\n    document.getElementById('tfSeg').addEventListener('click',event=>{\\n      const btn=event.target.closest('button[data-tf]');if(btn)selectChartMarket(state.symbol,btn.dataset.tf);\\n    });\\n\\n';
+      used.add(selectionPath);
+      return text.slice(0,start)+replacement+text.slice(finish);
+    }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,presentationPath),'utf8');
@@ -36,7 +52,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+1,'missing runtime factory');
+  assert.equal(used.size,Object.keys(bindings).length+2,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],

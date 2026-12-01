@@ -852,6 +852,21 @@
         "scanner.scan-analyzer",
         "scanner.scan-scheduler"
       ]
+    },
+    {
+      "id": "application.market-selection-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/market-selection-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "chart.candle-chart",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }
