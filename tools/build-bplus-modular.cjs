@@ -15,6 +15,41 @@ function modularRender(rootDir=root){
   validateRepository(rootDir);
   const used=new Set();
   const result=render(rootDir,{transformPart(part,text){
+    if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
+      const lifecyclePath='src/app/runtime/live-data-lifecycle.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,lifecyclePath),'utf8');
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(footer.test(code),'missing live lifecycle export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const from='    const LIVE_TICKER_STALE_MS = 10000;';
+      const to="\n\n    const chart = new CandleChart(document.getElementById('chartCanvas'));";
+      const start=text.indexOf(from),end=text.indexOf(to,start);
+      assert.ok(start>=0&&end>start,'live lifecycle source boundary changed');
+      const originalBody=text.slice(start,end);
+      const compat=code.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
+      assert.ok(compat,'missing live lifecycle compatibility body');
+      assert.equal(originalBody.trim(),compat[1].trim(),'live lifecycle body drifted from legacy source');
+      const binding=[
+        "const liveDataLifecycle=createLiveDataLifecycle({",
+        "  state,makeKey,document,OKX_PREVIEW,okxTicker,BybitWsClient,fmtPrice,",
+        "  B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,",
+        "  loadAndAnalyze:(...args)=>loadAndAnalyze(...args),BybitAdapter,",
+        "  Date,setTimeout,clearTimeout,setInterval,clearInterval,console",
+        "});",
+        "const {",
+        "  LIVE_TICKER_STALE_MS,LIVE_KLINE_STALE_MS,LIVE_CONFIRM_RECONCILE_DELAY_MS,",
+        "  clearLiveDataState,renderLiveDiagnostics,freshLiveTicker,isOlderProviderEvent,",
+        "  renderLivePrice,scheduleLiveRestReconciliation,handleLiveTicker,freshLiveKline,",
+        "  reapplyLiveKlineAfterRest,handleLiveKline,startPeriodicPoll,stopPeriodicPoll",
+        "}=liveDataLifecycle;"
+      ].join(String.fromCharCode(10));
+      let output=text.slice(0,start)+factory+'\n'+binding+text.slice(end);
+      const chartLine="    const chart = new CandleChart(document.getElementById('chartCanvas'));";
+      assert.equal(output.split(chartLine).length,2,'chart attach point changed');
+      output=output.replace(chartLine,chartLine+'\n    liveDataLifecycle.setChart(chart);');
+      used.add(lifecyclePath);
+      return output;
+    }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,presentationPath),'utf8');
@@ -36,7 +71,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+1,'missing runtime factory');
+  assert.equal(used.size,Object.keys(bindings).length+2,'missing runtime factory');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],

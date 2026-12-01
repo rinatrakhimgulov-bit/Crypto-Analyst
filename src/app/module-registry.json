@@ -423,6 +423,22 @@
       ]
     },
     {
+      "id": "application.live-data-lifecycle",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/live-data-lifecycle.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "chart.candle-chart",
+        "data.okx-live-ticker",
+        "legacy.inline-runtime"
+      ]
+    },
+    {
       "id": "application.load-and-analyze",
       "layer": "application",
       "files": [
