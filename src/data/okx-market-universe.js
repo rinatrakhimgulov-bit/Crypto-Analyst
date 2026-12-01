@@ -1,6 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.OkxMarketUniverse=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
-const POLICY=Object.freeze({version:'okx-universe-v1',maxMarkets:25,minApproxTurnover:5000000,maxSpreadBps:20,minAgeDays:70,maxTickerAgeMs:60000,maxFutureMs:2000,requiredHistory:400});
+const POLICY=Object.freeze({version:'okx-universe-v2-crypto-only',maxMarkets:25,minApproxTurnover:5000000,maxSpreadBps:20,minAgeDays:70,maxTickerAgeMs:60000,maxFutureMs:2000,requiredHistory:400});
 const number=x=>typeof x==='string'&&/^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(x)&&Number.isFinite(Number(x))?Number(x):NaN;
 const timestamp=x=>typeof x==='string'&&/^\d+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):NaN;
 function index(rows){const map=new Map(),duplicate=new Set();for(const r of rows){if(!r||typeof r.instId!=='string')continue;if(map.has(r.instId))duplicate.add(r.instId);else map.set(r.instId,r)}for(const id of duplicate)map.delete(id);return {map,duplicate}}
@@ -13,6 +13,7 @@ function select(instruments,tickers,now,policy=POLICY){
   const reject=reason=>excluded.push({instId:id,reason});
   const match=/^([A-Z0-9]+)-USDT-SWAP$/.exec(id);
   if(!match||r.instType!=='SWAP'||r.ctType!=='linear'||r.settleCcy!=='USDT'||r.state!=='live'){reject('NOT_LIVE_LINEAR_USDT_SWAP');continue}
+  if(r.instCategory!=='1'){reject(typeof r.instCategory==='string'&&r.instCategory!==''?'NON_CRYPTO_CATEGORY':'UNKNOWN_ASSET_CATEGORY');continue}
   const age=timestamp(r.listTime);
   if(!Number.isFinite(age)||age<=0||now-age<policy.minAgeDays*86400000){reject('INSUFFICIENT_LISTING_AGE');continue}
   const t=tick.map.get(id);
@@ -23,7 +24,7 @@ function select(instruments,tickers,now,policy=POLICY){
   const turnover=last*vol,spread=10000*(ask-bid)/((ask+bid)/2);
   if(!Number.isFinite(turnover)||turnover<policy.minApproxTurnover){reject('LOW_APPROX_TURNOVER');continue}
   if(!Number.isFinite(spread)||spread>policy.maxSpreadBps){reject('WIDE_SPREAD');continue}
-  accepted.push({symbol:match[1]+'USDT',instId:id,base:match[1],last,tickerAtMs:at,approxTurnoverUSDT:turnover,spreadBps:spread,change24hPct:100*(last/open-1),range24hPct:100*(high-low)/open,historyStatus:'UNVERIFIED'});
+  accepted.push({symbol:match[1]+'USDT',instId:id,base:match[1],instCategory:r.instCategory,last,tickerAtMs:at,approxTurnoverUSDT:turnover,spreadBps:spread,change24hPct:100*(last/open-1),range24hPct:100*(high-low)/open,historyStatus:'UNVERIFIED'});
  }
  accepted.sort((a,b)=>b.approxTurnoverUSDT-a.approxTurnoverUSDT||a.symbol.localeCompare(b.symbol,'en'));
  return {status:accepted.length?'VALID':'EMPTY',policyVersion:policy.version,venue:'okx',asOfMs:now,markets:accepted.slice(0,policy.maxMarkets),eligibleCount:accepted.length,excluded};

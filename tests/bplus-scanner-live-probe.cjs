@@ -10,7 +10,7 @@ const request=(path,signal)=>{calls++;return gate.request(path,signal)};
   const catalog=await U.fetchUniverse({request});report.eligibleCount=catalog.eligibleCount;report.selectedCount=catalog.markets.length;
   report.catalogAsOfMs=catalog.asOfMs;report.excludedCounts={};
   for(const x of catalog.excluded)report.excludedCounts[x.reason]=(report.excludedCounts[x.reason]||0)+1;
-  assert.ok(catalog.markets.length>=3,'LIVE_CATALOG_TOO_SMALL');
+  assert.ok(catalog.markets.length>=3,'LIVE_CATALOG_TOO_SMALL');assert.ok(catalog.markets.every(m=>m.instCategory==='1'),'LIVE_NON_CRYPTO_CATEGORY');
   let consecutiveErrors=0;
   for(const m of catalog.markets){
    const t=Date.now();try{
@@ -18,7 +18,7 @@ const request=(path,signal)=>{calls++;return gate.request(path,signal)};
     assert.equal(raw.provider_symbol,m.instId);assert.equal(raw.closed.length,400);
     assert.ok(raw.closed.every(c=>c.confirmed===true));
     assert.ok(raw.closed.every((c,i)=>!i||c.ts-raw.closed[i-1].ts===14400000));
-    report.rows.push({symbol:m.symbol,status:'RAW_HISTORY_VALID',durationMs:Date.now()-t,closed:raw.closed.length,providerTimeMs:raw.provider_server_time_ms,firstClosedMs:raw.closed[0].ts,lastClosedMs:raw.closed.at(-1).closeTs,approxTurnoverUSDT:m.approxTurnoverUSDT,spreadBps:m.spreadBps});
+    report.rows.push({symbol:m.symbol,instCategory:m.instCategory,status:'RAW_HISTORY_VALID',durationMs:Date.now()-t,closed:raw.closed.length,providerTimeMs:raw.provider_server_time_ms,firstClosedMs:raw.closed[0].ts,lastClosedMs:raw.closed.at(-1).closeTs,approxTurnoverUSDT:m.approxTurnoverUSDT,spreadBps:m.spreadBps});
     consecutiveErrors=0;
    }catch(e){const reason=String(e?.message||e);report.rows.push({symbol:m.symbol,status:'ERROR',reason,durationMs:Date.now()-t});consecutiveErrors++;
     if(/429|50011|RATE_LIMIT/.test(reason)||consecutiveErrors>=3){report.stopReason=reason;break;}

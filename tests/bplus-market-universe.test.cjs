@@ -2,15 +2,15 @@
 const assert=require('node:assert/strict');
 const U=require('../src/data/okx-market-universe.js'),{createScanner}=require('../src/app/scanner/scan-scheduler.cjs');
 const now=1800000000000;
-const ins=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',listTime:String(now-100*86400000),...more});
+const ins=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',instCategory:'1',listTime:String(now-100*86400000),...more});
 const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(now-1000),last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',...more});
 (async()=>{
- const instruments=[ins('BTC'),ins('ETH'),ins('SOL'),ins('OLD',{state:'suspend'}),ins('NEW',{listTime:String(now-86400000)}),ins('WIDE'),ins('LOW'),ins('STALE'),ins('BAD'),ins('DUP'),ins('DUP'),ins('MISSING'),ins('INVERSE',{ctType:'inverse'}),ins('FUTURE')];
- const tickers=[tick('BTC',{last:'100000',open24h:'99000',high24h:'101000',low24h:'98000',bidPx:'99999',askPx:'100001',volCcy24h:'5000'}),tick('ETH'),tick('SOL',{volCcy24h:'1500000'}),tick('WIDE',{askPx:'101'}),tick('LOW',{volCcy24h:'10'}),tick('STALE',{ts:String(now-61000)}),tick('BAD',{last:'NaN'}),tick('DUP'),tick('FUTURE',{ts:String(now+3000)})];
+ const instruments=[ins('BTC'),ins('ETH'),ins('SOL'),ins('OLD',{state:'suspend'}),ins('NEW',{listTime:String(now-86400000)}),ins('WIDE'),ins('LOW'),ins('STALE'),ins('BAD'),ins('DUP'),ins('DUP'),ins('MISSING'),ins('INVERSE',{ctType:'inverse'}),ins('FUTURE'),ins('NVDA',{instCategory:'3'}),ins('XAU',{instCategory:'4'}),ins('MYSTERY',{instCategory:''}),ins('NOCLASS',{instCategory:undefined})];
+ const tickers=[tick('BTC',{last:'100000',open24h:'99000',high24h:'101000',low24h:'98000',bidPx:'99999',askPx:'100001',volCcy24h:'5000'}),tick('ETH'),tick('SOL',{volCcy24h:'1500000'}),tick('WIDE',{askPx:'101'}),tick('LOW',{volCcy24h:'10'}),tick('STALE',{ts:String(now-61000)}),tick('BAD',{last:'NaN'}),tick('DUP'),tick('FUTURE',{ts:String(now+3000)}),tick('NVDA'),tick('XAU'),tick('MYSTERY'),tick('NOCLASS')];
  const result=U.select(instruments,tickers,now);
  assert.deepEqual(result.markets.map(x=>x.symbol),['BTCUSDT','SOLUSDT','ETHUSDT']);
  assert.equal(result.markets[0].approxTurnoverUSDT,500000000);
- assert.ok(result.markets.every(x=>x.historyStatus==='UNVERIFIED'));
+ assert.ok(result.markets.every(x=>x.historyStatus==='UNVERIFIED'&&x.instCategory==='1'));assert.equal(result.excluded.filter(x=>x.reason==='NON_CRYPTO_CATEGORY').length,2);assert.equal(result.excluded.filter(x=>x.reason==='UNKNOWN_ASSET_CATEGORY').length,2);
  for(const reason of ['NOT_LIVE_LINEAR_USDT_SWAP','INSUFFICIENT_LISTING_AGE','WIDE_SPREAD','LOW_APPROX_TURNOVER','TICKER_STALE_OR_FUTURE','TICKER_INVALID','DUPLICATE_INSTRUMENT','MISSING_TICKER'])assert.ok(result.excluded.some(x=>x.reason===reason),reason);
  assert.equal(U.select([ins('X')],[tick('X'),tick('X')],now).excluded[0].reason,'DUPLICATE_TICKER');
  const many=Array.from({length:40},(_,i)=>'X'+i);

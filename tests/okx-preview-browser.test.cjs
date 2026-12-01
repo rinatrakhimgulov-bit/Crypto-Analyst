@@ -19,7 +19,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    if(url.hostname!=='www.okx.com')return r.abort();
    let data;
    if(url.pathname.endsWith('/time'))data=[{ts:String(now)}];
-   else if(url.pathname.endsWith('/instruments'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',listTime:String(now-100*86400000)}));
+   else if(url.pathname.endsWith('/instruments'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',instCategory:'1',listTime:String(now-100*86400000)}));
    else if(url.pathname.endsWith('/tickers'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',ts:String(Date.now())}));
    else if(url.pathname.endsWith('/ticker'))data=[{instId:url.searchParams.get('instId'),instType:'SWAP',last:'60000',ts:String(now)}];
    else if(url.pathname.endsWith('/candles')){
