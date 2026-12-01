@@ -2,7 +2,9 @@
 const R=require('./b2_historical_replay.cjs'),O=require('../src/analysis/anchored-vwap-orchestrator.js'),E=require('../src/analysis/anchored-vwap-engine.js');
 function study(rows,symbol,tf,R,O,E){
  const step=R.STEP[tf],lag=R.LAG,start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1),anchors=[],records=[],collected=new Set(),stats={symbol,tf,cutoffs:0,types:{},excluded:{},replayChecks:0,referenceChecks:0,prefixChecks:0,displayMax:0,activeMax:0,terminal:{},futurePointErrors:0,contextChecks:0,breakVolumeChecks:0,retestVolumeChecks:0};
- const compared=new Set(),changed=new Set();stats.retestConsistency={cutoffs:0,observedAppearances:0,matchedAppearances:0,changedAppearances:0,absentAppearances:0,reconstructedOnlyAppearances:0,byComparison:{}};
+ const compared=new Set(),changed=new Set(),material=new Set();
+ stats.retestConsistency={cutoffs:0,observedAppearances:0,matchedAppearances:0,changedAppearances:0,absentAppearances:0,reconstructedOnlyAppearances:0,byComparison:{},
+  independent:{exactLifecycleAppearances:0,unpairedAppearances:0,geometryChangedAppearances:0,policyChangedAppearances:0,stateChangedAppearances:0,terminalTimeChangedAppearances:0,materialChangedAppearances:0,materialWithGeometryOrPolicyAppearances:0,materialWithoutGeometryOrPolicyAppearances:0,statePairs:{},examples:[]}};
  let first=-1,last=-1,previous=null;
  const check=(v,m)=>{if(!v)throw Error(m)};
  const c=(row)=>({...row,canonical_symbol:symbol,timeframe:tf,market_type:'linear_perpetual',closed_state:'TIME_DERIVED'});
@@ -18,7 +20,38 @@ function study(rows,symbol,tf,R,O,E){
   const audit=ctx.retest_consistency,a=stats.retestConsistency;
   check(audit&&audit.scope==='OBSERVED_IN_ACTIVE_FROZEN_WINDOW'&&audit.observed===audit.matched+audit.changed+audit.absent,'retest audit accounting');
   a.cutoffs++;a.observedAppearances+=audit.observed;a.matchedAppearances+=audit.matched;a.changedAppearances+=audit.changed;a.absentAppearances+=audit.absent;a.reconstructedOnlyAppearances+=audit.reconstructedOnly;
-  for(const entry of audit.entries){check(entry.frozenAvailableAt==null||entry.frozenAvailableAt<=t+lag,'future frozen retest');compared.add(entry.lifecycleId);if(!['MATCH','NOT_IN_ROLLING_WINDOW'].includes(entry.comparison))changed.add(entry.lifecycleId);a.byComparison[entry.comparison]=(a.byComparison[entry.comparison]||0)+1;}
+  const recordById=new Map([...records,...v.zoneRecords].map(x=>[x.lifecycleId,x]));
+  const rollingByEvent=new Map();
+  for(const l of z.e.lifecycles){const group=rollingByEvent.get(l.breakout_event_id)||[];group.push(l);rollingByEvent.set(l.breakout_event_id,group);}
+  const independent=a.independent;
+  for(const entry of audit.entries){
+   check(entry.frozenAvailableAt==null||entry.frozenAvailableAt<=t+lag,'future frozen retest');
+   compared.add(entry.lifecycleId);
+   if(!['MATCH','NOT_IN_ROLLING_WINDOW'].includes(entry.comparison))changed.add(entry.lifecycleId);
+   a.byComparison[entry.comparison]=(a.byComparison[entry.comparison]||0)+1;
+   // Compare outcomes independently of the original mutually exclusive diagnostic priority.
+   // Changed membership is not treated as an outcome mismatch: there is no unique paired zone.
+   const group=rollingByEvent.get(entry.eventId)||[],l=group.length===1&&group[0].lifecycle_id===entry.lifecycleId?group[0]:null;
+   if(!l){independent.unpairedAppearances++;continue;}
+   const rec=recordById.get(entry.lifecycleId);check(rec,'missing original frozen record');
+   independent.exactLifecycleAppearances++;
+   const geometry=l.historical_zone?.lower_bound!==rec.lower||l.historical_zone?.upper_bound!==rec.upper;
+   const policy=l.touch_tolerance_price!==rec.touchTolerance||l.success_buffer_price!==rec.successBuffer||l.failure_buffer_price!==rec.failureBuffer||l.retest_window_bars!==rec.retestWindow||l.confirmation_window_bars!==rec.confirmationWindow;
+   const state=l.status!==entry.frozenState;
+   const terminalTime=!state&&['RETEST_SUCCESSFUL','RETEST_FAILED'].includes(entry.frozenState)&&l.confirmation?.available_at_ms!==entry.frozenAvailableAt;
+   const pair=entry.frozenState+' -> '+l.status;
+   independent.statePairs[pair]=(independent.statePairs[pair]||0)+1;
+   if(geometry)independent.geometryChangedAppearances++;
+   if(policy)independent.policyChangedAppearances++;
+   if(state)independent.stateChangedAppearances++;
+   if(terminalTime)independent.terminalTimeChangedAppearances++;
+   check(entry.comparison===(geometry||policy?'GEOMETRY_OR_POLICY_CHANGED':state||terminalTime?'STATE_OR_TIME_CHANGED':'MATCH'),'independent retest diagnostic disagrees with original priority');
+   if(state||terminalTime){
+    independent.materialChangedAppearances++;material.add(entry.lifecycleId);
+    if(geometry||policy)independent.materialWithGeometryOrPolicyAppearances++;else independent.materialWithoutGeometryOrPolicyAppearances++;
+    if(independent.examples.length<8)independent.examples.push({cutoff:t+lag,eventId:entry.eventId,lifecycleId:entry.lifecycleId,frozenState:entry.frozenState,rollingState:l.status,frozenAvailableAt:entry.frozenAvailableAt,rollingConfirmationAt:l.confirmation?.available_at_ms??null,geometryChanged:geometry,policyChanged:policy});
+   }
+  }
   if(ctx.latest_break_volume?.metrics){
    const b=ctx.latest_break_volume.metrics,j=rows.findIndex(x=>x.close_time_ms+lag===b.at);
    const med=key=>{const a=rows.slice(j-20,j).map(x=>x[key]).sort((a,b)=>a-b);return(a[9]+a[10])/2;};
@@ -46,6 +79,12 @@ function study(rows,symbol,tf,R,O,E){
  }
  if(previous){for(const k of previous.history)stats.terminal[k.status]=(stats.terminal[k.status]||0)+1;stats.finalActive=previous.active.length;stats.finalHistory=previous.history.length;}
  stats.retestConsistency.uniqueObservedLifecycles=compared.size;stats.retestConsistency.uniqueChangedLifecycles=changed.size;
+ const a=stats.retestConsistency,d=a.independent;
+ d.uniqueMaterialChangedLifecycles=material.size;
+ check(d.exactLifecycleAppearances+d.unpairedAppearances===a.observedAppearances,'independent paired accounting');
+ check(d.materialChangedAppearances===d.stateChangedAppearances+d.terminalTimeChangedAppearances,'independent material accounting');
+ check(d.materialChangedAppearances===d.materialWithGeometryOrPolicyAppearances+d.materialWithoutGeometryOrPolicyAppearances,'independent material geometry accounting');
+ check(Object.values(d.statePairs).reduce((n,v)=>n+v,0)===d.exactLifecycleAppearances,'independent state-pair accounting');
  return stats;
 }
 const fs=require('node:fs'),path=require('node:path');
