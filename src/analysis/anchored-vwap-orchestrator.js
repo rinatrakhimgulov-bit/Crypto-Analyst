@@ -3,6 +3,32 @@
  const VERSION='0.2.0-vwap-orchestrator',lag=500,steps={'1h':3600000,'4h':14400000,'1d':86400000};
  const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION});
  const types=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
+ // Compare only observed, still in-window frozen records against the rolling reconstruction.
+ // Historical-only entries are not evidence of a live observation or a mismatch.
+ function compareRetests(records,frozen,lifecycles){
+  const byId=new Map(records.map(r=>[r.lifecycleId,r])),byEvent=new Map();
+  for(const l of lifecycles){const group=byEvent.get(l.breakout_event_id)||[];group.push(l);byEvent.set(l.breakout_event_id,group);}
+  const observedEvents=new Set(),entries=[];
+  for(const v of frozen){
+   const r=byId.get(v.lifecycleId);if(!r)continue;
+   observedEvents.add(r.eventId);
+   const group=byEvent.get(r.eventId)||[],l=group.find(x=>x.lifecycle_id===r.lifecycleId);
+   let comparison;
+   if(!group.length)comparison='NOT_IN_ROLLING_WINDOW';
+   else if(group.length!==1||!l)comparison='MEMBERSHIP_CHANGED';
+   else if(l.historical_zone?.lower_bound!==r.lower||l.historical_zone?.upper_bound!==r.upper||
+    l.touch_tolerance_price!==r.touchTolerance||l.success_buffer_price!==r.successBuffer||
+    l.failure_buffer_price!==r.failureBuffer||l.retest_window_bars!==r.retestWindow||
+    l.confirmation_window_bars!==r.confirmationWindow)comparison='GEOMETRY_OR_POLICY_CHANGED';
+   else if(l.status!==v.state||(['RETEST_SUCCESSFUL','RETEST_FAILED'].includes(v.state)&&l.confirmation?.available_at_ms!==v.availableAt))comparison='STATE_OR_TIME_CHANGED';
+   else comparison='MATCH';
+   entries.push({eventId:r.eventId,lifecycleId:r.lifecycleId,frozenState:v.state,frozenAvailableAt:v.availableAt,rollingState:l?.status??null,comparison});
+  }
+  return {scope:'OBSERVED_IN_ACTIVE_FROZEN_WINDOW',observed:entries.length,matched:entries.filter(e=>e.comparison==='MATCH').length,
+   changed:entries.filter(e=>!['MATCH','NOT_IN_ROLLING_WINDOW'].includes(e.comparison)).length,
+   absent:entries.filter(e=>e.comparison==='NOT_IN_ROLLING_WINDOW').length,
+   reconstructedOnly:lifecycles.filter(l=>!observedEvents.has(l.breakout_event_id)).length,entries};
+ }
  // Only current-bar arrivals; the caller must retain prior immutable anchors and original zone records.
  function collect(input){
   const checked=A.analyze(input);
@@ -59,7 +85,7 @@
    const b=get(rec.breakAt),t=get(latestRetest.touchAt),c=get(latestRetest.availableAt);
    if(b&&t&&c)retestVolume={lifecycleId:rec.lifecycleId,breakAt:rec.breakAt,touchAt:latestRetest.touchAt,confirmedAt:latestRetest.availableAt,touch_base_ratio:rel(t.volume_base,b.volume_base),touch_quote_ratio:rel(t.volume_quote,b.volume_quote),confirm_base_ratio:rel(c.volume_base,b.volume_base),confirm_quote_ratio:rel(c.volume_quote,b.volume_quote)};
   }
-  const context={squeeze:checked.modules.squeeze,volume:checked.modules.volume,profile:checked.modules.profile,latest_break_volume:lastBreak?{event_id:lastBreak.event_id,event_type:lastBreak.event_type,metrics:activityAt(lastBreak.available_at_ms)}:null,retest_volume:retestVolume};
+  const context={squeeze:checked.modules.squeeze,volume:checked.modules.volume,profile:checked.modules.profile,latest_break_volume:lastBreak?{event_id:lastBreak.event_id,event_type:lastBreak.event_type,metrics:activityAt(lastBreak.available_at_ms)}:null,retest_volume:retestVolume,retest_consistency:z?compareRetests([...(input.priorZoneRecords||[]),...zoneRecords],frozenRetests,z.lifecycles):null};
   return {status:'VALID',engine_version:VERSION,anchors,zoneRecords,excluded,frozenRetests,context,available_at:now,limitations:['Default: only newly available events; explicit bootstrap reconstructs verified structural anchors, not historical zones','Swing candidate means B2B accepted pivot, significance threshold not calibrated','Retests replay only original frozen zone geometry and buffers; trusted ledger required','Caller must use genuine upstream outputs']};
  }
  function replay(input){
@@ -98,5 +124,5 @@
   if(breaks.size!==ids.size)return 'CHECKPOINT_ZONE_BREAK_MISSING';
   return null;
  }
- return Object.freeze({VERSION,collect,replay,validateCheckpointLedger});
+ return Object.freeze({VERSION,collect,replay,validateCheckpointLedger,compareRetests});
 });

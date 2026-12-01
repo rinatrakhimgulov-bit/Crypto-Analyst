@@ -32,4 +32,17 @@ const session=S(stub,E),saved={schema:'avwap-checkpoint-v1',engine:E.VERSION,orc
 check(()=>{const v=session.create().restore(input,saved);A.equal(v.status,'VALID');A.equal(v.session_mode,'RESEARCH_RESTORED_LOCAL');A.equal(v.context.fresh,true)});
 check(()=>A.equal(session.create().restore(input,{...saved,records:[]}).reason,'CHECKPOINT_ZONE_ANCHOR_LINK'));
 check(()=>A.equal(session.create().restore(input,{...saved,anchors:[z,{...r,availableAt:time(12)}]}).reason,'CHECKPOINT_ZONE_RETEST_LINK'));
-console.log(count+' real checkpoint ledger checks PASS');
+const rolling={breakout_event_id:record.eventId,lifecycle_id:record.lifecycleId,status:'RETEST_SUCCESSFUL',historical_zone:{lower_bound:record.lower,upper_bound:record.upper},touch_tolerance_price:record.touchTolerance,success_buffer_price:record.successBuffer,failure_buffer_price:record.failureBuffer,retest_window_bars:record.retestWindow,confirmation_window_bars:record.confirmationWindow,confirmation:{available_at_ms:time(11)}};
+const frozen=[{lifecycleId:record.lifecycleId,state:'RETEST_SUCCESSFUL',availableAt:time(11)}];
+const compare=(ls,fs=frozen)=>O.compareRetests([record],fs,ls);
+check(()=>A.equal(compare([rolling]).matched,1));
+check(()=>A.equal(compare([{...rolling,lifecycle_id:'other'}]).entries[0].comparison,'MEMBERSHIP_CHANGED'));
+check(()=>A.equal(compare([{...rolling,historical_zone:{...rolling.historical_zone,upper_bound:99.1}}]).entries[0].comparison,'GEOMETRY_OR_POLICY_CHANGED'));
+check(()=>A.equal(compare([{...rolling,touch_tolerance_price:1}]).changed,1));
+check(()=>A.equal(compare([{...rolling,status:'RETEST_FAILED'}]).entries[0].comparison,'STATE_OR_TIME_CHANGED'));
+check(()=>A.equal(compare([{...rolling,confirmation:{available_at_ms:time(12)}}]).changed,1));
+check(()=>A.equal(compare([]).absent,1));
+check(()=>{const v=compare([rolling],[]);A.equal(v.observed,0);A.equal(v.reconstructedOnly,1);A.equal(v.changed,0)});
+check(()=>A.equal(compare([rolling,{...rolling,lifecycle_id:'other'}]).changed,1));
+check(()=>{const v=compare([rolling,{...rolling,breakout_event_id:'historic',lifecycle_id:'historic'}]);A.equal(v.matched,1);A.equal(v.reconstructedOnly,1)});
+console.log(count+' real checkpoint ledger and retest consistency checks PASS');
