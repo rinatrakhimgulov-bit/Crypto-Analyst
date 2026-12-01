@@ -39,6 +39,8 @@ function setup() {
   const modes = ['clean', 'structure'].map(mode => new FakeElement({ chartMode: mode }));
   const layers = ['zones', 'pivots'].map(layer => new FakeElement({ chartLayer: layer }));
   const canvas = new FakeElement();
+  const refreshButton = new FakeElement();
+  const resetViewButton = new FakeElement();
   const details = new FakeElement();
   const document = {
     querySelectorAll(selector) {
@@ -47,7 +49,7 @@ function setup() {
       if (selector === '[data-chart-layer]') return layers;
       return [];
     },
-    getElementById(id) { return id === 'chartCanvas' ? canvas : null; },
+    getElementById(id) { return id === 'chartCanvas' ? canvas : id === 'refreshBtn' ? refreshButton : id === 'resetViewBtn' ? resetViewButton : null; },
     querySelector(selector) { return selector === '.chart-layer-details' ? details : null; }
   };
   const events = [];
@@ -59,12 +61,12 @@ function setup() {
     setDisplayMode(mode) { this.displayMode = mode; events.push(['mode', mode]); },
     setDisplayLayer(layer, enabled) { this.displayLayers[layer] = enabled; events.push(['layer', layer, enabled]); }
   };
-  const controller = createChartControlsController({ document, chart });
-  return { actions, modes, layers, details, events, chart, controller };
+  const controller = createChartControlsController({ document, chart, onRefresh:()=>events.push(['refresh']) });
+  return { actions, modes, layers, details, events, chart, controller, refreshButton, resetViewButton };
 }
 
 {
-  const { actions, modes, layers, details, events, chart, controller } = setup();
+  const { actions, modes, layers, details, events, chart, controller, refreshButton, resetViewButton } = setup();
   assert.equal(controller.attach(), true);
   assert.equal(controller.attach(), false, 'attach is idempotent');
   assert.equal(modes[0].getAttribute('aria-pressed'), 'true');
@@ -76,6 +78,9 @@ function setup() {
   actions[1].click();
   actions[2].click();
   assert.deepEqual(events.slice(0, 3), [['zoom', 0.82, 224], ['zoom', 1.22, 224], ['fit']]);
+  refreshButton.click();
+  resetViewButton.click();
+  assert.deepEqual(events.slice(3, 5), [['refresh'], ['fit']], 'refresh and reset view actions are owned by chart controls');
 
   actions[3].click();
   assert.equal(details.open, true);
@@ -102,4 +107,5 @@ function setup() {
 }
 
 assert.throws(() => createChartControlsController({}), /CHART_CONTROLS_DEPS/);
-console.log('PASS chart controls controller: toolbar actions, mode/layer state, idempotent lifecycle and dependency guards');
+assert.throws(() => createChartControlsController({ document: {}, chart: {}, onRefresh: () => {} }), /CHART_CONTROLS_DEPS|CHART_CONTROLS_ACTION_BUTTONS/);
+console.log('PASS chart controls controller: toolbar, refresh/reset actions, mode/layer state, idempotent lifecycle and dependency guards');

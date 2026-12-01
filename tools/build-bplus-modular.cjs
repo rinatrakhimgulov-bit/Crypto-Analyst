@@ -153,6 +153,8 @@ function modularRender(rootDir=root){
       const driveBlock=transformed.slice(driveI,driveJ+driveEventEnd.length);
       assert.ok(driveBlock.includes('driveChooseFolder()')&&driveBlock.includes('driveUploadBackup()'),'Google Drive UI handlers changed');
       transformed=transformed.slice(0,driveI)+"    googleDriveBackupController.attach();\n"+transformed.slice(driveJ+driveEventEnd.length);
+      assert.ok(transformed.includes("    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));\n    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());"),'chart refresh/reset binding block changed');
+      transformed=transformed.replace("    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));\n    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());",'');
       const bybitHooksFactory=readFactory('src/app/runtime/bybit-live-hooks-controller.cjs');
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);

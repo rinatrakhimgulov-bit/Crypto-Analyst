@@ -1,13 +1,20 @@
 'use strict';
 
 // Owns the existing chart toolbar and display-layer event bindings.
-function createChartControlsController({ document, chart } = {}) {
+function createChartControlsController({ document, chart, onRefresh } = {}) {
   if (!document || typeof document.querySelectorAll !== 'function' ||
       typeof document.getElementById !== 'function' || typeof document.querySelector !== 'function' ||
       !chart || typeof chart.zoomAt !== 'function' || typeof chart.resetView !== 'function' ||
       typeof chart.setDisplayMode !== 'function' || typeof chart.setDisplayLayer !== 'function' ||
-      !chart.displayLayers || typeof chart.displayLayers !== 'object') {
+      !chart.displayLayers || typeof chart.displayLayers !== 'object' || typeof onRefresh !== 'function') {
     throw new TypeError('CHART_CONTROLS_DEPS');
+  }
+
+  const refreshButton = document.getElementById('refreshBtn');
+  const resetViewButton = document.getElementById('resetViewBtn');
+  if (!refreshButton || typeof refreshButton.addEventListener !== 'function' ||
+      !resetViewButton || typeof resetViewButton.addEventListener !== 'function') {
+    throw new TypeError('CHART_CONTROLS_ACTION_BUTTONS');
   }
 
   let attached = false;
@@ -33,6 +40,8 @@ function createChartControlsController({ document, chart } = {}) {
 
   function attach() {
     if (attached) return false;
+    bind(refreshButton, () => onRefresh());
+    bind(resetViewButton, () => chart.resetView());
     actionButtons = [...document.querySelectorAll('[data-ca-chart-action]')];
     actionButtons.forEach(button => bind(button, () => {
       const action = button.dataset.caChartAction;

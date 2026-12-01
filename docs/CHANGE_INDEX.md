@@ -671,3 +671,10 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - Removed the four direct Bybit hook assignments from the modular host transform.
 - Added callback ownership, attach/detach and regression tests.
 - Frozen Stage B compatibility output remains the baseline and is not modified.
+
+
+## 2026-12-01 — B+ chart refresh/reset action ownership
+
+- Added Refresh and Reset View actions to the chart controls controller.
+- Removed direct legacy-host listeners from the modular build path.
+- Added action and composition-root regression coverage.

@@ -92,6 +92,7 @@ function fixture({ okxPreview = true } = {}) {
     onKline:()=>events.push('kline')
   };
   const calls = [];
+  const loads = [];
   const bootstrap = createApplicationBootstrap({
     document,
     window,
@@ -104,7 +105,7 @@ function fixture({ okxPreview = true } = {}) {
     createBybitLiveHooksController,
     bybitHooks,
     resetStageBMtf: () => {},
-    loadAndAnalyze: () => {},
+    loadAndAnalyze: (...args) => loads.push(args),
     freshLiveTicker: () => null,
     renderLivePrice: () => {},
     scheduleLiveRestReconciliation: () => {},
@@ -114,7 +115,7 @@ function fixture({ okxPreview = true } = {}) {
     createMarketSelectionController: deps => { calls.push(['selection', deps]); return marketSelectionController; },
     createMarketLifecycleController: deps => { calls.push(['lifecycle', deps]); return marketLifecycleController; }
   });
-  return { bootstrap, events, calls, state, window, bybitWsClient, previousHooks, bybitHooks, symbolButtons, timeframeButtons, symbolSegment, timeframeSegment };
+  return { bootstrap, events, calls, loads, state, window, bybitWsClient, previousHooks, bybitHooks, symbolButtons, timeframeButtons, symbolSegment, timeframeSegment };
 }
 
 {
@@ -124,6 +125,8 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.bootstrap.attach(), true);
   assert.equal(f.bootstrap.attach(), false, 'attach is idempotent');
   assert.deepEqual(f.events, ['chart-attach', 'lifecycle-attach']);
+  f.calls.find(x=>x[0]==='chart')[1].onRefresh();
+  assert.deepEqual(f.loads, [[false]], 'chart refresh requests a non-forced market refresh');
   assert.equal(f.window.__BplusSelectChartMarket, f.bootstrap.selectChartMarket);
 
   assert.equal(f.bootstrap.selectChartMarket('ETHUSDT', '60'), true);

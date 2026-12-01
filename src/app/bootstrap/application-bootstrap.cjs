@@ -49,7 +49,7 @@ function createApplicationBootstrap({
     throw new TypeError('APPLICATION_BOOTSTRAP_MARKET_CONTROLS');
   }
 
-  const chartControlsController = createChartControlsController({ document, chart });
+  const chartControlsController = createChartControlsController({ document, chart, onRefresh: () => loadAndAnalyze(false) });
   const okxLiveTickController = createOkxLiveTickController({
     state,
     chart,

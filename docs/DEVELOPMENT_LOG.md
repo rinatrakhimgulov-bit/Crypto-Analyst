@@ -1493,3 +1493,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added isolated unit tests and expanded application-bootstrap integration tests.
 - No WebSocket protocol, candle handling, data-quality rules, B1/B2 logic, scenario logic or journal schema changed.
 - Exact-head CI is pending for this checkpoint; the previous checkpoint's browser integration and live OKX scanner replay passed.
+
+
+## 2026-12-01 — B+ chart refresh/reset action extraction
+
+- Moved the Refresh and Reset View DOM bindings into `createChartControlsController`.
+- Refresh continues to call `loadAndAnalyze(false)`; Reset View continues to call `chart.resetView()`.
+- Both bindings now share the chart controller's attach/detach lifecycle, with isolated unit tests and bootstrap callback verification.
+- Removed the corresponding direct event listeners from the modular host transform.
+- No chart drawing, market-data, B1/B2, scenario or journal behavior was changed.
+- Exact-head CI is pending for this checkpoint.

@@ -40,6 +40,9 @@ assert.ok(html.includes('bybitLiveHooksController = createBybitLiveHooksControll
 assert.equal(html.includes('BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };'),false);
 assert.ok(html.includes('window.__BplusSelectChartMarket=selectChartMarket;'));
 assert.ok(html.includes('function createChartControlsController('));
+assert.ok(html.includes('onRefresh: () => loadAndAnalyze(false)'));
+assert.equal(html.includes("document.getElementById('refreshBtn').addEventListener('click'"),false);
+assert.equal(html.includes("document.getElementById('resetViewBtn').addEventListener('click'"),false);
 assert.ok(html.includes('const chartControlsController = createChartControlsController('));
 assert.ok(html.includes('function createJournalCloudReceiptStore('));
 assert.ok(html.includes('const cloudReceipts=createJournalCloudReceiptStore('));
