@@ -22,6 +22,8 @@ jobs:
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
       - run: node tests/bplus-market-presentation.test.cjs
       - run: node tests/bplus-market-universe.test.cjs
+      - run: node tests/bplus-scan-analyzer.test.cjs
+      - run: node tools/build-bplus-scanner-core.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
       - run: node tools/build-bplus-visual.cjs
@@ -75,6 +77,13 @@ jobs:
         env:
           CA_TEST_HTML: dist/bplus-visual.html
         run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Build separate scanner core candidate
+        run: node tools/build-bplus-scanner-core.cjs
+      - name: Independent B1/B2 scanner browser regression
+        env:
+          CA_TEST_HTML: dist/bplus-scanner-core.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs
       - name: Build isolated phone preview
         run: node tools/build-bplus-phone-preview.cjs
       - name: Isolated preview storage and cloud regression

@@ -70,6 +70,16 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   }
   await page.setViewportSize({width:390,height:844});
   const before=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()][0].dataset;return {closed:JSON.stringify(d.closedCandles),forming:JSON.stringify(d.formingCandle),req:h.state.requestSeq,decision:document.getElementById('decisionBadge').textContent};});
+  if(process.env.CA_SCANNER_CORE==='1'){
+   const unchanged=()=>page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks;return {symbol:h.state.symbol,interval:h.state.interval,req:h.state.requestSeq,keys:[...h.state.snapshotsByKey.keys()],chart:JSON.stringify(h.chart.candles),journal:JSON.stringify(h.journal.state.envelope),decision:document.getElementById('decisionBadge').textContent}});
+   await page.waitForFunction(()=>window.__BplusScannerTestHooks&&window.__CryptoAnalystTestHooks.journal.state.ready);
+   const initial=await unchanged();
+   const scanned=await page.evaluate(()=>window.__BplusScannerTestHooks.scan([{symbol:'SOLUSDT'},{symbol:'ETHUSDT'}],'240'));
+   assert.equal(scanned.status,'COMPLETE',JSON.stringify(scanned));assert.equal(scanned.rows.length,2);
+   assert.ok(scanned.rows.every(x=>x.status==='VALID'&&x.features&&x.quality==='VALID'),JSON.stringify(scanned));
+   assert.deepEqual(await unchanged(),initial,'scan must not change chart, selected market, decision or journal');
+   console.log('PASS independent real B1/B2 scanner pipeline on SOL/ETH fixtures, chart and journal unchanged',scanned.rows.map(x=>({symbol:x.symbol,status:x.status,structure:x.features.structure})));
+  }
   const ts=Date.now();
   function tick(price,time,inst=subscription.instId){socket.send(JSON.stringify({arg:subscription,data:[{instId:inst,instType:'SWAP',last:String(price),ts:String(time)}]}));}
   tick(60200,ts);
