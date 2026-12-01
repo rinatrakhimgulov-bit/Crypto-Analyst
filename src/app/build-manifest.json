@@ -321,16 +321,19 @@
         "baseline_blob": "51cce6ab9abdbe7a39dfed62b873fb578be5c3e7"
       },
       {
-        "path": "src/app/legacy/fragment-017.jsfrag",
-        "mode": "full"
+        "literal": "\n\n    const avwapChartSession = AnchoredVwapCheckpointStore.create(() => window.localStorage);\n"
+      },
+      {
+        "path": "src/app/analysis/b2-analysis-coordinator.cjs",
+        "mode": "compat-body"
       },
       {
         "path": "src/app/analysis/basic-analytics-engine.cjs",
         "mode": "compat-body"
       },
       {
-        "path": "src/app/legacy/fragment-019.jsfrag",
-        "mode": "full"
+        "path": "src/app/chart/candle-chart.cjs",
+        "mode": "compat-body"
       },
       {
         "path": "src/app/legacy/fragment-020.jsfrag",

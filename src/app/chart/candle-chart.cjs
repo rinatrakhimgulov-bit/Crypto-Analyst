@@ -1,3 +1,13 @@
+'use strict';
+
+// The host supplies the browser environment. The original class body is reused
+// by the compatibility build; independent hosts can instantiate it explicitly.
+function createCandleChartClass({window, ResizeObserver, fmtPrice} = {}) {
+  if (!window || typeof window.addEventListener !== 'function' || typeof fmtPrice !== 'function' ||
+      (ResizeObserver !== undefined && typeof ResizeObserver !== 'function')) {
+    throw new TypeError('Chart dependencies required');
+  }
+// @ca-compat-body:start
     // 3. ВИЗУАЛИЗАЦИЯ НА CANVAS (Свечи, EMA, уровни, зум по курсору/жесту)
     // =========================================================================
     class CandleChart {
@@ -920,3 +930,7 @@
     }
 
     // =========================================================================
+// @ca-compat-body:end
+  return CandleChart;
+}
+module.exports = { createCandleChartClass };

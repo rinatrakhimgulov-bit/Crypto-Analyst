@@ -1,6 +1,17 @@
+'use strict';
 
-
-    const avwapChartSession = AnchoredVwapCheckpointStore.create(() => window.localStorage);
+// The runtime owns the AVWAP session and policy versions. No DOM or storage access here.
+function createB2AnalysisCoordinator(deps) {
+  if (!deps || typeof deps !== 'object') throw new TypeError('B2 dependencies required');
+  const { B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession } = deps;
+  const engines = [B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine];
+  const policies = [B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY];
+  if (engines.some(e => !e || typeof e.analyze !== 'function') ||
+      policies.some(p => !p || typeof p !== 'object') ||
+      !Number.isFinite(B1_FINALITY_SAFETY_LAG_MS) ||
+      typeof medianB2 !== 'function' || !avwapChartSession ||
+      typeof avwapChartSession.update !== 'function') throw new TypeError('B2 dependencies incomplete');
+// @ca-compat-body:start
     function runB2Analysis(dataset) {
       const snapshot = dataset && dataset.canonicalSnapshot;
       const quality = dataset && dataset.qualityReport;
@@ -225,3 +236,7 @@
 
 
     // =========================================================================
+// @ca-compat-body:end
+  return runB2Analysis;
+}
+module.exports = { createB2AnalysisCoordinator };

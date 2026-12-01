@@ -1,0 +1,6 @@
+# B+2: coordinator and chart boundaries
+
+Previous basic engine commit c5831e83db9f3f52c1a626b5d9b90ed9122b3022 passed compatibility CI run 46600118324.
+The production B2 coordinator is now a separate factory with explicitly supplied engine, policy, helper and AVWAP session dependencies. Browser compatibility assembly preserves its original function body and session initialization, not a new invocation path. The chart class is independently constructible through a host-injected window, optional ResizeObserver and price formatter. Both original bodies are emitted exactly using existing compat-body markers.
+
+New tests compare original and extracted coordinator with deterministic mocks (13 fixtures, dependency arguments/call order, B1 and B2 gates, isolated diagnostic failures) and compare chart state and canvas drawing command traces using a mock canvas (layers, live forming candle and closed-candle immutability, live candle admission, zoom and mouse drag). These are not live market or real browser/device tests. Existing production behavior is still frozen byte-for-byte, pending exact-head CI. Independent component disposal/event cleanup and real composition root are future work; do not hot-swap chart instances until lifecycle is designed. No trading logic, policy, research authority or published Stage B changes.
