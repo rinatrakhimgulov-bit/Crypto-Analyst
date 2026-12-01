@@ -22,9 +22,10 @@ function modularRender(rootDir=root){
       const header="function renderSuccess(dataset, analysis) {", block="      let b2Result;\n      try {\n        b2Result = runB2Analysis(dataset);\n      } catch (error) {\n        b2Result = { status: 'BLOCKED', stage: 'B2-runtime', reasons: [error && error.message ? error.message : 'B2_RUNTIME_ERROR'] };\n      }\n";
       assert.equal(text.split(header).length,2,'renderSuccess boundary changed');
       assert.equal(text.split(block).length,2,'embedded analysis boundary changed');
-      const result=text.replace(header,'function renderMarketView({dataset,analysis,b2Result}) {').replace(block,'');
+      const declaration='\n'+factory+'\nconst renderSuccess=createMarketPresentationCoordinator({runB2Analysis,present:renderMarketView});\nfunction renderMarketView({dataset,analysis,b2Result}) {';
+      const result=text.replace(header,()=>declaration).replace(block,'');
       used.add(presentationPath);
-      return '\n'+factory+'\nconst renderSuccess=createMarketPresentationCoordinator({runB2Analysis,present:renderMarketView});\n'+result;
+      return result;
     }
     if(part.mode!=='compat-body')return undefined;
     const binding=bindings[part.path];assert.ok(binding,'missing binding '+part.path);
