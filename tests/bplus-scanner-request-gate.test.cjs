@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createOkxRequestGate}=require('../src/app/scanner/okx-request-gate.cjs');
+const {createScanner}=require('../src/app/scanner/scan-scheduler.cjs');
+(async()=>{
+ let clock=1800000000000,active=0,peak=0,calls=[],responseStatus=200,apiCode='0';
+ const gate=createOkxRequestGate({now:()=>clock,sleep:async ms=>{clock+=ms},fetchImpl:async(url)=>{calls.push({url,at:clock});peak=Math.max(peak,++active);await Promise.resolve();active--;return {status:responseStatus,ok:responseStatus===200,json:async()=>({code:apiCode,data:[]})}}});
+ const paths=['/api/v5/public/time','/api/v5/market/tickers?instType=SWAP','/api/v5/market/candles?instId=BTC-USDT-SWAP'];
+ await Promise.all(paths.map(p=>gate.request(p)));assert.equal(peak,1);assert.deepEqual(calls.map(x=>x.at),[1800000000000,1800000000300,1800000000600]);
+ await assert.rejects(gate.request('/api/v5/trade/order'),/OKX_GATE_PATH/);
+ const ctrl=new AbortController();ctrl.abort();await assert.rejects(gate.request(paths[0],ctrl.signal));assert.equal(calls.length,3);
+ responseStatus=429;await assert.rejects(gate.request(paths[0]),/429/);const count=calls.length;await assert.rejects(gate.request(paths[1]),/COOLDOWN/);assert.equal(calls.length,count);
+ clock=gate.cooldownUntil();responseStatus=200;apiCode='50011';await assert.rejects(gate.request(paths[0]),/50011/);clock=gate.cooldownUntil();apiCode='0';
+ const markets=Array.from({length:25},(_,i)=>({symbol:'X'+i+'USDT'}));
+ let progress=0;const scanner=createScanner({now:()=>clock,sleep:async ms=>{clock+=ms},analyze:async(symbol,interval,signal)=>{for(let i=0;i<5;i++)await gate.request(paths[i%3],signal);return {symbol,interval,asOfMs:clock,quality:'VALID',status:'VALID',features:{}}}});
+ const start=clock,initial=calls.length;
+ const r=await scanner.run(markets,'240',{onProgress:p=>{assert.equal(p.done,++progress);assert.equal(p.total,25)}});
+ assert.equal(r.status,'COMPLETE');assert.equal(r.rows.length,25);assert.equal(calls.length-initial,125);assert.ok(clock-start>=124*300);assert.equal(peak,1);
+ console.log('PASS shared gate serial requests, 300ms pacing, abort, endpoint allowlist, 429/50011 cooldown; 25-market simulated 125-request run');
+})().catch(e=>{console.error(e);process.exitCode=1});

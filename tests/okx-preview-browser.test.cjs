@@ -105,7 +105,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    await page.locator('#caScanFilter').selectOption('BLOCKED');assert.equal(await page.locator('.ca-scan-card').count(),0);
    await page.locator('#caScanFilter').selectOption('ALL');await page.screenshot({path:'dist/bplus-scanner-active.png',animations:'disabled'});
    await page.locator('.ca-scan-card[data-symbol="SOLUSDT"] button').click();
-   await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.state.symbol==='SOLUSDT'&&window.__CryptoAnalystTestHooks.state.snapshotsByKey.has('SOLUSDT|240'),null,{timeout:20000}).catch(async()=>{await page.waitForFunction(()=>[...window.__CryptoAnalystTestHooks.state.snapshotsByKey.values()].some(x=>x.symbol==='SOLUSDT'&&x.dataset.qualityReport.status==='VALID'))});
+   await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h.state.symbol==='SOLUSDT'&&h.state.snapshotsByKey.get('okx:SOLUSDT:240')?.dataset.qualityReport.status==='VALID'},null,{timeout:20000});
    assert.equal(await page.locator('#caSymbol').inputValue(),'SOLUSDT');
    assert.ok(await page.locator('#chartCanvas').isVisible());assert.deepEqual(faults,[]);
    console.log('PASS scanner UI: catalog, scan, filter, SOL chart selection');

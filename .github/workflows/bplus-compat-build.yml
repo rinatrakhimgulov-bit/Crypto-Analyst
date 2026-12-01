@@ -23,6 +23,7 @@ jobs:
       - run: node tests/bplus-market-presentation.test.cjs
       - run: node tests/bplus-market-universe.test.cjs
       - run: node tests/bplus-scan-analyzer.test.cjs
+      - run: node tests/bplus-scanner-request-gate.test.cjs
       - run: node tools/build-bplus-scanner-core.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs

@@ -9,7 +9,7 @@ function mountScannerUI({scanner,request,gate}){
  const tf=el('select','ca-quote-select');tf.id='caScanTf';tf.setAttribute('aria-label','Таймфрейм скринера');
  for(const [v,label] of [['60','1H'],['240','4H'],['D','1D']]){const n=el('option','',label);n.value=v;tf.append(n)}tf.value='240';
  const filter=el('select','ca-quote-select');filter.id='caScanFilter';filter.setAttribute('aria-label','Фильтр событий');
- for(const [v,label] of [['ALL','Все результаты'],['WATCH','Есть события'],['ZONE','Рядом с зоной'],['EVENT','Изменение структуры'],['RETEST','Ретест'],['SQUEEZE','Squeeze'],['SETUP','Сценарии B7'],['BLOCKED','Ошибки и блокировки']]){const n=el('option','',label);n.value=v;filter.append(n)}
+ for(const [v,label] of [['ALL','Все результаты'],['WATCH','Есть события'],['ZONE','Рядом с зоной'],['EVENT','Изменение структуры'],['RETEST','Ретест'],['IMPULSE','Импульс'],['SQUEEZE','Squeeze'],['SETUP','Сценарии B7'],['BLOCKED','Ошибки и блокировки']]){const n=el('option','',label);n.value=v;filter.append(n)}
  let markets=[],rows=[],busy=false,controller=null,generation=0,cancelled=false,catalogAt=0,lastRunStatus='';
  const progress=el('progress');progress.id='caScanProgress';progress.max=1;progress.value=0;
  const catalogBtn=button('Обновить рынок',refresh);catalogBtn.id='caUniverseRefresh';
@@ -24,6 +24,7 @@ function mountScannerUI({scanner,request,gate}){
   for(const z of f.zones||[])out.push(['ZONE',(z.side==='SUPPORT'?'Поддержка':'Сопротивление')+' · '+z.distanceAtr.toFixed(2)+' ATR']);
   for(const e of f.events||[])out.push(['EVENT',e.type+' · '+(e.direction||'')]);
   for(const r of f.retests||[])out.push(['RETEST',r.status==='RETEST_SUCCESSFUL'?'Ретест удержан':'Ретест не удержан']);
+  if(f.impulse&&/IMPULSE|DUMP|PUMP/.test(f.impulse.classification||''))out.push(['IMPULSE',f.impulse.classification+' · '+(f.impulse.direction||'')]);
   if(f.squeeze?.state==='SQUEEZE'||f.squeeze?.event==='RELEASE')out.push(['SQUEEZE',f.squeeze.event==='RELEASE'?'Выход из Squeeze':'Squeeze · '+f.squeeze.bars+' баров']);
   for(const s of f.setups||[])out.push(['SETUP',s.type+' · '+s.status]);
   return out;
