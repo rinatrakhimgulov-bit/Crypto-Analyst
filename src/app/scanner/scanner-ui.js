@@ -59,12 +59,12 @@ function mountScannerUI({scanner,request,gate}){
   if(busy||!markets.length)return;
   if(Date.now()-catalogAt>120000){status.textContent='Каталог устарел. Обновите рынок.';return}
   if(Date.now()<gate.cooldownUntil()){status.textContent='Лимит OKX. Повторите после завершения паузы.';return}
-  busy=true;cancelled=false;const id=++generation;rows=[];progress.max=markets.length;progress.value=0;sync();draw();
+  busy=true;cancelled=false;const id=++generation;rows=[];progress.max=markets.length;progress.value=0;status.textContent='Сканирование… Проверено 0 / '+markets.length;sync();draw();
   try{const output=await scanner.run(markets,tf.value,{onProgress:p=>{if(id!==generation)return;rows.push(p.row);progress.value=p.done;status.textContent='Проверено '+p.done+' / '+p.total;draw();}});if(id!==generation)return;lastRunStatus=output.status;status.textContent=(output.status==='RATE_LIMITED'?'Остановлено: лимит OKX. ':'Готово. ')+'Проверено '+output.rows.length+' / '+markets.length+' · допущено '+rows.filter(r=>r.status==='VALID').length;}
   catch(e){if(id===generation)status.textContent='Ошибка сканирования: '+String(e?.message||e);}
   finally{busy=false;if(cancelled)status.textContent='Остановлено. Частичные результаты сохранены до следующего скана.';sync();draw();}
  }
- filter.addEventListener('change',draw);tf.addEventListener('change',()=>{rows=[];progress.value=0;draw()});
+ filter.addEventListener('change',draw);tf.addEventListener('change',()=>{rows=[];progress.value=0;status.textContent=markets.length?'Таймфрейм изменён. Запустите сканирование.':'Обновите список ликвидных контрактов.';draw()});
  new MutationObserver(()=>{if(host.hidden)cancel();else draw()}).observe(host,{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();else draw()});window.addEventListener('pagehide',cancel);
  setInterval(()=>{if(!host.hidden&&!document.hidden)draw()},15000);
