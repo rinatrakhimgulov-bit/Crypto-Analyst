@@ -17,7 +17,9 @@ function renderVisual(rootDir=root){
     ['rgba(56, 189, 248, 0.055)','rgba(38, 168, 121, 0.12)'],
     ['rgba(245, 158, 11, 0.055)','rgba(216, 78, 86, 0.12)'],
     ['rgba(56, 189, 248, 0.24)','rgba(38, 168, 121, 0.48)'],
-    ['rgba(245, 158, 11, 0.24)','rgba(216, 78, 86, 0.48)']
+    ['rgba(245, 158, 11, 0.24)','rgba(216, 78, 86, 0.48)'],
+    ['rgba(125, 211, 252, 0.85)','rgba(112, 208, 165, 0.85)'],
+    ['rgba(252, 211, 77, 0.85)','rgba(238, 136, 146, 0.85)']
   ]){assert.equal(chart.split(from).length,2,'zone palette '+from);chart=chart.replace(from,to)}
   const themed=original.slice(0,start)+chart+original.slice(end);
   return themed.replace('bplus-modular-runtime-candidate','bplus-approved-visual-candidate').replace('</body>',()=>'<style>'+css+'</style><script>'+js+'</script></body>');

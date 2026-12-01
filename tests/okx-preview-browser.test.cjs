@@ -23,7 +23,12 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
    else if(url.pathname.endsWith('/candles')){
     const step={'1H':3600000,'4H':14400000,'1Dutc':86400000}[url.searchParams.get('bar')],boundary=Math.floor(now/step)*step;
     const after=url.searchParams.get('after'),n=Number(url.searchParams.get('limit')),first=after?Number(after)-step:boundary;
-    data=Array.from({length:n},(_,i)=>{const t=first-i*step,c=60000+Math.sin(t/step/4)*100+Math.cos(t/step/9)*50;return [String(t),String(c-1),String(c+3),String(c-3),String(c),'100','10',String(c*10),t===boundary?'0':'1'];});
+    data=Array.from({length:n},(_,i)=>{const t=first-i*step,c=60000+Math.sin(t/step/4)*100+Math.cos(t/step/9)*50;
+      if(process.env.CA_VISUAL_REVIEW==='1'){
+        const open=c+Math.sin(t/step*1.7)*22,high=Math.max(c,open)+8,low=Math.min(c,open)-8,volume=100+Math.abs(Math.sin(t/step*.8))*170;
+        return [String(t),String(open),String(high),String(low),String(c),String(volume),String(volume/10),String(c*volume/10),t===boundary?'0':'1'];
+      }
+      return [String(t),String(c-1),String(c+3),String(c-3),String(c),'100','10',String(c*10),t===boundary?'0':'1'];});
    }else return r.abort();
    return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({code:'0',data})});
   });
@@ -36,6 +41,32 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   assert.equal(result.quality,'VALID',JSON.stringify(result));assert.equal(result.closed,400);assert.equal(result.venue,'okx');assert.equal(result.chart,401);
   assert.equal(result.b2,'VALID',JSON.stringify(result));assert.equal(result.causal,'VALID',JSON.stringify(result));assert.match(result.price,/OKX REST/);
   await page.waitForFunction(()=>document.getElementById('connStatus').textContent.includes('WAIT_TICK'));
+  // Separate visual evidence with populated real application outputs from mock provider.
+  if(process.env.CA_VISUAL_REVIEW==='1'){
+    await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.journal.state.ready);
+    await page.evaluate(async()=>{const j=window.__CryptoAnalystTestHooks.journal;if(!j.state.envelope.observations.length)await j.capture('MANUAL')});
+    await page.waitForFunction(()=>document.querySelector('.ca-timeline-entry')&&document.querySelector('.ca-summary-row')&&document.querySelector('#b2Status').textContent.startsWith('VALID'));
+    const snapshot=await page.evaluate(()=>({source:document.getElementById('priceSourceLabel').textContent,impulse:[...document.querySelectorAll('.ca-summary-row')].find(x=>x.querySelector('strong')?.textContent==='Импульс')?.textContent,decision:document.querySelector('.ca-scenario .decision-pill').textContent,journal:window.__CryptoAnalystTestHooks.journal.state.envelope.observations.length}));
+    assert.match(snapshot.source,/OKX/);assert.ok(snapshot.impulse&&!snapshot.impulse.endsWith('—'),JSON.stringify(snapshot));assert.ok(snapshot.journal>0);
+    const layers=await page.evaluate(()=>window.__CryptoAnalystTestHooks.chart.displayLayers);
+    for(const key of ['zones','pivots','trendlines','volume'])assert.equal(layers[key],true,key);
+    for(const key of ['emas','events','retests'])assert.equal(layers[key],false,key);
+    assert.match(await page.locator('.ca-source-compact').textContent(),/OKX REST/);
+    for(const [width,height,name] of [[390,844,'portrait'],[430,932,'large'],[844,390,'landscape'],[1440,900,'desktop']]){
+      await page.setViewportSize({width,height});await page.waitForTimeout(180);
+      await page.locator('.app').evaluate(e=>e.scrollTop=0);
+      assert.ok(await page.locator('#livePrice').isVisible(),'quote must remain visible '+name);
+      const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top,chart:document.querySelector('#chartCanvas').getBoundingClientRect().width}));
+      assert.ok(geometry.app<=geometry.nav+1&&geometry.chart>=280,JSON.stringify(geometry));
+      if(name==='portrait'||name==='large'){
+        const strip=await page.locator('.ca-scenario').boundingBox();
+        assert.ok(strip&&strip.y+strip.height<=geometry.nav+1,'scenario strip on first viewport '+name+' '+JSON.stringify({strip,geometry}));
+      }
+      await page.screenshot({path:'dist/bplus-populated-'+name+'.png',animations:'disabled'});
+    }
+    assert.deepEqual(faults,[]);console.log('PASS populated visual review',snapshot);
+  }
+  await page.setViewportSize({width:390,height:844});
   const before=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()][0].dataset;return {closed:JSON.stringify(d.closedCandles),forming:JSON.stringify(d.formingCandle),req:h.state.requestSeq,decision:document.getElementById('decisionBadge').textContent};});
   const ts=Date.now();
   function tick(price,time,inst=subscription.instId){socket.send(JSON.stringify({arg:subscription,data:[{instId:inst,instType:'SWAP',last:String(price),ts:String(time)}]}));}
@@ -49,23 +80,6 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   assert.equal(after.close,60300);delete after.close;assert.deepEqual(after,before);
   socket.close();await page.waitForFunction(()=>document.getElementById('priceSourceLabel').textContent.includes('OKX REST'));
   assert.deepEqual(bybit,[]);assert.deepEqual(faults,[]);
-  // Separate visual evidence with populated real application outputs from mock provider.
-  if(process.env.CA_VISUAL_REVIEW==='1'){
-    await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.journal.state.ready);
-    await page.evaluate(async()=>{const j=window.__CryptoAnalystTestHooks.journal;if(!j.state.envelope.observations.length)await j.capture('MANUAL')});
-    await page.waitForFunction(()=>document.querySelector('.ca-timeline-entry')&&document.querySelector('.ca-summary-row')&&document.querySelector('#b2Status').textContent.startsWith('VALID'));
-    const snapshot=await page.evaluate(()=>({source:document.getElementById('priceSourceLabel').textContent,impulse:[...document.querySelectorAll('.ca-summary-row')].find(x=>x.querySelector('strong')?.textContent==='Импульс')?.textContent,decision:document.querySelector('.ca-scenario .decision-pill').textContent,journal:window.__CryptoAnalystTestHooks.journal.state.envelope.observations.length}));
-    assert.match(snapshot.source,/OKX/);assert.ok(snapshot.impulse&&!snapshot.impulse.endsWith('—'),JSON.stringify(snapshot));assert.ok(snapshot.journal>0);
-    for(const [width,height,name] of [[390,844,'portrait'],[430,932,'large'],[844,390,'landscape'],[1440,900,'desktop']]){
-      await page.setViewportSize({width,height});await page.waitForTimeout(180);
-      await page.locator('.app').evaluate(e=>e.scrollTop=0);
-      assert.ok(await page.locator('#livePrice').isVisible(),'quote must remain visible '+name);
-      const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top,chart:document.querySelector('#chartCanvas').getBoundingClientRect().width}));
-      assert.ok(geometry.app<=geometry.nav+1&&geometry.chart>=280,JSON.stringify(geometry));
-      await page.screenshot({path:'dist/bplus-populated-'+name+'.png',animations:'disabled'});
-    }
-    assert.deepEqual(faults,[]);console.log('PASS populated visual review',snapshot);
-  }
   console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');
   console.log('PASS unified OKX browser REST, chart, B1/B2 and causal pipeline; no Bybit traffic',result);
  }finally{await browser.close();await new Promise(r=>server.close(r));}

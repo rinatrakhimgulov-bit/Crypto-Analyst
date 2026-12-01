@@ -1,0 +1,5 @@
+# B+4 compact populated dashboard review
+
+Reviewed actual screenshots from successful run 46613769673, artifact 15469678150: on 390x844 scenario below viewport; on 430x932 only top of scenario visible. Landscape quote visible, nav separate. Original test candles had nearly constant tiny bodies and uniform volume; after artificial 60300 tick they compressed chart. This revision captures before simulated price jump, with varied valid OHLC/volume only in visual-review fixture; normal OKX regression fixture unchanged. Tests assert scenario strip fits on first portrait viewport and default visual layer subset. Do not equate synthetic charts with live market validation.
+
+Compact provenance preserves original accessible text and full diagnostics; no source status fabricated. Reduced portrait padding, card spacing and label height; full detail still available. Default layers: zones, pivots, trendlines, volume; EMA, events and retests remain selectable. No analytic engine, journal schema or stable Stage B change. Exact-head browser results and screenshots require inspection.

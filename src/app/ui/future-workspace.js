@@ -38,7 +38,20 @@
   quoteTools.append(timeframe,layers,fullscreen);top.append(instrument,price,quoteTools);
   const diagnostic=el('div','ca-quote-diagnostics');
   diagnostic.append(by('liveDiagnostics'),by('lastUpdate'));top.append(diagnostic);
-  // Source remains visible beside the quote; full diagnostics remain in the data tab/menu.
+  // Keep the full provenance text available; compact only its visual representation.
+  const sourceLabel=by('priceSourceLabel'),compactSource=el('span','ca-source-compact');
+  sourceLabel.classList.add('ca-source-original');price.append(compactSource);
+  const refreshSource=()=>{
+    const full=sourceLabel.textContent.trim();
+    const venue=full.match(/\b(OKX|Bybit)\b/i)?.[0]||'';
+    const kind=/\bWS\b/i.test(full)&&!/устарел|REST/i.test(full)?'WS':/REST/i.test(full)?'REST':'';
+    const warning=/устарел|ошибка|недоступ|stale/i.test(full);
+    compactSource.textContent=[venue,kind,warning?'устарело':''].filter(Boolean).join(' · ')||'Источник: —';
+    compactSource.title=full;compactSource.setAttribute('aria-label',full);
+    compactSource.className='ca-source-compact '+(warning?'status-warn':sourceLabel.classList.contains('status-ok')?'status-ok':'');
+  };
+  new MutationObserver(refreshSource).observe(sourceLabel,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});refreshSource();
+  // Full diagnostics remain in the data tab/menu.
   const legend=el('div','ca-chart-key');
   for(const [label,cls] of [['Сопротивление (R)','resistance'],['Поддержка (S)','support'],['Структура (HL / HH)','structure']]){
     const row=el('div'),mark=el('i',cls);row.append(mark,el('span','',label));legend.append(row);
@@ -66,6 +79,7 @@
     if(key==='scanner'){panels.forEach(p=>p.hidden=true);scanner.hidden=false;highlight('scanner');return}
     const target=by(ids[key]);if(!target)return;target.click();
     highlight(['chart','journal'].includes(key)?key:'analysis');
+    document.querySelector('.app')?.scrollTo(0,0);
     if(key==='chart')window.dispatchEvent(new Event('resize'));
   }
   for(const [key,label] of [['chart','График'],['scanner','Скринер'],['analysis','Анализ'],['journal','Журнал'],['menu','Меню']]){
@@ -107,7 +121,7 @@
     const decision=/^(LONG|SHORT|WAIT)$/.test(value('decisionBadge'))?value('decisionBadge'):'WAIT';
     const reason=by('decisionReasons')?.querySelector('li')?.textContent||'Ожидание данных';
     const structure=b2Valid?kv('b2StructureList',/^Структура$/):'Нет подтверждённых данных';
-    const near=(re)=>{if(!advancedValid)return '—';const v=kv('advancedAnalyticsList',re);return v.split(' · ')[0]};
+    const near=(re)=>{if(!advancedValid)return '—';const v=kv('advancedAnalyticsList',re).split(' · ')[0];return v.startsWith('Нет активной зоны')?'Нет зоны':v};
     const selected=view==='structure'?[['Структура',structure],['Ключевые зоны','S: '+near(/^Ближайшая поддержка$/)+'\nR: '+near(/^Ближайшее сопротивление$/)],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['Контекст',b2Valid?kv('advancedAnalyticsList',/режим/i):'—']]:view==='scenario'?[['Базовое решение',decision],['Причина',reason],['Кандидаты B7',value('b7Status')]]:[['Режим',advancedValid?kv('advancedAnalyticsList',/режим/i):'—'],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['ATR',value('tileAtr')],['Объём',value('tileVol')]];
     rows.replaceChildren(...selected.map(([a,b])=>item(a,b)));
     scenarioBadge.textContent=decision;scenarioBadge.className='decision-pill decision-'+decision;scenarioReason.textContent=reason;scenarioReason.title=reason;
@@ -123,5 +137,10 @@
   ['b2Status','b2StructureList','advancedAnalyticsStatus','advancedAnalyticsList','decisionBadge','decisionReasons','b7Status','tileAtr','tileVol','journalList','journalCount','journalStatus'].map(by).filter(Boolean).forEach(n=>observer.observe(n,{childList:true,subtree:true,characterData:true,attributes:true}));
   document.querySelectorAll('#symbolSeg button,#tfSeg button').forEach(b=>b.addEventListener('click',refresh));
   by('chartModeSeg')?.querySelector('[data-chart-mode="structure"]')?.click();
+  // Default visual subset only: keep all engines and individual layer switches intact.
+  for(const key of ['emas','events','retests']){
+    const b=panel.querySelector('[data-chart-layer="'+key+'"]');
+    if(b?.getAttribute('aria-pressed')==='true')b.click();
+  }
   render();window.dispatchEvent(new Event('resize'));
 })();
