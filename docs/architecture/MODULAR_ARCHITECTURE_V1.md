@@ -83,3 +83,7 @@ The new `createJournalUiController` owns the existing save, JSON export/import, 
 
 ### M2 checkpoint — scanner-to-chart navigation
 The chart workspace now listens for the scanner's `ca-scan-open` event and routes valid USDT symbols/timeframes through the same market-selection controller used by the chart controls. If a scanned instrument is not one of the two starter buttons, the workspace creates one temporary symbol button and replaces it when another scanner-only instrument is selected. The event listener is removed on detach. This closes the previously unhandled scanner button path without mixing scanner classifications into chart decision logic.
+
+
+### M2 checkpoint — dynamic chart instrument selector
+The chart-first workspace now refreshes its instrument selector when the market composition root adds a scanner-selected symbol. It removes stale temporary options when the selected scanner instrument changes and updates the visible ticker label. Browser regression now dispatches `ca-scan-open` for SOLUSDT, verifies the chart state, timeframe, dynamic selector option and ticker label, then switches back to BTCUSDT.

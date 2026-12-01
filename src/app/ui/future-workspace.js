@@ -19,18 +19,37 @@
   controls.hidden=true;controls.classList.add('ca-legacy-controls');
   const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
   const iconPaths={trend:'<path d="m3 17 7-7 4 4 7-9m-6 0h6v6"/>',target:'<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4"/><path d="m11 13 9-9m-4 0h4v4"/>',bars:'<path d="M4 20v-6h3v6zM10 20V9h3v11zM16 20V4h3v16z"/>',layers:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',book:'<path d="M12 5c-3-3-7-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2v16"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',candles:'<path d="M6 3v4m0 8v6m6-18v9m0 6v3m6-18v3m0 8v7"/><rect x="4" y="7" width="4" height="8" rx=".5"/><rect x="10" y="12" width="4" height="6" rx=".5"/><rect x="16" y="6" width="4" height="8" rx=".5"/>'};
-  function makeSelect(id,sourceId,attr,label){
+  function makeSelect(id,sourceId,attr,label,onSync){
     const select=el('select','ca-quote-select');select.id=id;select.setAttribute('aria-label',label);
-    const original=[...by(sourceId).querySelectorAll('button')];
-    for(const button of original){const opt=el('option','',button.textContent.trim());opt.value=button.dataset[attr];select.append(opt)}
-    const sync=()=>{const active=original.find(x=>x.classList.contains('active'));if(active)select.value=active.dataset[attr]};
-    sync();select.addEventListener('change',()=>original.find(x=>x.dataset[attr]===select.value)?.click());
-    const observer=new MutationObserver(sync);original.forEach(x=>observer.observe(x,{attributes:true,attributeFilter:['class']}));
+    const container=by(sourceId);let original=[];
+    const refreshOptions=()=>{
+      const next=[...container.querySelectorAll('button')];
+      const values=new Set(next.map(button=>button.dataset[attr]));
+      [...select.options].forEach(option=>{if(!values.has(option.value))option.remove()});
+      for(const button of next){
+        let option=[...select.options].find(item=>item.value===button.dataset[attr]);
+        if(!option){option=el('option','',button.textContent.trim());option.value=button.dataset[attr];select.append(option)}
+        else option.textContent=button.textContent.trim();
+      }
+      original=next;
+      const active=original.find(button=>button.classList.contains('active'));
+      if(active){select.value=active.dataset[attr];if(typeof onSync==='function')onSync(select.value)}
+    };
+    refreshOptions();select.addEventListener('change',()=>original.find(x=>x.dataset[attr]===select.value)?.click());
+    const observer=new MutationObserver(refreshOptions);
+    observer.observe(container,{attributes:true,childList:true,subtree:true,attributeFilter:['class']});
     return select;
   }
-  const instrument=el('div','ca-instrument'),coin=el('span','ca-coin','₿'),instrumentText=el('div','ca-instrument-text'),symbol=makeSelect('caSymbol','symbolSeg','symbol','Торговый инструмент'),instrumentName=el('small','','Bitcoin / Tether');
+  const instrument=el('div','ca-instrument'),coin=el('span','ca-coin','₿'),instrumentText=el('div','ca-instrument-text'),instrumentName=el('small','','Bitcoin / Tether');
+  const updateInstrumentLabel=value=>{
+    const ticker=value||'BTCUSDT',base=ticker.replace(/USDT$/,'');
+    coin.textContent=ticker==='BTCUSDT'?'₿':ticker==='ETHUSDT'?'Ξ':base.slice(0,3);
+    coin.classList.toggle('eth',ticker==='ETHUSDT');
+    instrumentName.textContent=ticker==='BTCUSDT'?'Bitcoin / Tether':ticker==='ETHUSDT'?'Ethereum / Tether':base+' / Tether';
+  };
+  const symbol=makeSelect('caSymbol','symbolSeg','symbol','Торговый инструмент',updateInstrumentLabel);
   instrumentText.append(symbol,instrumentName);instrument.append(coin,instrumentText);
-  symbol.addEventListener('change',()=>{coin.textContent=symbol.value==='ETHUSDT'?'Ξ':'₿';coin.classList.toggle('eth',symbol.value==='ETHUSDT');instrumentName.textContent=symbol.value==='ETHUSDT'?'Ethereum / Tether':'Bitcoin / Tether'});
+  symbol.addEventListener('change',()=>updateInstrumentLabel(symbol.value));
   const timeframe=makeSelect('caInterval','tfSeg','tf','Таймфрейм'),quoteTools=el('div','ca-quote-tools');
   const layers=btn('',()=>{const on=panel.classList.toggle('ca-layers-open');layers.setAttribute('aria-expanded',String(on));const d=panel.querySelector('.chart-layer-details');if(d)d.open=on;window.dispatchEvent(new Event('resize'));},'btn');
   layers.id='caLayerToggle';layers.setAttribute('aria-label','Слои графика');layers.setAttribute('aria-expanded','false');layers.innerHTML=svg(iconPaths.candles);
