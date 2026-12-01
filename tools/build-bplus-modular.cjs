@@ -156,11 +156,11 @@ function modularRender(rootDir=root){
       assert.ok(transformed.includes("    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));\n    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());"),'chart refresh/reset binding block changed');
       transformed=transformed.replace("    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));\n    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());",'');
       const startupFactory=readFactory('src/app/runtime/application-startup-controller.cjs');
-      const authInitCall="    journalAuthController.initialize();";
-      const journalInitCall="    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));";
-      assert.equal(transformed.split(authInitCall).length,2,'journal auth initialization boundary changed');
-      assert.equal(transformed.split(journalInitCall).length,2,'journal initialization boundary changed');
-      transformed=transformed.replace(authInitCall,'').replace(journalInitCall,'');
+      const appAuthInitCall="    journalAuthController.initialize();";
+      const appJournalInitCall="    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));";
+      assert.equal(transformed.split(appAuthInitCall).length,2,'journal auth initialization boundary changed');
+      assert.equal(transformed.split(appJournalInitCall).length,2,'journal initialization boundary changed');
+      transformed=transformed.replace(appAuthInitCall,'').replace(appJournalInitCall,'');
       const bybitHooksFactory=readFactory('src/app/runtime/bybit-live-hooks-controller.cjs');
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
