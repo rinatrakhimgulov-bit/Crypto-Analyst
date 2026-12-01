@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 91297a13f54f44372d917e3ef4824a4686a46415
+          ref: 68560e2c7d092eb952ccefde7ee22104613c9016
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -27,14 +27,14 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
-          run-id: 46617228519
+          run-id: 46625682003
           github-token: ${{ github.token }}
           path: verified
       - name: Verify identical isolated preview bytes
         run: |
-          node tools/build-bplus-phone-preview.cjs
-          cmp dist/bplus-phone-preview.html verified/bplus-phone-preview.html
-          grep -q 'bplus-phone-preview-isolated-v1' verified/bplus-phone-preview.html
+          node tools/build-bplus-scanner-phone.cjs
+          cmp dist/bplus-scanner-phone.html verified/bplus-scanner-phone.html
+          grep -q 'bplus-scanner-phone-isolated-v1' verified/bplus-scanner-phone.html
       - name: Preserve existing Pages routes and add phone preview
         run: |
           set -euo pipefail
@@ -45,9 +45,13 @@ jobs:
           test "$(git hash-object site/preview/stage-b/index.html)" = 85d99a1733c85129e054a103638981e7ce1aeb67
           cp site/preview/stage-b/index.html site/preview/pr-111/index.html
           cp site/preview/stage-b/index.html site/preview/pr-115/index.html
-          cp verified/bplus-phone-preview.html site/preview/bplus/index.html
-          sha256sum site/preview/bplus/index.html
-          printf '%s\n' '91297a13f54f44372d917e3ef4824a4686a46415' > site/preview/bplus/build.txt
+          cp verified/bplus-scanner-phone.html site/preview/bplus/index.html
+          printf '%s  %s\n' '4d2f9697d3bdf3d47895c10b3267e37c6980f4fa1c8ae04d98e0f96965f1f103' site/preview/bplus/index.html | sha256sum -c -
+          cp site/preview/bplus/index.html site/preview/bplus/Crypto_Analyst_Bplus.html
+          mkdir -p site/preview/bplus-visual
+          node tools/build-bplus-phone-preview.cjs
+          cp dist/bplus-phone-preview.html site/preview/bplus-visual/index.html
+          printf '%s\n' '68560e2c7d092eb952ccefde7ee22104613c9016' > site/preview/bplus/build.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
