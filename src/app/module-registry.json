@@ -921,6 +921,18 @@
       "dependsOn": [
         "chart.candle-chart"
       ]
+    },
+    {
+      "id": "application.journal-cloud-receipt-store",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-cloud-receipt-store.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service"
+      ]
     }
   ]
 }

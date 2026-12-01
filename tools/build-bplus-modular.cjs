@@ -51,22 +51,37 @@ function modularRender(rootDir=root){
       return text.slice(0,start)+replacement+text.slice(finish);
     }
     if(part.path==='src/app/legacy/fragment-035.jsfrag'){
+      const receiptPath='src/app/journal/journal-cloud-receipt-store.cjs';
+      const receiptCode=fs.readFileSync(path.resolve(rootDir,receiptPath),'utf8');
+      const receiptFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(receiptFooter.test(receiptCode),'missing journal cloud receipt store export');
+      const receiptFactory=receiptCode.replace(receiptFooter,'').replace(/^'use strict';\s*/,'');
+      const receiptStart="    const cloudReceipts={";
+      const receiptEnd="    function cloudPushStatus(message,kind='')";
+      const ri=text.indexOf(receiptStart),rj=text.indexOf(receiptEnd,ri);
+      assert.ok(ri>=0&&rj>ri,'cloud receipt boundary changed');
+      const receiptBlock=text.slice(ri,rj);
+      assert.ok(receiptBlock.includes("journalDb.transaction('journal','readonly')")&&receiptBlock.includes("journalDb.transaction('journal','readwrite')"),'cloud receipt IndexedDB operations changed');
+      const receiptBinding="const cloudReceipts=createJournalCloudReceiptStore({window,getDatabase:()=>journalService.getDatabase(),canonical:journalService.canonical});";
+      let transformed=text.slice(0,ri)+receiptFactory+'\n'+receiptBinding+'\n'+text.slice(rj);
+
       const lifecyclePath='src/app/runtime/market-lifecycle-controller.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,lifecyclePath),'utf8');
       const footer=/\nif\(typeof module==='object'&&module\.exports\)module\.exports=\{[^}]+\};\s*$/;
       assert.ok(footer.test(code),'missing market lifecycle export');
       const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
       const header="    else {\n      document.addEventListener('visibilitychange',()=>{";
-      const start=text.indexOf(header);
+      const start=transformed.indexOf(header);
       const endMarker="    }\n\n    loadAndAnalyze(true);";
-      const finish=text.indexOf(endMarker,start);
+      const finish=transformed.indexOf(endMarker,start);
       assert.ok(start>=0&&finish>start,'OKX lifecycle listener boundary changed');
-      const original=text.slice(start,finish);
+      const original=transformed.slice(start,finish);
       assert.ok(original.includes("window.addEventListener('pagehide'")&&original.includes("window.addEventListener('pageshow'"),'page lifecycle boundary changed');
       const replacement='\n    else {\n'+factory+'\n      const marketLifecycleController=createMarketLifecycleController({document,window,state,loadAndAnalyze,okxTicker});\n      marketLifecycleController.attach();\n    }\n\n';
+      used.add(receiptPath);
       used.add(lifecyclePath);
       const keepStart=finish+"    }\n\n".length;
-      return text.slice(0,start)+replacement+text.slice(keepStart);
+      return transformed.slice(0,start)+replacement+transformed.slice(keepStart);
     }
     if(part.path==='src/app/legacy/fragment-021.jsfrag'){
       const dataPath='src/app/data/market-data-runtime.cjs';
@@ -161,11 +176,9 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+6,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+7,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
-    ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],
-    ["const tx=journalDb.transaction('journal','readwrite')","const tx=journalService.getDatabase().transaction('journal','readwrite')"],
     ["},journalDb&&window.crypto?.subtle?cloudReceipts:null);","},journalService.getDatabase()&&window.crypto?.subtle?cloudReceipts:null);"],
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']
   ]){assert.equal(html.split(from).length,2,'unexpected binding '+from);html=html.replace(from,to);}
