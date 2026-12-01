@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {
   POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,
-  validatePolicies,summarizeOutcomeGroups
+  validatePolicies,summarizeOutcomeGroups,createVisionAudit,recordVision,finishVisionAudit
 }=require('../tools/shadow_impulse_policy_sensitivity_replay.cjs');
 assert.equal(WINDOW_BARS,260);
 assert.deepEqual(HORIZONS,[5,10,20]);
@@ -22,4 +22,22 @@ const summary=summarizeOutcomeGroups({ALIGNED:{5:[1,-1,2],10:[-2,1]}});
 assert.equal(summary.ALIGNED[5].n,3);
 assert.equal(summary.ALIGNED[5].median_directional_return_atr,1);
 assert.equal(summary.ALIGNED[5].positive_rate,0.6667);
-process.stdout.write('PASS impulse policy sensitivity helper tests 14/14\n');
+const a=createVisionAudit(),rows=Array.from({length:25},(_,i)=>({close_time_ms:Date.UTC(2025,0,1)+i*3600000,close:100+i}));
+const wait={status:'VALID',vision_decision:'WAIT',decision_reason:'CONFLICTING_EVIDENCE',symbol:'BTCUSDT',timeframe:'1h'};
+const long={...wait,vision_decision:'LONG',selected_setup_id:'x',invalidation:{setup_id:'x',level:98}};
+const sh={decisions:[{shadow_state:'ALIGNED',setup_status:'CONFIRMED',invalidation_level:98}]};
+recordVision(a,wait,sh,wait,rows,0,10);
+recordVision(a,long,sh,wait,rows,1,10);
+recordVision(a,long,sh,wait,rows,2,10);
+recordVision(a,{...wait,decision_reason:'NO_CLEAR_CONFLUENCE'},{decisions:[]},wait,rows,3,10);
+const v=finishVisionAudit(a);
+assert.deepEqual(v.decisions,{WAIT:2,LONG:2});
+assert.equal(v.wait_gate.ALIGNED_BUT_CONFLICT_VETO,1);
+assert.equal(v.wait_gate.NO_ELIGIBLE_ALIGNED_PAIR,1);
+assert.equal(v.unique_setups,1);
+assert.equal(v.first_new_vs_baseline_wait,1);
+assert.equal(v.unique_outcomes.ALL[5].n,1);
+assert.equal(v.new_vs_baseline_wait_outcomes.ADDED[5].median_directional_return_atr,0.5);
+assert.equal(v.by_period.from_2025.unique_setups,1);
+assert.equal(v.missing_invalidation,0);
+process.stdout.write('PASS impulse sensitivity and Technical Vision audit helper tests\n');

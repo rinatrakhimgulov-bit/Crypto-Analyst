@@ -20,6 +20,20 @@ for(const policy of Object.values(report.summary.policy_comparison)){
   assert.ok(policy.impulse_classifications&&Object.keys(policy.impulse_classifications).length>0);
   assert.ok(policy.impulse_alignments&&Object.keys(policy.impulse_alignments).length>0);
   assert.ok(policy.forward_outcomes.shadow_state);
+  const v=policy.technical_vision;
+  const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+  assert.equal(sum(v.decisions),policy.snapshot_count);
+  assert.equal(sum(v.wait_gate),v.decisions.WAIT||0);
+  assert.equal(sum(v.baseline_transitions),policy.snapshot_count);
+  assert.equal(v.missing_invalidation,0);
+  assert.ok(v.unique_setups<=(v.decisions.LONG||0)+(v.decisions.SHORT||0));
+  assert.ok(v.first_new_vs_baseline_wait<=v.unique_setups);
+  assert.equal(Object.values(v.by_period).reduce((n,p)=>n+p.unique_setups,0),v.unique_setups);
+  for(const h of ['5','10','20']){
+    assert.ok((v.unique_outcomes.ALL?.[h]?.n||0)<=v.unique_setups);
+    assert.ok((v.new_vs_baseline_wait_outcomes.ADDED?.[h]?.n||0)<=v.first_new_vs_baseline_wait);
+  }
+  if(policy.policy.id==='baseline_3bar')assert.equal(v.first_new_vs_baseline_wait,0);
 }
 for(const symbol of ['BTCUSDT','ETHUSDT']){
   for(const timeframe of ['1h','4h','1d']){

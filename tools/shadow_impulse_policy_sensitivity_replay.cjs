@@ -3,6 +3,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {analyze:analyzeShadow}=require('../src/analysis/shadow-decision-engine.js');
+const {analyze:analyzeVision,ENGINE_VERSION:VISION_VERSION}=require('../src/analysis/technical-vision-engine.js');
 const {
   loadRows,runStructure,runZones,runSetups,runAnalyticalContext,runImpulseWithPolicy,
   FILES,STEP,LAG,IMPULSE_POLICY
@@ -85,9 +86,50 @@ function summarizeOutcomeGroups(groups){
   }
   return out;
 }
+// Same frozen cutoffs, no future-dependent selection, no changes to decision authority.
+function createVisionAudit(){
+  return {decisions:{},wait_reasons:{},wait_gate:{},baseline_transitions:{},
+    unique_keys:new Set(),first_new_vs_baseline_wait:0,unique_outcomes:{},new_vs_baseline_wait_outcomes:{},
+    by_period:{},missing_invalidation:0};
+}
+function recordVision(a,vision,shadow,baseline,rows,endIndex,atr){
+  assert(vision.status==='VALID','VISION_ADMISSION_BLOCKED:'+vision.snapshot_id);
+  updateCount(a.decisions,vision.vision_decision);
+  updateCount(a.baseline_transitions,baseline.vision_decision+' -> '+vision.vision_decision);
+  const period=rows[endIndex].close_time_ms<Date.UTC(2025,0,1)?'before_2025':'from_2025';
+  const p=a.by_period[period] ||= {decisions:{},unique_setups:0,first_new_vs_baseline_wait:0,unique_outcomes:{},new_vs_baseline_wait_outcomes:{}};
+  updateCount(p.decisions,vision.vision_decision);
+  if(vision.vision_decision==='WAIT'){
+    updateCount(a.wait_reasons,vision.decision_reason);
+    const aligned=shadow.decisions.filter(d=>d.shadow_state==='ALIGNED'&&d.setup_status==='CONFIRMED'&&Number.isFinite(d.invalidation_level)&&d.invalidation_level>0);
+    const gate=!aligned.length?'NO_ELIGIBLE_ALIGNED_PAIR':vision.decision_reason==='CONFLICTING_EVIDENCE'?'ALIGNED_BUT_CONFLICT_VETO':'ALIGNED_BUT_OTHER_VISION_GATE';
+    updateCount(a.wait_gate,gate);
+    return;
+  }
+  const id=vision.selected_setup_id;
+  if(!id||!Number.isFinite(vision.invalidation?.level)||vision.invalidation.level<=0||vision.invalidation.setup_id!==id)a.missing_invalidation++;
+  assert(id,'MISSING_SELECTED_SETUP');
+  const key=[vision.symbol,vision.timeframe,id].join('|');
+  if(a.unique_keys.has(key))return;
+  a.unique_keys.add(key);p.unique_setups++;
+  const added=baseline.vision_decision==='WAIT';
+  if(added){a.first_new_vs_baseline_wait++;p.first_new_vs_baseline_wait++;}
+  // Future closes are read only after the actual decision and first-appearance key have been fixed.
+  for(const h of HORIZONS){
+    const value=directionalForwardReturn(vision.vision_decision,rows[endIndex].close,rows[endIndex+h]?.close,atr);
+    addOutcome(a.unique_outcomes,'ALL',h,value);addOutcome(p.unique_outcomes,'ALL',h,value);
+    if(added){addOutcome(a.new_vs_baseline_wait_outcomes,'ADDED',h,value);addOutcome(p.new_vs_baseline_wait_outcomes,'ADDED',h,value);}
+  }
+}
+function finishVisionAudit(a){
+  const period=Object.fromEntries(Object.entries(a.by_period).map(([k,p])=>[k,{...p,unique_outcomes:summarizeOutcomeGroups(p.unique_outcomes),new_vs_baseline_wait_outcomes:summarizeOutcomeGroups(p.new_vs_baseline_wait_outcomes)}]));
+  return {decisions:a.decisions,wait_reasons:a.wait_reasons,wait_gate:a.wait_gate,baseline_transitions:a.baseline_transitions,
+    unique_setups:a.unique_keys.size,first_new_vs_baseline_wait:a.first_new_vs_baseline_wait,missing_invalidation:a.missing_invalidation,
+    unique_outcomes:summarizeOutcomeGroups(a.unique_outcomes),new_vs_baseline_wait_outcomes:summarizeOutcomeGroups(a.new_vs_baseline_wait_outcomes),by_period:period};
+}
 function createAccumulator(policy){
   return {
-    policy:{id:policy.id,overrides:policy.overrides},
+    policy:{id:policy.id,overrides:policy.overrides},vision:createVisionAudit(),
     snapshot_count:0,candidate_count:0,confirmed_count:0,pending_count:0,
     impulse_classifications:{},impulse_directions:{},shadow_states:{},
     impulse_alignments:{},regime_alignments:{},alignment_pairs:{},
@@ -125,7 +167,7 @@ function recordDecision(acc,decision,eventClass,returns){
 }
 function finishAccumulator(acc){
   return {
-    policy:acc.policy,snapshot_count:acc.snapshot_count,
+    policy:acc.policy,snapshot_count:acc.snapshot_count,technical_vision:finishVisionAudit(acc.vision),
     candidate_count:acc.candidate_count,confirmed_count:acc.confirmed_count,pending_count:acc.pending_count,
     impulse_classifications:acc.impulse_classifications,impulse_directions:acc.impulse_directions,
     shadow_states:acc.shadow_states,impulse_alignments:acc.impulse_alignments,
@@ -189,14 +231,17 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       assert(impulse.event.window_end_close_time_ms<=asOf-LAG,'IMPULSE_LOOKAHEAD:'+policy.id+':'+snapshotId);
       const result=analyzeShadow({...inputBase,impulse});
       assert(result.status==='VALID','SHADOW_BLOCKED:'+policy.id+':'+snapshotId);
-      byPolicy[policy.id]={result,impulse};
+      const vision=analyzeVision({...inputBase,structure:structure.c,impulse,shadow_decision:result});
+      assert(vision.status==='VALID','VISION_INVALID:'+policy.id+':'+snapshotId);
+      byPolicy[policy.id]={result,impulse,vision};
       if(policy.id==='baseline_3bar')for(const d of result.decisions)baselineStates.set(d.setup_id,d.shadow_state);
     }
     for(const policy of POLICIES){
-      const {result,impulse}=byPolicy[policy.id];
+      const {result,impulse,vision}=byPolicy[policy.id];
       const targets=[local[policy.id],globalAcc[policy.id]];
       for(const acc of targets){
         acc.snapshot_count++;
+        recordVision(acc.vision,vision,result,byPolicy.baseline_3bar.vision,rows,endIndex,context.zoneContext.atr);
         updateCount(acc.impulse_classifications,impulse.event.classification);
         updateCount(acc.impulse_directions,impulse.event.direction);
       }
@@ -236,7 +281,7 @@ async function main(){
       captured_at:metadata.captured_at,checksum:metadata.checksum,metadata_file:metadataPath},
     scope:'Research-only sensitivity analysis of Market Impulse Event policy. No production parameter changes.',
     method:{lookback_bars:WINDOW_BARS,breakout_context_window_bars:WINDOW_BARS,sampling:'every closed candle',policies:POLICIES,
-      horizons_bars:HORIZONS,production_baseline:IMPULSE_POLICY},
+      horizons_bars:HORIZONS,production_baseline:IMPULSE_POLICY,technical_vision_version:VISION_VERSION,technical_vision_scope:'Same causal input for each existing impulse policy; B2-H and MTF are contextual and omitted; no decision rule changes',period_split_utc:'2025-01-01T00:00:00Z'},
     series:{},
     limitations:[
       'The replay uses Binance USD-M futures archives, not the live provider currently configured in the app.',
@@ -245,7 +290,8 @@ async function main(){
       'Snapshots are dense but overlapping; candidate appearances are not independent observations.',
       'Forward close returns are descriptive labels, not trade PnL. No entries, exits, fees, funding, slippage, leverage or drawdown are modeled.',
       'Policy variants are sensitivity probes, not optimized or production-approved parameters.',
-      'A higher impulse confirmation rate is not itself evidence of better decisions.'
+      'A higher impulse confirmation rate is not itself evidence of better decisions.',
+      'Technical Vision first unique setup is deduplicated separately per policy and series; added means baseline WAIT at that exact first qualifying cutoff, not necessarily absent from baseline at all other times. Period split is descriptive, not an untouched holdout. Unique setups can still overlap in time.'
     ]
   };
   for(const symbol of Object.keys(FILES)){
@@ -264,8 +310,8 @@ async function main(){
     const x=output.summary.policy_comparison[p.id];
     return [p.id,{snapshots:x.snapshot_count,candidates:x.candidate_count,shadow_states:x.shadow_states,
       impulse_classifications:x.impulse_classifications,impulse_alignments:x.impulse_alignments,
-      transitions:x.state_transitions_from_baseline}];
+      transitions:x.state_transitions_from_baseline,technical_vision:x.technical_vision}];
   })),null,2)+'\n');
 }
 if(require.main===module){main().catch(error=>{process.stderr.write((error&&error.stack)||String(error));process.exitCode=1;});}
-module.exports={POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,validatePolicies,summarizeOutcomeGroups};
+module.exports={POLICIES,HORIZONS,WINDOW_BARS,sampleEndIndices,directionalForwardReturn,validatePolicies,summarizeOutcomeGroups,createVisionAudit,recordVision,finishVisionAudit};
