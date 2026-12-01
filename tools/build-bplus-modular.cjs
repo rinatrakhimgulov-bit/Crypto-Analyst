@@ -107,6 +107,24 @@ function modularRender(rootDir=root){
       return text.slice(0,i)+replacement+text.slice(j);
     }
     if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
+      const chartPath='src/app/ui/chart-controls-controller.cjs';
+      const chartCode=fs.readFileSync(path.resolve(rootDir,chartPath),'utf8');
+      const chartFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(chartFooter.test(chartCode),'missing chart controls export');
+      const chartFactory=chartCode.replace(chartFooter,'').replace(/^'use strict';\s*/,'');
+      const chartStart="    // Compact TradingView-style chart controls.";
+      const chartEnd="    syncChartDisplayControls();";
+      const chartI=text.indexOf(chartStart),chartJ=text.lastIndexOf(chartEnd);
+      assert.ok(chartI>=0&&chartJ>chartI,'chart controls boundary changed');
+      const chartBlock=text.slice(chartI,chartJ+chartEnd.length);
+      assert.ok(chartBlock.includes("data-ca-chart-action")&&chartBlock.includes("data-chart-mode")&&chartBlock.includes("data-chart-layer"),'chart controls handlers changed');
+      const chartBinding=[
+        "const chartControlsController=createChartControlsController({document,chart});",
+        "chartControlsController.attach();",
+        "function syncChartDisplayControls(){chartControlsController.sync();}"
+      ].join('\n');
+      const transformed=text.slice(0,chartI)+chartFactory+'\n'+chartBinding+'\n'+text.slice(chartJ+chartEnd.length);
+
       const controllerPath='src/app/runtime/okx-live-tick-controller.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,controllerPath),'utf8');
       const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
@@ -118,8 +136,9 @@ function modularRender(rootDir=root){
         "  freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation",
         "});"
       ].join('\n');
+      used.add(chartPath);
       used.add(controllerPath);
-      return text+'\n'+factory+'\n'+binding+'\n';
+      return transformed+'\n'+factory+'\n'+binding+'\n';
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
@@ -142,7 +161,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+5,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+6,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],

@@ -909,6 +909,18 @@
         "chart.candle-chart",
         "legacy.inline-runtime"
       ]
+    },
+    {
+      "id": "ui.chart-controls-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/chart-controls-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "chart.candle-chart"
+      ]
     }
   ]
 }
