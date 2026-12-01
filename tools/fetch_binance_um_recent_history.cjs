@@ -88,12 +88,15 @@ function archivePlan(series,now){
   const startMs=Math.floor((now-total*series.step_ms)/series.step_ms)*series.step_ms;
   const startDate=new Date(startMs);
   const currentMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
+  // Monthly ZIPs for the preceding month may not exist during the first week.
+  // Use official daily ZIPs during that publication window; preserve SHA-256 verification.
+  const monthlyBoundary=now.getUTCDate()<=7?shiftMonth(currentMonth,-1):currentMonth;
   const months=[];
-  for(let d=shiftMonth(startDate,0);d<currentMonth;d=shiftMonth(d,1))months.push(new Date(d));
+  for(let d=shiftMonth(startDate,0);d<monthlyBoundary;d=shiftMonth(d,1))months.push(new Date(d));
   const days=[];
   const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
   const latestPublishedDay=today-86400000;
-  for(let t=currentMonth.getTime();t<latestPublishedDay;t+=86400000)days.push(new Date(t));
+  for(let t=Math.max(monthlyBoundary.getTime(),shiftMonth(startDate,0).getTime());t<latestPublishedDay;t+=86400000)days.push(new Date(t));
   return {total,startMs,months,days};
 }
 async function fetchSeries(series,now){
