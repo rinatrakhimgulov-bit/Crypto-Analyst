@@ -42,7 +42,7 @@ function modularRender(rootDir=root){
         "  renderLivePrice,scheduleLiveRestReconciliation,handleLiveTicker,freshLiveKline,",
         "  reapplyLiveKlineAfterRest,handleLiveKline,startPeriodicPoll,stopPeriodicPoll",
         "}=liveDataLifecycle;"
-      ].join('\\n');
+      ].join(String.fromCharCode(10));
       let output=text.slice(0,start)+factory+'\n'+binding+text.slice(end);
       const chartLine="    const chart = new CandleChart(document.getElementById('chartCanvas'));";
       assert.equal(output.split(chartLine).length,2,'chart attach point changed');
