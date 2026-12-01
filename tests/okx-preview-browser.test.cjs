@@ -11,6 +11,7 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const faults=[],bybit=[];page.on('pageerror',e=>faults.push(e.message));page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});
   const now=Date.now()-2000;
+  let socket,subscription;await page.routeWebSocket('wss://ws.okx.com:8443/ws/v5/public',ws=>{socket=ws;ws.onMessage(msg=>{if(msg==='ping'){ws.send('pong');return;}const m=JSON.parse(msg);subscription=m.args[0];ws.send(JSON.stringify({event:'subscribe',arg:subscription}));});});
   await page.route('**/*',async r=>{
    const url=new URL(r.request().url());
    if(url.hostname==='127.0.0.1')return r.continue();
@@ -34,7 +35,21 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   });
   assert.equal(result.quality,'VALID',JSON.stringify(result));assert.equal(result.closed,400);assert.equal(result.venue,'okx');assert.equal(result.chart,401);
   assert.equal(result.b2,'VALID',JSON.stringify(result));assert.equal(result.causal,'VALID',JSON.stringify(result));assert.match(result.price,/OKX REST/);
+  await page.waitForFunction(()=>document.getElementById('connStatus').textContent.includes('WAIT_TICK'));
+  const before=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()][0].dataset;return {closed:JSON.stringify(d.closedCandles),forming:JSON.stringify(d.formingCandle),req:h.state.requestSeq,decision:document.getElementById('decisionBadge').textContent};});
+  const ts=Date.now();
+  function tick(price,time,inst=subscription.instId){socket.send(JSON.stringify({arg:subscription,data:[{instId:inst,instType:'SWAP',last:String(price),ts:String(time)}]}));}
+  tick(60200,ts);
+  await page.waitForFunction(()=>document.getElementById('priceSourceLabel').textContent.includes('OKX WS Last')&&window.__CryptoAnalystTestHooks.chart.candles.at(-1).close===60200);
+  tick(60300,ts+1);
+  await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.chart.candles.at(-1).close===60300);
+  tick(50000,ts);tick(40000,ts+2,'OTHER-USDT-SWAP');
+  await page.waitForTimeout(100);
+  const after=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()][0].dataset;return {closed:JSON.stringify(d.closedCandles),forming:JSON.stringify(d.formingCandle),req:h.state.requestSeq,decision:document.getElementById('decisionBadge').textContent,close:h.chart.candles.at(-1).close};});
+  assert.equal(after.close,60300);delete after.close;assert.deepEqual(after,before);
+  socket.close();await page.waitForFunction(()=>document.getElementById('priceSourceLabel').textContent.includes('OKX REST'));
   assert.deepEqual(bybit,[]);assert.deepEqual(faults,[]);
+  console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');
   console.log('PASS unified OKX browser REST, chart, B1/B2 and causal pipeline; no Bybit traffic',result);
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta name="crypto-analyst-build" content="stage-b-okx-rest-preview-2026-12-01" />
+  <meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
@@ -13575,6 +13575,85 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
       }
     };
     const selectedMarketAdapter=OKX_PREVIEW?OkxPreviewAdapter:BybitAdapter;
+    // BEGIN EMBEDDED OKX LIVE TICKER
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.OkxLiveTicker=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const URL='wss://ws.okx.com:8443/ws/v5/public',FRESH=10000;
+function create({onTick,onStatus,now=Date.now,Socket=WebSocket}){
+ let ws=null,symbol=null,interval=null,generation=0,latest=null,ack=false,retry=null,watch=null,attempt=0,openedAt=0,lastMessage=0,lastPing=0,phase='OFF';
+ function status(p){phase=p;onStatus?.();}
+ function stop(){generation++;clearTimeout(retry);clearInterval(watch);retry=watch=null;const old=ws;ws=null;latest=null;ack=false;try{old?.close();}catch{}status('OFF');}
+ function fresh(s,tf,minTime=0){const t=now();return phase==='LIVE'&&ack&&latest&&symbol===s&&interval===tf&&latest.providerEventTimeMs>=minTime&&t-latest.receivedAtMs<=FRESH&&t-latest.providerEventTimeMs<=FRESH&&latest.providerEventTimeMs<=t+2000?latest:null;}
+ function connect(){
+  const g=++generation,inst=symbol.slice(0,-4)+'-USDT-SWAP';
+  latest=null;ack=false;openedAt=lastMessage=now();lastPing=0;status('CONNECTING');
+  let socket;
+  function failed(){
+   if(g!==generation)return;
+   generation++;clearInterval(watch);watch=null;const old=ws;ws=null;ack=false;latest=null;try{old?.close();}catch{}
+   status('RECONNECTING');const delay=Math.min(30000,1000*2**Math.min(attempt++,5));
+   retry=setTimeout(()=>{retry=null;connect();},delay);
+  }
+  try{socket=new Socket(URL);ws=socket;}catch{failed();return;}
+  const current=()=>g===generation&&ws===socket;
+  socket.onopen=()=>{if(!current())return;try{socket.send(JSON.stringify({op:'subscribe',args:[{channel:'tickers',instId:inst}]}));}catch{failed();}};
+  socket.onerror=()=>{if(current())failed();};socket.onclose=()=>{if(current())failed();};
+  socket.onmessage=e=>{
+   if(!current())return;
+   const received=now();
+   if(e.data==='pong'){lastMessage=received;return;}
+   let m;try{m=JSON.parse(e.data);}catch{return;}
+   if(m.event==='error'){failed();return;}
+   if(m.arg?.channel!=='tickers'||m.arg?.instId!==inst)return;
+   if(m.event==='subscribe'){ack=true;lastMessage=received;status('WAIT_TICK');return;}
+   if(!ack||!Array.isArray(m.data))return;
+   for(const d of m.data){
+    if(d?.instId!==inst||d.instType!=='SWAP'||typeof d.last!=='string'||!/^\d+(?:\.\d+)?$/.test(d.last)||typeof d.ts!=='string'||!/^\d+$/.test(d.ts))continue;
+    const price=Number(d.last),ts=Number(d.ts);
+    if(!Number.isFinite(price)||price<=0||!Number.isSafeInteger(ts)||ts<=0||ts>received+2000||received-ts>FRESH)continue;
+    if(latest&&ts<=latest.providerEventTimeMs)continue;
+    latest=Object.freeze({symbol,interval,lastPrice:price,providerEventTimeMs:ts,receivedAtMs:received,venue:'okx'});
+    lastMessage=received;attempt=0;const changed=phase!=='LIVE';phase='LIVE';if(changed)onStatus?.();onTick?.(latest);
+   }
+  };
+  watch=setInterval(()=>{
+   if(!current())return;const t=now();
+   if((!ack&&t-openedAt>10000)||t-lastMessage>25000){failed();return;}
+   if(phase==='LIVE'&&!fresh(symbol,interval)){status('STALE');}
+   if(socket.readyState===1&&t-lastMessage>15000&&t-lastPing>10000){try{socket.send('ping');lastPing=t;}catch{failed();}}
+  },1000);
+ }
+ function start(s,tf){stop();if(!/^[A-Z0-9]+USDT$/.test(s)||!['60','240','D'].includes(tf))return;symbol=s;interval=tf;attempt=0;connect();}
+ return Object.freeze({start,stop,fresh,status:()=>phase});
+}
+return Object.freeze({create,URL,FRESH});
+});
+    // END EMBEDDED OKX LIVE TICKER
+    const okxTicker = OKX_PREVIEW ? OkxLiveTicker.create({
+      onTick:handleOkxTick,onStatus:()=>{renderConnStatus();renderLivePrice();renderLiveDiagnostics();}
+    }) : null;
+    function okxApplyFormingTicker(tick) {
+      if(!tick || tick.symbol!==state.symbol || tick.interval!==state.interval)return false;
+      const d=state.snapshotsByKey.get(makeKey(state.symbol,state.interval))?.dataset;
+      if(d?.source!=='OKX'||d.qualityReport?.status!=='VALID')return false;
+      const c=chart.candles.at(-1), step=BybitAdapter.intervalToMs(state.interval);
+      if(!c||!step||tick.providerEventTimeMs<c.ts)return false;
+      if(tick.providerEventTimeMs>=c.ts+step){
+        const boundary=Math.floor(tick.providerEventTimeMs/step)*step;
+        const key='okx:'+state.symbol+':'+state.interval+':'+boundary;
+        if(state.lastConfirmedCandleKey!==key){state.lastConfirmedCandleKey=key;scheduleLiveRestReconciliation(1000,'OKX candle boundary');}
+        return false;
+      }
+      return chart.updateFormingCandleFromTicker(tick.lastPrice);
+    }
+    function handleOkxTick(tick){
+      if(tick.symbol!==state.symbol||tick.interval!==state.interval)return;
+      state.liveTicker=tick;
+      const fresh=freshLiveTicker();
+      if(!fresh)return;
+      renderLivePrice(true);
+      okxApplyFormingTicker(fresh);
+    }
 
     function makeKey(symbol, interval) {
       return OKX_PREVIEW ? `okx:${symbol}:${interval}` : `${symbol}:${interval}`;
@@ -13588,7 +13667,7 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
     const connView = { restText: 'Подключение...', restCls: 'status-warn' };
     function renderConnStatus() {
       const el = document.getElementById('connStatus');
-      const ws = OKX_PREVIEW ? {cls:'status-warn',text:'OKX · REST 30 с · WS не подключён'} : BybitWsClient.getUiStatus();
+      const ws = OKX_PREVIEW ? {cls:okxTicker.status()==='LIVE'?'status-ok':'status-warn',text:'OKX WS · '+(okxTicker.status()==='LIVE'?'LIVE':okxTicker.status())+' · REST 30 с'} : BybitWsClient.getUiStatus();
       el.className = 'meta';
       el.textContent = '';
       const restSpan = document.createElement('span');
@@ -13742,7 +13821,7 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
     function renderLiveDiagnostics() {
       const el = document.getElementById('liveDiagnostics');
       if (!el) return;
-      if (OKX_PREVIEW) {el.textContent='OKX · REST каждые 30 с · закрытые свечи подтверждены источником; WS в этой сборке не используется';return;}
+      if (OKX_PREVIEW) {el.textContent='OKX · цена по WS, формирующаяся свеча по тикеру · OHLCV/закрытие сверяются через REST · '+okxTicker.status();return;}
       const symbol = state.symbol;
       const cached = state.snapshotsByKey.get(makeKey(symbol, state.interval));
       const rest = cached && cached.dataset ? cached.dataset.prices : null;
@@ -13774,7 +13853,10 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
       el.textContent = parts.join(' · ');
     }
     function freshLiveTicker(symbol = state.symbol) {
-      if (OKX_PREVIEW) return null;
+      if (OKX_PREVIEW) {
+        const d=state.snapshotsByKey.get(makeKey(symbol,state.interval))?.dataset;
+        return okxTicker.fresh(symbol,state.interval,d?.tickerStatus?.timeMs||0);
+      }
       const item = state.liveTicker;
       const wsState = BybitWsClient.state;
       const tickerTopic = `tickers.${symbol}`;
@@ -13808,16 +13890,16 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
       if (live) {
         displayPrice = live.lastPrice;
         const ageMs = Math.max(0, Date.now() - live.receivedAtMs);
-        sourceText = `Источник цены: Bybit WS Last (lastPrice) · ${ageMs < 1000 ? ageMs + ' мс' : (ageMs / 1000).toFixed(1) + ' с'}`;
+        sourceText = `Источник цены: ${OKX_PREVIEW?'OKX WS Last':'Bybit WS Last (lastPrice)'} · ${ageMs < 1000 ? ageMs + ' мс' : (ageMs / 1000).toFixed(1) + ' с'}`;
         sourceClass = 'meta status-ok';
       } else if (restPrices && Number.isFinite(restPrices.currentMarketPrice)) {
         displayPrice = restPrices.currentMarketPrice;
-        const wsStale = state.liveTicker && state.liveTicker.symbol === state.symbol;
+        const wsStale = OKX_PREVIEW || (state.liveTicker && state.liveTicker.symbol === state.symbol);
         sourceText = `Источник цены: ${restPrices.currentPriceSource || 'Bybit REST'}${wsStale ? ' · WS устарел' : ''}`;
         sourceClass = wsStale ? 'meta status-warn' : 'meta status-ok';
       } else if (state.liveTicker && state.liveTicker.symbol === state.symbol) {
         displayPrice = state.liveTicker.lastPrice;
-        sourceText = 'Источник цены: Bybit WS lastPrice · УСТАРЕЛ';
+        sourceText = 'Источник цены: '+(OKX_PREVIEW?'OKX':'Bybit')+' WS lastPrice · УСТАРЕЛ';
         sourceClass = 'meta status-warn';
       }
       if (displayPrice !== null) document.getElementById('livePrice').textContent = fmtPrice(displayPrice);
@@ -14479,7 +14561,7 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
           symbol: dataset.symbol, interval: dataset.interval, hostUsed: dataset.hostUsed || null },
         priceContext: {
           lastPrice: live ? live.lastPrice : (dataset.prices && Number.isFinite(dataset.prices.currentMarketPrice) ? dataset.prices.currentMarketPrice : null),
-          source: live ? 'Bybit WS lastPrice' : (dataset.prices && dataset.prices.currentPriceSource ? dataset.prices.currentPriceSource : 'REST/unknown'),
+          source: live ? (OKX_PREVIEW?'OKX WS lastPrice':'Bybit WS lastPrice') : (dataset.prices && dataset.prices.currentPriceSource ? dataset.prices.currentPriceSource : 'REST/unknown'),
           providerEventTimeMs: live && Number.isSafeInteger(live.providerEventTimeMs) ? live.providerEventTimeMs : null,
           receivedAtMs: live && Number.isSafeInteger(live.receivedAtMs) ? live.receivedAtMs : null,
           freshness: live ? 'LIVE' : 'REST_FALLBACK'
@@ -15343,7 +15425,7 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
       // older than the snapshot and clear it, making the latest ticker eligible.
       const liveAfterReplay = freshLiveTicker(dataset.symbol);
       if (liveAfterReplay) {
-        const updated = chart.updateFormingCandleFromTicker(liveAfterReplay.lastPrice);
+        const updated = OKX_PREVIEW ? okxApplyFormingTicker(liveAfterReplay) : chart.updateFormingCandleFromTicker(liveAfterReplay.lastPrice);
         state.lastCandleUpdate = {
           status: updated ? 'UPDATED_AFTER_REST' : (chart.candles.length && chart.candles.length - 1 < chart.closedCount ? 'BLOCKED_CLOSED_AFTER_REST' : 'UNCHANGED_AFTER_REST'),
           atMs: Date.now()
@@ -17083,6 +17165,7 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
         if (!OKX_PREVIEW) BybitWsClient.setSubscription(state.symbol, state.interval);
         chart.resetView();
         loadAndAnalyze(true);
+        if (OKX_PREVIEW) okxTicker.start(state.symbol,state.interval);
       });
     });
 
@@ -17096,6 +17179,7 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
         if (!OKX_PREVIEW) BybitWsClient.setSubscription(state.symbol, state.interval);
         chart.resetView();
         loadAndAnalyze(true);
+        if (OKX_PREVIEW) okxTicker.start(state.symbol,state.interval);
       });
     });
 
@@ -17552,12 +17636,18 @@ return Object.freeze({fetchSnapshot,decode,PROVIDER});
     BybitWsClient.hooks.onKline = handleLiveKline;
     if (!OKX_PREVIEW) BybitWsClient.attachLifecycle();
     else {
-      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAndAnalyze(false);});
+      document.addEventListener('visibilitychange',()=>{
+        if(document.visibilityState==='visible'){loadAndAnalyze(false);okxTicker.start(state.symbol,state.interval);}
+        else okxTicker.stop();
+      });
+      window.addEventListener('pagehide',()=>okxTicker.stop());
+      window.addEventListener('pageshow',e=>{if(e.persisted){loadAndAnalyze(false);okxTicker.start(state.symbol,state.interval);}});
     }
 
     loadAndAnalyze(true);
     startPeriodicPoll();
     if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);
+    else okxTicker.start(state.symbol,state.interval);
   </script>
 
 <script>
