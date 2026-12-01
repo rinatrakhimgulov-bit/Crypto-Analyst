@@ -21,7 +21,6 @@ function createApplicationBootstrap({
   createMarketLifecycleController,
   createBybitLiveHooksController,
   bybitHooks,
-  runStageBMtf,
   createApplicationStartupController,
   initializeAuth,
   initializeJournal,
