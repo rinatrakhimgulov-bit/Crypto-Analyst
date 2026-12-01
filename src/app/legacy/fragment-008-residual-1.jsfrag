@@ -1,0 +1,75 @@
+
+    const MARKET_REGIME_POLICY = Object.freeze({
+      version: 'market-regime-policy-v1',
+      ema_fast_period: 20, ema_mid_period: 50, ema_slow_period: 200,
+      atr_period: 14, slope_lookback: 10, range_lookback: 20, impulse_lookback: 5,
+      b1_contract_version: B1DataContract.VERSION,
+      b1_validator_version: B1QualityValidator.VERSION,
+      b1_quality_policy_version: B1_QUALITY_POLICY.version,
+      structure_engine_version: B2CSwingStructureEngine.ENGINE_VERSION,
+      structure_policy_version: B2_POLICY_C.version,
+      finality_safety_lag_ms: B1_QUALITY_POLICY.finality_safety_lag_ms,
+      trend_min_ema50_slope_atr: 0.20,
+      trend_min_ema200_slope_atr: 0.08,
+      trend_min_fast_mid_spread_atr: 0.05,
+      trend_min_mid_slow_spread_atr: 0.10,
+      range_max_width_atr: 5.0,
+      range_max_ema50_slope_atr: 0.12,
+      range_max_mid_slow_spread_atr: 0.60,
+      impulse_min_move_atr: 2.5,
+      impulse_min_range_expansion: 1.25
+    });
+    const B2D_ZONE_CONTEXT_POLICY = Object.freeze({
+      version: 'b2d-zone-context-v1',
+      b2d_engine_version: B2DSupportResistanceEngine.ENGINE_VERSION,
+      b2d_policy_version: B2_POLICY_D.version,
+      b2d_zone_policy_version: 'b2d-absolute-span-v1',
+      b1_contract_version: B1DataContract.VERSION,
+      b1_validator_version: B1QualityValidator.VERSION,
+      b1_quality_policy_version: B1_QUALITY_POLICY.version,
+      finality_safety_lag_ms: B1_QUALITY_POLICY.finality_safety_lag_ms,
+      atr_period: 14,
+      freshness_recent_bars: 10,
+      freshness_aging_bars: 20,
+      max_active_distance_atr: 5
+    });
+    const B2E_BREAKOUT_QUALITY_POLICY = Object.freeze({
+      version: 'b2e-breakout-quality-v1',
+      b2e_engine_version: B2EBreakoutRetestEngine.ENGINE_VERSION,
+      b2e_policy_version: B2_POLICY_E.version,
+      b1_contract_version: B1DataContract.VERSION,
+      b1_validator_version: B1QualityValidator.VERSION,
+      b1_quality_policy_version: B1_QUALITY_POLICY.version,
+      finality_safety_lag_ms: B1_QUALITY_POLICY.finality_safety_lag_ms,
+      atr_period: 14,
+      volume_lookback: 20,
+      volume_field: 'volume_base',
+      volume_expansion_min_ratio: 1.5,
+      range_expansion_min_atr: 1.2,
+      directional_body_min_ratio: 0.5,
+      close_location_min: 0.7
+    });
+    const MARKET_IMPULSE_POLICY = Object.freeze({
+      version: 'market-impulse-event-v1',
+      b1_contract_version: B1DataContract.VERSION,
+      b1_validator_version: B1QualityValidator.VERSION,
+      b1_quality_policy_version: B1_QUALITY_POLICY.version,
+      b2e_policy_version: B2_POLICY_E.version,
+      zone_context_policy_version: B2D_ZONE_CONTEXT_POLICY.version,
+      finality_safety_lag_ms: B1_QUALITY_POLICY.finality_safety_lag_ms,
+      atr_period: 14,
+      window_bars: 3,
+      volume_lookback: 20,
+      volume_field: 'volume_base',
+      impulse_displacement_atr: 1.2,
+      selloff_displacement_atr: 2.0,
+      range_expansion_min_atr: 1.2,
+      volume_expansion_min_ratio: 1.5,
+      directional_pressure_min: 0.67,
+      close_location_max: 0.35,
+      context_lookback_bars: 10
+    });
+
+
+    // BEGIN EMBEDDED ENTRY READINESS ENGINE
+    

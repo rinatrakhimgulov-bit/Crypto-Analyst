@@ -27,7 +27,8 @@ function render(rootDir=root) {
     return m.slots[key].map(part=>{
       if(Object.hasOwn(part,'literal')) {assert.equal(typeof part.literal,'string');return part.literal;}
       const text=read(rootDir,part.path);
-      assert.ok(part.mode==='trim'||part.mode==='full','unknown mode');
+      assert.ok(['trim','full','trim-indent4'].includes(part.mode),'unknown mode');
+      if(part.mode==='trim-indent4')return text.trim().split('\n').map((line,i)=>i?'    '+line:line).join('\n');
       return part.mode==='trim'?text.trim():text;
     }).join('');
   });

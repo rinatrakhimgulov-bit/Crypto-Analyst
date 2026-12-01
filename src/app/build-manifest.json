@@ -114,8 +114,31 @@
         "baseline_blob": "b9e8911bb53f225980b4bfca0a185af0d6e20407"
       },
       {
-        "path": "src/app/legacy/fragment-006.jsfrag",
-        "mode": "full"
+        "literal": "\n\n\n    "
+      },
+      {
+        "path": "src/analysis/b2e-breakout-quality-engine.js",
+        "mode": "trim-indent4",
+        "baseline_blob": "ae558972b39907ca416b0baf67d80ee717447401"
+      },
+      {
+        "literal": "\n    \n\n    // Embedded research engine: src/analysis/market-impulse-event-engine.js\n    "
+      },
+      {
+        "path": "src/analysis/market-impulse-event-engine.js",
+        "mode": "trim-indent4",
+        "baseline_blob": "5dbc1054a599028378fbf11726d8351ee3830a27"
+      },
+      {
+        "literal": "\n    \n\n    // Embedded research engine: src/analysis/shadow-decision-engine.js\n        "
+      },
+      {
+        "path": "src/analysis/shadow-decision-engine.js",
+        "mode": "trim-indent4",
+        "baseline_blob": "e899ac7c9ccad4438d52dde36f7efe9e02100a25"
+      },
+      {
+        "literal": "\n\n"
       },
       {
         "path": "src/analysis/stage-b-mtf-probe.js",
@@ -164,8 +187,24 @@
         "baseline_blob": "8bc5303ffa700a4b3fe01272137816262b056307"
       },
       {
-        "path": "src/app/legacy/fragment-008.jsfrag",
+        "path": "src/app/legacy/fragment-008-residual-1.jsfrag",
         "mode": "full"
+      },
+      {
+        "path": "src/analysis/entry-readiness-engine.js",
+        "mode": "trim-indent4",
+        "baseline_blob": "55065bcec31d5fb56d23a001a335ed2964264f2b"
+      },
+      {
+        "literal": "\n    \n    // END EMBEDDED ENTRY READINESS ENGINE\n    // BEGIN EMBEDDED CAUSAL EVIDENCE PIPELINE\n    "
+      },
+      {
+        "path": "src/analysis/causal-evidence-pipeline.js",
+        "mode": "trim-indent4",
+        "baseline_blob": "0de40dee1afe153dcc03e832baee34d96607b0c0"
+      },
+      {
+        "literal": "\n    // END EMBEDDED CAUSAL EVIDENCE PIPELINE\n\n"
       },
       {
         "path": "src/analysis/technical-vision-engine.js",
@@ -393,12 +432,6 @@
       }
     ]
   },
-  "unmatched_sources": [
-    "src/analysis/causal-evidence-pipeline.js",
-    "src/analysis/entry-readiness-engine.js",
-    "src/analysis/b2e-breakout-quality-engine.js",
-    "src/analysis/market-impulse-event-engine.js",
-    "src/analysis/shadow-decision-engine.js"
-  ],
-  "note": "Exact trimmed source matches only; unmatched production bodies preserved in legacy fragments. Research/dormant authority unchanged."
+  "unmatched_sources": [],
+  "note": "All 39 existing analysis/data/journal source files reproduced directly; 34 exact trimmed matches, 5 exact trimmed matches with four-space continuation indentation. Research/dormant authority unchanged. Legacy residuals preserve original shared scope."
 }
