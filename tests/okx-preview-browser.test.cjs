@@ -52,6 +52,8 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
     for(const key of ['zones','pivots','trendlines','volume'])assert.equal(layers[key],true,key);
     for(const key of ['emas','events','retests'])assert.equal(layers[key],false,key);
     assert.match(await page.locator('.ca-source-compact').textContent(),/OKX REST/);
+    assert.equal(await page.locator('#priceSourceLabel').evaluate(n=>getComputedStyle(n).clipPath),'inset(50%)','legacy source label must stay visually compact after renderer resets class');
+    assert.match(await page.locator('.ca-source-compact').getAttribute('title'),/OKX REST/);
     for(const [width,height,name] of [[390,844,'portrait'],[430,932,'large'],[844,390,'landscape'],[1440,900,'desktop']]){
       await page.setViewportSize({width,height});await page.waitForTimeout(180);
       await page.locator('.app').evaluate(e=>e.scrollTop=0);
