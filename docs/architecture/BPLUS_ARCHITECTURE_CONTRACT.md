@@ -52,3 +52,5 @@
 
 ## M2 update — 2026-12-01
 `src/app/runtime/live-data-lifecycle.cjs` now owns the extracted live ticker/kline reconciliation and polling lifecycle. Its legacy function body is checked for exact source parity before composition. This is an incremental boundary extraction only; no data policy or analytical formula changed.
+
+M2 follow-up 2026-12-01: chart controls are extracted into `src/app/ui/chart-controls.cjs` with exact legacy-body parity and isolated interaction tests.

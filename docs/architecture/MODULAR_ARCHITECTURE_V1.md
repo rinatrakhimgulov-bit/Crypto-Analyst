@@ -9,7 +9,7 @@ Use a **modular monolith**: one application, one explicit composition root, stab
 ## What the repository actually contains
 The current source tree is not a single 18k-line HTML source. It already contains 34 analysis engines, three OKX data modules, three journal modules, eight research modules, isolated CommonJS application factories, a scanner, a source build manifest and a deterministic compatibility builder. It also still contains 32 `.jsfrag` legacy runtime fragments, browser-global/UMD modules, CommonJS factories and transitional UI bindings. The delivered HTML is a generated compatibility artifact.
 
-The existing modular build extracts and invokes seven application factories; M2 adds an eighth live-data lifecycle factory: application state, basic analytics, B2 coordinator, chart, journal service, load coordinator and market-presentation coordinator. Their isolated tests and browser parity checks remain the foundation. The registry added in this phase makes every source file and its current migration state explicit.
+The existing modular build extracts and invokes seven application factories; M2 adds an eighth live-data lifecycle factory and a ninth chart-controls factory: application state, basic analytics, B2 coordinator, chart, journal service, load coordinator and market-presentation coordinator. Their isolated tests and browser parity checks remain the foundation. The registry added in this phase makes every source file and its current migration state explicit.
 
 ## Toolchain decision
 The earlier idea of adding Vite immediately is deferred after inspecting the actual source. The application currently relies on a deterministic manifest builder, UMD/global scripts, CommonJS factories and 32 ordered legacy fragments. Introducing Vite now would create a second build pipeline before there is a clean ESM application entry point; it would not remove the legacy global coupling by itself.
@@ -55,3 +55,7 @@ No B1/B2/B7 formula changes, no new indicators, no LONG/SHORT/WAIT policy change
 
 ## M2 implementation checkpoint — live-data lifecycle
 The Bybit/OKX live-price, forming-candle, kline replay, stale-ticker timeout, REST reconciliation and periodic-poll functions were extracted into `src/app/runtime/live-data-lifecycle.cjs`. The compatibility builder injects the same dependencies and preserves the function body byte-for-byte; the chart is attached after construction to avoid initialization-order changes. Tests cover generation/freshness admission, ticker-to-forming-candle updates, stale-symbol cancellation, kline confirmation/reconciliation, polling cleanup and the OKX ticker path. This is a source-boundary extraction, not a change to feed selection, timing thresholds, finality or analytical decisions.
+
+
+### M2 checkpoint — chart controls
+Chart zoom/fit, cursor, display-mode and layer toggles now live in `src/app/ui/chart-controls.cjs`. The old block is byte-compared against the factory compatibility body before the build. Its isolated test drives the same click handlers and verifies zoom anchors, layer-panel behavior, active states and ARIA attributes. The module has presentation authority only; it cannot fetch data or run analytical engines.

@@ -47,7 +47,26 @@ function modularRender(rootDir=root){
       const chartLine="    const chart = new CandleChart(document.getElementById('chartCanvas'));";
       assert.equal(output.split(chartLine).length,2,'chart attach point changed');
       output=output.replace(chartLine,chartLine+'\n    liveDataLifecycle.setChart(chart);');
+      const controlsPath='src/app/ui/chart-controls.cjs';
+      const controlsCode=fs.readFileSync(path.resolve(rootDir,controlsPath),'utf8');
+      const controlsFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(controlsFooter.test(controlsCode),'missing chart controls export');
+      const controlsFactory=controlsCode.replace(controlsFooter,'').replace(/^'use strict';\s*/,'');
+      const controlsFrom='    // Compact TradingView-style chart controls.';
+      const controlsEndMarker='    syncChartDisplayControls();';
+      const controlsStart=output.indexOf(controlsFrom),controlsEnd=output.lastIndexOf(controlsEndMarker)+controlsEndMarker.length;
+      assert.ok(controlsStart>=0&&controlsEnd>controlsStart,'chart controls source boundary changed');
+      const originalControls=output.slice(controlsStart,controlsEnd);
+      const controlsCompat=controlsCode.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
+      assert.ok(controlsCompat,'missing chart controls compatibility body');
+      assert.equal(originalControls.trim(),controlsCompat[1].trim(),'chart controls body drifted from legacy source');
+      const controlsBinding=[
+        'const chartControls=createChartControls({document,chart});',
+        'const {syncChartDisplayControls}=chartControls;'
+      ].join(String.fromCharCode(10));
+      output=output.slice(0,controlsStart)+controlsFactory+'\n'+controlsBinding+output.slice(controlsEnd);
       used.add(lifecyclePath);
+      used.add(controlsPath);
       return output;
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
@@ -71,7 +90,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+2,'missing runtime factory');
+  assert.equal(used.size,Object.keys(bindings).length+3,'missing runtime factory');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],

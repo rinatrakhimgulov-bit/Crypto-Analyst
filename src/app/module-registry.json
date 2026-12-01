@@ -770,6 +770,18 @@
       "dependsOn": []
     },
     {
+      "id": "ui.chart-controls",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/chart-controls.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "chart.candle-chart"
+      ]
+    },
+    {
       "id": "ui.dashboard-bootstrap",
       "layer": "ui",
       "files": [
