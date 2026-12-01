@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+  <meta name="crypto-analyst-build" content="stage-b-okx-rest-preview-2026-12-01" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
@@ -2183,6 +2184,80 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       allow_identical_duplicates: true
     });
 
+
+    // BEGIN EMBEDDED OKX REST ADAPTER
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.OkxRestAdapter=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const HOST='https://www.okx.com',PROVIDER='okx-v5-rest',STEP={'60':3600000,'240':14400000,D:86400000},BAR={'60':'1H','240':'4H',D:'1Dutc'},TF={'60':'1h','240':'4h',D:'1d'};
+const LAG=500;
+function check(condition,reason){if(!condition)throw Error(reason);}
+const digits=x=>typeof x==='string'&&/^\d+$/.test(x)&&Number.isSafeInteger(Number(x));
+const numeric=x=>typeof x==='string'&&/^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(x)&&Number.isFinite(Number(x));
+function instrument(symbol){check(typeof symbol==='string'&&/^[A-Z0-9]+USDT$/.test(symbol),'OKX_SYMBOL');return symbol.slice(0,-4)+'-USDT-SWAP';}
+function decode(rows,interval){
+ const step=STEP[interval];check(step&&Array.isArray(rows)&&rows.length>0,'OKX_ROWS');
+ const result=rows.map((r,i)=>{
+  check(Array.isArray(r)&&r.length===9&&digits(r[0])&&r.slice(1,8).every(numeric)&&['0','1'].includes(r[8]),'OKX_SCHEMA');
+  const [ts,open,high,low,close,contracts,volume,turnover]=r.slice(0,8).map(Number);
+  check(ts>0&&ts%step===0,'OKX_UTC_GRID');
+  check(open>0&&high>0&&low>0&&close>0&&high>=Math.max(open,low,close)&&low<=Math.min(open,high,close),'OKX_OHLC');
+  return {ts,closeTs:ts+step,open,high,low,close,contracts,volume,turnover,confirmed:r[8]==='1',rawIndex:i};
+ });
+ for(let i=1;i<result.length;i++)check(result[i-1].ts-result[i].ts===step,'OKX_GAP_OR_ORDER');
+ return result;
+}
+async function fetchSnapshot(symbol,interval,{limit=400,request,now=Date.now,signal}={}){
+ const inst=instrument(symbol),step=STEP[interval];check(step&&Number.isSafeInteger(limit)&&limit>=1&&limit<=900,'OKX_LIMIT_OR_INTERVAL');
+ const transport=request||async function(path,signal){
+  const res=await fetch(HOST+path,{cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000),redirect:'error'});
+  check(res.ok,'OKX_HTTP_'+res.status);return res.json();
+ };
+ async function get(path){if(signal?.aborted)throw signal.reason||Error('ABORTED');const j=await transport(path,signal);check(j?.code==='0'&&Array.isArray(j.data),'OKX_API');return j.data;}
+ async function clock(){const a=await get('/api/v5/public/time');check(a.length===1&&digits(a[0].ts),'OKX_CLOCK');const t=Number(a[0].ts);check(t>0&&Math.abs(t-now())<=60000,'OKX_CLOCK_SKEW');return t;}
+ const before=await clock(),rows=[];
+ while(rows.length<limit+1){
+  const cursor=rows.length?'&after='+rows.at(-1).ts:'';
+  const page=decode(await get('/api/v5/market/candles?instId='+inst+'&bar='+BAR[interval]+'&limit='+Math.min(300,limit+1-rows.length)+cursor),interval);
+  if(rows.length)check(rows.at(-1).ts-page[0].ts===step,'OKX_PAGE_GAP_OR_OVERLAP');
+  rows.push(...page);check(rows.length<=limit+1,'OKX_PAGE_OVERFLOW');
+ }
+ const tickerRows=await get('/api/v5/market/ticker?instId='+inst);
+ const after=await clock();
+ check(after>=before&&Math.floor((before-LAG)/step)===Math.floor((after-LAG)/step),'OKX_CUTOFF_CHANGED');
+ const t=tickerRows[0];check(tickerRows.length===1&&t.instId===inst&&t.instType==='SWAP'&&numeric(t.last)&&Number(t.last)>0&&digits(t.ts)&&Number(t.ts)<=after+2000&&after-Number(t.ts)<=60000,'OKX_TICKER');
+ const all=rows.slice().reverse();let lastConfirmed=null;
+ for(const c of all){
+  check(c.ts<=after,'OKX_FUTURE_OPEN');
+  check(!c.confirmed||c.closeTs<=after,'OKX_FUTURE_CONFIRM');
+  if(c.closeTs+LAG<=before){check(c.confirmed,'OKX_MISSING_CONFIRM');lastConfirmed=c;}
+ }
+ const closed=all.filter(c=>c.confirmed&&c.closeTs+LAG<=before).slice(-limit);
+ check(closed.length===limit&&lastConfirmed.closeTs===Math.floor((before-LAG)/step)*step,'OKX_STALE_OR_SHORT');
+ const forming=all.filter(c=>!c.confirmed&&c.ts<=after&&c.closeTs>after);
+ check(forming.length<=1,'OKX_MULTIPLE_FORMING');
+ return {provider_id:PROVIDER,venue:'okx',market_type:'linear_perpetual',provider_symbol:inst,canonical_symbol:symbol.slice(0,-4)+'/USDT',timeframe:TF[interval],analysis_as_of_ms:after,closed_cutoff_ms:before,provider_server_time_ms:after,received_at_ms:now(),raw_row_count:rows.length,requested_count:limit+1,closed,forming:forming[0]||null,ticker:{price:Number(t.last),provider_event_time_ms:Number(t.ts)},volume_units:{volume:'BASE_CURRENCY',turnover:'QUOTE_CURRENCY',contracts:'CONTRACTS'},normalizer_version:'okx-rest-v1'};
+}
+return Object.freeze({fetchSnapshot,decode,PROVIDER});
+});
+    // END EMBEDDED OKX REST ADAPTER
+    const OKX_PREVIEW = new URLSearchParams(window.location.search).get('venue') === 'okx';
+    const OkxPreviewAdapter = {
+      source:'OKX',marketType:'Linear Perpetual',
+      async fetchMarketSnapshot(symbol,interval,signal,limit=400) {
+        const raw=await OkxRestAdapter.fetchSnapshot(symbol,interval,{limit,signal});
+        const d=B1DataContract.fromOkxSnapshot(raw);
+        const last=d.closedCandles.at(-1),forming=d.formingCandle;
+        d.clockSkewMs=d.providerServerTimeMs-d.fetchedAtLocalMs;
+        d.prices={lastClosedPrice:last.close,formingClosePrice:forming?.close??null,
+          tickerLastPrice:d.tickerStatus.price,tickerTimeMs:d.tickerStatus.timeMs,
+          currentMarketPrice:d.tickerStatus.price,currentPriceSource:'OKX REST ticker',priceWarning:null};
+        Object.assign(d.quality,{closedCount:d.closedCandles.length,hasForming:!!forming,
+          invalidTimestamps:0,anomalousIntervals:0,misalignedTimestamps:0,lastClosedOpenTs:last.ts,
+          lastClosedCloseTs:last.closeTs,formingOpenTs:forming?.ts??null,formingCloseTs:forming?.closeTs??null});
+        return d;
+      }
+    };
+    const selectedMarketAdapter=OKX_PREVIEW?OkxPreviewAdapter:BybitAdapter;
 
     // =========================================================================
     // B1-E: MULTI-TIMEFRAME COMMON-CUTOFF ASSEMBLY (CURRENT B1 CONTRACT)
@@ -13502,7 +13577,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     }
 
     function makeKey(symbol, interval) {
-      return `${symbol}:${interval}`;
+      return OKX_PREVIEW ? `okx:${symbol}:${interval}` : `${symbol}:${interval}`;
     }
 
     function setStatusText(el, text, cls) {
@@ -13513,7 +13588,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     const connView = { restText: 'Подключение...', restCls: 'status-warn' };
     function renderConnStatus() {
       const el = document.getElementById('connStatus');
-      const ws = BybitWsClient.getUiStatus();
+      const ws = OKX_PREVIEW ? {cls:'status-warn',text:'OKX · REST 30 с · WS не подключён'} : BybitWsClient.getUiStatus();
       el.className = 'meta';
       el.textContent = '';
       const restSpan = document.createElement('span');
@@ -13629,7 +13704,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');renderMtfProfiles(null,'Проверка данных…');
       try{
-        const run=await mtfReadOnlyCoordinator.fetch(BybitAdapter,symbol,{maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS,closedCandleCount:260});
+        const run=await mtfReadOnlyCoordinator.fetch(selectedMarketAdapter,symbol,{maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS,closedCandleCount:260});
         if(current!==mtfReadOnlyGeneration||run.superseded||state.symbol!==symbol)return;
         const c=MtfReadOnlyContext.analyze({mtf_result:run.result,maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});
         if(c.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+c.reason+(Array.isArray(c.details)?': '+c.details.join(', '):''));renderMtfProfiles(null,'Нет допуска MTF');return c;}
@@ -13667,6 +13742,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     function renderLiveDiagnostics() {
       const el = document.getElementById('liveDiagnostics');
       if (!el) return;
+      if (OKX_PREVIEW) {el.textContent='OKX · REST каждые 30 с · закрытые свечи подтверждены источником; WS в этой сборке не используется';return;}
       const symbol = state.symbol;
       const cached = state.snapshotsByKey.get(makeKey(symbol, state.interval));
       const rest = cached && cached.dataset ? cached.dataset.prices : null;
@@ -13698,6 +13774,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       el.textContent = parts.join(' · ');
     }
     function freshLiveTicker(symbol = state.symbol) {
+      if (OKX_PREVIEW) return null;
       const item = state.liveTicker;
       const wsState = BybitWsClient.state;
       const tickerTopic = `tickers.${symbol}`;
@@ -13788,6 +13865,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       }, LIVE_TICKER_STALE_MS + 25);
     }
     function freshLiveKline(symbol = state.symbol, interval = state.interval, dataset = null) {
+      if (OKX_PREVIEW) return null;
       const item = state.liveKline;
       const wsState = BybitWsClient.state;
       const topic = `kline.${interval}.${symbol}`;
@@ -14293,7 +14371,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         head.className = 'journal-item-head';
         const title = document.createElement('span');
         title.className = 'journal-item-title';
-        title.textContent = record.market.symbol + ' · ' + (record.market.interval === '60' ? '1H' : record.market.interval === '240' ? '4H' : record.market.interval === 'D' ? '1D' : record.market.interval);
+        title.textContent = (record.market.source?record.market.source+' · ':'')+record.market.symbol + ' · ' + (record.market.interval === '60' ? '1H' : record.market.interval === '240' ? '4H' : record.market.interval === 'D' ? '1D' : record.market.interval);
         const decision = document.createElement('span');
         decision.className = 'journal-decision ' + record.decision;
         decision.textContent = record.decision;
@@ -14347,7 +14425,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         candle.ts, Number.isSafeInteger(candle.closeTs) ? candle.closeTs : candle.ts,
         candle.open, candle.high, candle.low, candle.close, candle.volume, candle.turnover
       ]);
-      return JSON.stringify([dataset.symbol, dataset.interval, report.status,
+      return JSON.stringify([...(dataset.source==='OKX'?['okx-v5-rest']:[]),dataset.symbol, dataset.interval, report.status,
         analysis.decision, Boolean(analysis.qualityGate && analysis.qualityGate.blocked), tail]);
     }
     async function journalCaptureObservation(captureMode = 'MANUAL') {
@@ -14359,7 +14437,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const closedTs=dataset.closedCandles?.at(-1)?.closeTs;
       if(captureMode==='AUTO'&&(!Number.isSafeInteger(closedTs)||closedTs>Date.now()))return null;
       // Do not rerun heavy B2 on every tick solely for the journal if the event cooldown is active.
-      const prior=journalState.envelope.observations.filter(r=>r.market.symbol===dataset.symbol&&r.market.interval===dataset.interval);
+      const prior=journalState.envelope.observations.filter(r=>r.market.symbol===dataset.symbol&&r.market.interval===dataset.interval&&((r.market.source==='OKX')===(dataset.source==='OKX')));
       const newest=prior.reduce((a,b)=>!a||b.capturedAtMs>a.capturedAtMs?b:a,null);
       const maxClosed=prior.reduce((a,b)=>Math.max(a,JournalCapturePolicy.lastClosed(b)??-Infinity),-Infinity);
       if(captureMode==='AUTO'&&(closedTs<maxClosed||(closedTs===maxClosed&&newest&&Date.now()-newest.capturedAtMs<JournalCapturePolicy.MIN_EVENT_MS)))return null;
@@ -14375,7 +14453,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       try { b2 = runB2Analysis(dataset); }
       catch (error) { b2 = { status: 'BLOCKED', stage: 'B2-runtime', reasons: [error && error.message ? error.message : 'B2_RUNTIME_ERROR'] }; }
       const signature=JournalCapturePolicy.signature(analysis,report,b2);
-      const trigger=captureMode==='AUTO'?JournalCapturePolicy.decide(journalState.envelope.observations,dataset.symbol,dataset.interval,closedTs,capturedAtMs,signature):'MANUAL';
+      const trigger=captureMode==='AUTO'?JournalCapturePolicy.decide(prior,dataset.symbol,dataset.interval,closedTs,capturedAtMs,signature):'MANUAL';
       if(!trigger)return null;
       const startIndex = Math.max(0, dataset.allCandles.length - JOURNAL_MAX_CANDLES);
       const candleWindow = dataset.allCandles.slice(startIndex).map((candle, index) => ({
@@ -14397,7 +14475,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         captureMode: captureMode === 'AUTO' ? 'AUTO' : 'MANUAL', captureKey,
         capturePolicy:{version:JournalCapturePolicy.VERSION,trigger,closedTs:Number.isSafeInteger(closedTs)?closedTs:null,signature},
         capturedAt: new Date(capturedAtMs).toISOString(), capturedAtMs,
-        market: { source: dataset.source || 'unknown', marketType: dataset.marketType || 'unknown',
+        market: { source: dataset.source || 'unknown', ...(dataset.provider?{venue:dataset.provider.venue,providerId:dataset.provider.provider_id,providerSymbol:dataset.provider.provider_symbol}:{}), marketType: dataset.marketType || 'unknown',
           symbol: dataset.symbol, interval: dataset.interval, hostUsed: dataset.hostUsed || null },
         priceContext: {
           lastPrice: live ? live.lastPrice : (dataset.prices && Number.isFinite(dataset.prices.currentMarketPrice) ? dataset.prices.currentMarketPrice : null),
@@ -14666,7 +14744,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const current=()=>generation===stageBMtfGeneration&&symbol===state.symbol&&!controller.signal.aborted;
       try{
         const report=await StageBMtfProbe.run({symbol,signal:controller.signal,
-          fetchMtf:(s,signal,options)=>B1MtfEngine.fetchAndAssemble(BybitAdapter,s,signal,options),
+          fetchMtf:(s,signal,options)=>B1MtfEngine.fetchAndAssemble(selectedMarketAdapter,s,signal,options),
           analyzeStructure:(entry,timeframe,asOf)=>{
             const snapshot=entry.snapshot,quality_report=entry.quality_report;
             const a=B2CausalSwingEngine.analyze({snapshot,quality_report,timeframe,analysis_as_of_ms:asOf,policy:B2_POLICY_A});
@@ -15205,7 +15283,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
 
       renderKvRows(document.getElementById('scenarioMeta'), [
         { k: 'Текущая цена и источник', v: `${fmtPrice(pInfo.currentMarketPrice)} · ${pInfo.currentPriceSource}`, cls: pInfo.priceWarning ? 'status-warn' : 'status-ok' },
-        { k: 'Bybit Ticker (/v5/market/tickers)', v: tickerStateText, cls: dataset.tickerStatus && dataset.tickerStatus.available ? 'status-ok' : 'status-warn' },
+        { k: dataset.source + ' Ticker', v: tickerStateText, cls: dataset.tickerStatus && dataset.tickerStatus.available ? 'status-ok' : 'status-warn' },
         { k: 'Цена последней закрытой свечи', v: fmtPrice(pInfo.lastClosedPrice) },
         { k: 'Close незакрытой свечи', v: fmtPrice(pInfo.formingClosePrice), cls: 'status-warn' },
         { k: 'EMA(20) / EMA(50) (по закр.)', v: `${fmtPrice(m.lastEma20)} / ${fmtPrice(m.lastEma50)}` },
@@ -15307,7 +15385,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         ]);
         renderKvRows(document.getElementById('dataQualityList'), [
           { k: 'Инструмент', v: `${symbol} (${tfText})` },
-          { k: 'Источник', v: `${BybitAdapter.source} (${BybitAdapter.marketType})` },
+          { k: 'Источник', v: `${selectedMarketAdapter.source} (${selectedMarketAdapter.marketType})` },
           { k: 'Сохранённый снимок', v: 'Отсутствует' },
           { k: 'Причина ошибки', v: errorMsg, cls: 'status-err' }
         ]);
@@ -15366,7 +15444,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       }
 
       try {
-        const dataset = await BybitAdapter.fetchMarketSnapshot(reqSymbol, reqInterval, controller.signal, 400);
+        const dataset = await selectedMarketAdapter.fetchMarketSnapshot(reqSymbol, reqInterval, controller.signal, 400);
         dataset.canonicalSnapshot = B1DataContract.toSnapshot(dataset);
         dataset.qualityReport = B1QualityValidator.validate(dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
 
@@ -17002,7 +17080,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         btn.classList.add('active');
         state.symbol = nextSymbol;
         resetStageBMtf();
-        BybitWsClient.setSubscription(state.symbol, state.interval);
+        if (!OKX_PREVIEW) BybitWsClient.setSubscription(state.symbol, state.interval);
         chart.resetView();
         loadAndAnalyze(true);
       });
@@ -17015,7 +17093,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         document.querySelectorAll('#tfSeg button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         state.interval = nextTf;
-        BybitWsClient.setSubscription(state.symbol, state.interval);
+        if (!OKX_PREVIEW) BybitWsClient.setSubscription(state.symbol, state.interval);
         chart.resetView();
         loadAndAnalyze(true);
       });
@@ -17472,11 +17550,14 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);
     BybitWsClient.hooks.onTicker = handleLiveTicker;
     BybitWsClient.hooks.onKline = handleLiveKline;
-    BybitWsClient.attachLifecycle();
+    if (!OKX_PREVIEW) BybitWsClient.attachLifecycle();
+    else {
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAndAnalyze(false);});
+    }
 
     loadAndAnalyze(true);
     startPeriodicPoll();
-    BybitWsClient.start(state.symbol, state.interval);
+    if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);
   </script>
 
 <script>

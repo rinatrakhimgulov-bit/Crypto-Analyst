@@ -33,6 +33,9 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/anchored-vwap-ledger.test.cjs
           node tests/analytical-engine-integration.test.cjs
+          node tests/okx-rest-adapter.test.cjs
+          node tests/okx-b1-admission.test.cjs
+          node tests/okx-preview-browser.test.cjs
           node tests/b2-inline-source-parity.test.cjs
           node tests/b2h-source-inline-parity.test.cjs
           node tests/b2h-trendline-engine.test.cjs
