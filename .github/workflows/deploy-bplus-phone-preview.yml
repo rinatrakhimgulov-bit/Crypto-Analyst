@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 68560e2c7d092eb952ccefde7ee22104613c9016
+          ref: 09e537712015c101ad99dbfcd7c871880adba395
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -27,7 +27,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
-          run-id: 46625682003
+          run-id: 46632107204
           github-token: ${{ github.token }}
           path: verified
       - name: Verify identical isolated preview bytes
@@ -46,12 +46,12 @@ jobs:
           cp site/preview/stage-b/index.html site/preview/pr-111/index.html
           cp site/preview/stage-b/index.html site/preview/pr-115/index.html
           cp verified/bplus-scanner-phone.html site/preview/bplus/index.html
-          printf '%s  %s\n' '4d2f9697d3bdf3d47895c10b3267e37c6980f4fa1c8ae04d98e0f96965f1f103' site/preview/bplus/index.html | sha256sum -c -
+          printf '%s  %s\n' 'f24b0844ab2ea075bd7f61ff626657be434aa4255ef7b4e2f3a818e73cabcec5' site/preview/bplus/index.html | sha256sum -c -
           cp site/preview/bplus/index.html site/preview/bplus/Crypto_Analyst_Bplus.html
           mkdir -p site/preview/bplus-visual
           node tools/build-bplus-phone-preview.cjs
           cp dist/bplus-phone-preview.html site/preview/bplus-visual/index.html
-          printf '%s\n' '68560e2c7d092eb952ccefde7ee22104613c9016' > site/preview/bplus/build.txt
+          printf '%s\n' '09e537712015c101ad99dbfcd7c871880adba395' > site/preview/bplus/build.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
