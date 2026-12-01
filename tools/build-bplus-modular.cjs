@@ -18,9 +18,9 @@ function modularRender(rootDir=root){
     if(part.path==='src/app/legacy/fragment-034.jsfrag'){
       const selectionPath='src/app/runtime/market-selection-controller.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,selectionPath),'utf8');
-      const footer=/\\nmodule\\.exports\\s*=\\s*\\{[^}]+\\};\\s*$/;
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
       assert.ok(footer.test(code),'missing market selection export');
-      const factory=code.replace(footer,'').replace(/^'use strict';\\s*/,'');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
       const header="    document.querySelectorAll('#symbolSeg button').forEach(btn => {";
       const end="    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);";
       const start=text.indexOf(header),finish=text.indexOf(end,start);
