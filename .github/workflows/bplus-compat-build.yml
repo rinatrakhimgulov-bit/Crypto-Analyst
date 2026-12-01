@@ -66,6 +66,7 @@ jobs:
       - name: Approved visual candidate OKX market and live-price regression
         env:
           CA_TEST_HTML: dist/bplus-visual.html
+          CA_VISUAL_REVIEW: '1'
         run: node tests/okx-preview-browser.test.cjs
       - name: Approved visual candidate journal regression
         env:

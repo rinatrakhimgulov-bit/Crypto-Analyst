@@ -135,3 +135,34 @@ body.ca-future{--bg:#0b1119;--panel:#151d28;--panel-2:#1b2633;--border:#344151;-
 @media(max-width:600px){.ca-future .ca-main{gap:7px}.ca-future .ca-brandbar{min-height:58px}.ca-future .ca-brandbar>svg{width:37px;height:37px;flex-basis:37px}.ca-future .ca-insights{gap:7px}.ca-future .ca-summary{padding:8px}.ca-future #analysisTabContent .chart-wrap.ca-chart-stage{height:clamp(255px,35svh,390px)}.ca-future .ca-instrument-text small{font-size:8px}.ca-future .ca-summary-tabs button{font-size:9px}.ca-future .ca-summary-row strong{font-size:11px}.ca-future .ca-summary-row span{font-size:10px}.ca-future .ca-quote-tools{gap:3px}.ca-future .ca-quote-tools button{min-width:27px;padding:4px}.ca-future .ca-quote-tools svg{width:17px;height:17px}.ca-future .ca-quote-select{font-size:11px}}
 @media(max-width:355px){.ca-future .topbar{grid-template-columns:1fr 1fr}.ca-future .ca-quote-tools{grid-column:1/-1;justify-content:end}.ca-future .ca-header-actions{gap:2px}}
 @media(orientation:landscape) and (max-height:600px){.ca-future .ca-brandbar{display:none}.ca-future .topbar{padding:4px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.ca-future .ca-instrument{width:max-content}.ca-future #analysisTabContent .chart-wrap.ca-chart-stage{height:calc(100svh - 110px);min-height:180px}.ca-future .ca-quote-tools button{min-height:29px}.ca-future .ca-bottom-nav{bottom:0}.ca-future .ca-fullscreen #analysisTabContent .chart-wrap.ca-chart-stage{height:calc(100svh - 110px);min-height:180px}}
+
+/* Screenshot review: reserve a real navigation row, never overlay dashboard content. */
+body.ca-future{height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.ca-future .ca-shell{min-height:0}
+.ca-future .ca-main{padding-bottom:12px}
+.ca-future .ca-bottom-nav{grid-row:2;position:relative;left:auto;bottom:auto;transform:none;margin:4px auto max(5px,env(safe-area-inset-bottom,0px));align-self:end}
+.ca-future .ca-bottom-nav button{min-height:46px}
+.ca-future .ca-main .topbar .price-box{display:grid}
+.ca-future .ca-summary{display:flex;flex-direction:column;gap:0}
+.ca-future .ca-summary>.ca-link-button{margin-top:auto;min-height:28px;padding:4px 5px;text-align:center;background:transparent;font-size:10px}
+.ca-future .ca-summary-tabs{margin-bottom:4px}
+.ca-future .ca-summary-row{padding:5px 0}
+.ca-future .ca-summary-row span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line}
+.ca-future .ca-timeline{min-height:0;gap:5px;flex:1}
+.ca-future .ca-observation-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ca-future .ca-journal-counts{margin:5px 0}
+.ca-future .ca-scenario{grid-template-columns:24px minmax(0,1fr) auto minmax(0,.95fr);align-items:center;gap:6px;padding:9px}
+.ca-future .ca-scenario>div:nth-child(2){min-width:0}
+.ca-future .ca-scenario p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:10px}
+.ca-future .ca-scenario-meta{grid-column:4;display:grid;gap:3px;border-left:1px solid #344252;padding-left:7px;line-height:1.25}
+.ca-future .ca-scenario-link{grid-column:2/5;margin:0;min-height:24px;padding:3px;background:transparent;font-size:10px}
+.ca-future .ca-scenario .decision-pill{font-size:15px;letter-spacing:0;padding:6px}
+.ca-future .ca-chart-key div[hidden]{display:none}
+.ca-future .ca-fullscreen #analysisTabContent:not([hidden]){display:flex}
+.ca-future .ca-instrument{width:max-content;max-width:100%}
+.ca-future .ca-main>.disclaimer{padding:4px;margin:0;font-size:10px}
+@media(min-width:1000px){.ca-future .topbar{grid-template-columns:minmax(180px,1fr) minmax(160px,1fr) auto}.ca-future #analysisTabContent .chart-wrap.ca-chart-stage{height:clamp(360px,57dvh,680px)}.ca-future .ca-scenario{grid-template-columns:30px minmax(0,1fr) auto minmax(200px,.8fr)}}
+@media(max-width:600px){.ca-future .ca-main{padding-bottom:8px}.ca-future .ca-summary h2{font-size:13px}.ca-future .ca-summary .ca-sub{margin-bottom:6px}.ca-future #analysisTabContent .chart-wrap.ca-chart-stage{height:clamp(240px,34dvh,390px)}.ca-future .ca-scenario strong{font-size:12px}.ca-future .ca-scenario-meta{font-size:9px}.ca-future .ca-scenario .decision-pill{font-size:13px}.ca-future .ca-brandbar{min-height:54px}.ca-future .ca-summary-tabs button{min-height:39px}.ca-future .ca-summary-row span{font-size:10px}.ca-future .ca-timeline-entry{font-size:10px}.ca-future .ca-bottom-nav button{min-height:46px}.ca-future .ca-scenario-icon svg{width:22px;height:22px}}
+@media(max-width:355px){.ca-future .ca-scenario{grid-template-columns:24px minmax(0,1fr) auto}.ca-future .ca-scenario-meta{grid-column:2/-1;border-left:0;padding:0}.ca-future .ca-scenario-link{grid-column:1/-1}}
+@media(orientation:landscape) and (max-height:600px){.ca-future .ca-main{padding-bottom:3px}.ca-future .ca-bottom-nav{margin:2px auto max(2px,env(safe-area-inset-bottom,0px))}.ca-future .ca-bottom-nav button{min-height:32px}.ca-future #analysisTabContent .chart-wrap.ca-chart-stage{height:calc(100dvh - 116px);min-height:150px}.ca-future .ca-fullscreen #analysisTabContent .chart-wrap.ca-chart-stage{height:calc(100dvh - 116px);min-height:150px}}

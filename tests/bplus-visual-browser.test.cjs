@@ -16,6 +16,7 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
   assert.equal(await page.locator('.ca-bottom-nav button').count(),5);
   assert.equal(await page.locator('.ca-brandbar .brand-title').textContent(),'Crypto Analyst');
   assert.equal(await page.locator('.ca-timeline').textContent(),'Пока нет сохранённых наблюдений.');
+  assert.equal(await page.locator('.ca-chart-key').isVisible(),false,'no legend on empty graph');
   assert.ok(!(await page.locator('.ca-scenario').textContent()).includes('68%'));
   await page.locator('[data-ca-nav="journal"]').click();assert.ok(await page.locator('#journalCard').isVisible());
   await page.locator('[data-ca-nav="analysis"]').click();assert.ok(await page.locator('#structureTabContent').isVisible());
@@ -40,13 +41,16 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
   assert.equal(await page.locator('.ca-summary-tabs button svg').count(),3);
   assert.equal(await page.locator('.ca-scenario-meta').count(),1);
   assert.ok((await page.locator('.ca-scenario-meta').textContent()).includes('Не рассчитана'));
-  await page.screenshot({path:'dist/bplus-portrait.png',fullPage:true,animations:'disabled'});
+  await page.screenshot({path:'dist/bplus-empty-portrait.png',fullPage:true,animations:'disabled'});
   for(const [width,height] of [[390,844],[844,390],[1440,900]]){
     await page.setViewportSize({width,height});await page.waitForTimeout(120);
     const m=await page.evaluate(()=>({w:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,chart:document.getElementById('chartCanvas').getBoundingClientRect().width}));
     assert.ok(m.w<=m.client+1,JSON.stringify(m));assert.ok(m.chart>=280,JSON.stringify(m));
-    if(width===844){assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.screenshot({path:'dist/bplus-landscape.png',fullPage:true,animations:'disabled'});}
-    if(width===1440)await page.screenshot({path:'dist/bplus-desktop.png',fullPage:true,animations:'disabled'});
+    const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top}));
+    assert.ok(geometry.app<=geometry.nav+1,'navigation must reserve its own row: '+JSON.stringify(geometry));
+    if(width===390){await page.locator('.ca-scenario-link').scrollIntoViewIfNeeded();const box=await page.locator('.ca-scenario-link').boundingBox();assert.ok(box.y+box.height<=geometry.nav+1,'scenario action must be reachable above nav');await page.locator('.app').evaluate(e=>e.scrollTop=0);}
+    if(width===844){assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.screenshot({path:'dist/bplus-empty-landscape.png',fullPage:true,animations:'disabled'});}
+    if(width===1440)await page.screenshot({path:'dist/bplus-empty-desktop.png',fullPage:true,animations:'disabled'});
   }
   assert.deepStrictEqual(errors,[]);await c.close();
   console.log('PASS approved visual candidate: navigation, no fake data, no decorative scenes, instrument/timeframe selectors, layer controls, chart fullscreen, portrait/landscape/desktop layout');

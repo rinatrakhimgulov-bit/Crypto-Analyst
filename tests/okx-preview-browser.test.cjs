@@ -49,6 +49,23 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   assert.equal(after.close,60300);delete after.close;assert.deepEqual(after,before);
   socket.close();await page.waitForFunction(()=>document.getElementById('priceSourceLabel').textContent.includes('OKX REST'));
   assert.deepEqual(bybit,[]);assert.deepEqual(faults,[]);
+  // Separate visual evidence with populated real application outputs from mock provider.
+  if(process.env.CA_VISUAL_REVIEW==='1'){
+    await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.journal.state.ready);
+    await page.evaluate(async()=>{const j=window.__CryptoAnalystTestHooks.journal;if(!j.state.envelope.observations.length)await j.capture('MANUAL')});
+    await page.waitForFunction(()=>document.querySelector('.ca-timeline-entry')&&document.querySelector('.ca-summary-row')&&document.querySelector('#b2Status').textContent.startsWith('VALID'));
+    const snapshot=await page.evaluate(()=>({source:document.getElementById('priceSourceLabel').textContent,impulse:[...document.querySelectorAll('.ca-summary-row')].find(x=>x.querySelector('strong')?.textContent==='Импульс')?.textContent,decision:document.querySelector('.ca-scenario .decision-pill').textContent,journal:window.__CryptoAnalystTestHooks.journal.state.envelope.observations.length}));
+    assert.match(snapshot.source,/OKX/);assert.ok(snapshot.impulse&&!snapshot.impulse.endsWith('—'),JSON.stringify(snapshot));assert.ok(snapshot.journal>0);
+    for(const [width,height,name] of [[390,844,'portrait'],[430,932,'large'],[844,390,'landscape'],[1440,900,'desktop']]){
+      await page.setViewportSize({width,height});await page.waitForTimeout(180);
+      await page.locator('.app').evaluate(e=>e.scrollTop=0);
+      assert.ok(await page.locator('#livePrice').isVisible(),'quote must remain visible '+name);
+      const geometry=await page.evaluate(()=>({app:document.querySelector('.app').getBoundingClientRect().bottom,nav:document.querySelector('.ca-bottom-nav').getBoundingClientRect().top,chart:document.querySelector('#chartCanvas').getBoundingClientRect().width}));
+      assert.ok(geometry.app<=geometry.nav+1&&geometry.chart>=280,JSON.stringify(geometry));
+      await page.screenshot({path:'dist/bplus-populated-'+name+'.png',animations:'disabled'});
+    }
+    assert.deepEqual(faults,[]);console.log('PASS populated visual review',snapshot);
+  }
   console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');
   console.log('PASS unified OKX browser REST, chart, B1/B2 and causal pipeline; no Bybit traffic',result);
  }finally{await browser.close();await new Promise(r=>server.close(r));}

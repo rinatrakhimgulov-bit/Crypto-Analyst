@@ -44,7 +44,14 @@
     const row=el('div'),mark=el('i',cls);row.append(mark,el('span','',label));legend.append(row);
   }
   const chartStage=panel.querySelector('.chart-wrap');chartStage.append(legend);
-  const layerObserver=new MutationObserver(()=>{legend.hidden=!['zones','pivots','trendlines'].some(key=>panel.querySelector('[data-chart-layer="'+key+'"]')?.getAttribute('aria-pressed')==='true')});
+  function updateLegend(){
+    const valid=by('b2Status')?.textContent?.startsWith('VALID')===true;
+    const enabled=key=>panel.querySelector('[data-chart-layer="'+key+'"]')?.getAttribute('aria-pressed')==='true';
+    legend.hidden=!valid||!['zones','pivots','trendlines'].some(enabled);
+    legend.children[0].hidden=!enabled('zones');legend.children[1].hidden=!enabled('zones');
+    legend.children[2].hidden=!enabled('pivots')&&!enabled('trendlines');
+  }
+  const layerObserver=new MutationObserver(updateLegend);
   panel.querySelectorAll('[data-chart-layer]').forEach(x=>layerObserver.observe(x,{attributes:true,attributeFilter:['aria-pressed']}));
   const ids={chart:'analysisTabBtn',analysis:'structureTabBtn',scenarios:'scenariosTabBtn',data:'dataTabBtn',decision:'decisionTabBtn',journal:'journalTabBtn'};
   const panels=['analysisTabContent','structureTabContent','scenarioTabContent','dataTabContent','decisionTabContent','journalCard'].map(by);
@@ -91,21 +98,23 @@
   }
   const value=(id)=>by(id)?.textContent?.trim()||'—';
   const kv=(id,re)=>{const row=[...(by(id)?.querySelectorAll('.kv-row')||[])].find(n=>re.test(n.querySelector('.kv-k')?.textContent||''));return row?.querySelector('.kv-v')?.textContent?.trim()||'—'};
-  function item(label,val){const n=el('div','ca-summary-row'),icon=el('div','ca-row-icon'),content=el('div');icon.innerHTML=svg(iconPaths[/Структура|решение/.test(label)?'trend':/зоны|Поддержка|Сопротивление/.test(label)?'layers':/Импульс/.test(label)?'bolt':'bars']);content.append(el('strong','',label),el('span','',val));n.append(icon,content);return n}
+  function item(label,val){const n=el('div','ca-summary-row'),icon=el('div','ca-row-icon'),content=el('div');icon.innerHTML=svg(iconPaths[/Структура|решение/.test(label)?'trend':/зоны|Поддержка|Сопротивление/.test(label)?'layers':/Импульс/.test(label)?'bolt':'bars']);const text=el('span','',val);text.title=val;content.append(el('strong','',label),text);n.append(icon,content);return n}
   function render(){
     Object.entries(tabs).forEach(([key,b])=>b.setAttribute('aria-pressed',String(view===key)));
     const b2Valid=value('b2Status').startsWith('VALID');
-    const advancedValid=value('advancedAnalyticsStatus').startsWith('VALID');
+    const advancedValid=b2Valid&&/^READ-ONLY · [^·]+ · VALID · /.test(value('advancedAnalyticsStatus'));
+    updateLegend();
     const decision=/^(LONG|SHORT|WAIT)$/.test(value('decisionBadge'))?value('decisionBadge'):'WAIT';
     const reason=by('decisionReasons')?.querySelector('li')?.textContent||'Ожидание данных';
     const structure=b2Valid?kv('b2StructureList',/^Структура$/):'Нет подтверждённых данных';
-    const selected=view==='structure'?[['Структура',structure],['Ключевые зоны','S: '+(b2Valid?kv('advancedAnalyticsList',/поддержк/i):'—')+' · R: '+(b2Valid?kv('advancedAnalyticsList',/сопротивлен/i):'—')],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['Контекст',b2Valid?kv('advancedAnalyticsList',/режим/i):'—']]:view==='scenario'?[['Базовое решение',decision],['Причина',reason],['Кандидаты B7',value('b7Status')]]:[['Режим',advancedValid?kv('advancedAnalyticsList',/режим/i):'—'],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['ATR',value('tileAtr')],['Объём',value('tileVol')]];
+    const near=(re)=>{if(!advancedValid)return '—';const v=kv('advancedAnalyticsList',re);return v.split(' · ')[0]};
+    const selected=view==='structure'?[['Структура',structure],['Ключевые зоны','S: '+near(/^Ближайшая поддержка$/)+'\nR: '+near(/^Ближайшее сопротивление$/)],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['Контекст',b2Valid?kv('advancedAnalyticsList',/режим/i):'—']]:view==='scenario'?[['Базовое решение',decision],['Причина',reason],['Кандидаты B7',value('b7Status')]]:[['Режим',advancedValid?kv('advancedAnalyticsList',/режим/i):'—'],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['ATR',value('tileAtr')],['Объём',value('tileVol')]];
     rows.replaceChildren(...selected.map(([a,b])=>item(a,b)));
-    scenarioBadge.textContent=decision;scenarioBadge.className='decision-pill decision-'+decision;scenarioReason.textContent=reason;
+    scenarioBadge.textContent=decision;scenarioBadge.className='decision-pill decision-'+decision;scenarioReason.textContent=reason;scenarioReason.title=reason;
     const source=journalState.envelope;
     if(!journalState.ready){timeline.replaceChildren(el('div','ca-sub','Чтение журнала…'));counts.textContent='';return}
     const observations=source.observations.slice().sort((a,b)=>b.capturedAtMs-a.capturedAtMs).slice(0,3);
-    timeline.replaceChildren(...(observations.length?observations.map(record=>{const n=el('div','ca-timeline-entry');n.append(el('strong','',record.market.symbol+' · '+record.decision),el('small','',new Date(record.capturedAtMs).toLocaleString('ru-RU')),el('span','',(record.analysisSnapshot.reasons||[])[0]||'Наблюдение сохранено'));return n}):[el('div','ca-sub','Пока нет сохранённых наблюдений.')]));
+    timeline.replaceChildren(...(observations.length?observations.map(record=>{const n=el('div','ca-timeline-entry');n.append(el('strong','',record.market.symbol+' · '+record.decision),el('small','',new Date(record.capturedAtMs).toLocaleString('ru-RU')),el('span','ca-observation-text',(record.analysisSnapshot.reasons||[])[0]||'Наблюдение сохранено'));return n}):[el('div','ca-sub','Пока нет сохранённых наблюдений.')]));
     counts.replaceChildren(...[['Записи',source.observations.length],['Отметки',source.followups.length],['Сделки',source.actualTrades.length]].map(([label,count])=>{const box=el('span','ca-count-chip');box.append(el('span','',label),el('strong','',String(count)));return box}));
     if(journalState.readOnly)counts.append(el('small','','Только чтение'));
   }
