@@ -27,7 +27,26 @@ function modularRender(rootDir=root){
       assert.ok(start>=0&&finish>start,'market selection event boundary changed');
       const original=text.slice(start,finish);
       assert.ok(original.includes("document.querySelectorAll('#tfSeg button')"),'timeframe handler boundary changed');
-      const replacement='\\n'+factory+'\\n    const marketSelectionController=createMarketSelectionController({state,chart,resetStageBMtf,loadAndAnalyze,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient});\\n    function selectChartMarket(nextSymbol,nextTf){\\n      const symbolButtons=[...document.querySelectorAll('#symbolSeg button')],tfButtons=[...document.querySelectorAll('#tfSeg button')];\\n      const symbolBtn=symbolButtons.find(b=>b.dataset.symbol===nextSymbol),tfBtn=tfButtons.find(b=>b.dataset.tf===nextTf);\\n      if(!symbolBtn||!tfBtn)return false;\\n      const changed=marketSelectionController.select(nextSymbol,nextTf);\\n      if(!changed)return false;\\n      symbolButtons.forEach(b=>b.classList.toggle('active',b===symbolBtn));\\n      tfButtons.forEach(b=>b.classList.toggle('active',b===tfBtn));\\n      return true;\\n    }\\n    window.__BplusSelectChartMarket=selectChartMarket;\\n    document.getElementById('symbolSeg').addEventListener('click',event=>{\\n      const btn=event.target.closest('button[data-symbol]');if(btn)selectChartMarket(btn.dataset.symbol,state.interval);\\n    });\\n    document.getElementById('tfSeg').addEventListener('click',event=>{\\n      const btn=event.target.closest('button[data-tf]');if(btn)selectChartMarket(state.symbol,btn.dataset.tf);\\n    });\\n\\n';
+      const replacement='\n'+factory+'\n'+[
+        "    const marketSelectionController=createMarketSelectionController({state,chart,resetStageBMtf,loadAndAnalyze,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient});",
+        "    function selectChartMarket(nextSymbol,nextTf){",
+        "      const symbolButtons=[...document.querySelectorAll('#symbolSeg button')],tfButtons=[...document.querySelectorAll('#tfSeg button')];",
+        "      const symbolBtn=symbolButtons.find(b=>b.dataset.symbol===nextSymbol),tfBtn=tfButtons.find(b=>b.dataset.tf===nextTf);",
+        "      if(!symbolBtn||!tfBtn)return false;",
+        "      const changed=marketSelectionController.select(nextSymbol,nextTf);",
+        "      if(!changed)return false;",
+        "      symbolButtons.forEach(b=>b.classList.toggle('active',b===symbolBtn));",
+        "      tfButtons.forEach(b=>b.classList.toggle('active',b===tfBtn));",
+        "      return true;",
+        "    }",
+        "    window.__BplusSelectChartMarket=selectChartMarket;",
+        "    document.getElementById('symbolSeg').addEventListener('click',event=>{",
+        "      const btn=event.target.closest('button[data-symbol]');if(btn)selectChartMarket(btn.dataset.symbol,state.interval);",
+        "    });",
+        "    document.getElementById('tfSeg').addEventListener('click',event=>{",
+        "      const btn=event.target.closest('button[data-tf]');if(btn)selectChartMarket(state.symbol,btn.dataset.tf);",
+        "    });"
+      ].join('\n')+'\n';
       used.add(selectionPath);
       return text.slice(0,start)+replacement+text.slice(finish);
     }
