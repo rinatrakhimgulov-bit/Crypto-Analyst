@@ -1063,6 +1063,16 @@
       "dependsOn": [
         "application.journal-service"
       ]
+    },
+    {
+      "id": "build.bybit-compat-fragment",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-005.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": []
     }
   ]
 }
