@@ -16,7 +16,7 @@ function gitBlob(text) {
   const b = Buffer.from(text, 'utf8');
   return crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
 }
-function render(rootDir=root) {
+function render(rootDir=root,options={}) {
   rootDir=path.resolve(rootDir);
   const m=JSON.parse(read(rootDir,manifestPath));
   assert.equal(m.schema,1);
@@ -27,6 +27,7 @@ function render(rootDir=root) {
     return m.slots[key].map(part=>{
       if(Object.hasOwn(part,'literal')) {assert.equal(typeof part.literal,'string');return part.literal;}
       const text=read(rootDir,part.path);
+      if(options.transformPart){const transformed=options.transformPart(part,text);if(transformed!==undefined){assert.equal(typeof transformed,'string');return transformed;}}
       assert.ok(['trim','full','trim-indent4','compat-body'].includes(part.mode),'unknown mode');
       if(part.mode==='compat-body'){
         const start='// @ca-compat-body:start\n', end='// @ca-compat-body:end\n';

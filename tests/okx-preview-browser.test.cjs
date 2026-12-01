@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium}=require('playwright');
-const html=fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8');
+const html=fs.readFileSync(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html','utf8');
 assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim()));
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});

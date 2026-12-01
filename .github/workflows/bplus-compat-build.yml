@@ -20,8 +20,36 @@ jobs:
       - run: node tests/bplus-application-runtime.test.cjs
       - run: node tests/bplus-journal-service.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
+      - run: node tests/bplus-modular-build.test.cjs
+      - run: node tools/build-bplus-modular.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
-          path: dist/stage-b-compat.html
+          path: |
+            dist/stage-b-compat.html
+            dist/bplus-modular.html
           if-no-files-found: error
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/build-bplus-modular.cjs
+      - name: Generated modular runtime market and live-price browser test
+        env:
+          CA_TEST_HTML: dist/bplus-modular.html
+        run: node tests/okx-preview-browser.test.cjs
+      - name: Generated modular runtime journal browser test
+        env:
+          CA_TEST_HTML: dist/bplus-modular.html
+        run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Generated modular runtime chart and UI integration
+        env:
+          CA_TEST_HTML: dist/bplus-modular.html
+        run: node tests/b2-app-browser-integration.cjs

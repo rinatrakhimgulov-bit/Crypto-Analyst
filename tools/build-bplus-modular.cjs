@@ -1,0 +1,38 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+const {render,gitBlob}=require('./build-stage-b-compat.cjs');
+const bindings={
+  "src/app/analysis/b2-analysis-coordinator.cjs": "const runB2Analysis=createB2AnalysisCoordinator({B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession});",
+  "src/app/analysis/basic-analytics-engine.cjs": "const BasicAnalyticsEngine=createBasicAnalyticsEngine({B1QualityValidator,B1_QUALITY_POLICY,fmtPrice});",
+  "src/app/chart/candle-chart.cjs": "const CandleChart=createCandleChartClass({window,ResizeObserver:window.ResizeObserver,fmtPrice});",
+  "src/app/runtime/application-state.cjs": "const state=createApplicationState();",
+  "src/app/journal/journal-service.cjs": "const journalService=createJournalService({window,JournalLocalArchive,journalUpdateCaptureAvailability,journalRender,cloudPushSchedule});\nconst journalState=journalService.state;\nconst {JOURNAL_STORAGE_KEY,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,JOURNAL_RECORD_SCHEMA_VERSION,JOURNAL_MAX_OBSERVATIONS,JOURNAL_MAX_FOLLOWUPS,JOURNAL_MAX_TRADES,JOURNAL_MAX_CANDLES}=journalService.constants;\nconst journalInitialize=journalService.initialize,journalWriteEnvelope=journalService.write,journalValidateEnvelope=journalService.validate,journalFreezeEnvelope=journalService.freeze,journalEmptyEnvelope=journalService.empty,journalSameRecord=journalService.same,journalId=journalService.id,journalClone=journalService.clone,journalCanonical=journalService.canonical,journalDeepFreeze=journalService.deepFreeze;",
+  "src/app/runtime/load-and-analyze.cjs": "const loadAndAnalyze=createLoadAndAnalyze({state, AbortController, makeKey, BybitWsClient, clearDisplayForNewInstrument, setRestStatus, selectedMarketAdapter, B1DataContract, B1QualityValidator, B1_QUALITY_POLICY, Date, BasicAnalyticsEngine, renderSuccess, journalAutoCaptureObservation, renderError});"
+};
+function modularRender(rootDir=root){
+  const used=new Set();
+  const result=render(rootDir,{transformPart(part,text){
+    if(part.mode!=='compat-body')return undefined;
+    const binding=bindings[part.path];assert.ok(binding,'missing binding '+part.path);
+    assert.ok(!used.has(part.path),'duplicate factory '+part.path);used.add(part.path);
+    const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+    assert.ok(footer.test(text),'unexpected export '+part.path);
+    return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
+  }});
+  assert.equal(used.size,Object.keys(bindings).length,'missing runtime factory');
+  let html=result.html;
+  for(const [from,to] of [
+    ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],
+    ["const tx=journalDb.transaction('journal','readwrite')","const tx=journalService.getDatabase().transaction('journal','readwrite')"],
+    ["},journalDb&&window.crypto?.subtle?cloudReceipts:null);","},journalService.getDatabase()&&window.crypto?.subtle?cloudReceipts:null);"],
+    ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']
+  ]){assert.equal(html.split(from).length,2,'unexpected binding '+from);html=html.replace(from,to);}
+  return {html,factories:[...used]};
+}
+if(require.main===module){
+  const result=modularRender(),out=path.join(root,'dist','bplus-modular.html');
+  fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,result.html,'utf8');
+  console.log(JSON.stringify({output:'dist/bplus-modular.html',bytes:Buffer.byteLength(result.html),git_blob:gitBlob(result.html),factories:result.factories}));
+}
+module.exports={modularRender};

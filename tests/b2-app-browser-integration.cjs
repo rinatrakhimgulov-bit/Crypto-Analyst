@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const HTML = path.resolve('CryptoAnalyst_StageA_S6_updated.html');
+const HTML = path.resolve(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html');
 const PORT = 4174;
 
 async function main() {

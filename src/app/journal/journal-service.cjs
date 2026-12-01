@@ -3,7 +3,7 @@
 // Isolated journal service. Host owns storage and UI notifications; no real user data
 // is accessed until initialize() is explicitly called.
 function createJournalService({window, JournalLocalArchive, journalUpdateCaptureAvailability, journalRender, cloudPushSchedule, Date=globalThis.Date, Math=globalThis.Math} = {}) {
-  if (!window || !window.localStorage || !JournalLocalArchive ||
+  if (!window || !JournalLocalArchive ||
       typeof JournalLocalArchive.open !== 'function' || typeof JournalLocalArchive.persist !== 'function' ||
       [journalUpdateCaptureAvailability,journalRender,cloudPushSchedule].some(fn=>typeof fn !== 'function')) {
     throw new TypeError('Journal dependencies required');
@@ -215,6 +215,8 @@ function createJournalService({window, JournalLocalArchive, journalUpdateCapture
 // @ca-compat-body:end
   return {state:journalState, initialize:journalInitialize, write:journalWriteEnvelope,
     validate:journalValidateEnvelope, freeze:journalFreezeEnvelope, empty:journalEmptyEnvelope,
-    same:journalSameRecord, id:journalId, storageKey:JOURNAL_STORAGE_KEY};
+    same:journalSameRecord, id:journalId, storageKey:JOURNAL_STORAGE_KEY,
+    clone:journalClone, canonical:journalCanonical, deepFreeze:journalDeepFreeze,
+    getDatabase:()=>journalDb, constants:Object.freeze({JOURNAL_STORAGE_KEY,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,JOURNAL_RECORD_SCHEMA_VERSION,JOURNAL_MAX_OBSERVATIONS,JOURNAL_MAX_FOLLOWUPS,JOURNAL_MAX_TRADES,JOURNAL_MAX_CANDLES})};
 }
 module.exports={createJournalService};
