@@ -26,7 +26,7 @@ class FakeElement {
     if (selector === 'button[data-tf]' && this.dataset.tf) return this;
     return null;
   }
-  click() { for (const handler of this.handlers.get('click') || []) handler({ target: this }); }
+  click(target = this) { for (const handler of this.handlers.get('click') || []) handler({ target }); }
   listenerCount() { return [...this.handlers.values()].reduce((n, set) => n + set.size, 0); }
 }
 
@@ -108,9 +108,9 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.symbolButtons[1].classList.contains('active'), true);
   assert.equal(f.timeframeButtons[0].classList.contains('active'), true);
 
-  f.symbolButtons[0].click();
+  f.symbolSegment.click(f.symbolButtons[0]);
   assert.equal(f.state.symbol, 'BTCUSDT', 'symbol segment event delegates through the composition root');
-  f.timeframeButtons[2].click();
+  f.timeframeSegment.click(f.timeframeButtons[2]);
   assert.equal(f.state.interval, 'D', 'timeframe segment event delegates through the composition root');
 
   assert.equal(f.bootstrap.detach(), true);
