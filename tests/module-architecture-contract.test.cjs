@@ -1,0 +1,19 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {validateModuleRegistry}=require('../src/core/module-contract.cjs');
+const registry=JSON.parse(fs.readFileSync(path.join(__dirname,'../src/app/module-registry.json'),'utf8'));
+const baseline=validateModuleRegistry(registry);
+assert.equal(baseline.valid,true,JSON.stringify(baseline.errors));
+assert.equal(baseline.topologicalOrder.length,registry.modules.length);
+assert.ok(registry.modules.some(m=>m.id==='legacy.inline-runtime'&&m.files.length>=30));
+assert.ok(registry.modules.some(m=>m.id==='application.b2-analysis-coordinator'&&m.dependsOn.length>=15));
+assert.ok(registry.modules.some(m=>m.id==='scanner.runtime'));
+function expectCode(candidate,code){const r=validateModuleRegistry(candidate);assert.equal(r.valid,false,'expected invalid registry: '+code);assert.ok(r.errors.some(x=>x.code===code),JSON.stringify(r.errors));}
+function clone(){return JSON.parse(JSON.stringify(registry));}
+{const v=clone();v.modules.push({...v.modules[0],files:[...v.modules[0].files]});expectCode(v,'MODULE_ID_DUPLICATE');}
+{const v=clone();v.modules[0].files.push(registry.modules[1].files[0]);expectCode(v,'MODULE_PATH_DUPLICATE');}
+{const v=clone();v.modules[0].dependsOn=['missing.module'];expectCode(v,'DEPENDENCY_NOT_FOUND');}
+{const v=clone();const a=v.modules.find(x=>x.id==='core.module-contract');const b={id:'core.cycle-probe',layer:'core',files:['src/core/cycle-probe.cjs'],format:'commonjs',migrationState:'isolated-factory',dependsOn:[a.id]};a.dependsOn=[b.id];v.modules.push(b);expectCode(v,'DEPENDENCY_CYCLE');}
+{const v=clone();v.modules.find(x=>x.layer==='analysis').dependsOn=['ui.future-workspace'];expectCode(v,'LAYER_DEPENDENCY_FORBIDDEN');}
+{const v=clone();v.modules[0].files=['../outside.js'];expectCode(v,'MODULE_PATH_INVALID');}
+console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG and safe paths');

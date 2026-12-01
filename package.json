@@ -1,0 +1,18 @@
+{
+  "name": "crypto-analyst",
+  "version": "2.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "validate:architecture": "node tools/validate-module-architecture.cjs",
+    "test:architecture": "node tests/module-architecture-contract.test.cjs",
+    "build:compat": "node tools/build-stage-b-compat.cjs --verify-baseline",
+    "build:modular": "node tools/build-bplus-modular.cjs",
+    "test:modular": "node tests/bplus-modular-build.test.cjs",
+    "build:scanner": "node tools/build-bplus-scanner-core.cjs",
+    "build:all": "npm run validate:architecture && npm run build:compat && npm run test:modular && npm run build:modular && npm run build:scanner"
+  }
+}
