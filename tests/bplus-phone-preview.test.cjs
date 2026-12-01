@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
+const {chromium}=require('playwright');
+const html=fs.readFileSync('dist/bplus-phone-preview.html','utf8');
+(async()=>{
+ const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8'});r.end(html)});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const c=await browser.newContext({viewport:{width:390,height:844}});
+  const requests=[];
+  await c.route('**/*',r=>{requests.push(r.request().url());return r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort()});
+  await c.routeWebSocket(/.*/,s=>s.close());
+  await c.addInitScript(()=>{
+    const keys=['cryptoAnalyst.marketJournal.v1','cryptoAnalyst.googleDriveBackupFolder.v1','crypto-analyst:avwap:checkpoint:v1'];
+    for(const k of keys)localStorage.setItem(k,'stable-sentinel');
+    window.previewStorageOps=[];window.previewDbOps=[];
+    for(const name of ['getItem','setItem','removeItem']){
+      const original=Storage.prototype[name];Storage.prototype[name]=function(key,...args){window.previewStorageOps.push([name,key]);return original.call(this,key,...args)};
+    }
+    const original=IDBFactory.prototype.open;
+    IDBFactory.prototype.open=function(name,...args){window.previewDbOps.push(name);return original.call(this,name,...args)};
+  });
+  const page=await c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?test=1&venue=okx');
+  await page.waitForFunction(()=>window.__CryptoAnalystTestHooks?.journal.state.ready&&document.body.classList.contains('ca-future'));
+  const storage=await page.evaluate(()=>({ops:window.previewStorageOps.slice(),db:window.previewDbOps.slice(),observations:window.__CryptoAnalystTestHooks.journal.state.envelope.observations.length}));
+  assert.equal(storage.observations,0);assert.ok(storage.db.includes('bplus-preview:cryptoAnalyst.journalArchive.v1'),JSON.stringify(storage));
+  assert.ok(storage.db.every(x=>x.startsWith('bplus-preview:')),JSON.stringify(storage));
+  assert.ok(storage.ops.every(x=>x[1].startsWith('bplus-preview:')),JSON.stringify(storage));
+  assert.equal(await page.locator('#cloudSignInBtn').isDisabled(),true);
+  assert.equal(await page.locator('#driveChooseFolderBtn').isDisabled(),true);
+  assert.equal(await page.locator('#cloudPushBtn').isDisabled(),true);
+  assert.ok(requests.every(x=>!/supabase|googleapis|accounts.google.com|gstatic/i.test(x)),JSON.stringify(requests));
+  assert.deepEqual(errors,[]);
+  console.log('PASS isolated phone preview: no stable journal/checkpoint access, separate IndexedDB, cloud disabled');
+ }finally{await browser.close();await new Promise(r=>server.close(r))}
+})().catch(e=>{console.error(e);process.exitCode=1});

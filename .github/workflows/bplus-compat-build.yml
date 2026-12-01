@@ -24,6 +24,7 @@ jobs:
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
       - run: node tools/build-bplus-visual.cjs
+      - run: node tools/build-bplus-phone-preview.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
@@ -31,6 +32,7 @@ jobs:
             dist/stage-b-compat.html
             dist/bplus-modular.html
             dist/bplus-visual.html
+            dist/bplus-phone-preview.html
           if-no-files-found: error
 
   browser:
@@ -72,6 +74,14 @@ jobs:
         env:
           CA_TEST_HTML: dist/bplus-visual.html
         run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Build isolated phone preview
+        run: node tools/build-bplus-phone-preview.cjs
+      - name: Isolated preview storage and cloud regression
+        run: node tests/bplus-phone-preview.test.cjs
+      - name: Isolated preview market and live-price regression
+        env:
+          CA_TEST_HTML: dist/bplus-phone-preview.html
+        run: node tests/okx-preview-browser.test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

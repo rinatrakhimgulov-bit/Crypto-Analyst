@@ -1,0 +1,2 @@
+# B+ phone preview safety
+The full visual candidate passed run 46616560401. A separate phone-preview build namespaces the journal archive, legacy journal, AVWAP checkpoint and Drive folder keys. Cloud/Drive initialization and external cloud scripts are disabled in this preview. Existing stable storage must never be read or written. The preview remains a local test journal, not a replacement for Stage B. Added isolation and live market browser regression. No shared Pages deployment until isolation passes and existing routes can be preserved. Physical iPhone Safari not tested.
