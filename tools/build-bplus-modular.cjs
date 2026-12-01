@@ -191,9 +191,13 @@ function modularRender(rootDir=root){
         withView.slice(updateI);
       const operationStart="    function journalCaptureKey(dataset, analysis, report) {";
       const tfStart="    function tfLabel(interval) {";
-      const operationI=withCan.indexOf(operationStart),tfI=withCan.indexOf(tfStart,operationI);
-      assert.ok(operationI>=0&&tfI>operationI,'journal operation boundary changed');
-      const operationBlock=withCan.slice(operationI,tfI);
+      const hooksStart="    if (new URLSearchParams(window.location.search).get('test') === '1') {";
+      const hooksI=withCan.indexOf(hooksStart,operationI),tfI=withCan.indexOf(tfStart,hooksI);
+      assert.ok(operationI>=0&&hooksI>operationI&&tfI>hooksI,'journal operation/test-hook boundary changed');
+      const operationBlock=withCan.slice(operationI,hooksI);
+      const testHooksBlock=withCan.slice(hooksI,tfI);
+      assert.ok(testHooksBlock.includes('window.__CryptoAnalystTestHooks = Object.freeze('),'journal test hooks missing');
+
       assert.ok(operationBlock.includes('async function journalCaptureObservation')&&
         operationBlock.includes('async function journalAddActualTrade'),'journal operations are incomplete');
       const operationBinding=[
@@ -210,7 +214,7 @@ function modularRender(rootDir=root){
         'journalOperationsController=createJournalOperationsController({document,window,state,makeKey,journalState,JOURNAL_MAX_OBSERVATIONS,JOURNAL_MAX_CANDLES,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,JOURNAL_RECORD_SCHEMA_VERSION,journalWriteEnvelope,journalValidateEnvelope,journalId,journalClone,journalSameRecord,JournalCapturePolicy,fmtPrice,freshLiveTicker,runB2Analysis,OKX_PREVIEW,Blob,URL,setStatus:journalSetStatus,Date});'
       ].join('\n')+'\n';
       used.add(operationsPath);
-      return withCan.slice(0,operationI)+operationBinding+withCan.slice(tfI);
+      return withCan.slice(0,operationI)+operationBinding+testHooksBlock+withCan.slice(tfI);
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
