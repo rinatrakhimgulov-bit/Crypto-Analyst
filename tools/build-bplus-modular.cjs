@@ -63,7 +63,7 @@ function modularRender(rootDir=root){
       assert.ok(start>=0&&finish>start,'OKX lifecycle listener boundary changed');
       const original=text.slice(start,finish);
       assert.ok(original.includes("window.addEventListener('pagehide'")&&original.includes("window.addEventListener('pageshow'"),'page lifecycle boundary changed');
-      const replacement='\\n    else {\\n'+factory+'\\n      const marketLifecycleController=createMarketLifecycleController({document,window,state,loadAndAnalyze,okxTicker});\\n      marketLifecycleController.attach();\\n    }\\n\\n';
+      const replacement='\n    else {\n'+factory+'\n      const marketLifecycleController=createMarketLifecycleController({document,window,state,loadAndAnalyze,okxTicker});\n      marketLifecycleController.attach();\n    }\n\n';
       used.add(lifecyclePath);
       const keepStart=finish+"    }\n\n".length;
       return text.slice(0,start)+replacement+text.slice(keepStart);
