@@ -1,5 +1,13 @@
 'use strict';
 // A single foreground scan, bounded and cancellable. Pure scheduling; no chart, journal or provider state.
+// A listing date establishes an upper bound on the number of completed full bars.
+// This never proves data completeness; the original B1 history gate still applies.
+function historyPreflight(market,interval,at){
+ const step={'60':3600000,'240':14400000,D:86400000}[interval];
+ if(!step||!Number.isSafeInteger(at)||!Number.isSafeInteger(market?.listedAtMs)||market.listedAtMs<=0)return null;
+ const completed=Math.max(0,Math.floor((at-500)/step)-Math.ceil(market.listedAtMs/step));
+ return completed<400?{reason:'INSUFFICIENT_LISTING_HISTORY',maxFullBars:completed,requiredBars:400}:null;
+}
 function createScanner({analyze,now=Date.now,sleep=(ms)=>new Promise(resolve=>setTimeout(resolve,ms)),minSpacingMs=600,maxMarkets=25,maxAgeMs=120000}={}){
  if(typeof analyze!=='function'||typeof now!=='function'||typeof sleep!=='function'||!Number.isFinite(minSpacingMs)||minSpacingMs<0||!Number.isInteger(maxMarkets)||maxMarkets<1||maxMarkets>30||!Number.isFinite(maxAgeMs)||maxAgeMs<=0)throw Error('SCANNER_CONFIG');
  let current=null,generation=0;
@@ -13,6 +21,8 @@ function createScanner({analyze,now=Date.now,sleep=(ms)=>new Promise(resolve=>se
   try{
    for(const market of markets){
     if(!active())break;
+    const preflight=historyPreflight(market,interval,now());
+    if(preflight){const row={symbol:market.symbol,interval,status:'BLOCKED',quality:'INSUFFICIENT_DATA',features:null,...preflight};rows.push(row);onProgress({generation:id,done:rows.length,total:markets.length,row:{...row}});continue;}
     const wait=Math.max(0,lastStart+minSpacingMs-now());if(wait)await sleep(wait);
     if(!active())break;lastStart=now();
     let row;
@@ -31,4 +41,4 @@ function createScanner({analyze,now=Date.now,sleep=(ms)=>new Promise(resolve=>se
  }
  return Object.freeze({run,cancel,isRunning:()=>current!==null});
 }
-if(typeof module==='object'&&module.exports)module.exports={createScanner};
+if(typeof module==='object'&&module.exports)module.exports={createScanner,historyPreflight};

@@ -39,7 +39,7 @@ function mountScannerUI({scanner,request,gate}){
    const card=el('article','ca-scan-card');card.dataset.symbol=m.symbol;
    const title=el('div','ca-scan-title');title.append(el('strong','',m.symbol),el('span','',stale?'Устарело':row?.status||'Не проверен'));
    const stats=el('p','ca-sub','Оборот (снимок каталога) ≈ '+(m.approxTurnoverUSDT/1e6).toFixed(1)+' млн USDT · Спред '+m.spreadBps.toFixed(1)+' б.п.');
-   const context=el('p','ca-sub',row?.status==='VALID'&&!stale?[row.features?.structure,row.features?.regime,row.features?.impulse?.classification].filter(Boolean).join(' · ')||'Контекст не определён':row?.reason||'История ещё не проверена');
+   const context=el('p','ca-sub',row?.status==='VALID'&&!stale?[row.features?.structure,row.features?.regime,row.features?.impulse?.classification].filter(Boolean).join(' · ')||'Контекст не определён':row?.reason==='INSUFFICIENT_LISTING_HISTORY'?'Недостаточно истории контракта: максимум '+row.maxFullBars+' из '+row.requiredBars+' закрытых свечей':row?.reason||'История ещё не проверена');
    const chipBox=el('div','ca-scan-tags');for(const [,label] of signals)chipBox.append(el('span','',label));
    if(row?.status==='VALID'&&!stale&&!signals.length)chipBox.append(el('span','','Нет событий по фильтрам'));
    const time=el('small','',row?.asOfMs?'Снимок: '+new Date(row.asOfMs).toLocaleTimeString('ru-RU'):'');

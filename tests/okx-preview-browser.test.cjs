@@ -99,6 +99,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
   if(process.env.CA_SCANNER_CORE==='1'){
    await page.locator('[data-ca-nav="scanner"]').click();
    await page.locator('#caUniverseRefresh').click();await page.waitForFunction(()=>document.querySelectorAll('.ca-scan-card').length===3);
+   await page.locator('#caScanTf').selectOption('D');await page.locator('#caScanStart').click();await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'));assert.equal(await page.locator('.ca-scan-card button:enabled').count(),0);assert.match(await page.locator('.ca-scan-card').first().textContent(),/Недостаточно истории контракта/);await page.locator('#caScanTf').selectOption('240');
    await page.locator('#caScanStart').click();
    await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'),null,{timeout:30000});
    assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);

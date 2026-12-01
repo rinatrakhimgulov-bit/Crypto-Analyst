@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const U=require('../src/data/okx-market-universe.js'),{createScanner}=require('../src/app/scanner/scan-scheduler.cjs');
+const U=require('../src/data/okx-market-universe.js'),{createScanner,historyPreflight}=require('../src/app/scanner/scan-scheduler.cjs');
 const now=1800000000000;
 const ins=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',instCategory:'1',listTime:String(now-100*86400000),...more});
 const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(now-1000),last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',...more});
@@ -15,6 +15,11 @@ const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(
  assert.equal(U.select([ins('X')],[tick('X'),tick('X')],now).excluded[0].reason,'DUPLICATE_TICKER');
  const many=Array.from({length:40},(_,i)=>'X'+i);
  assert.equal(U.select(many.map(x=>ins(x)),many.map(x=>tick(x)),now).markets.length,25);
+ const day=86400000,boundary=Math.floor(now/day)*day;
+ const young={symbol:'ZECUSDT',listedAtMs:boundary-390*day+12345};
+ assert.equal(historyPreflight(young,'D',boundary+1000).maxFullBars,389);assert.equal(historyPreflight(young,'240',now),null);
+ assert.equal(historyPreflight({listedAtMs:boundary-400*day},'D',boundary+1000),null);
+ let preCalls=0;const preScanner=createScanner({now:()=>now,analyze:async()=>{preCalls++;throw Error('must not fetch')}});const pre=await preScanner.run([young],'D');assert.equal(pre.rows[0].reason,'INSUFFICIENT_LISTING_HISTORY');assert.equal(pre.rows[0].features,null);assert.equal(preCalls,0);
  const calls=[];const fetched=await U.fetchUniverse({now:()=>now,request:async p=>{calls.push(p);return {code:'0',data:p.includes('instruments')?instruments:tickers}}});
  assert.deepEqual(fetched,result);assert.equal(calls.length,2);
  await assert.rejects(U.fetchUniverse({now:()=>now,request:async()=>({code:'50011',data:[]})}),/50011/);
