@@ -1,0 +1,71 @@
+function mountScannerUI({scanner,request,gate}){
+ const host=document.getElementById('caScanner');if(!host)return;
+ const by=id=>document.getElementById(id);
+ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+ const button=(label,fn)=>{const n=el('button','btn',label);n.type='button';n.addEventListener('click',fn);return n};
+ host.replaceChildren(el('h2','','Скринер рынка'),el('p','ca-sub','OKX · USDT perpetual · поиск ситуаций на закрытых свечах, не торговые сигналы.'));
+ const controls=el('div','ca-scan-controls'),status=el('p','ca-scan-status','Обновите список ликвидных контрактов.'),results=el('div','ca-scan-results'),filters=el('div','ca-scan-filters');
+ status.id='caScanStatus';status.setAttribute('role','status');
+ const tf=el('select','ca-quote-select');tf.id='caScanTf';tf.setAttribute('aria-label','Таймфрейм скринера');
+ for(const [v,label] of [['60','1H'],['240','4H'],['D','1D']]){const n=el('option','',label);n.value=v;tf.append(n)}tf.value='240';
+ const filter=el('select','ca-quote-select');filter.id='caScanFilter';filter.setAttribute('aria-label','Фильтр событий');
+ for(const [v,label] of [['ALL','Все результаты'],['WATCH','Есть события'],['ZONE','Рядом с зоной'],['EVENT','Изменение структуры'],['RETEST','Ретест'],['SQUEEZE','Squeeze'],['SETUP','Сценарии B7'],['BLOCKED','Ошибки и блокировки']]){const n=el('option','',label);n.value=v;filter.append(n)}
+ let markets=[],rows=[],busy=false,controller=null,generation=0,cancelled=false,catalogAt=0,lastRunStatus='';
+ const progress=el('progress');progress.id='caScanProgress';progress.max=1;progress.value=0;
+ const catalogBtn=button('Обновить рынок',refresh);catalogBtn.id='caUniverseRefresh';
+ const startBtn=button('Сканировать',start);startBtn.id='caScanStart';startBtn.disabled=true;
+ const stopBtn=button('Остановить',cancel);stopBtn.id='caScanStop';stopBtn.disabled=true;
+ controls.append(catalogBtn,tf,startBtn,stopBtn);filters.append(filter,progress);host.append(controls,status,filters,results);
+ function sync(){catalogBtn.disabled=busy;tf.disabled=busy;startBtn.disabled=busy||!markets.length;stopBtn.disabled=!busy;}
+ function cancel(){if(!busy)return;cancelled=true;generation++;controller?.abort();scanner.cancel();status.textContent='Остановка…';}
+ function tags(row){
+  const f=row?.features;if(row?.status!=='VALID'||!f)return [];
+  const out=[];
+  for(const z of f.zones||[])out.push(['ZONE',(z.side==='SUPPORT'?'Поддержка':'Сопротивление')+' · '+z.distanceAtr.toFixed(2)+' ATR']);
+  for(const e of f.events||[])out.push(['EVENT',e.type+' · '+(e.direction||'')]);
+  for(const r of f.retests||[])out.push(['RETEST',r.status==='RETEST_SUCCESSFUL'?'Ретест удержан':'Ретест не удержан']);
+  if(f.squeeze?.state==='SQUEEZE'||f.squeeze?.event==='RELEASE')out.push(['SQUEEZE',f.squeeze.event==='RELEASE'?'Выход из Squeeze':'Squeeze · '+f.squeeze.bars+' баров']);
+  for(const s of f.setups||[])out.push(['SETUP',s.type+' · '+s.status]);
+  return out;
+ }
+ function draw(){
+  results.replaceChildren();let visible=0;const now=Date.now();
+  for(const m of markets){
+   const row=rows.find(x=>x.symbol===m.symbol),stale=row?.status==='VALID'&&now-row.asOfMs>120000;
+   const signals=stale?[]:tags(row),key=filter.value;
+   if(key==='WATCH'&&!signals.length||!['ALL','WATCH','BLOCKED'].includes(key)&&!signals.some(s=>s[0]===key)||key==='BLOCKED'&&!(row&&row.status!=='VALID'||stale))continue;
+   visible++;
+   const card=el('article','ca-scan-card');card.dataset.symbol=m.symbol;
+   const title=el('div','ca-scan-title');title.append(el('strong','',m.symbol),el('span','',stale?'Устарело':row?.status||'Не проверен'));
+   const stats=el('p','ca-sub','Оборот ≈ '+(m.approxTurnoverUSDT/1e6).toFixed(1)+' млн USDT · Спред '+m.spreadBps.toFixed(1)+' б.п.');
+   const context=el('p','ca-sub',row?.status==='VALID'&&!stale?[row.features?.structure,row.features?.regime,row.features?.impulse?.classification].filter(Boolean).join(' · ')||'Контекст не определён':row?.reason||'История ещё не проверена');
+   const chipBox=el('div','ca-scan-tags');for(const [,label] of signals)chipBox.append(el('span','',label));
+   if(row?.status==='VALID'&&!stale&&!signals.length)chipBox.append(el('span','','Нет событий по фильтрам'));
+   const time=el('small','',row?.asOfMs?'Снимок: '+new Date(row.asOfMs).toLocaleTimeString('ru-RU'):'');
+   const open=button('Открыть график',()=>{cancel();window.dispatchEvent(new CustomEvent('ca-scan-open',{detail:{symbol:m.symbol,interval:row?.interval||tf.value}}))});
+   open.disabled=!row||row.status!=='VALID'||stale;
+   card.append(title,stats,context,chipBox,time,open);results.append(card);
+  }
+  if(!visible)results.append(el('p','ca-sub',markets.length?'Нет результатов по выбранному фильтру.':'Список пока пуст.'));
+ }
+ async function refresh(){
+  if(busy)return;busy=true;cancelled=false;const id=++generation;controller=new AbortController();sync();status.textContent='Загрузка списка OKX…';
+  try{const u=await OkxMarketUniverse.fetchUniverse({request,signal:controller.signal});if(id!==generation)return;markets=u.markets;catalogAt=u.asOfMs;rows=[];progress.max=Math.max(1,markets.length);progress.value=0;status.textContent='Отобрано '+markets.length+' из '+u.eligibleCount+' подходящих. История не проверена.';draw();}
+  catch(e){if(id===generation)status.textContent='Ошибка каталога: '+String(e?.message||e);}
+  finally{busy=false;controller=null;if(cancelled)status.textContent='Остановлено.';sync();}
+ }
+ async function start(){
+  if(busy||!markets.length)return;
+  if(Date.now()-catalogAt>120000){status.textContent='Каталог устарел. Обновите рынок.';return}
+  if(Date.now()<gate.cooldownUntil()){status.textContent='Лимит OKX. Повторите после завершения паузы.';return}
+  busy=true;cancelled=false;const id=++generation;rows=[];progress.max=markets.length;progress.value=0;sync();draw();
+  try{const output=await scanner.run(markets,tf.value,{onProgress:p=>{if(id!==generation)return;rows.push(p.row);progress.value=p.done;status.textContent='Проверено '+p.done+' / '+p.total;draw();}});if(id!==generation)return;lastRunStatus=output.status;status.textContent=(output.status==='RATE_LIMITED'?'Остановлено: лимит OKX. ':'Готово. ')+'Проверено '+output.rows.length+' / '+markets.length+' · допущено '+rows.filter(r=>r.status==='VALID').length;}
+  catch(e){if(id===generation)status.textContent='Ошибка сканирования: '+String(e?.message||e);}
+  finally{busy=false;if(cancelled)status.textContent='Остановлено. Частичные результаты сохранены до следующего скана.';sync();draw();}
+ }
+ filter.addEventListener('change',draw);tf.addEventListener('change',()=>{rows=[];progress.value=0;draw()});
+ new MutationObserver(()=>{if(host.hidden)cancel();else draw()}).observe(host,{attributes:true,attributeFilter:['hidden']});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();else draw()});window.addEventListener('pagehide',cancel);
+ setInterval(()=>{if(!host.hidden&&!document.hidden)draw()},15000);
+ draw();
+}

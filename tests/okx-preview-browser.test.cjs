@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html','utf8');
-assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim()));
+const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();assert.ok(html.includes(process.env.CA_SCANNER_CORE==='1'?adapter.replace('const transport=request||async function(path,signal){','const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){'):adapter));
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -19,6 +19,8 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
    if(url.hostname!=='www.okx.com')return r.abort();
    let data;
    if(url.pathname.endsWith('/time'))data=[{ts:String(now)}];
+   else if(url.pathname.endsWith('/instruments'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',listTime:String(now-100*86400000)}));
+   else if(url.pathname.endsWith('/tickers'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',ts:String(Date.now())}));
    else if(url.pathname.endsWith('/ticker'))data=[{instId:url.searchParams.get('instId'),instType:'SWAP',last:'60000',ts:String(now)}];
    else if(url.pathname.endsWith('/candles')){
     const step={'1H':3600000,'4H':14400000,'1Dutc':86400000}[url.searchParams.get('bar')],boundary=Math.floor(now/step)*step;
@@ -94,5 +96,20 @@ assert.ok(html.includes(fs.readFileSync('src/data/okx-rest-adapter.js','utf8').t
   assert.deepEqual(bybit,[]);assert.deepEqual(faults,[]);
   console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');
   console.log('PASS unified OKX browser REST, chart, B1/B2 and causal pipeline; no Bybit traffic',result);
+  if(process.env.CA_SCANNER_CORE==='1'){
+   await page.locator('[data-ca-nav="scanner"]').click();
+   await page.locator('#caUniverseRefresh').click();await page.waitForFunction(()=>document.querySelectorAll('.ca-scan-card').length===3);
+   await page.locator('#caScanStart').click();
+   await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'),null,{timeout:30000});
+   assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);
+   await page.locator('#caScanFilter').selectOption('BLOCKED');assert.equal(await page.locator('.ca-scan-card').count(),0);
+   await page.locator('#caScanFilter').selectOption('ALL');await page.screenshot({path:'dist/bplus-scanner-active.png',animations:'disabled'});
+   await page.locator('.ca-scan-card[data-symbol="SOLUSDT"] button').click();
+   await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.state.symbol==='SOLUSDT'&&window.__CryptoAnalystTestHooks.state.snapshotsByKey.has('SOLUSDT|240'),null,{timeout:20000}).catch(async()=>{await page.waitForFunction(()=>[...window.__CryptoAnalystTestHooks.state.snapshotsByKey.values()].some(x=>x.symbol==='SOLUSDT'&&x.dataset.qualityReport.status==='VALID'))});
+   assert.equal(await page.locator('#caSymbol').inputValue(),'SOLUSDT');
+   assert.ok(await page.locator('#chartCanvas').isVisible());assert.deepEqual(faults,[]);
+   console.log('PASS scanner UI: catalog, scan, filter, SOL chart selection');
+  }
+
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
