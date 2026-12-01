@@ -48,3 +48,7 @@
 
 ## Актуализация 2026-12-01
 Фактический план модульной миграции и обязательные dependency rules зафиксированы в `docs/architecture/MODULAR_ARCHITECTURE_V1.md`. Машинно-проверяемый реестр всех исходников находится в `src/app/module-registry.json`; его валидатор вызывается перед модульной сборкой. Текущая реализация смешивает UMD/global engines, CommonJS factories, browser scripts и 32 legacy fragments. Vite отложен до появления чистого ESM entry point, чтобы не создавать конкурирующие production build pipelines. Stage B baseline, `main`, формулы, журнал и cloud persistence не меняются.
+
+
+## M2 update — 2026-12-01
+`src/app/runtime/live-data-lifecycle.cjs` now owns the extracted live ticker/kline reconciliation and polling lifecycle. Its legacy function body is checked for exact source parity before composition. This is an incremental boundary extraction only; no data policy or analytical formula changed.
