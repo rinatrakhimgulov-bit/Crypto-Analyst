@@ -1,3 +1,12 @@
+'use strict';
+
+// Standalone factory: all nonstandard dependencies are explicit. The compatibility
+// builder emits the frozen declaration only, preserving the original browser scope.
+function createBasicAnalyticsEngine({B1QualityValidator, B1_QUALITY_POLICY, fmtPrice}) {
+  if (!B1QualityValidator || typeof B1QualityValidator.VERSION !== 'string' ||
+      !B1_QUALITY_POLICY || typeof B1_QUALITY_POLICY.version !== 'string' ||
+      typeof fmtPrice !== 'function') throw new TypeError('Basic analytics dependencies required');
+// @ca-compat-body:start
     // 2. БАЗОВОЕ АНАЛИТИЧЕСКОЕ ЯДРО (ЭТАП 1)
     // =========================================================================
     const BasicAnalyticsEngine = {
@@ -292,3 +301,7 @@
     };
 
     // =========================================================================
+// @ca-compat-body:end
+  return BasicAnalyticsEngine;
+}
+module.exports = { createBasicAnalyticsEngine };

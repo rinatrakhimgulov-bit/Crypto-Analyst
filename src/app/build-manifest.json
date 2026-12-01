@@ -325,8 +325,8 @@
         "mode": "full"
       },
       {
-        "path": "src/app/legacy/fragment-018.jsfrag",
-        "mode": "full"
+        "path": "src/app/analysis/basic-analytics-engine.cjs",
+        "mode": "compat-body"
       },
       {
         "path": "src/app/legacy/fragment-019.jsfrag",

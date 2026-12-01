@@ -27,7 +27,13 @@ function render(rootDir=root) {
     return m.slots[key].map(part=>{
       if(Object.hasOwn(part,'literal')) {assert.equal(typeof part.literal,'string');return part.literal;}
       const text=read(rootDir,part.path);
-      assert.ok(['trim','full','trim-indent4'].includes(part.mode),'unknown mode');
+      assert.ok(['trim','full','trim-indent4','compat-body'].includes(part.mode),'unknown mode');
+      if(part.mode==='compat-body'){
+        const start='// @ca-compat-body:start\n', end='// @ca-compat-body:end\n';
+        const i=text.indexOf(start), j=text.indexOf(end);
+        assert.ok(i>=0 && j>i && text.indexOf(start,i+start.length)===-1 && text.indexOf(end,j+end.length)===-1, 'invalid compatibility body markers '+part.path);
+        return text.slice(i+start.length,j);
+      }
       if(part.mode==='trim-indent4')return text.trim().split('\n').map((line,i)=>i?'    '+line:line).join('\n');
       return part.mode==='trim'?text.trim():text;
     }).join('');

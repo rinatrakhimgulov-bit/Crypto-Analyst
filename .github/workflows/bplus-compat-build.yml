@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tests/bplus-compat-build.test.cjs
+      - run: node tests/bplus-basic-analytics.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
       - uses: actions/upload-artifact@v4
         with:
