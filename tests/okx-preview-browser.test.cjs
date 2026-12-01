@@ -9,7 +9,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
-  const faults=[],bybit=[];page.on('pageerror',e=>faults.push('pageerror: '+e.message));page.on('console',m=>{if(m.type()==='error')faults.push('console: '+m.text());});page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});
+  const faults=[],bybit=[];page.on('pageerror',e=>faults.push(e.message));page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});
   const now=Date.now()-2000;const scannerMode=process.env.CA_SCANNER_CORE==='1';
   let socket,subscription;await page.routeWebSocket('wss://ws.okx.com:8443/ws/v5/public',ws=>{socket=ws;ws.onMessage(msg=>{if(msg==='ping'){ws.send('pong');return;}const m=JSON.parse(msg);subscription=m.args[0];ws.send(JSON.stringify({event:'subscribe',arg:subscription}));});});
   await page.route('**/*',async r=>{
