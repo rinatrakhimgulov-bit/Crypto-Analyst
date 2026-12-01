@@ -354,7 +354,15 @@
         "baseline_blob": "9dbe1cc6c2b78130021ab1b3c57ade1192262940"
       },
       {
-        "path": "src/app/legacy/fragment-022.jsfrag",
+        "path": "src/app/legacy/fragment-022-before-state.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/runtime/application-state.cjs",
+        "mode": "compat-body"
+      },
+      {
+        "path": "src/app/legacy/fragment-022-after-state.jsfrag",
         "mode": "full"
       },
       {
@@ -375,8 +383,12 @@
         "mode": "full"
       },
       {
-        "path": "src/app/legacy/fragment-024.jsfrag",
+        "path": "src/app/legacy/fragment-024-before-load.jsfrag",
         "mode": "full"
+      },
+      {
+        "path": "src/app/runtime/load-and-analyze.cjs",
+        "mode": "compat-body"
       },
       {
         "path": "src/app/legacy/fragment-025.jsfrag",
