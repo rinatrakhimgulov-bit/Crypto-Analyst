@@ -3,8 +3,13 @@ on:
   push:
     branches:
       - architecture/crypto-analyst-v2
+      - architecture/modular-core-2026-12-01
     paths:
       - 'tests/bplus-scanner-live-analysis.cjs'
+      - 'src/app/scanner/**'
+      - 'src/data/okx-market-universe.js'
+      - 'tools/build-bplus-scanner-core.cjs'
+      - 'tools/build-bplus-scanner-phone.cjs'
       - '.github/workflows/bplus-scanner-live-analysis.yml'
   workflow_dispatch:
 permissions:
