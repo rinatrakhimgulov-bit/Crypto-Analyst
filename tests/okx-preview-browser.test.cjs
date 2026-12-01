@@ -34,7 +34,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    }else return r.abort();
    return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({code:'0',data})});
   });
-  await page.goto('http://127.0.0.1:'+server.address().port+(scannerMode?'/?test=1':'/?test=1&venue=okx'),{waitUntil:'domcontentloaded'});
+  await page.goto('http://127.0.0.1:'+server.address().port+(scannerMode?'/?test=1':'/?test=1'),{waitUntil:'domcontentloaded'});
   try{await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h&&[...h.state.snapshotsByKey.values()].some(x=>x.dataset.source==='OKX');},{timeout:20000});}catch(error){console.error('[OKX preview bootstrap diagnostics]',JSON.stringify({faults,body:await page.locator('body').innerText().catch(()=>''),hooks:await page.evaluate(()=>typeof window.__CryptoAnalystTestHooks)}));throw error;}
   const result=await page.evaluate(()=>{
    const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()].find(x=>x.dataset.source==='OKX').dataset,b=h.runB2Analysis(d);

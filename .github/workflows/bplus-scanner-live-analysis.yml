@@ -6,6 +6,8 @@ on:
       - architecture/modular-core-2026-12-01
     paths:
       - 'tests/bplus-scanner-live-analysis.cjs'
+      - 'src/app/data/market-data-runtime.cjs'
+      - 'tools/build-bplus-scanner-phone.cjs'
       - 'src/app/scanner/**'
       - 'src/app/runtime/**'
       - 'src/app/bootstrap/**'

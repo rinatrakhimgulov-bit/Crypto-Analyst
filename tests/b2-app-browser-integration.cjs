@@ -20,7 +20,7 @@ async function main() {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
-    await page.goto(`http://127.0.0.1:${PORT}?test=1`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`http://127.0.0.1:${PORT}?test=1&venue=bybit`, { waitUntil: 'domcontentloaded' });
     const expectedTabs = ['График', 'Структура', 'Сценарии', 'Данные', 'Решение', 'Журнал'];
     const actualTabs = await page.locator('.app-tabs [role="tab"]').allTextContents();
     if (JSON.stringify(actualTabs.map(x => x.trim())) !== JSON.stringify(expectedTabs)) {
