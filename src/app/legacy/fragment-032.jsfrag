@@ -1,0 +1,80 @@
+
+          // ===================== 14: ticker =====================
+          await record('14a. UNIT: _hasValidTickerPayload / _validateTickerField (изолированно, без lifecycle)', () => {
+            const v = (type, data, extra) => BybitWsClient._hasValidTickerPayload('BTCUSDT', Object.assign({ type, data }, extra || {})).ok;
+            assert(v('snapshot', { symbol: 'BTCUSDT', lastPrice: '64200', bid1Price: '64100', extraUnknown: 'x' }) === true, 'Валидный snapshot с неизвестным полем должен приниматься');
+            assert(v('delta', { bid1Price: '64110' }) === true, 'Delta без symbol допустима');
+            assert(v('snapshot', { symbol: 'ETHUSDT', lastPrice: '1' }) === false, 'Чужой symbol отклоняется');
+            assert(v('snapshot', { lastPrice: '1' }) === false, 'Snapshot без symbol отклоняется');
+            assert(v('snapshot', { symbol: 'BTCUSDT' }) === false, 'Snapshot без lastPrice отклоняется');
+            assert(v('snapshot', { symbol: 'BTCUSDT', lastPrice: 'abc' }) === false, 'Нечисловое lastPrice отклоняется');
+            assert(v('snapshot', { symbol: 'BTCUSDT', lastPrice: 64200 }) === false, 'Число вместо строки отклоняется');
+            assert(v('snapshot', { symbol: 'BTCUSDT', lastPrice: '-1' }) === false, 'Отрицательная цена отклоняется');
+            assert(v('delta', { bid1Price: '' }) === false, 'Пустая цена отклоняется');
+            assert(v('delta', {}) === false, 'Пустой data отклоняется');
+            assert(v('delta', [1]) === false, 'Массив вместо объекта отклоняется');
+            assert(v('snapshot', { symbol: 'BTCUSDT', lastPrice: '1' }, { cs: 'x' }) === false, 'Нечисловой cs отклоняется');
+            assert(v('weird', { symbol: 'BTCUSDT', lastPrice: '1' }) === false, 'Неизвестный type отклоняется');
+            assert(BybitWsClient._validateTickerField('fundingRate', '-0.0001') === null, 'Отрицательный fundingRate допустим');
+            assert(BybitWsClient._validateTickerField('bid1Size', '-1') !== null, 'Отрицательный размер недопустим');
+            assert(BybitWsClient._validateTickerField('someNewField', {}) === null, 'Неизвестное поле не проверяется');
+          });
+
+          await record('14b. INTEGRATION: поток ticker через настоящий onmessage (ACK, symbol, snapshot/ready, delta, cs)', () => {
+            const calls = [];
+            BybitWsClient.hooks.onRecovered = (...a) => calls.push(a);
+            const ws2 = connectAndDrop();             // реальный путь: обрыв → recovery → новый сокет, ACK ещё не получен
+            const snapMsg = { topic: 'tickers.BTCUSDT', type: 'snapshot', cs: 100, ts: Date.now(), data: { symbol: 'BTCUSDT', lastPrice: '64200', bid1Price: '64100' } };
+            ws2.triggerMessage(snapMsg);
+            assert(S().confirmedTopics.size === 0 && calls.length === 0, 'Потоковое сообщение не подтверждает подписку и не запускает resync');
+            // Новый сокет: готовность сброшена; ниже — чистый старт потока на этом же соединении
+            const entry = S().tickerBySymbol.get('BTCUSDT');
+            assert(entry && entry.snapshotReceived === true && entry.ready === true, 'Valid snapshot должен установить snapshotReceived/ready');
+            // reconnect → ready сбрасывается
+            ws2.dropConnection(); clock.advance(BybitWsClient.reconnectMaxMs + 10);
+            const ws3 = lastWs(); ws3.triggerOpen();
+            assert(entry.ready === false && entry.snapshotReceived === false && entry.state === null, 'После нового сокета ready/snapshotReceived сбрасываются');
+            // delta до snapshot
+            const inv0 = S().invalidStreamMessages;
+            ws3.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'delta', cs: 10, ts: Date.now(), data: { bid1Price: '64120.5', extraUnknownField: 'ok' } });
+            assert(entry.snapshotReceived === false && entry.ready === false && entry.state === null, 'Delta до snapshot не делает тикер готовым и не создаёт state');
+            assert(S().deltasBeforeSnapshot === 1 && S().invalidStreamMessages === inv0, 'Delta до snapshot учитывается отдельно, не как invalid');
+            // чужой symbol
+            ws3.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'snapshot', cs: 100, ts: Date.now(), data: { symbol: 'ETHUSDT', lastPrice: '3500' } });
+            assert(S().invalidStreamMessages === inv0 + 1 && entry.state === null && !S().tickerBySymbol.has('ETHUSDT'), 'Несовпадающий symbol отклоняется без изменения состояния');
+            // невалидное поле
+            ws3.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'snapshot', cs: 100, ts: Date.now(), data: { symbol: 'BTCUSDT', lastPrice: 'bad' } });
+            assert(S().invalidStreamMessages === inv0 + 2 && entry.state === null, 'Невалидное поле отклоняется без изменения состояния');
+            // валидный snapshot
+            ws3.triggerMessage(snapMsg);
+            assert(entry.snapshotReceived && entry.ready && entry.state.lastPrice === '64200' && entry.state.bid1Price === '64100', 'Snapshot применён');
+            // дубликат cs
+            ws3.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'delta', cs: 100, ts: Date.now(), data: { bid1Price: '1' } });
+            assert(entry.csDup === 1 && entry.state.bid1Price === '64100', 'Дубликат cs не перезаписывает данные, csDup=1');
+            // cs назад
+            const inv1 = S().invalidStreamMessages;
+            ws3.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'delta', cs: 50, ts: Date.now(), data: { bid1Price: '2' } });
+            assert(entry.csBack === 1 && S().invalidStreamMessages === inv1 + 1, 'Старый cs: csBack и invalidStreamMessages увеличены');
+            assert(entry.state.bid1Price === '64100', "Старый cs не перезаписывает bid1Price (остаётся '64100')");
+            // нормальная delta вперёд
+            ws3.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'delta', cs: 101, ts: Date.now(), data: { bid1Price: '64110' } });
+            assert(entry.csFwd === 1 && entry.state.bid1Price === '64110' && entry.state.lastPrice === '64200', 'Delta вперёд применена, прочие поля сохранены');
+            // ACK по реальному пути завершает цепочку recovery → resync
+            ackAll(ws3);
+            assert(calls.length === 1 && S().resyncRequested === true, 'ACK по req_id запускает recovery-обработчик ровно один раз');
+          });
+
+          await record('14c. configure(): индивидуальные минимумы', () => {
+            const c = BybitWsClient;
+            const keep = { b: c.reconnectBaseMs, p: c.pongTimeoutMs, k: c.connectTimeoutMs, ping: c.pingIntervalMs };
+            c.configure({ reconnectBaseMs: 0, pongTimeoutMs: 0, connectTimeoutMs: 0, pingIntervalMs: 0, stableResetMs: 0, subAckTimeoutMs: 0, timerGapMs: 0, degradedMisses: 0, maxTimedOutPings: 0 });
+            assert(c.reconnectBaseMs === keep.b && c.pongTimeoutMs === keep.p && c.connectTimeoutMs === keep.k && c.pingIntervalMs === keep.ping, '0 отклоняется для reconnectBaseMs/pongTimeoutMs/connectTimeoutMs/pingIntervalMs');
+            c.configure({ resumeGraceMs: 0, lateWindowMs: 0, subRetryMax: 0 });
+            assert(c.resumeGraceMs === 0 && c.lateWindowMs === 0 && c.subRetryMax === 0, 'resumeGraceMs/lateWindowMs/subRetryMax = 0 допустимы');
+            c.configure({ reconnectBaseMs: 1, pongTimeoutMs: 1, connectTimeoutMs: 1 });
+            assert(c.reconnectBaseMs === 1 && c.pongTimeoutMs === 1 && c.connectTimeoutMs === 1, 'Минимум 1 мс принимается');
+            c.configure({ reconnectBaseMs: -5, pongTimeoutMs: NaN, connectTimeoutMs: '100' });
+            assert(c.reconnectBaseMs === 1 && c.pongTimeoutMs === 1 && c.connectTimeoutMs === 1, 'Отрицательные, NaN и нечисловые значения отклоняются');
+            c.configure({ unknownKey: 5 });
+            assert(!('unknownKey' in c), 'Неизвестный ключ отклоняется');
+          });

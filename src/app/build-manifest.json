@@ -1,0 +1,404 @@
+{
+  "schema": 1,
+  "baseline_commit": "536d0ab93a2fbd33b487104e4ffd35e02ebc0f5c",
+  "baseline_html_blob": "85d99a1733c85129e054a103638981e7ce1aeb67",
+  "baseline_bytes": 1069422,
+  "template": "src/app/index.template.html",
+  "slots": {
+    "pwa-manifest": [
+      {
+        "path": "src/app/bootstrap/pwa-manifest.js",
+        "mode": "full"
+      }
+    ],
+    "workspace-style": [
+      {
+        "path": "src/app/ui/workspace.css",
+        "mode": "full"
+      }
+    ],
+    "tabs-bootstrap": [
+      {
+        "path": "src/app/bootstrap/tabs-bootstrap.js",
+        "mode": "full"
+      }
+    ],
+    "application": [
+      {
+        "path": "src/app/legacy/fragment-001.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-002.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-003.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-004.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-005.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/b2-causal-swing-engine.js",
+        "mode": "trim",
+        "baseline_blob": "2a6134f481ed7037831b6877c9acd21a757f124f"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2b-swing-sequence-engine.js",
+        "mode": "trim",
+        "baseline_blob": "185693b4e86f7d6a7b6eab2e2e4699383fbf6486"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2c-swing-structure-engine.js",
+        "mode": "trim",
+        "baseline_blob": "6731ac177157863e443e7847368e09ad89229995"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2d-support-resistance-engine.js",
+        "mode": "trim",
+        "baseline_blob": "50f13a4f8c70abf84cc735d075c3b621415e3b9e"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2e-breakout-retest-engine.js",
+        "mode": "trim",
+        "baseline_blob": "ebddd9a1ecc217280fef3428be0e74cf3c42b296"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2f-mtf-structure-confluence-engine.js",
+        "mode": "trim",
+        "baseline_blob": "5cab36d2e4410efb18417e62b51581c34e86bb57"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/b7-explainable-setup-engine.js",
+        "mode": "trim",
+        "baseline_blob": "91939b71602745d228dc4ea041d6ef0f6b528435"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2g-chart-projection-engine.js",
+        "mode": "trim",
+        "baseline_blob": "a4df826e4eef7f8532e279e689a5c5431328041b"
+      },
+      {
+        "literal": "\n\n\n"
+      },
+      {
+        "path": "src/analysis/b2d-zone-context-engine.js",
+        "mode": "trim",
+        "baseline_blob": "b9e8911bb53f225980b4bfca0a185af0d6e20407"
+      },
+      {
+        "path": "src/app/legacy/fragment-006.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/stage-b-mtf-probe.js",
+        "mode": "trim",
+        "baseline_blob": "8c9aab180be22c93cc862cc13c77d3174b033471"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/stage-b-zone-relevance.js",
+        "mode": "trim",
+        "baseline_blob": "7a851ce17348e9fa5f8f4f75ecfbdd2ad4e456de"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/stage-b-multiscale-swings.js",
+        "mode": "trim",
+        "baseline_blob": "1c66e53d2c495df079374e047568dd1f605bd217"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/stage-b-level-heatmap.js",
+        "mode": "trim",
+        "baseline_blob": "409f8d45f67a6091609bf9c976220c7bcea0b20e"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/stage-b-anchored-vwap.js",
+        "mode": "trim",
+        "baseline_blob": "f72dfaa02c5ca889faf8938a4fa72ea7910ff385"
+      },
+      {
+        "path": "src/app/legacy/fragment-007.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/market-regime-engine.js",
+        "mode": "trim",
+        "baseline_blob": "8bc5303ffa700a4b3fe01272137816262b056307"
+      },
+      {
+        "path": "src/app/legacy/fragment-008.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/technical-vision-engine.js",
+        "mode": "trim",
+        "baseline_blob": "c9811c52ffe7542511bf70d6ab5c8111812eac4c"
+      },
+      {
+        "path": "src/analysis/b2h-trendline-engine.js",
+        "mode": "trim",
+        "baseline_blob": "6c1da21676680d636965d7ee900275dce4ea7fc4"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/b2i-chart-pattern-engine.js",
+        "mode": "trim",
+        "baseline_blob": "97e90ab7b50e481e4c7b4f5862f9b53c3166a92c"
+      },
+      {
+        "path": "src/app/legacy/fragment-009.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/expanded-context-engine.js",
+        "mode": "trim",
+        "baseline_blob": "9139f1d08e322201139d150fc48055aa475e5c65"
+      },
+      {
+        "path": "src/app/legacy/fragment-010.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/squeeze-engine.js",
+        "mode": "trim",
+        "baseline_blob": "dcb577d2836e6e4feca17753be6392a79f9a0201"
+      },
+      {
+        "path": "src/app/legacy/fragment-011.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/volume-context-engine.js",
+        "mode": "trim",
+        "baseline_blob": "c8192c9d646ea77a9ade0781f409d500858dbc23"
+      },
+      {
+        "path": "src/app/legacy/fragment-012.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/stage-b-context-adapter.js",
+        "mode": "trim",
+        "baseline_blob": "d859358168f3f4c8dba5c2acf23a167d2c75473d"
+      },
+      {
+        "path": "src/app/legacy/fragment-013.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/anchored-vwap-engine.js",
+        "mode": "trim",
+        "baseline_blob": "7e4ce80785130912c4583a7bf317a836df0257a8"
+      },
+      {
+        "path": "src/app/legacy/fragment-014.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/frozen-zone-retest-engine.js",
+        "mode": "trim",
+        "baseline_blob": "d96152523b70e889d7e1b89eb119cdcd0e7a913e"
+      },
+      {
+        "path": "src/app/legacy/fragment-015.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/anchored-vwap-orchestrator.js",
+        "mode": "trim",
+        "baseline_blob": "6b53f516e9612d1033fcfd71afaf9d514180ef38"
+      },
+      {
+        "path": "src/app/legacy/fragment-016.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/analysis/anchored-vwap-session.js",
+        "mode": "trim",
+        "baseline_blob": "d9fb0272886d5e9305f115cfaf4ca0221fb054bc"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/anchored-vwap-checkpoint-store.js",
+        "mode": "trim",
+        "baseline_blob": "928426cedd3628a5c05a7db4a9940ec5f8926b9b"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/event-anchored-profile-engine.js",
+        "mode": "trim",
+        "baseline_blob": "f03a7ecf5858848805a1aa1954250b107298ae8d"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/analysis/mtf-read-only-context.js",
+        "mode": "trim",
+        "baseline_blob": "51cce6ab9abdbe7a39dfed62b873fb578be5c3e7"
+      },
+      {
+        "path": "src/app/legacy/fragment-017.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-018.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-019.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-020.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/data/okx-rest-adapter.js",
+        "mode": "trim",
+        "baseline_blob": "16b3dd20f72d51afe58b30cdae01cf679d457e22"
+      },
+      {
+        "path": "src/app/legacy/fragment-021.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/data/okx-live-ticker.js",
+        "mode": "trim",
+        "baseline_blob": "9dbe1cc6c2b78130021ab1b3c57ade1192262940"
+      },
+      {
+        "path": "src/app/legacy/fragment-022.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/journal/journal-local-archive.js",
+        "mode": "trim",
+        "baseline_blob": "3366618bc39f2ee3868bac4f272a6185aee340b2"
+      },
+      {
+        "literal": "\n\n"
+      },
+      {
+        "path": "src/journal/journal-capture-policy.js",
+        "mode": "trim",
+        "baseline_blob": "b18ab2364196282731d18adf036f0cca1fdbe45c"
+      },
+      {
+        "path": "src/app/legacy/fragment-023.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-024.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-025.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-026.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-027.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-028.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-029.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-030.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-031.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-032.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-033.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/app/legacy/fragment-034.jsfrag",
+        "mode": "full"
+      },
+      {
+        "path": "src/journal/journal-cloud-push.js",
+        "mode": "trim",
+        "baseline_blob": "9889825e86b0045432f1571a2e3ab0c2dd35e1e2"
+      },
+      {
+        "path": "src/app/legacy/fragment-035.jsfrag",
+        "mode": "full"
+      }
+    ],
+    "dashboard-bootstrap": [
+      {
+        "path": "src/app/bootstrap/dashboard-bootstrap.js",
+        "mode": "full"
+      }
+    ]
+  },
+  "unmatched_sources": [
+    "src/analysis/causal-evidence-pipeline.js",
+    "src/analysis/entry-readiness-engine.js",
+    "src/analysis/b2e-breakout-quality-engine.js",
+    "src/analysis/market-impulse-event-engine.js",
+    "src/analysis/shadow-decision-engine.js"
+  ],
+  "note": "Exact trimmed source matches only; unmatched production bodies preserved in legacy fragments. Research/dormant authority unchanged."
+}

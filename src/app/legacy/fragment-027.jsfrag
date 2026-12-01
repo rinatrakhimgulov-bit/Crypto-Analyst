@@ -1,0 +1,64 @@
+
+          // ===================== 1–4: ACK =====================
+          await record('1. ACK с правильным req_id и op подтверждает подписку', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            const sub = ws.sent.find((m) => m.op === 'subscribe');
+            assert(sub && sub.req_id, 'Не найден исходящий subscribe');
+            const acksBefore = S().subAcks;
+            ws.triggerMessage({ op: 'subscribe', req_id: sub.req_id, success: true });
+            assert(!S().pendingSubs.has(sub.req_id), 'Запись должна удалиться из pendingSubs');
+            assert(S().confirmedTopics.has('tickers.BTCUSDT') && S().confirmedTopics.has('kline.240.BTCUSDT'), 'Оба топика должны подтвердиться');
+            assert(S().subAcks === acksBefore + 1, 'subAcks должен вырасти на 1');
+          });
+
+          await record('2. ACK с правильным req_id, но неправильным op игнорируется', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            const sub = ws.sent.find((m) => m.op === 'subscribe');
+            const acksBefore = S().subAcks;
+            ws.triggerMessage({ op: 'unsubscribe', req_id: sub.req_id, success: true });
+            assert(S().pendingSubs.has(sub.req_id), 'Запись не должна удаляться при неверном op');
+            assert(S().confirmedTopics.size === 0, 'Подписка не должна подтверждаться');
+            assert(S().subAcks === acksBefore, 'subAcks не должен расти');
+          });
+
+          const ackWithoutReqId = (multi) => {
+            const calls = [];
+            BybitWsClient.hooks.onRecovered = (...a) => calls.push(a);
+            // реальный путь: обрыв → recovery → новый сокет, чтобы проверить и отсутствие вызова recovery-обработчика
+            const ws2 = connectAndDrop();
+            if (multi) BybitWsClient._sendSub(ws2, 'subscribe', ['tickers.ETHUSDT']);
+            const pendingBefore = Array.from(S().pendingSubs.keys());
+            const confirmedBefore = Array.from(S().confirmedTopics);
+            const acksBefore = S().subAcks;
+            assert(pendingBefore.length === (multi ? 2 : 1), `Ожидалось pending=${multi ? 2 : 1}, получено ${pendingBefore.length}`);
+            ws2.triggerMessage({ op: 'subscribe', success: true });
+            ws2.triggerMessage({ op: 'unsubscribe', success: true });
+            assert(JSON.stringify(Array.from(S().pendingSubs.keys())) === JSON.stringify(pendingBefore), 'pendingSubs не должен измениться');
+            assert(JSON.stringify(Array.from(S().confirmedTopics)) === JSON.stringify(confirmedBefore), 'confirmedTopics не должен измениться');
+            assert(S().subAcks === acksBefore, 'subAcks не должен расти');
+            assert(calls.length === 0, 'Recovery-обработчик не должен вызываться');
+            assert(S().resyncRequested === false, 'resyncRequested не должен выставляться');
+          };
+          await record('3. ACK без req_id игнорируется (одна pending-запись)', () => ackWithoutReqId(false));
+          await record('4. ACK без req_id игнорируется (несколько pending-записей)', () => ackWithoutReqId(true));
+
+          await record('4b. ACK с неизвестным req_id игнорируется', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            const before = S().pendingSubs.size, acks = S().subAcks;
+            ws.triggerMessage({ op: 'subscribe', req_id: 'unknown-req', success: true });
+            assert(S().pendingSubs.size === before && S().subAcks === acks && S().confirmedTopics.size === 0, 'Неизвестный req_id не должен ничего менять');
+          });
+
+          await record('4c. ACK от устаревшего subGen игнорируется', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            const sub = ws.sent.find((m) => m.op === 'subscribe');
+            BybitWsClient.setSubscription('ETHUSDT', '60');      // subGen увеличивается, старый pending снимается
+            const acks = S().subAcks;
+            ws.triggerMessage({ op: 'subscribe', req_id: sub.req_id, success: true });
+            assert(S().subAcks === acks, 'ACK устаревшего subGen не должен засчитываться');
+            assert(!S().confirmedTopics.has('tickers.BTCUSDT'), 'Топик старой подписки не должен подтвердиться');
+          });

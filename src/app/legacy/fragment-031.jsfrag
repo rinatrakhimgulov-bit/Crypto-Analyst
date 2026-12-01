@@ -1,0 +1,42 @@
+
+          // ===================== 11–13 =====================
+          await record('11. Повторный start()/stop(): workingSockets и abandonedAwaitingCloseEvent — разные метрики', () => {
+            MockWebSocket.closeMode = 'manual';
+            BybitWsClient.start('BTCUSDT', '240');
+            const first = lastWs();
+            BybitWsClient.start('BTCUSDT', '240');
+            const second = lastWs();
+            second.triggerOpen();
+            const snap = BybitWsClient.getStateSnapshot();
+            assert(snap.workingSockets === 1, `workingSockets должен быть 1, получено ${snap.workingSockets}`);
+            assert(snap.abandonedAwaitingCloseEvent === 1, `abandonedAwaitingCloseEvent должен быть 1 (первый сокет ждёт close), получено ${snap.abandonedAwaitingCloseEvent}`);
+            assert(snap.activeSockets === 2, `activeSockets должен быть 2, получено ${snap.activeSockets}`);
+            first.emitClose();
+            const snap2 = BybitWsClient.getStateSnapshot();
+            assert(snap2.abandonedAwaitingCloseEvent === 0 && snap2.workingSockets === 1 && snap2.activeSockets === 1, 'После close старого сокета: awaiting=0, working=1, active=1');
+          });
+
+          await record('12. Смена символа и таймфрейма во время CONNECTING', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs();
+            assert(ws.readyState === MockWebSocket.CONNECTING, 'Сокет должен быть в CONNECTING');
+            BybitWsClient.setSubscription('ETHUSDT', '60');
+            ws.triggerOpen();
+            const sub = ws.sent.find((m) => m.op === 'subscribe');
+            assert(sub.args.includes('tickers.ETHUSDT') && sub.args.includes('kline.60.ETHUSDT') && !sub.args.includes('tickers.BTCUSDT'), 'Должны отправиться актуальные топики ETHUSDT 60');
+          });
+
+          await record('13. Сообщение старого connGen отклоняется и не меняет lastMsgAt нового соединения', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const first = lastWs(); const firstGen = S().connGen; first.triggerOpen();
+            const dropped0 = S().staleMessagesDropped;
+            first.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'snapshot', ts: Date.now(), data: { symbol: 'BTCUSDT', lastPrice: '95000' } });
+            assert(S().lastMsgAt !== null && S().staleMessagesDropped === dropped0, 'Валидное сообщение текущего соединения принимается');
+            BybitWsClient.start('BTCUSDT', '240');
+            const second = lastWs(); second.triggerOpen();
+            clock.advance(500);
+            const lastAt = S().lastMsgAt, dropped1 = S().staleMessagesDropped;
+            BybitWsClient._handleMessage({ data: JSON.stringify({ topic: 'tickers.BTCUSDT', type: 'snapshot', ts: Date.now(), data: { symbol: 'BTCUSDT', lastPrice: '96000' } }) }, firstGen);
+            assert(S().staleMessagesDropped === dropped1 + 1, 'staleMessagesDropped +1');
+            assert(S().lastMsgAt === lastAt, 'lastMsgAt нового соединения не меняется');
+          });

@@ -1,0 +1,200 @@
+
+          // ===================== S6: heartbeat без эха req_id (сценарии времени: ping в t=0, 20, 40…; таймаут pong 5 с) =====================
+          const hbStart = () => { BybitWsClient.start('BTCUSDT', '240'); const ws = lastWs(); ws.triggerOpen(); ackAll(ws); return { ws, t0: Date.now() }; };
+          const at = (h, sec) => { const d = h.t0 + Math.round(sec * 1000) - Date.now(); assert(d >= 0, `Время ${sec} с уже прошло`); clock.advance(d); };
+          const echoPong = (reqId) => ({ op: 'ping', ret_msg: 'pong', success: true, req_id: reqId });
+          const eventTypes = () => S().events.map((e) => e.type);
+
+          await record('7b. S6: ambiguous pong не подтверждает ping и сохраняет ожидание, pongTimer и lastPingReqId', () => {
+            const h = hbStart();
+            at(h, 6);
+            assert(S().missedPongs === 1 && S().pongMissStreak === 1 && S().timedOutPings.length === 1, 'ping-1 должен быть пропущен');
+            at(h, 21);
+            assert(S().awaitingPong === true && S().lastPingReqId === 'ws-ping-2', 'ping-2 должен ожидать pong');
+            const b = { gen: S().connGen, sockets: MockWebSocket.instances.length, conf: S().pongsConfirmed, excl: S().pongsByExclusion, rtt: S().lastRttMs, streak: S().pongMissStreak, missed: S().missedPongs, timedOut: S().timedOutPings.length };
+            h.ws.triggerMessage({ op: 'pong' });
+            assert(S().ambiguousPongs === 1, 'ambiguousPongs=1');
+            assert(S().awaitingPong === true && S().pongTimer !== null && S().lastPingReqId === 'ws-ping-2', 'Ожидание, pongTimer и lastPingReqId должны сохраниться');
+            assert(S().pongsConfirmed === b.conf && S().pongsByExclusion === b.excl && S().lastRttMs === b.rtt, 'Подтверждения и RTT не меняются');
+            assert(S().pongMissStreak === b.streak && S().missedPongs === b.missed && S().timedOutPings.length === b.timedOut, 'Серия пропусков и timedOutPings не меняются');
+            assert(S().lastNoEchoPongAt === Date.now(), 'lastNoEchoPongAt = время прихода');
+            clock.advance(500);
+            assert(S().connGen === b.gen && MockWebSocket.instances.length === b.sockets, 'Переподключения нет');
+          });
+
+          await record('7c. S6: timeout после ambiguous pong — неатрибутированный, не пропуск', () => {
+            const h = hbStart();
+            at(h, 6); at(h, 21);
+            h.ws.triggerMessage({ op: 'pong' });
+            at(h, 26);
+            assert(S().unattributedTimeouts === 1, 'unattributedTimeouts=1');
+            assert(S().awaitingPong === false && S().pongTimer === null, 'Ожидание снято штатно');
+            assert(S().missedPongs === 1 && S().pongMissStreak === 1 && S().timedOutPings.length === 1, 'missedPongs/серия/timedOutPings не меняются');
+            assert(eventTypes().includes('pong-timeout-unattributed'), 'Событие записано');
+          });
+
+          await record('7d. S6: pong без эха ДО отправки текущего ping не его доказательство', () => {
+            const h = hbStart();
+            at(h, 6);                                   // ping-1 пропущен
+            h.ws.triggerMessage({ op: 'pong' });        // t=6: ping не ожидается → late
+            assert(S().latePongs === 1 && S().awaitingPong === false, 'pong вне ожидания — late');
+            at(h, 26);                                  // ping-2 (t=20) остался без ответа
+            assert(S().unattributedTimeouts === 0, 'Старый pong не доказательство для ping-2');
+            assert(S().missedPongs === 2 && S().pongMissStreak === 2, 'Настоящий пропуск ping-2 засчитан');
+          });
+
+          await record('7d-reg. S6: late no-echo не удаляет timedOutPings; точный req_id и окно очищают', () => {
+            const h = hbStart();
+            at(h, 6); // ping-1 просрочен
+            assert(S().timedOutPings.length === 1, 'Есть одна запись timedOutPings');
+            const savedReqId = S().timedOutPings[0].reqId;
+            assert(savedReqId === 'ws-ping-1', `Ожидался reqId ws-ping-1, получено ${savedReqId}`);
+            const lateBefore = S().latePongs;
+            // late no-echo не должен трогать timedOutPings и matched должен быть false
+            h.ws.triggerMessage({ op: 'pong' });
+            assert(S().latePongs === lateBefore + 1, 'latePongs увеличен');
+            assert(S().timedOutPings.length === 1 && S().timedOutPings[0].reqId === savedReqId, 'Запись timedOutPings сохранена после no-echo late');
+            const lateEvents = S().events.filter((e) => e.type === 'late-pong');
+            const lastLate = lateEvents[lateEvents.length - 1];
+            assert(lastLate && lastLate.matched === false, 'matched для no-echo late должен быть false');
+            // точное совпадение req_id удаляет именно эту запись
+            h.ws.triggerMessage({ op: 'pong', req_id: savedReqId });
+            assert(S().timedOutPings.length === 0, 'Точный req_id удалил запись из timedOutPings');
+            // штатная очистка по окну: новый пропуск + advance beyond lateWindowMs
+            at(h, 26); // ping-2 просрочен
+            assert(S().timedOutPings.length === 1, 'Новая запись после второго пропуска');
+            const prunedBefore = S().timedOutPruned;
+            clock.advance(BybitWsClient.lateWindowMs + 100);
+            BybitWsClient._pruneTimedOutPings(Date.now());
+            assert(S().timedOutPings.length === 0, 'Очистка по истечении lateWindowMs удалила запись');
+            assert(S().timedOutPruned > prunedBefore, 'timedOutPruned увеличился');
+          });
+
+          await record('7e. S6: запоздалый pong не отменяет уже зафиксированный пропуск и не доказательство для следующего ping', () => {
+            const h = hbStart();
+            at(h, 26);
+            assert(S().missedPongs === 2 && S().pongMissStreak === 2, 'Два пропуска');
+            at(h, 27);
+            h.ws.triggerMessage({ op: 'pong' });
+            assert(S().missedPongs === 2 && S().pongMissStreak === 2, 'Пропуск не отменён задним числом');
+            assert(S().lastMsgAt === Date.now() && S().lastNoEchoPongAt === Date.now(), 'Активность канала учтена (lastMsgAt, lastNoEchoPongAt)');
+            at(h, 46);                                   // ping-3 (t=40) без pong
+            assert(S().unattributedTimeouts === 0 && S().missedPongs === 3 && S().pongMissStreak === 3, 'pong из t=27 не доказательство для ping-3');
+          });
+
+          await record('7f. S6: несколько pong без эха подряд — все ambiguous, одно неатрибутированное решение', () => {
+            const h = hbStart();
+            at(h, 6); at(h, 21);
+            h.ws.triggerMessage({ op: 'pong' });
+            at(h, 21.01); h.ws.triggerMessage({ op: 'pong' });
+            at(h, 21.02); h.ws.triggerMessage({ op: 'pong' });
+            assert(S().ambiguousPongs === 3 && S().awaitingPong === true && S().latePongs === 0, 'Три ambiguous, ожидание сохранено');
+            at(h, 26);
+            assert(S().unattributedTimeouts === 1 && S().missedPongs === 1 && S().pongMissStreak === 1, 'Одно неатрибутированное решение, серия не растёт');
+          });
+
+          await record('7g. S6: точное эхо после серии pong без эха; эхо после неатрибутированного timeout', () => {
+            const h = hbStart();
+            at(h, 6); at(h, 21);
+            h.ws.triggerMessage({ op: 'pong' }); h.ws.triggerMessage({ op: 'pong' });
+            h.ws.triggerMessage(echoPong('ws-ping-2'));
+            assert(S().pongsConfirmed === 1 && S().pongMissStreak === 0 && S().awaitingPong === false && S().pongTimer === null, 'Точное эхо подтверждает активный ping, серия 0');
+          });
+          await record('7g′. S6: эхо активного ping после неатрибутированного timeout — late, задним числом ничего не меняется', () => {
+            const h = hbStart();
+            at(h, 6); at(h, 21);
+            h.ws.triggerMessage({ op: 'pong' });
+            at(h, 26);
+            const b = { missed: S().missedPongs, streak: S().pongMissStreak, un: S().unattributedTimeouts, conf: S().pongsConfirmed };
+            h.ws.triggerMessage(echoPong('ws-ping-2'));
+            assert(S().latePongs >= 1 && S().pongsConfirmed === b.conf && S().missedPongs === b.missed && S().pongMissStreak === b.streak && S().unattributedTimeouts === b.un, 'Позднее эхо — late без изменения пропусков');
+          });
+
+          await record('7h. S6: смешанный режим — после pong с эхом pong без эха всё равно доказательство жизни', () => {
+            const h = hbStart();
+            at(h, 0.3); h.ws.triggerMessage(echoPong('ws-ping-1'));
+            assert(S().pongsConfirmed === 1 && S().pongEchoSeen === 1, 'Эхо принято');
+            at(h, 26);                                   // ping-2 без ответа → пропуск
+            assert(S().missedPongs === 1 && S().timedOutPings.length === 1, 'ping-2 пропущен');
+            at(h, 30); h.ws.triggerMessage({ topic: 'tickers.BTCUSDT', type: 'snapshot', ts: Date.now(), data: { symbol: 'BTCUSDT', lastPrice: '1' } });  // поток жив: без этого сработал бы stall (тишина > 30 с)
+            at(h, 41); h.ws.triggerMessage({ op: 'pong' });  // ping-3, pong без эха
+            assert(S().ambiguousPongs === 1, 'Без эха при просроченном ping-2 — ambiguous');
+            at(h, 46);
+            assert(S().unattributedTimeouts === 1 && S().missedPongs === 1, 'Эхо раньше не блокирует учёт pong без эха');
+          });
+
+          await record('7i. S6: 10 ping, первый потерян, остальные получают pong без эха — пропуски не копятся', () => {
+            const h = hbStart();
+            let maxStreak = 0; const healths = new Set();
+            const sample = () => { maxStreak = Math.max(maxStreak, S().pongMissStreak); healths.add(S().health); };
+            at(h, 6); sample();
+            assert(S().missedPongs === 1 && S().pongMissStreak === 1 && S().health === 'warn', 'Первый настоящий пропуск: missed=1 streak=1 health=warn');
+            for (let k = 2; k <= 10; k++) {
+              at(h, 20 * (k - 1) + 0.3); h.ws.triggerMessage({ op: 'pong' }); sample();
+              at(h, 20 * (k - 1) + 6); sample();
+            }
+            assert(maxStreak <= 1, `Серия пропусков не должна превышать 1, получено ${maxStreak}`);
+            assert(!healths.has('degraded'), 'degraded не должен возникать');
+            assert(S().missedPongs === 1 && S().pongMissStreak === 1 && S().health === 'warn', `Итог: missed=1 streak=1 health=warn, получено ${S().missedPongs}/${S().pongMissStreak}/${S().health}`);
+            assert(S().unattributedTimeouts === 9, `Ожидалось 9 unattributedTimeouts, получено ${S().unattributedTimeouts}`);
+            assert(S().connGen === 1 || MockWebSocket.instances.length === 1, 'Переподключений нет');
+          });
+
+          await record('7j. S6: полное отсутствие pong — накопление пропусков и degraded', () => {
+            BybitWsClient.configure({ stallMs: 120000, streamAliveMs: 120000, pingIntervalMs: 10000, pongTimeoutMs: 2000 });
+            const h = hbStart();
+            at(h, 2.5); assert(S().pongMissStreak === 1 && S().health === 'warn', `1 пропуск → warn, получено ${S().pongMissStreak}/${S().health}`);
+            at(h, 12.5); assert(S().pongMissStreak === 2 && S().health === 'warn', '2 пропуска → warn');
+            at(h, 22.5); assert(S().pongMissStreak === 3 && S().health === 'degraded', `3 пропуска → degraded, получено ${S().pongMissStreak}/${S().health}`);
+            assert(S().missedPongs === 3 && S().unattributedTimeouts === 0, 'Все три — настоящие пропуски');
+          });
+
+          await record('7k. S6: тишина потока — штатный watchdog и reconnect сохранились', () => {
+            const h = hbStart();
+            at(h, 35);
+            assert(S().stallsDetected === 1 && S().recoveries === 1, `Ожидался stall и recovery, получено ${S().stallsDetected}/${S().recoveries}`);
+            assert(MockWebSocket.instances.length >= 2 && lastWs() !== h.ws, 'Создан новый сокет');
+            assert(S().unattributedTimeouts === 0, 'Неатрибутированных таймаутов нет');
+          });
+
+          await record('7l. S6: lastNoEchoPongAt сбрасывается при новом соединении (счётчик сохраняется)', () => {
+            const h = hbStart();
+            at(h, 6); at(h, 21); h.ws.triggerMessage({ op: 'pong' }); at(h, 26);
+            assert(S().lastNoEchoPongAt !== null && S().unattributedTimeouts === 1, 'Перед обрывом поле заполнено');
+            h.ws.dropConnection(); clock.advance(BybitWsClient.reconnectMaxMs + 10);
+            const ws2 = lastWs(); assert(ws2 !== h.ws, 'Новый сокет');
+            ws2.triggerOpen();
+            assert(S().lastNoEchoPongAt === null, 'lastNoEchoPongAt сброшен при открытии');
+            assert(S().unattributedTimeouts === 1, 'Счётчик unattributedTimeouts не сбрасывается');
+          });
+
+          await record('7m. S6: grace-пауза без доказательства — прощение, затем настоящий пропуск, suspectedPauses сохранён', () => {
+            const h = hbStart();
+            at(h, 2); clock.starve(7000);                // таймеры «замёрзли» (пауза страницы): pong-таймер сработает с опозданием 4 с
+            clock.advance(0);
+            assert(S().suspectedPauses === 1 && S().missedPongs === 0 && S().awaitingPong === true, 'Первое срабатывание прощено (grace)');
+            clock.advance(5000);
+            assert(S().missedPongs === 1 && S().unattributedTimeouts === 0 && S().suspectedPauses === 1, 'После grace — настоящий пропуск');
+          });
+
+          await record('7n. S6: grace-пауза с доказательством — прощение, затем неатрибутированный timeout', () => {
+            const h = hbStart();
+            at(h, 6); at(h, 21); h.ws.triggerMessage({ op: 'pong' });
+            at(h, 22); clock.starve(7000); clock.advance(0);
+            assert(S().suspectedPauses === 1 && S().unattributedTimeouts === 0 && S().missedPongs === 1 && S().awaitingPong === true, 'Сначала grace, решения ещё нет');
+            clock.advance(5000);
+            assert(S().unattributedTimeouts === 1 && S().missedPongs === 1 && S().suspectedPauses === 1, 'Затем неатрибутированный timeout');
+          });
+
+          await record('7p. S6: пустой req_id, пробелы и формат с args — это pong без эха (ambiguous)', () => {
+            const h = hbStart();
+            assert(S().awaitingPong === true, 'Ожидается pong после open');
+            h.ws.triggerMessage({ op: 'ping', ret_msg: 'pong', success: true, req_id: '' });
+            assert(S().pongsByExclusion === 0 && S().pongsConfirmed === 0 && S().ambiguousPongs === 1 && S().pongNoEcho === 1, 'Пустой req_id → ambiguous, без confirmed-by-exclusion');
+            assert(S().awaitingPong === true, 'Ожидание сохраняется');
+            at(h, 20.5); h.ws.triggerMessage({ op: 'ping', ret_msg: 'pong', success: true, req_id: '   ' });
+            assert(S().pongsByExclusion === 0 && S().ambiguousPongs === 2 && S().pongNoEcho === 2, 'Пробелы → ambiguous');
+            at(h, 40.5); h.ws.triggerMessage({ op: 'pong', args: ['1675418560633'], conn_id: 'x' });
+            assert(S().pongsByExclusion === 0 && S().ambiguousPongs === 3 && S().pongNoEcho === 3 && S().pongsConfirmed === 0, 'Формат с args → ambiguous');
+            assert(S().lastNoEchoPongAt === Date.now(), 'lastNoEchoPongAt обновлён');
+          });

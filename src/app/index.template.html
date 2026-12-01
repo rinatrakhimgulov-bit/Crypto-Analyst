@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Crypto Analyst" />
+  <title>Crypto Analyst — Рыночная аналитика</title>
+  <script>@@CA_SLOT_pwa-manifest@@</script>
+  <style>@@CA_SLOT_workspace-style@@</style>
+</head>
+<body>
+  <!-- Hidden compatibility targets retained for legacy metric renderers after the dashboard cards moved to dedicated tabs. -->
+  <div id="legacyMetricTargets" hidden aria-hidden="true">
+    <span id="tileTrend"></span><span id="tileTrendSub"></span>
+    <span id="tileAtr"></span><span id="tileAtrSub"></span>
+    <span id="tileVol"></span><span id="tileVolSub"></span>
+    <span id="tileLevels"></span><span id="tileLevelsSub"></span>
+  </div>
+  <div class="app">
+    <!-- Верхняя панель -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">Crypto Analyst</span>
+        <span class="badge">РЫНОЧНАЯ АНАЛИТИКА</span>
+      </div>
+
+      <div class="controls">
+        <div class="seg" id="symbolSeg">
+          <button type="button" data-symbol="BTCUSDT" class="active">BTCUSDT</button>
+          <button type="button" data-symbol="ETHUSDT">ETHUSDT</button>
+        </div>
+
+        <div class="seg" id="tfSeg">
+          <button type="button" data-tf="60">1H</button>
+          <button type="button" data-tf="240" class="active">4H</button>
+          <button type="button" data-tf="D">1D</button>
+        </div>
+
+        <button type="button" class="btn" id="refreshBtn">Обновить</button>
+      </div>
+
+      <div class="price-box">
+        <span class="price" id="livePrice">—</span>
+        <span class="meta" id="priceSourceLabel">Источник цены: —</span>
+        <span class="meta" id="liveDiagnostics">Live-проверка: ожидание данных</span>
+        <span class="meta" id="lastUpdate">Обновление: —</span>
+      </div>
+    </header>
+
+    <!-- Предупреждение об устаревших данных при ошибке обновления -->
+    <nav class="app-tabs" role="tablist" aria-label="Разделы приложения">
+      <button type="button" class="app-tab active" id="analysisTabBtn" role="tab" aria-selected="true" aria-controls="analysisTabContent">График</button>
+      <button type="button" class="app-tab" id="structureTabBtn" role="tab" aria-selected="false" aria-controls="structureTabContent">B2 · Структура</button>
+      <button type="button" class="app-tab" id="scenariosTabBtn" role="tab" aria-selected="false" aria-controls="scenarioTabContent">B7 · Сценарии</button>
+      <button type="button" class="app-tab" id="dataTabBtn" role="tab" aria-selected="false" aria-controls="dataTabContent">Данные</button>
+      <button type="button" class="app-tab" id="decisionTabBtn" role="tab" aria-selected="false" aria-controls="decisionTabContent">Решение</button>
+      <button type="button" class="app-tab" id="journalTabBtn" role="tab" aria-selected="false" aria-controls="journalCard">Журнал</button>
+    </nav>
+    <div class="stale-banner" id="staleBanner"></div>
+    <section class="tab-panel tab-card-grid" id="structureTabContent" role="tabpanel" aria-labelledby="structureTabBtn" hidden>
+      <section class="card" id="b2StructureCard">
+          <div class="card-header">
+            <span class="card-title">Рыночная структура B2</span>
+            <span class="meta status-warn" id="b2Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b2StructureList">
+            <div class="kv-row"><span class="kv-k">Структура</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский слой: разметка HH/HL/LH/LL, BOS/CHoCH, зон и ретестов. Не формирует торговое решение. Параметры зон и ретеста пока экспериментальные.
+          </div>
+          <div class="kv-list" id="mtfReadOnlyList">
+            <div class="kv-row"><span class="kv-k">MTF 1D / 4H / 1H</span><span class="kv-v" id="mtfReadOnlyStatus" aria-live="polite">По запросу · только анализ</span></div>
+          </div>
+          <button type="button" class="btn" id="mtfReadOnlyBtn">Проверить 1D / 4H / 1H</button>
+          <div class="kv-list" id="mtfProfileList" aria-live="polite"><div class="kv-row"><span class="kv-k">Volume Profile</span><span class="kv-v">Ожидание проверки MTF</span></div></div>
+          <div class="note-box">Профиль от последнего подтверждённого структурного пробоя. Объём распределяется внутри диапазонов младших свечей приближённо. При несовпадении OHLC или объёма профиль не строится. Не точный footprint и не торговый сигнал.</div>
+        </section>
+        <section class="card" id="avwapCard">
+          <div class="card-header"><span class="card-title">Anchored VWAP</span><span class="meta status-warn" id="avwapStatus">Ожидание данных</span></div>
+          <div class="kv-list" id="avwapList"></div>
+          <div class="note-box">Исследовательские линии от подтверждённых событий. Локальные контрольные точки по инструменту и таймфрейму восстанавливаются после сверки закрытых свечей и связей исходных зон с якорями. При пропуске данных история начинается заново; старые зоны без записи не восстанавливаются. Не меняет торговое решение. Параметры не откалиброваны.</div>
+        </section>
+        <section class="card" id="stageBAvwapCard">
+          <div class="card-header"><span class="card-title">Anchored VWAP · объёмный контекст</span></div>
+          <div class="meta" id="stageBAvwapStatus" role="status">Ожидание данных</div>
+          <div class="kv-list" id="stageBAvwapRows"></div>
+          <div class="note-box">Суммарный оборот / базовый объём закрытых свечей с якоря. Якорь доступен только после подтверждения. Не сигнал и не точная привязка внутри свечи.</div>
+        </section>
+        <section class="card" id="stageBHeatmapCard">
+          <div class="card-header"><span class="card-title">Концентрация экстремумов · B2-D</span></div>
+          <div class="meta" id="stageBHeatmapStatus" role="status">Ожидание данных</div>
+          <div id="stageBHeatmapRows" style="display:grid;gap:4px;padding:8px 0"></div>
+          <div class="note-box">120 закрытых свечей · шаг 0,5 ATR · до 6 ATR от последнего закрытия. Яркость = разнесённые во времени экстремумы. Поддержка/сопротивление не гарантированы. Не карта ликвидаций или объёмов.</div>
+        </section>
+        <section class="card" id="stageBMtfCard">
+          <div class="card-header"><span class="card-title">MTF · проверка 1D / 4H / 1H</span></div>
+          <div class="meta" id="stageBMtfStatus" role="status">Диагностика по запросу. Не влияет на LONG/SHORT/WAIT.</div>
+          <div class="kv-list" id="stageBMtfResult"></div>
+          <button type="button" class="btn" id="stageBMtfBtn">Проверить 3 таймфрейма</button>
+          <div class="note-box">Три независимых запроса группы таймфреймов; экспериментальный предел расхождения времени Bybit — 2 секунды. Не утверждённая калибровка. Снимки не добавляются в торговый журнал.</div>
+        </section>
+        <section class="card" id="technicalVisionCard">
+          <div class="card-header">
+            <span class="card-title">Техническое зрение</span>
+            <span class="meta status-warn" id="technicalVisionStatus">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="technicalVisionList">
+            <div class="kv-row"><span class="kv-k">Решение</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Исследовательский агрегатор B2/B7/режима/импульса/Shadow. Требует точной причинной привязки сценария. Не меняет LONG/SHORT/WAIT основного ядра и не является командой на сделку.
+          </div>
+        </section>
+
+    </section>
+    <section class="tab-panel tab-card-grid" id="scenarioTabContent" role="tabpanel" aria-labelledby="scenariosTabBtn" hidden>
+      <section class="card" id="b7SetupCard">
+          <div class="card-header">
+            <span class="card-title">Рыночные сценарии B7</span>
+            <span class="meta status-warn" id="b7Status">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="b7SetupList">
+            <div class="kv-row"><span class="kv-k">Сценарии</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            B7 выявляет и объясняет сценарии на закрытых свечах. Это исследовательские кандидаты, не торговые сигналы; текущий LONG/SHORT/WAIT не изменяется. Результативность будет проверяться отдельно на этапе B8.
+          </div>
+        </section>
+    </section>
+
+    <!-- Основной блок: график + решение + контроль данных -->
+    <div class="grid-main tab-panel" id="analysisTabContent" role="tabpanel" aria-labelledby="analysisTabBtn">
+      <section class="card chart-card">
+        <div class="card-header">
+          <span class="card-title" id="chartTitle">График — BTCUSDT (4H)</span>
+          <span class="meta" id="chartHint">Перетаскивание — скролл · Колесо / жест — масштаб относительно курсора/жеста · Кнопка «Сброс»</span>
+          <button type="button" class="btn" id="resetViewBtn">Сброс вида</button>
+        </div>
+
+        <div class="chart-toolbar" aria-label="Настройки отображения графика">
+          <div class="chart-mode-controls" id="chartModeSeg" role="group" aria-label="Режим графика">
+            <button type="button" class="chart-mode-btn active" data-chart-mode="clean" aria-pressed="true">Чистый</button>
+            <button type="button" class="chart-mode-btn" data-chart-mode="structure" aria-pressed="false">Структура</button>
+            <button type="button" class="chart-mode-btn" data-chart-mode="full" aria-pressed="false">Полный</button>
+          </div>
+          <details class="chart-layer-details">
+            <summary>Слои графика и индикаторы</summary>
+            <div class="chart-layer-controls" id="chartLayerControls" role="group" aria-label="Слои графика">
+              <button type="button" class="chart-layer-btn" data-chart-layer="zones" aria-pressed="false">Зоны S/R</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="pivots" aria-pressed="false">Экстремумы</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="events" aria-pressed="false">BOS / CHoCH</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="retests" aria-pressed="false">Ретесты</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="trendlines" aria-pressed="false">Линии тренда</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="avwap" aria-pressed="false">Anchored VWAP</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="emas" aria-pressed="false">EMA</button>
+              <button type="button" class="chart-layer-btn" data-chart-layer="volume" aria-pressed="true">Объём</button>
+            </div>
+            <div class="chart-toolbar-hint">Включайте только те обозначения, которые нужны для текущего разбора.</div>
+          </details>
+        </div>
+
+        <div class="chart-wrap ca-chart-stage">
+          <div class="ca-chart-tools" role="toolbar" aria-label="Инструменты графика">
+            <button type="button" class="ca-chart-tool active" data-ca-chart-action="cursor" title="Курсор" aria-label="Курсор">⌖</button>
+            <span class="ca-tool-divider"></span>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="zoom-in" title="Увеличить" aria-label="Увеличить">＋</button>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="zoom-out" title="Уменьшить" aria-label="Уменьшить">−</button>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="fit" title="Сбросить масштаб" aria-label="Сбросить масштаб">⤢</button>
+            <span class="ca-tool-divider"></span>
+            <button type="button" class="ca-chart-tool" data-ca-chart-action="layers" title="Слои и индикаторы" aria-label="Слои и индикаторы">◫</button>
+          </div>
+          <canvas id="chartCanvas"></canvas>
+          <div class="ca-chart-watermark" aria-hidden="true">CRYPTO ANALYST <span>· MARKET STRUCTURE</span></div>
+        </div>
+
+      </section>
+
+      <div class="side-stack" aria-hidden="true"></div>
+    </div>
+
+    <section class="tab-panel tab-card-grid" id="dataTabContent" role="tabpanel" aria-labelledby="dataTabBtn" hidden>
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">Качество и статус данных</span>
+            <span class="meta" id="connStatus">Подключение...</span>
+          </div>
+          <div class="kv-list" id="dataQualityList"></div>
+        </section>
+        <section class="card" id="advancedAnalyticsCard">
+          <div class="card-header">
+            <span class="card-title">Аналитические признаки рынка</span>
+            <span class="meta status-warn" id="advancedAnalyticsStatus">Ожидание данных</span>
+          </div>
+          <div class="kv-list" id="advancedAnalyticsList">
+            <div class="kv-row"><span class="kv-k">Режим</span><span class="kv-v">—</span></div>
+          </div>
+          <div class="note-box">
+            Режим, зоны, качество пробоя и импульс оцениваются отдельными исследовательскими модулями. Они пока не меняют LONG/SHORT/WAIT. Пороговые значения не откалиброваны на исторической выборке.
+          </div>
+        </section>
+    </section>
+    <section class="tab-panel tab-card-grid" id="decisionTabContent" role="tabpanel" aria-labelledby="decisionTabBtn" hidden>
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">Аналитическое решение (базовое)</span>
+            <span class="decision-pill decision-WAIT" id="decisionBadge">WAIT</span>
+          </div>
+          <ul class="reasons" id="decisionReasons">
+            <li>Загрузка данных с Bybit...</li>
+          </ul>
+          <div class="kv-list" id="scenarioMeta"></div>
+          <div class="note-box">
+            <strong>Важно:</strong> это базовый эвристический разбор Этапа 1. Решение строится только по закрытым свечам при наличии EMA(20) и EMA(50); экстремумы SH/SL не являются полноценными зонами поддержки/сопротивления.
+          </div>
+        </section>
+    </section>
+    <section class="card journal-card" id="journalCard" role="tabpanel" aria-labelledby="journalTabBtn" hidden>
+      <div class="card-header">
+        <span class="card-title">Журнал наблюдений</span>
+        <span class="meta" id="journalCount">0 наблюдений</span>
+      </div>
+      <div class="journal-toolbar">
+        <button type="button" class="btn" id="journalSaveBtn" disabled>Сохранить наблюдение</button>
+        <button type="button" class="btn" id="journalExportBtn" disabled>Экспорт JSON</button>
+        <button type="button" class="btn" id="journalImportBtn">Импорт JSON</button>
+        <input type="file" id="journalImportInput" class="journal-hidden-input" accept="application/json,.json">
+      </div>
+      <div class="journal-status" id="journalStatus">Журнал хранится только в этом браузере. Экспортируйте резервную копию самостоятельно.</div>
+      <div class="cloud-auth-panel" id="cloudAuthPanel">
+        <div class="cloud-auth-title">Облачный аккаунт</div>
+        <div class="journal-status" id="cloudAuthStatus">Проверка подключения авторизации…</div>
+        <div class="cloud-auth-actions">
+          <button type="button" class="btn" id="cloudSignInBtn" disabled>Войти через GitHub</button>
+          <button type="button" class="btn" id="cloudSignOutBtn" disabled hidden>Выйти</button>
+          <button type="button" class="btn" id="cloudPushBtn" disabled>Сохранить журнал в Supabase</button>
+          <button type="button" class="btn" id="cloudPauseBtn" disabled>Остановить автоотправку</button>
+        </div>
+        <div class="journal-status" id="cloudPushStatus">Облачная отправка ещё не включена.</div>
+        <div class="meta">Первое нажатие разрешает отправку журнала текущему аккаунту; локальные записи не удаляются. Автоотправка работает при открытом приложении.</div>
+        <div hidden>
+        </div>
+      </div>
+      <div class="cloud-auth-panel" id="driveBackupPanel">
+        <div class="cloud-auth-title">Резервная копия Google Drive</div>
+        <div class="journal-status" id="driveBackupStatus">Выберите папку Google Drive. Копия будет сформирована из журнала этого браузера.</div>
+        <div class="cloud-auth-actions">
+          <button type="button" class="btn" id="driveChooseFolderBtn">Выбрать папку Drive</button>
+          <button type="button" class="btn" id="driveUploadBackupBtn" disabled>Загрузить резервную копию</button>
+        </div>
+        <div class="meta" id="driveSelectedFolder">Папка не выбрана</div>
+        <div class="meta">Google Drive сохраняет локальную копию. Облачная отправка Supabase выполняется отдельно; восстановление из облака пока не подключено.</div>
+      </div>
+      <div class="journal-subtitle">Отметка по наблюдению</div>
+      <div class="journal-form">
+        <select id="journalFollowupObservation" aria-label="Наблюдение для отметки"></select>
+        <select id="journalFollowupStatus" aria-label="Статус наблюдения">
+          <option value="still_waiting">Всё ещё ожидаем</option>
+          <option value="setup_formed">Сценарий сформировался</option>
+          <option value="triggered">Условие активации выполнено</option>
+          <option value="invalidated">Сценарий отменён</option>
+          <option value="expired">Сценарий истёк</option>
+          <option value="missed">Сценарий пропущен</option>
+          <option value="manual_note">Заметка</option>
+        </select>
+        <input id="journalFollowupPrice" type="number" min="0" step="any" placeholder="Цена (необязательно)">
+        <input id="journalFollowupNote" type="text" maxlength="500" placeholder="Краткий комментарий">
+        <button type="button" class="btn" id="journalAddFollowup" disabled>Добавить отметку</button>
+      </div>
+      <details class="journal-trade-details">
+        <summary>Зафиксировать завершённую фактическую сделку</summary>
+        <div class="journal-form">
+          <select id="journalTradeObservation" aria-label="Наблюдение для сделки"></select>
+          <select id="journalTradeSide" aria-label="Сторона сделки">
+            <option value="LONG">LONG</option>
+            <option value="SHORT">SHORT</option>
+          </select>
+          <input id="journalTradeEntry" type="number" min="0" step="any" placeholder="Цена входа" required>
+          <input id="journalTradeExit" type="number" min="0" step="any" placeholder="Цена выхода" required>
+          <input id="journalTradeEntryAt" type="datetime-local" aria-label="Время входа (локальное)">
+          <input id="journalTradeExitAt" type="datetime-local" aria-label="Время выхода (локальное)">
+          <input id="journalTradeQuantity" type="number" min="0" step="any" placeholder="Количество (необязательно)">
+          <input id="journalTradeFees" type="number" min="0" step="any" placeholder="Комиссии USDT">
+          <input id="journalTradeFunding" type="number" step="any" placeholder="Funding USDT (+оплата / −получение)">
+          <button type="button" class="btn" id="journalAddTrade" disabled>Сохранить сделку</button>
+        </div>
+        <div class="meta">Записывается только завершённая сделка. Наблюдение LONG/SHORT само по себе фактом сделки не считается.</div>
+      </details>
+      <div class="journal-subtitle">Последние наблюдения</div>
+      <div class="journal-list" id="journalList"><div class="journal-empty">Пока нет сохранённых наблюдений.</div></div>
+    </section>
+
+    <div class="disclaimer" id="analysisDisclaimer">
+      Учебный/аналитический прототип. Не является индивидуальной инвестиционной рекомендацией или торговым сигналом.
+    </div>
+    <script>@@CA_SLOT_tabs-bootstrap@@</script>
+  </div>
+
+  <script src="https://apis.google.com/js/api.js"></script>
+  <script src="https://accounts.google.com/gsi/client"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+
+  <script>@@CA_SLOT_application@@</script>
+
+<script>@@CA_SLOT_dashboard-bootstrap@@</script>
+
+</body>
+</html>

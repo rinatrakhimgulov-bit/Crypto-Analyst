@@ -1,0 +1,247 @@
+    // 5. ДИАГНОСТИЧЕСКИЙ НАБОР MOCK-ТЕСТОВ STAGE A (запуск вручную: StageASelfTest.runAll())
+    //    Все WS- и REST-ответы здесь — СИМУЛЯЦИЯ (MockWebSocket, управляемый fetchMarketSnapshot).
+    //    Набор не обращается к Bybit и не запускается автоматически. Проверяется настоящий код
+    //    BybitWsClient и настоящий loadAndAnalyze(); подменяются только транспорт (WebSocket, fetchMarketSnapshot)
+    //    и время (fake clock). Тесты работают на ИЗОЛИРОВАННОМ состоянии клиента, оригинальное состояние восстанавливается.
+    // =========================================================================
+    const STAGE_A_PRISTINE = (() => {
+      const o = {};
+      for (const [k, v] of Object.entries(BybitWsClient.state)) {
+        if (v instanceof Map) o[k] = { t: 'map' };
+        else if (v instanceof Set) o[k] = { t: 'set' };
+        else if (typeof WeakSet !== 'undefined' && v instanceof WeakSet) o[k] = { t: 'weakset' };
+        else if (Array.isArray(v)) o[k] = { t: 'arr', v: v.slice() };
+        else o[k] = { t: 'val', v };
+      }
+      return o;
+    })();
+
+    window.StageASelfTest = {
+      async runAll(opts = {}) {
+        // Блокировка: второй (в том числе параллельный) вызов отклоняется, не затрагивая работающий прогон.
+        if (state.selfTestRunning) {
+          return { rejected: true, reason: 'StageASelfTest уже выполняется', results: [], totals: { total: 0, passed: 0, failed: 0 } };
+        }
+        state.selfTestRunning = true;
+
+        const results = [];
+        const cleanupErrors = [];
+        let setupError = null;
+        let loadAfterCleanup = false;
+        const post = {};
+
+        // ---- Сохранение исходного окружения (до любых изменений; сами сохранения не имеют побочных эффектов) ----
+        const OrigWS = window.WebSocket;
+        const origFetch = BybitAdapter.fetchMarketSnapshot;           // исходная ссылка, без bind
+        const origHooks = { onStatus: BybitWsClient.hooks.onStatus, onRecovered: BybitWsClient.hooks.onRecovered, onTicker: BybitWsClient.hooks.onTicker, onKline: BybitWsClient.hooks.onKline };
+        const CFG_KEYS = ['pingIntervalMs', 'pongTimeoutMs', 'streamAliveMs', 'stallMs', 'degradedMisses', 'timerGapMs', 'resumeGraceMs',
+          'connectTimeoutMs', 'stableResetMs', 'lateWindowMs', 'maxTimedOutPings', 'subAckTimeoutMs', 'subRetryMax',
+          'reconnectBaseMs', 'reconnectMaxMs', 'maxAbandonedTracked'];
+        const origCfg = {};
+        for (const k of CFG_KEYS) origCfg[k] = BybitWsClient[k];
+        const origClientState = BybitWsClient.state;
+        const origSnapshots = state.snapshotsByKey;
+        const origToken = state.pendingSyncToken;
+        const origSymbol = state.symbol;
+        const origInterval = state.interval;
+        const origWasRecovering = origClientState.recovering;
+        const origEverOpened = origClientState.everOpened;
+        const origDateNow = Date.now;
+        const origTimers = { setTimeout: window.setTimeout, clearTimeout: window.clearTimeout, setInterval: window.setInterval, clearInterval: window.clearInterval };
+        const origVisDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        const origOnLineDesc = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+        let clockInstalled = false;
+        let envChanged = false;
+
+        // ---- Mock WebSocket ----
+        class MockWebSocket {
+          static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+          constructor(url) {
+            this.url = url;
+            this.readyState = MockWebSocket.CONNECTING;
+            this.sent = [];
+            this.onopen = null; this.onmessage = null; this.onerror = null; this.onclose = null;
+            MockWebSocket.instances.push(this);
+          }
+          send(data) { this.sent.push(JSON.parse(data)); }
+          // closeMode: 'sync' — onclose сразу; 'manual' — CLOSING, onclose только по emitClose();
+          //            'silent' — CLOSED, onclose не придёт; 'hang' — CLOSING навсегда, onclose не придёт
+          close(code = 1000, reason = '') {
+            if (this.readyState === MockWebSocket.CLOSED) return;
+            const mode = MockWebSocket.closeMode;
+            if (mode === 'sync') { this.readyState = MockWebSocket.CLOSED; if (typeof this.onclose === 'function') this.onclose({ code, reason, wasClean: true }); }
+            else if (mode === 'silent') { this.readyState = MockWebSocket.CLOSED; }
+            else { this.readyState = MockWebSocket.CLOSING; }
+          }
+          emitClose(code = 1000) { this.readyState = MockWebSocket.CLOSED; if (typeof this.onclose === 'function') this.onclose({ code, reason: '', wasClean: true }); }
+          dropConnection() { this.readyState = MockWebSocket.CLOSED; if (typeof this.onclose === 'function') this.onclose({ code: 1006, reason: '', wasClean: false }); }
+          triggerOpen() { this.readyState = MockWebSocket.OPEN; if (typeof this.onopen === 'function') this.onopen(); }
+          triggerMessage(payload) { if (typeof this.onmessage === 'function') this.onmessage({ data: typeof payload === 'string' ? payload : JSON.stringify(payload) }); }
+        }
+        MockWebSocket.instances = [];
+        MockWebSocket.closeMode = 'sync';
+        const lastWs = () => MockWebSocket.instances[MockWebSocket.instances.length - 1];
+        const ackAll = (ws) => {
+          for (const m of ws.sent) {
+            if ((m.op === 'subscribe' || m.op === 'unsubscribe') && !m._acked) {
+              m._acked = true;
+              ws.triggerMessage({ op: m.op, req_id: m.req_id, success: true });
+            }
+          }
+        };
+
+        // ---- Fake clock (только на время прогона; восстанавливается в cleanup) ----
+        const clock = {
+          now: 0, seq: 0, timers: [],
+          reset() { this.timers = []; this.now = origDateNow.call(Date); },
+          install() {
+            const c = this;
+            Date.now = () => c.now;
+            window.setTimeout = (fn, ms = 0) => { const id = ++c.seq; c.timers.push({ id, at: c.now + Math.max(0, ms || 0), fn, every: null }); return id; };
+            window.setInterval = (fn, ms = 0) => { const id = ++c.seq; const e = Math.max(1, ms || 1); c.timers.push({ id, at: c.now + e, fn, every: e }); return id; };
+            window.clearTimeout = window.clearInterval = (id) => { c.timers = c.timers.filter((t) => t.id !== id); };
+            clockInstalled = true;
+          },
+          uninstall() {
+            Date.now = origDateNow;
+            window.setTimeout = origTimers.setTimeout; window.clearTimeout = origTimers.clearTimeout;
+            window.setInterval = origTimers.setInterval; window.clearInterval = origTimers.clearInterval;
+            clockInstalled = false;
+          },
+          // Имитация «замёрзших» таймеров (пауза страницы): время прыгает вперёд, просроченные таймеры срабатывают с опозданием
+          starve(ms) {
+            const newNow = this.now + ms;
+            for (const t of this.timers) if (t.at < newNow) t.at = newNow;
+            this.now = newNow;
+          },
+          advance(ms) {
+            const target = this.now + ms;
+            for (;;) {
+              let next = null;
+              for (const t of this.timers) if (t.at <= target && (!next || t.at < next.at || (t.at === next.at && t.id < next.id))) next = t;
+              if (!next) break;
+              this.now = next.at;
+              if (next.every) next.at += next.every; else this.timers = this.timers.filter((t) => t !== next);
+              try { next.fn(); } catch (e) { console.error('[StageASelfTest] fake timer', e); }
+            }
+            this.now = target;
+          }
+        };
+        const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+        // ---- Управляемый REST mock (подменяет только BybitAdapter.fetchMarketSnapshot; loadAndAnalyze — настоящий) ----
+        const rest = { calls: [], script: [], ignoreAbort: false };
+        const makeDataset = (symbol, interval) => {
+          const step = BybitAdapter.intervalToMs(interval);
+          const nowMs = Date.now();
+          const lastOpen = Math.floor(nowMs / step) * step;
+          const rows = [];
+          for (let i = 0; i < 160; i++) {
+            const ts = lastOpen - i * step;
+            const base = 60000 + 400 * Math.sin((159 - i) / 7) + (159 - i) * 3;
+            const o = base, c = base + 50 * Math.cos((159 - i) / 3);
+            const volume = 100;
+            rows.push([String(ts), o.toFixed(2), (Math.max(o, c) + 40).toFixed(2), (Math.min(o, c) - 40).toFixed(2), c.toFixed(2), String(volume), (volume * c).toFixed(2)]);
+          }
+          return BybitAdapter.normalize(rows, {
+            symbol, interval, hostUsed: 'selftest-mock (СИМУЛЯЦИЯ)', serverTimeMs: nowMs,
+            providerServerTimeMs: nowMs, timeSource: 'provider', clockSkewMs: 0, requestedCount: 160,
+            tickerStatus: { available: false, price: null, timeMs: null, hostUsed: 'selftest-mock', error: 'симуляция StageASelfTest' }
+          });
+        };
+        const mockFetch = (symbol, interval, signal) => {
+          const call = { symbol, interval, signal, status: 'pending', token: state.pendingSyncToken ? Object.assign({}, state.pendingSyncToken) : null };
+          rest.calls.push(call);
+          const mode = rest.script.length ? rest.script.shift() : 'ok';
+          return new Promise((resolve, reject) => {
+            call.resolve = () => { if (call.status !== 'pending') return; call.status = 'resolved'; resolve(makeDataset(symbol, interval)); };
+            call.reject = (e) => { if (call.status !== 'pending') return; call.status = 'rejected'; reject(e); };
+            if (!rest.ignoreAbort && signal) {
+              signal.addEventListener('abort', () => { if (call.status === 'pending') { call.status = 'aborted'; reject(new DOMException('Aborted', 'AbortError')); } });
+            }
+            if (mode === 'ok') call.resolve();
+            else if (mode === 'err') call.reject(new Error('mock REST error'));
+            else if (mode === 'abort') call.reject(new DOMException('Aborted', 'AbortError'));
+            // 'defer' — ждём ручного call.resolve()/call.reject()
+          });
+        };
+
+        const spyOn = (obj, name, log) => {
+          const orig = obj[name];
+          obj[name] = function (...a) { log.push(a); return orig.apply(this, a); };
+          return () => { obj[name] = orig; };
+        };
+        const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+        const freshClientState = () => {
+          const st = {};
+          for (const [k, d] of Object.entries(STAGE_A_PRISTINE)) {
+            if (d.t === 'map') st[k] = new Map();
+            else if (d.t === 'set') st[k] = new Set();
+            else if (d.t === 'weakset') st[k] = new WeakSet();
+            else if (d.t === 'arr') st[k] = d.v.slice();
+            else st[k] = d.v;
+          }
+          return st;
+        };
+        const resetPerTest = () => {
+          try { BybitWsClient.stop(true); } catch (_) {}
+          clock.reset();
+          MockWebSocket.instances.length = 0;
+          MockWebSocket.closeMode = 'sync';
+          BybitWsClient.state = freshClientState();
+          BybitWsClient.hooks.onStatus = null;
+          BybitWsClient.hooks.onTicker = null;
+          BybitWsClient.hooks.onKline = null;
+          BybitWsClient.hooks.onRecovered = origHooks.onRecovered;     // настоящий хук приложения → настоящий loadAndAnalyze
+          for (const k of CFG_KEYS) BybitWsClient[k] = origCfg[k];
+          BybitWsClient.configure({ pingIntervalMs: 20000, pongTimeoutMs: 5000, stallMs: 30000, reconnectBaseMs: 100, reconnectMaxMs: 1000, subAckTimeoutMs: 2000, subRetryMax: 2, timerGapMs: 3000, resumeGraceMs: 0 });
+          if (state.activeController) { try { state.activeController.abort(new Error('StageASelfTest')); } catch (_) {} state.activeController = null; }
+          state.pendingSyncToken = null;
+          state.snapshotsByKey = new Map();
+          state.symbol = 'BTCUSDT';
+          state.interval = '240';
+          rest.calls.length = 0; rest.script.length = 0; rest.ignoreAbort = false;
+        };
+        const record = async (name, fn) => {
+          const restoreList = [];
+          try {
+            resetPerTest();
+            await fn(restoreList);
+            results.push({ name, passed: true });
+          } catch (err) {
+            results.push({ name, passed: false, error: err && err.message ? err.message : String(err) });
+          } finally {
+            for (const r of restoreList.reverse()) { try { r(); } catch (_) {} }
+            try { BybitWsClient.stop(true); } catch (_) {}
+          }
+        };
+        // Реальный сценарий: соединение установлено и подтверждено → обрыв → переподключение → новый сокет открыт (ACK не отправлен)
+        const connectAndDrop = () => {
+          BybitWsClient.start('BTCUSDT', '240');
+          const ws1 = lastWs(); ws1.triggerOpen(); ackAll(ws1);
+          ws1.dropConnection();
+          clock.advance(BybitWsClient.reconnectMaxMs + 10);
+          const ws2 = lastWs();
+          assert(ws2 !== ws1, 'После обрыва должен создаться новый сокет');
+          ws2.triggerOpen();
+          return ws2;
+        };
+        const S = () => BybitWsClient.state;
+
+        try {
+          // ---- Подготовка окружения (всё под try/finally: любая ошибка здесь не оставит блокировку) ----
+          envChanged = true;
+          const realSockets = [origClientState.ws, ...Array.from(origClientState.abandoned)].filter(Boolean);
+          BybitWsClient.hooks.onStatus = null;
+          BybitWsClient.hooks.onTicker = null;
+          BybitWsClient.hooks.onKline = null;
+          if (state.activeController) { state.activeController.abort(new Error('Запущен StageASelfTest')); state.activeController = null; }
+          stopPeriodicPoll();
+          BybitWsClient.stop(true);
+          // события close настоящих сокетов не должны попасть в изолированное тестовое состояние
+          for (const w of realSockets.concat(Array.from(origClientState.abandoned))) { try { w.onclose = null; } catch (_) {} }
+          if (opts.inject === 'setup') throw new Error('inject: ошибка подготовки');
+          window.WebSocket = MockWebSocket;
+          BybitAdapter.fetchMarketSnapshot = mockFetch;
+          clock.reset();
+          clock.install();

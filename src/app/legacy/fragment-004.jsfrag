@@ -1,0 +1,327 @@
+        assert('raw kline rows with unexpected extra fields fail closed instead of silently ignoring schema drift',extendedRawRow.quality.invalidRows===1&&extendedRawRow.allCandles.length===0);
+        const malformedNumericRows = BybitAdapter.normalize([
+          ['7200000', true, '110', '90', '105', '2', '210'],
+          ['3600000', '0x64', '110', '90', '105', '2', '210']
+        ], normalizeMeta);
+        assert('raw OHLCV fields must be decimal numeric strings, not booleans or coercible hex values',
+          malformedNumericRows.quality.invalidRows === 2 && malformedNumericRows.allCandles.length === 0);
+        const negativeTurnoverRows = BybitAdapter.normalize([
+          ['7200000', '100', '110', '90', '105', '2', '-1']
+        ], normalizeMeta);
+        assert('negative quote turnover is rejected instead of silently erased',
+          negativeTurnoverRows.quality.invalidRows === 1 && negativeTurnoverRows.allCandles.length === 0);
+
+        const identicalDup = BybitAdapter.normalize([
+          row(7200000, 100, 110, 90, 105, 2, 210),
+          row(3600000, 99, 105, 95, 100, 1, 100),
+          row(3600000, 99, 105, 95, 100, 1, 100)
+        ], normalizeMeta);
+        assert('identical raw duplicate is counted and deterministically collapsed', identicalDup.quality.duplicates === 1 && identicalDup.quality.identicalDuplicateCount === 1 && identicalDup.quality.conflictingDuplicateCount === 0 && identicalDup.allCandles.length === 2);
+        assert('adapter preserves requested limit separately from raw rows received', identicalDup.quality.requestedCount === 200 && identicalDup.quality.totalFetched === 3 && identicalDup.quality.responseShortfall === 197);
+        const conflictingDup = BybitAdapter.normalize([
+          row(7200000, 100, 110, 90, 105, 2, 210),
+          row(3600000, 99, 105, 95, 100, 1, 100),
+          row(3600000, 99, 106, 95, 100, 1, 100)
+        ], normalizeMeta);
+        assert('conflicting duplicate timestamp is quarantined, not silently selected', conflictingDup.quality.conflictingDuplicateCount === 1 && conflictingDup.quality.conflictingDuplicateTimestamps[0] === 3600000 && !conflictingDup.allCandles.some(c => c.ts === 3600000));
+        const rawOrder = BybitAdapter.normalize([
+          row(7200000, 100, 110, 90, 105, 2, 210),
+          row(3600000, 99, 105, 95, 100, 1, 100),
+          row(5400000, 100, 106, 96, 102, 1, 102)
+        ], normalizeMeta);
+        assert('Bybit newest-first raw ordering anomaly is retained before sorting', rawOrder.quality.rawOutOfOrderCount === 1 && rawOrder.quality.rawOrderExpected === 'descending' && rawOrder.allCandles[0].ts === 3600000);
+
+        const totals = { total: results.length, passed: results.filter(x => x.passed).length, failed: results.filter(x => !x.passed).length };
+        return { results, totals };
+      }
+    };
+
+    window.B1QualityValidatorSelfTest = {
+      runAll() {
+        const results=[];
+        const assert=(name,condition,detail='')=>results.push({name,passed:Boolean(condition),detail});
+        const step=3600000, lag=500, baseOpen=3600000, baseClose=7200000, now=7201000;
+        const candle=(openTime,closeTime,state='TIME_DERIVED',overrides={})=>({
+          provider_id:'bybit-v5-rest',venue:'bybit',market_type:'linear_perpetual',
+          canonical_symbol:'BTC/USDT',provider_symbol:'BTCUSDT',timeframe:'1h',
+          open_time_ms:openTime,close_time_ms:closeTime,
+          open:100,high:110,low:90,close:105,volume_base:2,volume_quote:210,
+          closed_state:state,provider_event_time_ms:now,received_at_ms:now-100,
+          source_reference:{endpoint:'/v5/market/kline',host:'api.bybit.com',raw_index:0},
+          normalizer_version:'bybit-rest-v1',...overrides
+        });
+        const policy={
+          version:'test-policy-1',finality_safety_lag_ms:lag,future_tolerance_ms:1000,
+          max_transport_age_ms:5000,
+          max_market_series_lag_ms_by_timeframe:{'1h':0,'4h':0,'1d':0},
+          minimum_required_count_by_timeframe:{'1h':1,'4h':1,'1d':1},
+          allow_identical_duplicates:true
+        };
+        const makeSnapshot=(opts={})=>{
+          const providerTime=opts.providerTime===undefined?now:opts.providerTime;
+          const receivedAt=opts.receivedAt===undefined?now-100:opts.receivedAt;
+          const state=opts.state||'TIME_DERIVED';
+          const c=candle(baseOpen,baseClose,state,{provider_event_time_ms:providerTime,received_at_ms:receivedAt,...(opts.candleOverrides||{})});
+          const stampEvidence=list=>list.map(x=>x&&typeof x==='object'?({...x,provider_event_time_ms:providerTime,received_at_ms:receivedAt}):x);
+          return {
+            contract_version:B1DataContract.VERSION,snapshot_id:'selftest',canonical_symbol:'BTC/USDT',
+            market_type:'linear_perpetual',analysis_as_of_ms:providerTime,
+            provider_metadata:{provider_id:'bybit-v5-rest',venue:'bybit',provider_symbol:'BTCUSDT',host:'api.bybit.com',time_source:opts.timeSource||'provider'},
+            provider_server_time_ms:providerTime,received_at_ms:receivedAt,
+            candles_by_timeframe:{'1h':opts.closed===undefined?[c]:stampEvidence(opts.closed)},
+            forming_candle_by_timeframe:{'1h':opts.forming===undefined?null:stampEvidence([opts.forming])[0]},
+            unclassified_candles_by_timeframe:{'1h':stampEvidence(opts.unknown||[])},
+            quality_by_timeframe:{'1h':{status:'UNASSESSED'}},aggregate_quality:{status:'UNASSESSED',reasons:[]},
+            source_diagnostics:{requested_count:1,response_shortfall:0,raw_row_count:1,invalid_row_count:0,duplicate_count:0,identical_duplicate_count:0,conflicting_duplicate_count:0,conflicting_duplicate_timestamps:[],raw_out_of_order_count:0,raw_order_expected:'descending',excluded_after_cutoff_count:0}
+          };
+        };
+        const run=(snap,pol=policy,at=now)=>B1QualityValidator.validate(snap,pol,at).report;
+        const valid=run(makeSnapshot());
+        assert('complete fresh snapshot passes VALID',valid.status==='VALID'&&valid.valid_count===1);
+        const wrongContractVersion=makeSnapshot();
+        wrongContractVersion.contract_version='1.0.0';
+        assert('unsupported canonical contract version fails closed',run(wrongContractVersion).status==='INVALID'&&run(wrongContractVersion).reasons.some(r=>r.code==='SNAPSHOT_SCHEMA_INVALID'));
+        const missingSnapshotId=makeSnapshot();
+        missingSnapshotId.snapshot_id='';
+        assert('canonical snapshot without stable snapshot id fails closed',run(missingSnapshotId).status==='INVALID'&&run(missingSnapshotId).reasons.some(r=>r.code==='SNAPSHOT_SCHEMA_INVALID'));
+        assert('requested count and raw response count remain distinct',valid.requested_count===1&&valid.raw_received_count===1&&valid.expected_count===1&&valid.response_shortfall===0);
+        const missingProviderId=makeSnapshot();
+        delete missingProviderId.provider_metadata.provider_id;
+        assert('provider metadata without provider_id is rejected before candle checks',run(missingProviderId).status==='INVALID'&&run(missingProviderId).reasons.some(r=>r.code==='PROVIDER_METADATA_INVALID'));
+        const arrayProviderMetadata=makeSnapshot();
+        arrayProviderMetadata.provider_metadata=[];
+        assert('array is not accepted as provider metadata object',run(arrayProviderMetadata).status==='INVALID'&&run(arrayProviderMetadata).reasons.some(r=>r.code==='PROVIDER_METADATA_INVALID'));
+        const missingClosedMapKey=makeSnapshot();
+        delete missingClosedMapKey.candles_by_timeframe['1h'];
+        assert('all canonical timeframe maps must explicitly contain the selected key',run(missingClosedMapKey).status==='INVALID'&&run(missingClosedMapKey).reasons.some(r=>r.code==='CANDLE_COLLECTION_KEY_MISSING'));
+        const nullClosedCollection=makeSnapshot();
+        nullClosedCollection.candles_by_timeframe['1h']=null;
+        assert('null closed collection is malformed, not an empty history',run(nullClosedCollection).status==='INVALID'&&run(nullClosedCollection).reasons.some(r=>r.code==='CANDLE_COLLECTION_INVALID'));
+        const arrayFormingCollection=makeSnapshot();
+        arrayFormingCollection.forming_candle_by_timeframe['1h']=[];
+        assert('forming collection cannot be represented by an array',run(arrayFormingCollection).status==='INVALID'&&run(arrayFormingCollection).reasons.some(r=>r.code==='CANDLE_COLLECTION_INVALID'));
+        const missingTime=makeSnapshot({providerTime:null,timeSource:'local_fallback',state:'UNKNOWN',closed:[],unknown:[candle(baseOpen,baseClose,'UNKNOWN')]});
+        assert('local fallback time cannot pass finality validation',run(missingTime).status==='INVALID');
+        const shortResponse=makeSnapshot();
+        shortResponse.source_diagnostics.requested_count=200;
+        shortResponse.source_diagnostics.response_shortfall=199;
+        const shortReport=run(shortResponse);
+        assert('short provider response is reported without fabricating missing candle gaps',shortReport.status==='DEGRADED'&&shortReport.response_shortfall===199&&shortReport.missing_count===0);
+        const stale=makeSnapshot({receivedAt:now-6000});
+        assert('transport age above policy threshold is STALE',run(stale).status==='STALE'&&run(stale).reasons.some(r=>r.code==='TRANSPORT_STALE'));
+        const zeroReceiveTime=makeSnapshot({receivedAt:0});
+        assert('zero receive timestamp is invalid provenance, not a valid transport age',run(zeroReceiveTime).status==='INVALID'&&run(zeroReceiveTime).reasons.some(r=>r.code==='RECEIVE_TIME_INVALID'));
+        const negativeReceiveTime=makeSnapshot({receivedAt:-1});
+        assert('negative receive timestamp is rejected',run(negativeReceiveTime).status==='INVALID'&&run(negativeReceiveTime).reasons.some(r=>r.code==='RECEIVE_TIME_INVALID'));
+        const exactTransportBoundary=makeSnapshot({receivedAt:now-policy.max_transport_age_ms});
+        assert('transport age exactly at policy threshold remains acceptable',run(exactTransportBoundary).status==='VALID');
+        const overTransportBoundary=makeSnapshot({receivedAt:now-policy.max_transport_age_ms-1});
+        assert('transport age one millisecond above threshold becomes STALE',run(overTransportBoundary).status==='STALE');
+        const badOhlc=makeSnapshot({candleOverrides:{high:80}});
+        assert('impossible OHLC relationship is rejected',run(badOhlc).status==='INVALID'&&run(badOhlc).invalid_ohlc_count===1);
+        const negativeVolume=makeSnapshot({candleOverrides:{volume_base:-0.1}});
+        assert('negative base volume is rejected',run(negativeVolume).status==='INVALID'&&run(negativeVolume).negative_volume_count===1);
+        assert('closed candle with negative volume is excluded from valid history',run(negativeVolume).valid_count===0);
+        const zeroVolume=makeSnapshot({candleOverrides:{volume_base:0,volume_quote:0}});
+        assert('zero volumes are valid numeric observations',run(zeroVolume).status==='VALID');
+        const gapCandle=candle(4*step,5*step,'TIME_DERIVED');
+        const gapNow=5*step+lag;
+        const gapSnap=makeSnapshot({providerTime:gapNow,receivedAt:gapNow-100,closed:[candle(step,2*step,'TIME_DERIVED'),gapCandle]});
+        gapSnap.source_diagnostics.requested_count=2;
+        gapSnap.source_diagnostics.raw_row_count=2;
+        const gapReport=run(gapSnap,policy,gapNow);
+        assert('internal missing candle is reported as DEGRADED',gapReport.status==='DEGRADED'&&gapReport.missing_count===2);
+        const insufficient=makeSnapshot({closed:[]});
+        insufficient.source_diagnostics.requested_count=1;
+        insufficient.source_diagnostics.raw_row_count=0;
+        insufficient.source_diagnostics.response_shortfall=1;
+        const insufficientPolicy={...policy,max_market_series_lag_ms_by_timeframe:{...policy.max_market_series_lag_ms_by_timeframe,'1h':2*step}};
+        const insufficientReport=run(insufficient,insufficientPolicy);
+        assert('missing required history has distinct INSUFFICIENT status',insufficientReport.status==='INSUFFICIENT'&&insufficientReport.insufficient_history===true);
+        const noClosedDefaultReport=run(insufficient);
+        assert('empty closed series is INSUFFICIENT, not falsely classified as market-stale',noClosedDefaultReport.status==='INSUFFICIENT'&&noClosedDefaultReport.market_series_lag_ms===null);
+        const finalityMismatch=makeSnapshot({state:'OPEN'});
+        assert('closed collection with OPEN finality state is rejected',run(finalityMismatch).status==='INVALID');
+        const unknownBeforeThreshold=makeSnapshot({providerTime:baseClose+lag-1,closed:[],unknown:[candle(baseOpen,baseClose,'UNKNOWN')]});
+        const finalityBoundaryPolicy={...policy,max_market_series_lag_ms_by_timeframe:{...policy.max_market_series_lag_ms_by_timeframe,'1h':step}};
+        const beforeThresholdReport=run(unknownBeforeThreshold,finalityBoundaryPolicy,baseClose+lag-1);
+        assert('UNKNOWN is accepted only in the unclassified collection immediately before finality threshold',beforeThresholdReport.status==='INSUFFICIENT'&&beforeThresholdReport.unknown_finality_count===1&&!beforeThresholdReport.reasons.some(r=>r.code==='CANDLE_FINALITY_MISMATCH'));
+        const atThreshold=makeSnapshot({providerTime:baseClose+lag,state:'TIME_DERIVED'});
+        const atThresholdReport=run(atThreshold,policy,baseClose+lag);
+        assert('TIME_DERIVED closed candle is accepted exactly at finality threshold',atThresholdReport.status==='VALID'&&atThresholdReport.closed_count===1);
+        const formingOnly=makeSnapshot({providerTime:baseOpen+1000,closed:[],forming:candle(baseOpen,baseClose,'OPEN')});
+        const formingOnlyPolicy={...policy,max_market_series_lag_ms_by_timeframe:{...policy.max_market_series_lag_ms_by_timeframe,'1h':step}};
+        assert('forming candle cannot satisfy minimum closed-history requirement',run(formingOnly,formingOnlyPolicy).status==='INSUFFICIENT'&&run(formingOnly,formingOnlyPolicy).valid_count===0);
+        const wrongSymbol=makeSnapshot({candleOverrides:{canonical_symbol:'ETH/USDT'}});
+        assert('candle from a different symbol is rejected',run(wrongSymbol).status==='INVALID'&&run(wrongSymbol).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongProviderSymbol=makeSnapshot({candleOverrides:{provider_symbol:'ETHUSDT'}});
+        assert('candle provider symbol must match snapshot provider metadata',run(wrongProviderSymbol).status==='INVALID'&&run(wrongProviderSymbol).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongVenue=makeSnapshot({candleOverrides:{venue:'other-exchange'}});
+        assert('candle venue must match snapshot provider metadata',run(wrongVenue).status==='INVALID'&&run(wrongVenue).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongNormalizer=makeSnapshot({candleOverrides:{normalizer_version:'unrecognized-normalizer'}});
+        assert('candle normalizer version must match the canonical contract',run(wrongNormalizer).status==='INVALID'&&run(wrongNormalizer).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongSourceHost=makeSnapshot({candleOverrides:{source_reference:{endpoint:'/v5/market/kline',host:'api.bytick.com',raw_index:0}}});
+        assert('candle source host must match snapshot provider host',run(wrongSourceHost).status==='INVALID'&&run(wrongSourceHost).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongMetadataSymbol=makeSnapshot();
+        wrongMetadataSymbol.provider_metadata.provider_symbol='ETHUSDT';
+        assert('snapshot canonical symbol must agree with provider symbol metadata',run(wrongMetadataSymbol).status==='INVALID'&&run(wrongMetadataSymbol).reasons.some(r=>r.code==='PROVIDER_METADATA_INVALID'));
+        const wrongTimeframe=makeSnapshot({candleOverrides:{timeframe:'4h'}});
+        assert('candle timeframe must match snapshot timeframe',run(wrongTimeframe).status==='INVALID'&&run(wrongTimeframe).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongReceiveTime=makeSnapshot({candleOverrides:{received_at_ms:now-99}});
+        assert('candle receive time must match snapshot receive time',run(wrongReceiveTime).status==='INVALID'&&run(wrongReceiveTime).reasons.some(r=>r.code==='CANDLE_PROVENANCE_MISMATCH'));
+        const wrongAnalysisTime=makeSnapshot();
+        wrongAnalysisTime.analysis_as_of_ms=now-1;
+        assert('analysis as-of time must match provider server time',run(wrongAnalysisTime).status==='INVALID'&&run(wrongAnalysisTime).reasons.some(r=>r.code==='ANALYSIS_TIME_PROVENANCE_MISMATCH'));
+        const providerTimeAtFutureTolerance=makeSnapshot({providerTime:now+policy.future_tolerance_ms});
+        assert('provider time exactly at future tolerance remains acceptable',run(providerTimeAtFutureTolerance).status==='VALID');
+        const providerTimeBeyondFutureTolerance=makeSnapshot({providerTime:now+policy.future_tolerance_ms+1});
+        assert('provider time one millisecond beyond future tolerance is rejected',run(providerTimeBeyondFutureTolerance).status==='INVALID'&&run(providerTimeBeyondFutureTolerance).reasons.some(r=>r.code==='PROVIDER_TIME_IN_FUTURE'));
+        const dailyStep=86400000, dayOpen=10*dailyStep, dayClose=11*dailyStep;
+        const dailyNow=dayClose+3600000;
+        const dailyClosed=candle(dayOpen,dayClose,'TIME_DERIVED',{timeframe:'1d',provider_event_time_ms:dailyNow,received_at_ms:dailyNow-100});
+        const dailyForming=candle(dayClose,dayClose+dailyStep,'OPEN',{timeframe:'1d',provider_event_time_ms:dailyNow,received_at_ms:dailyNow-100});
+        const dailySnapshot={
+          contract_version:B1DataContract.VERSION,snapshot_id:'daily-selftest',canonical_symbol:'BTC/USDT',market_type:'linear_perpetual',
+          analysis_as_of_ms:dailyNow,provider_metadata:{provider_id:'bybit-v5-rest',venue:'bybit',provider_symbol:'BTCUSDT',host:'api.bybit.com',time_source:'provider'},provider_server_time_ms:dailyNow,received_at_ms:dailyNow-100,
+          candles_by_timeframe:{'1d':[dailyClosed]},forming_candle_by_timeframe:{'1d':dailyForming},
+          unclassified_candles_by_timeframe:{'1d':[]},
+          source_diagnostics:{requested_count:2,response_shortfall:0,raw_row_count:2,invalid_row_count:0,duplicate_count:0,identical_duplicate_count:0,conflicting_duplicate_count:0,conflicting_duplicate_timestamps:[],raw_out_of_order_count:0,raw_order_expected:'descending',excluded_after_cutoff_count:0}
+        };
+        const dailyPolicy={...policy,minimum_required_count_by_timeframe:{...policy.minimum_required_count_by_timeframe,'1d':1}};
+        const dailyReport=B1QualityValidator.validate(dailySnapshot,dailyPolicy,dailyNow).report;
+        assert('forming daily candle does not make previous closed daily candle stale',dailyReport.status==='VALID'&&dailyReport.market_series_lag_ms===0);
+        const staleMarketSnapshot=makeSnapshot({providerTime:now+2*step,receivedAt:now-100});
+        const staleMarketReport=run(staleMarketSnapshot,policy,now+2*step);
+        assert('market-series lag above policy threshold has distinct STALE status',staleMarketReport.status==='STALE'&&staleMarketReport.reasons.some(r=>r.code==='MARKET_SERIES_STALE'));
+        const marketLagBoundary=makeSnapshot({providerTime:now+step,receivedAt:now+step-100});
+        const marketBoundaryPolicy={...policy,max_market_series_lag_ms_by_timeframe:{...policy.max_market_series_lag_ms_by_timeframe,'1h':step}};
+        const marketBoundaryReport=run(marketLagBoundary,marketBoundaryPolicy,now+step);
+        assert('market-series lag exactly at policy threshold remains acceptable',marketBoundaryReport.status==='VALID'&&marketBoundaryReport.market_series_lag_ms===step);
+        const misaligned=makeSnapshot({candleOverrides:{open_time_ms:baseOpen+1000,close_time_ms:baseClose+1000}});
+        assert('non-UTC-grid candle timestamp is rejected',run(misaligned).status==='INVALID'&&run(misaligned).misaligned_timestamp_count===1);
+        const future=makeSnapshot({candleOverrides:{open_time_ms:now+2000,close_time_ms:now+step+2000}});
+        assert('candle beyond provider future tolerance is rejected',run(future).status==='INVALID'&&run(future).future_timestamp_count===1);
+        const duplicateCanonical=makeSnapshot({closed:[candle(baseOpen,baseClose),candle(baseOpen,baseClose)]});
+        assert('duplicate canonical timestamp is rejected',run(duplicateCanonical).status==='INVALID'&&run(duplicateCanonical).reasons.some(r=>r.code==='CANONICAL_DUPLICATE_TIMESTAMP'));
+        const irregularGap=makeSnapshot({providerTime:14000000,closed:[
+          candle(baseOpen,baseClose),
+          candle(8100000,11700000)
+        ]});
+        irregularGap.source_diagnostics.requested_count=2;
+        irregularGap.source_diagnostics.raw_row_count=2;
+        assert('non-integral candle interval delta is INVALID, not a zero-sized gap',
+          run(irregularGap).status==='INVALID' &&
+          run(irregularGap).reasons.some(r=>r.code==='IRREGULAR_CANDLE_INTERVAL') &&
+          run(irregularGap).missing_count===0);
+        const malformedEntry=makeSnapshot({closed:[null]});
+        const malformedEntryReport=run(malformedEntry);
+        assert('null candle entries fail closed without crashing gap analysis',malformedEntryReport.status==='INVALID'&&malformedEntryReport.reasons.some(r=>r.code==='CANDLE_ENTRY_INVALID'));
+        const nonFiniteVolume=makeSnapshot({candleOverrides:{volume_base:NaN}});
+        assert('non-finite volume is rejected',run(nonFiniteVolume).status==='INVALID'&&run(nonFiniteVolume).non_finite_count===1);
+        assert('closed candle with non-finite volume is excluded from valid history',run(nonFiniteVolume).valid_count===0);
+        const infiniteVolume=makeSnapshot({candleOverrides:{volume_quote:Infinity}});
+        assert('infinite quote volume is rejected',run(infiniteVolume).status==='INVALID'&&run(infiniteVolume).non_finite_count===1);
+        const stringVolume=makeSnapshot({candleOverrides:{volume_base:'2'}});
+        assert('string volume is rejected rather than silently coerced',run(stringVolume).status==='INVALID'&&run(stringVolume).non_finite_count===1);
+        const oversizedResponse=makeSnapshot();
+        oversizedResponse.source_diagnostics.requested_count=1;
+        oversizedResponse.source_diagnostics.raw_row_count=2;
+        oversizedResponse.source_diagnostics.response_shortfall=0;
+        assert('raw response exceeding requested count is rejected',run(oversizedResponse).status==='INVALID'&&run(oversizedResponse).reasons.some(r=>r.code==='RAW_RESPONSE_EXCEEDS_REQUEST'));
+        const inconsistentShortfall=makeSnapshot();
+        inconsistentShortfall.source_diagnostics.requested_count=200;
+        inconsistentShortfall.source_diagnostics.raw_row_count=1;
+        inconsistentShortfall.source_diagnostics.response_shortfall=198;
+        assert('inconsistent requested/raw/shortfall diagnostics fail closed',run(inconsistentShortfall).status==='INVALID'&&run(inconsistentShortfall).reasons.some(r=>r.code==='RAW_COUNT_PROVENANCE_INCONSISTENT'));
+        const normalizedAccounting=makeSnapshot();
+        normalizedAccounting.source_diagnostics.requested_count=2;
+        normalizedAccounting.source_diagnostics.raw_row_count=2;
+        assert('raw/invalid/duplicate/conflict counts must reconcile with normalized candle collections',
+          run(normalizedAccounting).status==='INVALID' &&
+          run(normalizedAccounting).reasons.some(r=>r.code==='NORMALIZED_ROW_ACCOUNTING_MISMATCH'));
+        const wrongRawOrderContract=makeSnapshot();
+        wrongRawOrderContract.source_diagnostics.raw_order_expected='ascending';
+        assert('raw order direction expectation is mandatory and must match the Bybit adapter contract',run(wrongRawOrderContract).status==='INVALID'&&run(wrongRawOrderContract).reasons.some(r=>r.code==='RAW_DIAGNOSTICS_MISSING'));
+        const missingConflictEvidence=makeSnapshot();
+        missingConflictEvidence.source_diagnostics.conflicting_duplicate_timestamps=null;
+        assert('conflicting duplicate timestamp evidence is mandatory even when no conflicts are reported',
+          run(missingConflictEvidence).status==='INVALID' &&
+          run(missingConflictEvidence).reasons.some(r=>r.code==='RAW_DIAGNOSTICS_MISSING'));
+        const missingConflictTimestamp=makeSnapshot();
+        missingConflictTimestamp.source_diagnostics.duplicate_count=1;
+        missingConflictTimestamp.source_diagnostics.conflicting_duplicate_count=1;
+        assert('conflicting duplicate rows require timestamp-level quarantine evidence',
+          run(missingConflictTimestamp).status==='INVALID' &&
+          run(missingConflictTimestamp).reasons.some(r=>r.code==='CONFLICTING_DUPLICATE_TIMESTAMPS_MISSING'));
+        const negativeRawCount=makeSnapshot();
+        negativeRawCount.source_diagnostics.raw_row_count=-1;
+        assert('negative raw row count is rejected as missing critical provenance',run(negativeRawCount).status==='INVALID'&&run(negativeRawCount).reasons.some(r=>r.code==='RAW_DIAGNOSTICS_MISSING'));
+        const invalidRowsExceedRaw=makeSnapshot();
+        invalidRowsExceedRaw.source_diagnostics.invalid_row_count=2;
+        assert('invalid raw row count cannot exceed total raw rows',run(invalidRowsExceedRaw).status==='INVALID'&&run(invalidRowsExceedRaw).reasons.some(r=>r.code==='INVALID_ROW_COUNT_EXCEEDS_RAW'));
+        const duplicateBreakdownMismatch=makeSnapshot();
+        duplicateBreakdownMismatch.source_diagnostics.duplicate_count=2;
+        duplicateBreakdownMismatch.source_diagnostics.identical_duplicate_count=1;
+        assert('duplicate count must equal identical plus conflicting duplicate rows',run(duplicateBreakdownMismatch).status==='INVALID'&&run(duplicateBreakdownMismatch).reasons.some(r=>r.code==='DUPLICATE_COUNT_PROVENANCE_INCONSISTENT'));
+        const duplicateBreakdownValid=makeSnapshot();
+        duplicateBreakdownValid.source_diagnostics.duplicate_count=2;
+        duplicateBreakdownValid.source_diagnostics.identical_duplicate_count=2;
+        duplicateBreakdownValid.source_diagnostics.raw_row_count=3;
+        duplicateBreakdownValid.source_diagnostics.requested_count=3;
+        assert('consistent identical duplicate row counts remain DEGRADED when permitted',run(duplicateBreakdownValid).status==='DEGRADED');
+        const duplicateRejectPolicy={...policy,allow_identical_duplicates:false};
+        const duplicateRejectReport=run(duplicateBreakdownValid,duplicateRejectPolicy);
+        assert('identical duplicates are rejected when policy disallows them',duplicateRejectReport.status==='INVALID'&&duplicateRejectReport.reasons.some(r=>r.code==='IDENTICAL_DUPLICATES_NOT_ALLOWED'));
+        const openInClosed=makeSnapshot({providerTime:baseOpen+1000,closed:[candle(baseOpen,baseClose,'OPEN')]});
+        assert('OPEN candle cannot be stored in closed collection',run(openInClosed).status==='INVALID'&&run(openInClosed).reasons.some(r=>r.code==='CANDLE_COLLECTION_STATE_MISMATCH'));
+        const closedInForming=makeSnapshot({closed:[],forming:candle(baseOpen,baseClose,'TIME_DERIVED')});
+        assert('TIME_DERIVED candle cannot be stored in forming collection',run(closedInForming).status==='INVALID'&&run(closedInForming).reasons.some(r=>r.code==='CANDLE_COLLECTION_STATE_MISMATCH'));
+        const unknownInClosed=makeSnapshot({closed:[candle(baseOpen,baseClose,'UNKNOWN')],providerTime:baseClose+100});
+        assert('UNKNOWN candle cannot be stored in closed collection during safety lag',run(unknownInClosed).status==='INVALID'&&run(unknownInClosed).reasons.some(r=>r.code==='CANDLE_COLLECTION_STATE_MISMATCH'));
+        const quoteExtreme=makeSnapshot();
+        quoteExtreme.quote={available:true,price:1e99,provider_event_time_ms:now,received_at_ms:now-100};
+        assert('quote price is isolated from candle quality validation',run(quoteExtreme).status==='VALID');
+        const fourHourStep=4*step,fourHourOpen=4*fourHourStep,fourHourClose=fourHourOpen+fourHourStep;
+        const fourHourNow=fourHourClose+lag;
+        const fourHourCandle=candle(fourHourOpen,fourHourClose,'TIME_DERIVED',{timeframe:'4h',provider_event_time_ms:fourHourNow,received_at_ms:fourHourNow-100});
+        const fourHourSnapshot={
+          contract_version:B1DataContract.VERSION,snapshot_id:'4h-selftest',canonical_symbol:'BTC/USDT',market_type:'linear_perpetual',
+          analysis_as_of_ms:fourHourNow,provider_metadata:{provider_id:'bybit-v5-rest',venue:'bybit',provider_symbol:'BTCUSDT',host:'api.bybit.com',time_source:'provider'},provider_server_time_ms:fourHourNow,received_at_ms:fourHourNow-100,
+          candles_by_timeframe:{'4h':[fourHourCandle]},forming_candle_by_timeframe:{'4h':null},
+          unclassified_candles_by_timeframe:{'4h':[]},
+          source_diagnostics:{requested_count:1,response_shortfall:0,raw_row_count:1,invalid_row_count:0,duplicate_count:0,identical_duplicate_count:0,conflicting_duplicate_count:0,conflicting_duplicate_timestamps:[],raw_out_of_order_count:0,raw_order_expected:'descending',excluded_after_cutoff_count:0}
+        };
+        const fourHourReport=B1QualityValidator.validate(fourHourSnapshot,policy,fourHourNow).report;
+        assert('4h aligned closed candle passes the same quality contract',fourHourReport.status==='VALID'&&fourHourReport.valid_count===1);
+        assert('1d aligned closed candle passes quality contract',dailyReport.status==='VALID'&&dailyReport.closed_count===1&&dailyReport.forming_count===1);
+        const deterministicA=run(makeSnapshot()),deterministicB=run(makeSnapshot());
+        assert('same input and explicit time produce deterministic report',JSON.stringify(deterministicA)===JSON.stringify(deterministicB));
+        const immutableSnapshot=makeSnapshot();
+        const immutableBefore=JSON.stringify(immutableSnapshot);
+        run(immutableSnapshot);
+        assert('validator does not mutate canonical snapshot',JSON.stringify(immutableSnapshot)===immutableBefore);
+        const emptyPolicyVersion=run(makeSnapshot(),{...policy,version:'   '},now);
+        assert('policy version must be a non-empty identifier',emptyPolicyVersion.status==='INVALID'&&emptyPolicyVersion.reasons.some(r=>r.code==='POLICY_INVALID'));
+        const invalidPolicy=run(makeSnapshot(),{version:'broken'},now);
+        assert('incomplete policy fails closed',invalidPolicy.status==='INVALID'&&invalidPolicy.reasons.some(r=>r.code==='POLICY_INVALID'));
+        const integrationNow=10800500;
+        const integrationRows=[
+          ['7200000','100','110','90','105','2','210'],
+          ['3600000','99','105','95','100','1','100']
+        ];
+        const integrationDataset=BybitAdapter.normalize(integrationRows,{
+          symbol:'BTCUSDT',interval:'60',requestedCount:2,hostUsed:'selftest',serverTimeMs:integrationNow,
+          providerServerTimeMs:integrationNow,timeSource:'provider',clockSkewMs:0,
+          tickerStatus:{available:false,price:null,timeMs:null,hostUsed:'selftest'}
+        });
+        integrationDataset.fetchedAtLocalMs=integrationNow-100;
+        const integrationSnapshot=B1DataContract.toSnapshot(integrationDataset);
+        const integrationPolicy={...policy,minimum_required_count_by_timeframe:{...policy.minimum_required_count_by_timeframe,'1h':2}};
+        const integrationReport=B1QualityValidator.validate(integrationSnapshot,integrationPolicy,integrationNow).report;
+        assert('Bybit normalizer → canonical snapshot → quality validator integration passes',integrationReport.status==='VALID'&&integrationReport.valid_count===2);
+        const totals={total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length};
+        return {results,totals};
+      }
+    };
+
+    // =========================================================================

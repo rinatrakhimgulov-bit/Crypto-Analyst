@@ -1,0 +1,38 @@
+
+          // ===================== 5–7: heartbeat (политика не менялась) =====================
+          await record('5. Pong с корректным req_id подтверждает heartbeat', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            const ping = ws.sent.find((m) => m.op === 'ping');
+            ws.triggerMessage({ op: 'ping', ret_msg: 'pong', req_id: ping.req_id, success: true });
+            assert(S().awaitingPong === false && S().pongsConfirmed === 1, 'pong должен быть подтверждён по req_id');
+          });
+
+          await record('6. Pong без req_id при чистой истории — ambiguous, не подтверждает ping', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            assert(S().awaitingPong === true && S().lastPingReqId !== null, 'После open ожидается pong на первый ping');
+            const beforeTimer = S().pongTimer;
+            const beforeReqId = S().lastPingReqId;
+            const beforeStreak = S().pongMissStreak;
+            ws.triggerMessage({ op: 'pong' });
+            assert(S().awaitingPong === true, 'awaitingPong не сбрасывается');
+            assert(S().pongTimer === beforeTimer && S().lastPingReqId === beforeReqId, 'pongTimer и lastPingReqId сохраняются');
+            assert(S().pongsConfirmed === 0 && S().pongsByExclusion === 0, 'Подтверждения нет (нет confirmed-by-exclusion)');
+            assert(S().ambiguousPongs === 1 && S().pongNoEcho === 1, 'Классифицирован как ambiguous no-echo');
+            assert(S().lastNoEchoPongAt === Date.now(), 'lastNoEchoPongAt обновлён');
+            assert(S().pongMissStreak === beforeStreak, 'Серия пропусков не меняется');
+          });
+
+          await record('7. Запоздавший pong с req_id: late, серия пропусков не сбрасывается', () => {
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws = lastWs(); ws.triggerOpen();
+            const ping1 = ws.sent.find((m) => m.op === 'ping');
+            clock.advance(BybitWsClient.pongTimeoutMs);
+            assert(S().missedPongs === 1 && S().pongMissStreak === 1 && S().timedOutPings.length === 1, 'Первый ping должен просрочиться');
+            ws.triggerMessage({ op: 'pong', req_id: ping1.req_id });
+            assert(S().latePongs === 1, 'Должен засчитаться latePong');
+            assert(S().pongMissStreak === 1, 'Запоздавший pong не должен сбрасывать серию пропусков');
+            assert(S().pongsConfirmed === 0, 'Запоздавший pong не подтверждает heartbeat');
+            assert(S().timedOutPings.length === 0, 'Совпавший просроченный ping должен сниматься');
+          });

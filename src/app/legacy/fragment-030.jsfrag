@@ -1,0 +1,109 @@
+
+          // ===================== 8–10: REST recovery через настоящий loadAndAnalyze =====================
+          await record('8a. Успешный актуальный REST-ответ завершает recovery через notifyRestSynced', async () => {
+            const notify = []; const un = [spyOn(BybitWsClient, 'notifyRestSynced', notify)]; 
+            rest.script.push('defer');
+            const ws2 = connectAndDrop(); ackAll(ws2);
+            await flush();
+            assert(rest.calls.length === 1, `Ожидался 1 REST-вызов, получено ${rest.calls.length}`);
+            const call = rest.calls[0];
+            assert(S().recovering && S().resyncRequested && S().activeSyncReqId, 'Recovery должен быть активен');
+            assert(call.token && call.token.recoveryGen === S().recoveryGen && call.token.syncReqId === S().activeSyncReqId, 'pendingSyncToken должен связывать REST-запрос с текущей sync-задачей');
+            assert(state.pendingSyncToken && state.pendingSyncToken.reqId === state.requestSeq, 'pendingSyncToken.reqId = текущий reqId');
+            assert(notify.length === 0, 'До ответа REST notifyRestSynced не вызывается');
+            call.resolve(); await flush();
+            assert(notify.length === 1, 'Успешный актуальный ответ должен вызвать notifyRestSynced ровно 1 раз');
+            assert(S().recovering === false && S().resyncRequested === false && S().activeSyncReqId === null, 'Recovery должен завершиться');
+            assert(state.pendingSyncToken === null, 'pendingSyncToken очищается');
+            un.forEach((u) => u());
+          });
+
+          await record('8b. REST-ошибка не завершает recovery; ручное обновление наследует ту же sync-задачу', async () => {
+            const notify = []; const un = spyOn(BybitWsClient, 'notifyRestSynced', notify);
+            try {
+              rest.script.push('err');
+              const ws2 = connectAndDrop(); ackAll(ws2); await flush();
+              const gen = S().recoveryGen, sid = S().activeSyncReqId;
+              assert(rest.calls.length === 1 && rest.calls[0].status === 'rejected', 'Первый REST-вызов должен завершиться ошибкой');
+              assert(S().recovering && S().resyncRequested && S().activeSyncReqId === sid, 'Ошибка REST не должна завершать recovery или сбрасывать activeSyncReqId');
+              assert(state.pendingSyncToken === null, 'pendingSyncToken после ошибки очищается');
+              assert(notify.length === 0, 'notifyRestSynced не вызывался');
+              await loadAndAnalyze(false);                                      // ручное обновление / polling
+              const call2 = rest.calls[1];
+              assert(call2 && call2.token && call2.token.recoveryGen === gen && call2.token.syncReqId === sid, 'Повтор должен унаследовать тот же recoveryGen и syncReqId');
+              assert(notify.length === 1 && S().recovering === false, 'Следующий успешный ответ завершает ранее начатый recovery');
+            } finally { un(); }
+          });
+
+          await record('8c. Отменённый и устаревший ответы не завершают recovery; завершает только актуальный', async () => {
+            const notify = []; const un = spyOn(BybitWsClient, 'notifyRestSynced', notify);
+            try {
+              rest.script.push('defer', 'defer', 'defer');
+              rest.ignoreAbort = true;               // старые запросы «не замечают» abort и могут вернуть успех
+              const ws2 = connectAndDrop(); ackAll(ws2); await flush();
+              const sid = S().activeSyncReqId;
+              loadAndAnalyze(false);                  // polling во время recovery: abort запроса 1, новый токен
+              loadAndAnalyze(false);                  // ручное обновление: abort запроса 2
+              await flush();
+              assert(rest.calls.length === 3, `Ожидалось 3 REST-вызова, получено ${rest.calls.length}`);
+              assert(rest.calls[1].token && rest.calls[1].token.syncReqId === sid && rest.calls[2].token && rest.calls[2].token.syncReqId === sid, 'Polling и ручное обновление наследуют активную sync-задачу');
+              assert(rest.calls[0].signal.aborted && rest.calls[1].signal.aborted, 'Предыдущие запросы должны быть отменены');
+              rest.calls[0].resolve(); await flush();                    // устаревший ответ с успехом
+              rest.calls[1].resolve(); await flush();
+              assert(notify.length === 0 && S().recovering === true, 'Устаревшие ответы не завершают recovery');
+              rest.calls[2].resolve(); await flush();
+              assert(notify.length === 1 && S().recovering === false, 'Актуальный успешный ответ завершает recovery');
+            } finally { un(); }
+          });
+
+          await record('8d. AbortError не завершает recovery и не очищает активную sync-задачу', async () => {
+            const notify = []; const un = spyOn(BybitWsClient, 'notifyRestSynced', notify);
+            try {
+              rest.script.push('abort');
+              const ws2 = connectAndDrop(); ackAll(ws2); await flush();
+              assert(notify.length === 0 && S().recovering && S().resyncRequested && S().activeSyncReqId, 'AbortError не должен завершать recovery');
+            } finally { un(); }
+          });
+
+          await record('9. Смена инструмента/таймфрейма во время REST recovery: старый ответ не завершает recovery', async () => {
+            const notify = []; const un = spyOn(BybitWsClient, 'notifyRestSynced', notify);
+            try {
+              rest.script.push('defer');               // вызов 1 (BTCUSDT 240) — ждёт
+              const ws2 = connectAndDrop(); ackAll(ws2); await flush();
+              const gen = S().recoveryGen, sid1 = S().activeSyncReqId;
+              // как делает кнопка таймфрейма в UI
+              state.interval = '60';
+              BybitWsClient.setSubscription(state.symbol, state.interval);
+              rest.script.push('ok');                    // вызов 2 (смена инструмента, токен не наследуется)
+              await loadAndAnalyze(true);
+              assert(rest.calls[1].token === null, 'Смена инструмента не наследует sync-задачу');
+              rest.calls[0].resolve(); await flush();    // старый ответ (240) приходит после смены
+              assert(notify.length === 0 && S().recovering === true, 'Ответ для старого таймфрейма не завершает recovery');
+              assert(S().activeSyncReqId === null, 'Смена подписки во время recovery сбрасывает sync-задачу (старый syncReqId недействителен)');
+              rest.script.push('defer');
+              ackAll(ws2); await flush();                // ACK новых топиков → новая sync-задача в том же recoveryGen
+              assert(S().recoveryGen === gen && S().activeSyncReqId && S().activeSyncReqId !== sid1, 'Новая sync-задача: тот же recoveryGen, новый syncReqId');
+              assert(rest.calls.length === 3 && rest.calls[2].interval === '60' && rest.calls[2].token && rest.calls[2].token.syncReqId === S().activeSyncReqId, 'REST по новой задаче: таймфрейм 60 и токен новой sync-задачи');
+              assert(notify.length === 0 && S().recovering === true, 'До ответа по новой задаче recovery активен');
+              rest.calls[2].resolve(); await flush();
+              assert(notify.length === 1 && S().recovering === false, 'Актуальный ответ для нового таймфрейма завершает recovery');
+            } finally { un(); }
+          });
+
+          await record('10. notifyRestSynced проверяет и recoveryGen, и syncReqId', async () => {
+            rest.script.push('defer', 'defer');
+            const ws2 = connectAndDrop(); ackAll(ws2); await flush();
+            const gen = S().recoveryGen, id1 = S().activeSyncReqId;
+            BybitWsClient.setSubscription('BTCUSDT', '60'); ackAll(ws2); await flush();  // тот же recoveryGen, новая sync-задача
+            const id2 = S().activeSyncReqId;
+            assert(S().recoveryGen === gen && id2 && id2 !== id1, `Нужен тот же recoveryGen и новый syncReqId; gen=${gen}/${S().recoveryGen} id1=${id1} id2=${id2} recovering=${S().recovering} ev=${S().events.slice(-8).map(e=>e.type).join('>')} resync=${S().resyncRequested} confirmed=${Array.from(S().confirmedTopics)} pending=${S().pendingSubs.size} sent=${JSON.stringify(ws2.sent.map(m=>m.op))}`);
+            assert(BybitWsClient.notifyRestSynced({ recoveryGen: gen, syncReqId: id1 }) === false, 'Тот же recoveryGen, но старый syncReqId — отклоняется');
+            assert(S().recovering === true && S().activeSyncReqId === id2, 'После отклонения recovery остаётся активным');
+            assert(BybitWsClient.notifyRestSynced({ recoveryGen: gen - 1, syncReqId: id2 }) === false, 'Старый recoveryGen — отклоняется');
+            assert(S().recovering === true, 'Recovery остаётся активным');
+            assert(BybitWsClient.notifyRestSynced({ recoveryGen: gen, syncReqId: id2 }) === true, 'Актуальные recoveryGen и syncReqId — принимаются');
+            assert(S().recovering === false, 'Recovery завершён');
+            // новый цикл: старый токен не годится
+            BybitWsClient._recover('cycle', true);
+            assert(BybitWsClient.notifyRestSynced({ recoveryGen: gen, syncReqId: id2 }) === false, 'Токен прошлого цикла отклоняется');
+          });

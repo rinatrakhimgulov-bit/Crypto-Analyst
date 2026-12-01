@@ -1,0 +1,344 @@
+      const shadow = result.shadowDecision;
+      const shadowCounts = shadow && shadow.status === 'VALID' ? shadow.diagnostics : null;
+      const shadowText = shadowCounts
+        ? 'Кандидаты: ' + shadowCounts.confirmed_count + ' · согласованы: ' + shadowCounts.aligned_count +
+          ' · конфликт: ' + shadowCounts.conflicted_count + ' · наблюдение: ' + shadowCounts.watch_count +
+          ' · зоны: ' + (shadowCounts.zone_context_available ? 'есть' : 'нет') +
+          ' · пробои: ' + (shadowCounts.breakout_quality_available ? 'есть' : 'нет')
+        : 'Недоступно · ' + (shadow && shadow.admission && shadow.admission.reasons
+          ? shadow.admission.reasons.map(x => x.code).join(', ') : 'нет результата');
+      const shadowExamples = shadow && shadow.status === 'VALID'
+        ? shadow.decisions.filter(x => x.setup_status === 'CONFIRMED').slice(0, 2).map(x =>
+          x.direction + ': ' + x.shadow_state + ' · ' + x.reason_codes.slice(0, 3).join(', ')
+        ).join(' | ')
+        : '';
+      const entryReadiness = result.entryReadiness;
+      const entryReadinessText = entryReadiness && entryReadiness.status === 'VALID'
+        ? 'Кандидаты: ' + entryReadiness.diagnostics.candidate_count +
+          ' · ручная проверка: ' + entryReadiness.diagnostics.manual_review_count +
+          ' · ожидание: ' + entryReadiness.diagnostics.wait_count +
+          ' · инвалидировано: ' + entryReadiness.diagnostics.invalidated_count +
+          ' · не торговая команда'
+        : 'Недоступно · ' + (entryReadiness && entryReadiness.admission && entryReadiness.admission.reasons
+          ? entryReadiness.admission.reasons.map(x => x.code).join(', ') : 'не выполнены prerequisites');
+      const impulseEvent = impulse && impulse.status === 'VALID' ? impulse.event : null;
+      const impulseText = impulseEvent
+        ? impulseEvent.classification + ' · ' + impulseEvent.direction +
+          ' · ' + impulseEvent.metrics.displacement_atr.toFixed(2) + ' ATR'
+        : (impulse ? impulse.status + ' · ' + ((impulse.admission && impulse.admission.reasons || []).map(x => x.code).join(', ') || 'Нет результата') : 'Нет результата');
+      const selection = zone && zone.status === 'VALID' ? zone.active_zone_selection : null;
+      const nearestSupport = selection ? zoneText(selection.nearest_support) : 'Недоступно';
+      const nearestResistance = selection ? zoneText(selection.nearest_resistance) : 'Недоступно';
+      const relevance=result.zoneRelevance;
+      const relevanceText=role=>relevance?.status==='VALID'
+        ?relevance.selected.filter(z=>z.role===role).map(z=>fmtPrice(z.lower_bound)+'–'+fmtPrice(z.upper_bound)+' · '+z.independent_touches+' разнесённых касаний · '+z.distance_atr.toFixed(2)+' ATR').join(' | ')||'Нет зоны по экспериментальному фильтру'
+        :'Недоступно · '+(relevance?.reason||'нет результата');
+      const statusCount = quality && quality.status === 'VALID' ? breakoutItems.length : 0;
+      const moduleStatuses = pipeline && pipeline.module_statuses ? pipeline.module_statuses : {};
+      const unavailableModules = Object.entries(moduleStatuses)
+        .filter(([, value]) => value.state !== 'VALID')
+        .map(([key, value]) => key + ':' + value.state);
+      const conflicts = pipeline && pipeline.directional_evidence && Array.isArray(pipeline.directional_evidence.conflicts)
+        ? pipeline.directional_evidence.conflicts.map(item => item.code)
+        : [];
+      const moduleStatusText = pipeline && pipeline.status === 'BLOCKED'
+        ? 'Не оценено: конвейер заблокирован'
+        : (unavailableModules.length ? unavailableModules.join(', ') : 'Все подключённые модули VALID');
+      const conflictsText = pipeline && pipeline.status === 'BLOCKED'
+        ? 'Не оценено: конвейер заблокирован'
+        : (conflicts.length ? conflicts.join(', ') : 'Явных противоречий нет');
+      const pipelineText = pipeline
+        ? pipeline.status + ' · ' + pipeline.completeness
+        : 'Не собран';
+      const pipelineReasons = pipeline && pipeline.status === 'BLOCKED' && pipeline.admission &&
+        Array.isArray(pipeline.admission.reasons)
+        ? pipeline.admission.reasons.map(item => item.code)
+        : [];
+      const provenance = pipeline && pipeline.provenance
+        ? pipeline.provenance.provider_id + ' / ' + pipeline.provenance.venue + ' / ' + pipeline.snapshot_id
+        : 'Нет подтверждённого B1 provenance';
+      status.textContent = 'READ-ONLY · ' + result.timeframe.toUpperCase() + ' · ' + pipelineText;
+      status.className = 'meta ' + (pipeline && pipeline.status === 'VALID' && pipeline.completeness === 'COMPLETE' && !conflicts.length
+        ? 'status-ok' : 'status-warn');
+      renderKvRows(list, [
+        { k: 'Целостность причинного конвейера', v: pipelineText, cls: pipeline && pipeline.completeness === 'COMPLETE' ? '' : 'status-warn' },
+        { k: 'Причины блокировки конвейера', v: pipelineReasons.length ? pipelineReasons.join(', ') : '—', cls: pipelineReasons.length ? 'status-warn' : '' },
+        { k: 'B1 / происхождение данных', v: provenance },
+        { k: 'Модули без допуска', v: moduleStatusText, cls: pipeline && pipeline.status === 'BLOCKED' ? 'status-warn' : '' },
+        { k: 'Противоречия аналитики', v: conflictsText, cls: pipeline && pipeline.status === 'BLOCKED' || conflicts.length ? 'status-warn' : '' },
+        { k: 'Режим рынка', v: regimeText, cls: regime && regime.regime === 'UNKNOWN' ? 'status-warn' : '' },
+        { k: 'Ближайшая поддержка', v: nearestSupport },
+        { k: 'Ближайшее сопротивление', v: nearestResistance },
+        { k: 'Отбор B2-D · поддержки (эксперимент)', v: relevanceText('SUPPORT') },
+        { k: 'Отбор B2-D · сопротивления (эксперимент)', v: relevanceText('RESISTANCE') },
+        { k: 'Фильтр зон', v: relevance?.status==='VALID'?'Отобрано '+relevance.selected.length+' из '+relevance.evaluated.length+' · только контекст':'Нет допуска' },
+        { k: 'Качество последнего пробоя', v: breakoutText },
+        { k: 'Оценено пробоев', v: String(statusCount) },
+        { k: 'Импульс / пролив', v: impulseText },
+        { k: 'Shadow Decision Layer', v: shadowText, cls: shadowCounts && shadowCounts.conflicted_count ? 'status-warn' : '' },
+        { k: 'Причины оценки сценариев', v: shadowExamples || 'Нет подтверждённых сценариев для детализации' },
+        { k: 'Entry Readiness', v: entryReadinessText },
+        { k: 'Интерпретация ретеста', v: 'Статус структуры, не самостоятельный сигнал LONG/SHORT. Историческая реконструкция не равна наблюдению в момент события' },
+        { k: 'Проверка зафиксированных ретестов', v: retestAuditText, cls: !retestAudit || retestAudit.changed || retestAudit.absent ? 'status-warn' : '' },
+        { k: 'Влияние на решение', v: 'Нет · LONG/SHORT/WAIT не изменяется' }
+      ]);
+    }
+
+    function renderSuccess(dataset, analysis) {
+      const tfText = tfLabel(dataset.interval);
+      document.getElementById('chartTitle').textContent = `График — ${dataset.symbol} (${tfText})`;
+      setStaleBanner(null);
+
+      const m = analysis.metrics || {};
+      const pInfo = dataset.prices || {};
+
+      document.getElementById('livePrice').textContent = fmtPrice(pInfo.currentMarketPrice);
+      const srcEl = document.getElementById('priceSourceLabel');
+      srcEl.textContent = `Источник цены: ${pInfo.currentPriceSource}`;
+      srcEl.className = pInfo.priceWarning ? 'meta status-warn' : 'meta status-ok';
+
+      document.getElementById('lastUpdate').textContent = `Обновлено: ${new Date(dataset.fetchedAtLocalMs).toLocaleTimeString('ru-RU')}`;
+      setRestStatus(`OK · ${dataset.hostUsed}`, 'status-ok');
+
+      const posEma = Number.isFinite(m.distEma20Pct)
+        ? `${m.distEma20Pct >= 0 ? '+' : ''}${m.distEma20Pct.toFixed(2)}% к EMA20 (по закр.)`
+        : '—';
+      document.getElementById('tileTrend').textContent = analysis.decision === 'LONG' ? 'Восходящий (баз.)'
+        : analysis.decision === 'SHORT' ? 'Нисходящий (баз.)'
+        : 'Ожидание (WAIT)';
+      document.getElementById('tileTrendSub').textContent = `EMA20: ${fmtPrice(m.lastEma20)} · ${posEma}`;
+
+      document.getElementById('tileAtr').textContent = Number.isFinite(m.atrPct) ? `${m.atrPct.toFixed(2)}%` : '—';
+      document.getElementById('tileAtrSub').textContent = `ATR(14): ${fmtPrice(m.lastAtr)} (${tfText})`;
+
+      document.getElementById('tileVol').textContent = Number.isFinite(m.volRatio) ? `×${m.volRatio.toFixed(2)}` : '—';
+      document.getElementById('tileVolSub').textContent = m.volBaselineCount
+        ? `Закр. свеча к пред. ${m.volBaselineCount}`
+        : 'Недостаточно свечей';
+
+      const rTxt = Number.isFinite(analysis.levels.resistance) ? fmtPrice(analysis.levels.resistance) : '—';
+      const sTxt = Number.isFinite(analysis.levels.support) ? fmtPrice(analysis.levels.support) : '—';
+      document.getElementById('tileLevels').textContent = `SH ${rTxt} / SL ${sTxt}`;
+      document.getElementById('tileLevelsSub').textContent = 'Локальные экстремумы (без оценки зон)';
+
+      const badge = document.getElementById('decisionBadge');
+      badge.className = `decision-pill decision-${analysis.decision}`;
+      badge.textContent = analysis.decision;
+
+      const reasonsToShow = Array.isArray(analysis.reasons) ? analysis.reasons.slice() : [];
+      if (pInfo.priceWarning) {
+        reasonsToShow.push(`Предупреждение по цене: ${pInfo.priceWarning}`);
+      }
+      renderReasonList(document.getElementById('decisionReasons'), reasonsToShow);
+
+      const tickerStateText = dataset.tickerStatus && dataset.tickerStatus.available
+        ? `${fmtPrice(pInfo.tickerLastPrice)} (доступен)`
+        : `Недоступен (${dataset.tickerStatus && dataset.tickerStatus.error ? dataset.tickerStatus.error : 'ошибка'})`;
+
+      renderKvRows(document.getElementById('scenarioMeta'), [
+        { k: 'Текущая цена и источник', v: `${fmtPrice(pInfo.currentMarketPrice)} · ${pInfo.currentPriceSource}`, cls: pInfo.priceWarning ? 'status-warn' : 'status-ok' },
+        { k: dataset.source + ' Ticker', v: tickerStateText, cls: dataset.tickerStatus && dataset.tickerStatus.available ? 'status-ok' : 'status-warn' },
+        { k: 'Цена последней закрытой свечи', v: fmtPrice(pInfo.lastClosedPrice) },
+        { k: 'Close незакрытой свечи', v: fmtPrice(pInfo.formingClosePrice), cls: 'status-warn' },
+        { k: 'EMA(20) / EMA(50) (по закр.)', v: `${fmtPrice(m.lastEma20)} / ${fmtPrice(m.lastEma50)}` },
+        { k: 'Ближайшие экстремумы SH / SL', v: `${rTxt} / ${sTxt}` }
+      ]);
+
+      const q = dataset.quality;
+      const hasIssues = (
+        q.gaps > 0 ||
+        q.duplicates > 0 ||
+        q.invalidRows > 0 ||
+        q.invalidTimestamps > 0 ||
+        q.anomalousIntervals > 0 ||
+        q.misalignedTimestamps > 0
+      );
+      const issuesClass = hasIssues ? 'status-warn' : 'status-ok';
+
+      const qualityReport = dataset.qualityReport || null;
+      const qualityStatus = qualityReport ? qualityReport.status : 'UNASSESSED';
+      const qualityReasonCodes = qualityReport && Array.isArray(qualityReport.reasons)
+        ? qualityReport.reasons.map(reason => reason && reason.code).filter(Boolean).slice(0, 5)
+        : [];
+      const qualityGateBlocked = Boolean(analysis.qualityGate && analysis.qualityGate.blocked);
+      renderKvRows(document.getElementById('dataQualityList'), [
+        { k: 'Источник / Рынок', v: `${dataset.source} · ${dataset.marketType}` },
+        { k: 'Закрытых свечей в расчёте', v: `${q.closedCount} (всего ${q.totalFetched})` },
+        { k: 'Последняя закрытая (закр. UTC)', v: fmtUtc(q.lastClosedCloseTs) },
+        { k: 'Текущая свеча (старт → закр.)', v: q.hasForming ? `${fmtUtc(q.formingOpenTs)} → ${fmtUtc(q.formingCloseTs)}` : 'Нет открытой свечи', cls: 'status-warn' },
+        { k: 'Пропуски свечей / Аномал. инт.', v: `${q.gaps} / ${q.anomalousIntervals}`, cls: (q.gaps > 0 || q.anomalousIntervals > 0) ? 'status-warn' : 'status-ok' },
+        { k: 'Дубли / Битые / Сдвиг UTC / Метки', v: `${q.duplicates} / ${q.invalidRows} / ${q.misalignedTimestamps} / ${q.invalidTimestamps}`, cls: issuesClass },
+        { k: 'B1-фильтр перед анализом', v: qualityReport ? `${qualityStatus} · ${qualityReport.validator_version || 'validator'}` : 'UNASSESSED', cls: qualityStatus === 'VALID' ? 'status-ok' : 'status-warn' },
+        { k: 'Причины B1-фильтра', v: qualityReasonCodes.length ? qualityReasonCodes.join(', ') : (qualityStatus === 'VALID' ? 'Нет' : 'Причины не указаны'), cls: qualityStatus === 'VALID' ? 'status-ok' : 'status-warn' },
+        { k: 'Допуск аналитики', v: qualityGateBlocked ? 'Заблокирована · WAIT' : 'Допущена к расчёту', cls: qualityGateBlocked ? 'status-err' : 'status-ok' }
+      ]);
+
+      const live = freshLiveTicker(dataset.symbol);
+      let b2Result;
+      try {
+        b2Result = runB2Analysis(dataset);
+      } catch (error) {
+        b2Result = { status: 'BLOCKED', stage: 'B2-runtime', reasons: [error && error.message ? error.message : 'B2_RUNTIME_ERROR'] };
+      }
+      renderB2Panel(b2Result);
+      renderAvwapPanel(b2Result);
+      renderB7Panel(b2Result && b2Result.status === 'VALID' ? b2Result.setups : null);
+      renderTechnicalVisionPanel(b2Result);
+      renderAdvancedAnalyticsPanel(b2Result);
+      chart.setData(dataset.allCandles, dataset.closedCandles.length, analysis,
+        live ? live.lastPrice : pInfo.currentMarketPrice);
+      chart.setMarketStructure(b2Result && b2Result.status === 'VALID' ? b2Result.projection : null);
+      chart.setTrendlineStructure(b2Result && b2Result.status === 'VALID' ? b2Result.trendlines : null);
+      chart.setAvwapStructure(b2Result && b2Result.status === 'VALID' ? b2Result.avwap : null);
+      // REST refresh replaces the candle array. Replay a newer validated WS
+      // kline first (including volume), then apply the newest ticker lastPrice.
+      reapplyLiveKlineAfterRest(dataset);
+      // Re-evaluate after replay: REST may prove that a cached WS kline is
+      // older than the snapshot and clear it, making the latest ticker eligible.
+      const liveAfterReplay = freshLiveTicker(dataset.symbol);
+      if (liveAfterReplay) {
+        const updated = OKX_PREVIEW ? okxApplyFormingTicker(liveAfterReplay) : chart.updateFormingCandleFromTicker(liveAfterReplay.lastPrice);
+        state.lastCandleUpdate = {
+          status: updated ? 'UPDATED_AFTER_REST' : (chart.candles.length && chart.candles.length - 1 < chart.closedCount ? 'BLOCKED_CLOSED_AFTER_REST' : 'UNCHANGED_AFTER_REST'),
+          atMs: Date.now()
+        };
+      }
+      renderLivePrice(false);
+      renderLiveDiagnostics();
+      journalUpdateCaptureAvailability();
+    }
+
+    function renderError(symbol, interval, errorMsg) {
+      const tfText = tfLabel(interval);
+      document.getElementById('chartTitle').textContent = `График — ${symbol} (${tfText})`;
+      setRestStatus('ошибка связи', 'status-err');
+
+      const cached = state.snapshotsByKey.get(makeKey(symbol, interval));
+      if (cached) {
+        const refreshedReport = B1QualityValidator.validate(cached.dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
+        cached.dataset.qualityReport = {
+          ...refreshedReport,
+          status: refreshedReport.status === 'INVALID' ? 'INVALID' : 'STALE',
+          reasons: [...refreshedReport.reasons, { code: 'REST_REFRESH_FAILED', severity: 'STALE', timeframe: null }]
+        };
+        cached.analysis = BasicAnalyticsEngine.analyze(cached.dataset);
+        renderSuccess(cached.dataset, cached.analysis);
+        setRestStatus('ошибка связи · показан устаревший снимок', 'status-err');
+        const lastTime = new Date(cached.dataset.fetchedAtLocalMs).toLocaleTimeString('ru-RU');
+        document.getElementById('lastUpdate').textContent = `Устарело (от ${lastTime})`;
+        setStaleBanner(
+          `Внимание: не удалось обновить данные для ${symbol} (${tfText}) (${errorMsg}). Отображается последний сохранённый снимок для ${symbol} (${tfText}) от ${lastTime} — данные могут быть неактуальны.`
+        );
+      } else {
+        setStaleBanner(null);
+        resetMetricsUi();
+        resetB2Panel('Нет данных');
+        document.getElementById('lastUpdate').textContent = 'Нет актуальных данных';
+        renderReasonList(document.getElementById('decisionReasons'), [
+          `Не удалось получить данные для ${symbol} (${tfText}): ${errorMsg}. Сохранённого снимка для этой пары и таймфрейма нет.`
+        ]);
+        renderKvRows(document.getElementById('dataQualityList'), [
+          { k: 'Инструмент', v: `${symbol} (${tfText})` },
+          { k: 'Источник', v: `${selectedMarketAdapter.source} (${selectedMarketAdapter.marketType})` },
+          { k: 'Сохранённый снимок', v: 'Отсутствует' },
+          { k: 'Причина ошибки', v: errorMsg, cls: 'status-err' }
+        ]);
+        chart.setData([], 0, null, null);
+      }
+      journalUpdateCaptureAvailability();
+    }
+
+    async function loadAndAnalyze(isInstrumentSwitch = false, syncMeta = null) {
+      if (state.activeController) {
+        state.activeController.abort(new Error('Заменён более новым запросом'));
+      }
+
+      const controller = new AbortController();
+      state.activeController = controller;
+      const reqId = ++state.requestSeq;
+      const reqSymbol = state.symbol;
+      const reqInterval = state.interval;
+      const hasCached = state.snapshotsByKey.has(makeKey(reqSymbol, reqInterval));
+
+      const wsState = BybitWsClient.state;
+      let resolvedSyncMeta = null;
+      if (syncMeta && typeof syncMeta === 'object' && syncMeta.syncReqId) {
+        resolvedSyncMeta = {
+          recoveryGen: syncMeta.recoveryGen,
+          syncReqId: syncMeta.syncReqId
+        };
+      } else if (
+        !isInstrumentSwitch &&
+        wsState &&
+        wsState.recovering &&
+        wsState.activeSyncReqId &&
+        wsState.symbol === reqSymbol &&
+        wsState.interval === reqInterval
+      ) {
+        resolvedSyncMeta = {
+          recoveryGen: wsState.recoveryGen,
+          syncReqId: wsState.activeSyncReqId
+        };
+      }
+
+      if (resolvedSyncMeta) {
+        state.pendingSyncToken = {
+          reqId,
+          recoveryGen: resolvedSyncMeta.recoveryGen,
+          syncReqId: resolvedSyncMeta.syncReqId
+        };
+      } else if (state.pendingSyncToken && state.pendingSyncToken.reqId !== reqId) {
+        state.pendingSyncToken = null;
+      }
+
+      if (isInstrumentSwitch) {
+        clearDisplayForNewInstrument(reqSymbol, reqInterval, hasCached);
+      } else {
+        setRestStatus('обновление...', 'status-warn');
+      }
+
+      try {
+        const dataset = await selectedMarketAdapter.fetchMarketSnapshot(reqSymbol, reqInterval, controller.signal, 400);
+        dataset.canonicalSnapshot = B1DataContract.toSnapshot(dataset);
+        dataset.qualityReport = B1QualityValidator.validate(dataset.canonicalSnapshot, B1_QUALITY_POLICY, Date.now()).report;
+
+        if (reqId !== state.requestSeq || reqSymbol !== state.symbol || reqInterval !== state.interval) {
+          return;
+        }
+
+        const analysis = BasicAnalyticsEngine.analyze(dataset);
+        analysis.closedCandlesRef = dataset.closedCandles;
+        state.snapshotsByKey.set(makeKey(reqSymbol, reqInterval), {
+          symbol: reqSymbol,
+          interval: reqInterval,
+          dataset,
+          analysis
+        });
+        renderSuccess(dataset, analysis);
+        // Capture only a completed, current REST analysis cycle; stale/error paths never auto-record.
+        await journalAutoCaptureObservation();
+
+        const syncToken = state.pendingSyncToken;
+        if (syncToken && syncToken.reqId === reqId) {
+          state.pendingSyncToken = null;
+          BybitWsClient.notifyRestSynced(syncToken);
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return;
+        }
+        if (reqId !== state.requestSeq || reqSymbol !== state.symbol || reqInterval !== state.interval) {
+          return;
+        }
+        if (state.pendingSyncToken && state.pendingSyncToken.reqId === reqId) {
+          state.pendingSyncToken = null;
+        }
+        renderError(reqSymbol, reqInterval, err && err.message ? err.message : 'Ошибка загрузки');
+      } finally {
+        if (state.activeController === controller) {
+          state.activeController = null;
+        }
+      }
+    }
+
+    // =========================================================================

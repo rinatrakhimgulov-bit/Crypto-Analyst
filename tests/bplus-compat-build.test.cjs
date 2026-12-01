@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const {verifyBaseline}=require('../tools/build-stage-b-compat.cjs');
+const {html,manifest}=verifyBaseline();
+const parts=Object.values(manifest.slots).flat();
+assert.equal(parts.filter(p=>p.mode==='trim').length,34);
+assert.equal(manifest.unmatched_sources.length,5);
+const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
+assert.equal(scripts.length,4);
+for(let i=0;i<scripts.length;i++)new vm.Script(scripts[i],{filename:'compat-inline-'+i+'.js'});
+console.log('PASS frozen Stage B blob, exact byte parity, 34 source references and 4 inline script syntax checks');

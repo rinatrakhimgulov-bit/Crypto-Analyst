@@ -1,0 +1,59 @@
+
+          // ===================== 15: ACK retries и abandoned sockets (детерминированно, fake clock) =====================
+          await record('15a. ACK retries исчерпаны → reconnect → ACK → вызов recovery-обработчика (fake clock)', () => {
+            const calls = [];
+            BybitWsClient.hooks.onRecovered = (...a) => calls.push(a);
+            BybitWsClient.configure({ subAckTimeoutMs: 2000 });
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws1 = lastWs(); ws1.triggerOpen();
+            const retries0 = S().subRetries;
+            clock.advance(2000 + 1000);   // retry 1
+            clock.advance(2000 + 1000);   // retry 2
+            assert(S().subRetries === retries0 + 2 && ws1.readyState === MockWebSocket.OPEN, 'Два повтора подписки без закрытия сокета');
+            clock.advance(2000 + 1000);   // лимит исчерпан
+            assert(ws1.readyState === MockWebSocket.CLOSED && S().subFailures === 1, 'После исчерпания повторов старый сокет закрыт');
+            clock.advance(BybitWsClient.reconnectMaxMs + 10);
+            const ws2 = lastWs(); assert(ws2 !== ws1, 'Создан новый сокет');
+            ws2.triggerOpen(); ackAll(ws2);
+            assert(calls.length === 1 && S().recovering && S().resyncRequested, 'После ACK на новом соединении вызван обработчик синхронизации, recovery ждёт REST');
+          });
+
+          await record('15b. Abandoned socket С событием onclose: метрики до/после', () => {
+            MockWebSocket.closeMode = 'manual';
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws1 = lastWs(); ws1.triggerOpen();
+            const before = BybitWsClient.getStateSnapshot();
+            BybitWsClient._recover('test', true);
+            const mid = BybitWsClient.getStateSnapshot();
+            assert(before.workingSockets === 1 && before.abandonedAwaitingCloseEvent === 0 && before.activeSockets === 1, `до: working=1 awaiting=0 active=1, получено ${before.workingSockets}/${before.abandonedAwaitingCloseEvent}/${before.activeSockets}`);
+            assert(mid.workingSockets === 1 && mid.abandonedAwaitingCloseEvent === 1 && mid.activeSockets === 2, `в середине: working=1 awaiting=1 active=2, получено ${mid.workingSockets}/${mid.abandonedAwaitingCloseEvent}/${mid.activeSockets}`);
+            ws1.emitClose();
+            const after = BybitWsClient.getStateSnapshot();
+            assert(after.workingSockets === 1 && after.abandonedAwaitingCloseEvent === 0 && after.activeSockets === 1, `после onclose: working=1 awaiting=0 active=1, получено ${after.workingSockets}/${after.abandonedAwaitingCloseEvent}/${after.activeSockets}`);
+          });
+
+          await record('15c. Abandoned socket БЕЗ события onclose: убирается по readyState=CLOSED, поздний onclose не задваивает счёт', () => {
+            MockWebSocket.closeMode = 'silent';
+            BybitWsClient.start('BTCUSDT', '240');
+            const ws1 = lastWs(); ws1.triggerOpen();
+            BybitWsClient._recover('test', true);
+            const mid = BybitWsClient.getStateSnapshot();
+            assert(mid.abandonedAwaitingCloseEvent === 1 && mid.activeSockets === 2, `в середине: awaiting=1 active=2, получено ${mid.abandonedAwaitingCloseEvent}/${mid.activeSockets}`);
+            clock.advance(1000);      // тик watchdog → _pruneAbandoned
+            const after = BybitWsClient.getStateSnapshot();
+            assert(after.abandonedAwaitingCloseEvent === 0 && after.activeSockets === 1 && after.abandonedPrunedClosed === 1, `после prune: awaiting=0 active=1 pruned=1, получено ${after.abandonedAwaitingCloseEvent}/${after.activeSockets}/${after.abandonedPrunedClosed}`);
+            ws1.emitClose();          // onclose всё-таки пришёл поздно
+            assert(BybitWsClient.getStateSnapshot().activeSockets === 1, 'Поздний onclose не должен повторно уменьшать activeSockets');
+          });
+
+          await record('15d. Сокеты, зависшие в CLOSING без onclose: учёт ограничен maxAbandonedTracked', () => {
+            MockWebSocket.closeMode = 'hang';
+            BybitWsClient.start('BTCUSDT', '240');
+            lastWs().triggerOpen();
+            const cap = BybitWsClient.maxAbandonedTracked;
+            for (let i = 0; i < cap + 4; i++) BybitWsClient._recover('hang', true);
+            const snap = BybitWsClient.getStateSnapshot();
+            assert(snap.abandonedAwaitingCloseEvent === cap, `awaiting должен быть ограничен ${cap}, получено ${snap.abandonedAwaitingCloseEvent}`);
+            assert(snap.abandonedEvicted === 4, `evicted должен быть 4 (12 брошенных − лимит 8), получено ${snap.abandonedEvicted}`);
+            assert(snap.workingSockets === 1, 'Рабочий сокет один');
+          });

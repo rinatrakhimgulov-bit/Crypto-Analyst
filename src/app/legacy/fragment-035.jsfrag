@@ -1,0 +1,220 @@
+
+
+    const SUPABASE_URL = 'https://ktqsaunwinmrsgrgojzf.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_XcUd_rYSkz4-nGomh7LDQA__Izb0pIi';
+    let cloudSupabaseClient = null;
+    let cloudAuthBusy = false;
+    let cloudPushOwner = null, cloudPushBusy = false, cloudPushTimer = null, cloudPushConsent = null, cloudPushPending = false;
+    // A receipt is written only after exact read-back, scoped to owner and payload SHA-256.
+    const cloudReceipts={
+      async digest(row){
+        const bytes=new TextEncoder().encode(JSON.stringify(journalCanonical(row)));
+        const hash=await window.crypto.subtle.digest('SHA-256',bytes);
+        return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+      },
+      async get(owner,id){
+        return new Promise((resolve,reject)=>{
+          const tx=journalDb.transaction('journal','readonly'),r=tx.objectStore('journal').get('receipt:'+owner+':'+id);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+      },
+      async put(owner,id,digest){
+        return new Promise((resolve,reject)=>{
+          const tx=journalDb.transaction('journal','readwrite');
+          tx.objectStore('journal').put(digest,'receipt:'+owner+':'+id);
+          tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Receipt transaction aborted'));tx.onerror=()=>{};
+        });
+      }
+    };
+    function cloudPushStatus(message,kind=''){
+      const el=document.getElementById('cloudPushStatus');
+      if(el){el.textContent=message;el.className='journal-status'+(kind?' '+kind:'');}
+    }
+    function cloudPushButtons(){
+      const push=document.getElementById('cloudPushBtn'),pause=document.getElementById('cloudPauseBtn');
+      if(push)push.disabled=!cloudPushOwner||cloudPushBusy;
+      if(pause)pause.disabled=!cloudPushConsent;
+    }
+    function cloudPushSchedule(delay=1500){
+      if(!cloudPushOwner||cloudPushConsent!==cloudPushOwner)return;
+      if(cloudPushBusy){cloudPushPending=true;return;}
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer=setTimeout(()=>{cloudPushRun(false);},delay);
+    }
+    async function cloudPushRun(manual){
+      if(cloudPushBusy||!cloudSupabaseClient||!cloudPushOwner)return;
+      const owner=cloudPushOwner;
+      if(!journalState.ready){cloudPushStatus('Дождитесь чтения локального архива.');return;}
+      if(journalState.readOnly){cloudPushStatus('Локальный журнал повреждён; отправка заблокирована.','error');return;}
+      if(manual){
+        if(cloudPushConsent!==owner&&!window.confirm('Разрешить отправку существующих и новых записей локального журнала в текущий облачный аккаунт?'))return;
+        cloudPushConsent=owner;
+      }
+      if(cloudPushConsent!==owner)return;
+      cloudPushBusy=true;cloudPushPending=false;cloudPushButtons();
+      try{
+        const guard=async()=>{
+          if(cloudPushConsent!==owner||cloudPushOwner!==owner)throw Error('Отправка остановлена или аккаунт сменился');
+          const {data,error}=await cloudSupabaseClient.auth.getSession();
+          if(error||data?.session?.user?.id!==owner)throw Error('Сессия изменена');
+        };
+        journalValidateEnvelope(journalState.envelope);
+        const snapshot=journalClone(journalState.envelope);
+        const result=await JournalCloudPush.push(cloudSupabaseClient,snapshot,owner,guard,(n,total)=>{
+          cloudPushStatus('Подтверждено сервером: '+n+'/'+total);
+        },journalDb&&window.crypto?.subtle?cloudReceipts:null);
+        if(cloudPushOwner===owner&&cloudPushConsent===owner)cloudPushStatus('Отправка подтверждена · локальных записей: '+result.confirmed+'/'+result.total+' · всего в облаке: '+result.cloudCount+' · '+new Date().toLocaleString('ru-RU'),'success');
+      }catch(error){
+        cloudPushStatus('Отправка не завершена: '+(error?.message||String(error))+'. Локальные данные не удалены.','error');
+      }finally{
+        cloudPushBusy=false;cloudPushButtons();
+        if(cloudPushPending){cloudPushPending=false;cloudPushSchedule();}
+      }
+    }
+
+    function cloudAuthSetStatus(message, kind = '') {
+      const el = document.getElementById('cloudAuthStatus');
+      if (!el) return;
+      el.textContent = message;
+      el.className = 'journal-status' + (kind ? ' ' + kind : '');
+    }
+
+    function cloudAuthRender(session) {
+      const signIn = document.getElementById('cloudSignInBtn');
+      const signOut = document.getElementById('cloudSignOutBtn');
+      const user = session && session.user ? session.user : null;
+      const nextOwner=user?.id||null;
+      if(nextOwner!==cloudPushOwner){cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushStatus(nextOwner?'Нажмите «Сохранить журнал в Supabase», чтобы включить автоотправку на эту сессию.':'Войдите для облачной отправки.');}
+      cloudPushOwner=nextOwner;cloudPushButtons();
+      if (signIn) {
+        signIn.hidden = Boolean(user);
+        signIn.disabled = Boolean(user) || cloudAuthBusy || !cloudSupabaseClient || window.location.protocol !== 'https:';
+      }
+      if (signOut) {
+        signOut.hidden = !user;
+        signOut.disabled = !user || cloudAuthBusy;
+      }
+      if (user) {
+        const label = user.email || (user.user_metadata && (user.user_metadata.user_name || user.user_metadata.full_name)) || user.id.slice(0, 8);
+        cloudAuthSetStatus('Вход выполнен · ' + label + '. Доступна облачная отправка журнала.', 'success');
+      } else {
+        cloudAuthSetStatus('Не выполнен вход. Журнал продолжает работать локально на этом устройстве.');
+      }
+    }
+
+    function cloudAuthRedirectUrl() {
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      return url.toString();
+    }
+
+    async function cloudAuthInitialize() {
+      const signIn = document.getElementById('cloudSignInBtn');
+      const signOut = document.getElementById('cloudSignOutBtn');
+      if (!signIn || !signOut) return;
+      if (window.location.protocol !== 'https:') {
+        cloudAuthSetStatus('Для безопасного входа откройте приложение по HTTPS-адресу GitHub Pages.');
+        return;
+      }
+      if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+        cloudAuthSetStatus('Библиотека Supabase не загрузилась. Локальный журнал не затронут.', 'error');
+        return;
+      }
+      try {
+        cloudSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+        });
+        signIn.addEventListener('click', async () => {
+          if (cloudAuthBusy || !cloudSupabaseClient) return;
+          cloudAuthBusy = true;
+          signIn.disabled = true;
+          cloudAuthSetStatus('Переход к авторизации GitHub…');
+          try {
+            const { error } = await cloudSupabaseClient.auth.signInWithOAuth({
+              provider: 'github',
+              options: { redirectTo: cloudAuthRedirectUrl() }
+            });
+            if (error) throw error;
+          } catch (error) {
+            cloudAuthSetStatus('Ошибка входа: ' + (error && error.message ? error.message : String(error)), 'error');
+            cloudAuthBusy = false;
+            const { data } = await cloudSupabaseClient.auth.getSession();
+            cloudAuthRender(data.session);
+          }
+        });
+        signOut.addEventListener('click', async () => {
+          if (cloudAuthBusy || !cloudSupabaseClient) return;
+          cloudAuthBusy = true;
+          signOut.disabled = true;
+          try {
+            const { error } = await cloudSupabaseClient.auth.signOut();
+            if (error) throw error;
+            cloudAuthSetStatus('Вы вышли из облачного аккаунта. Локальный журнал сохранён.');
+          } catch (error) {
+            cloudAuthSetStatus('Ошибка выхода: ' + (error && error.message ? error.message : String(error)), 'error');
+          } finally {
+            cloudAuthBusy = false;
+            const { data } = await cloudSupabaseClient.auth.getSession();
+            cloudAuthRender(data.session);
+          }
+        });
+        document.getElementById('cloudPushBtn').addEventListener('click',()=>cloudPushRun(true));
+        document.getElementById('cloudPauseBtn').addEventListener('click',()=>{
+          cloudPushConsent=null;clearTimeout(cloudPushTimer);cloudPushButtons();cloudPushStatus('Автоотправка остановлена. Локальные данные сохранены.');
+        });
+        window.addEventListener('online',()=>cloudPushSchedule(0));
+        window.setInterval(()=>cloudPushSchedule(0),300000);
+        cloudSupabaseClient.auth.onAuthStateChange((_event, session) => cloudAuthRender(session));
+        const { data, error } = await cloudSupabaseClient.auth.getSession();
+        if (error) throw error;
+        cloudAuthRender(data.session);
+      } catch (error) {
+        cloudAuthSetStatus('Не удалось инициализировать Supabase Auth: ' +
+          (error && error.message ? error.message : String(error)), 'error');
+        signIn.disabled = true;
+        signOut.hidden = true;
+      }
+    }
+
+    document.getElementById('driveChooseFolderBtn').addEventListener('click', async () => {
+      const button = document.getElementById('driveChooseFolderBtn');
+      button.disabled = true;
+      try { await driveChooseFolder(); }
+      catch (error) { driveSetStatus('Не удалось открыть Google Picker: ' + (error && error.message ? error.message : String(error)), 'error'); }
+      finally { button.disabled = false; }
+    });
+    document.getElementById('driveUploadBackupBtn').addEventListener('click', async () => {
+      const button = document.getElementById('driveUploadBackupBtn');
+      button.disabled = true;
+      try { await driveUploadBackup(); }
+      catch (error) { driveSetStatus('Загрузка не выполнена: ' + (error && error.message ? error.message : String(error)), 'error'); }
+      finally { button.disabled = !driveSelectedFolder; }
+    });
+
+    driveInitialize();
+    cloudAuthInitialize();
+
+    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));
+
+    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));
+    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());
+    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };
+    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);
+    BybitWsClient.hooks.onTicker = handleLiveTicker;
+    BybitWsClient.hooks.onKline = handleLiveKline;
+    if (!OKX_PREVIEW) BybitWsClient.attachLifecycle();
+    else {
+      document.addEventListener('visibilitychange',()=>{
+        if(document.visibilityState==='visible'){loadAndAnalyze(false);okxTicker.start(state.symbol,state.interval);}
+        else okxTicker.stop();
+      });
+      window.addEventListener('pagehide',()=>okxTicker.stop());
+      window.addEventListener('pageshow',e=>{if(e.persisted){loadAndAnalyze(false);okxTicker.start(state.symbol,state.interval);}});
+    }
+
+    loadAndAnalyze(true);
+    startPeriodicPoll();
+    if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);
+    else okxTicker.start(state.symbol,state.interval);
+  

@@ -1,0 +1,696 @@
+
+
+
+    (function attachB2EBreakoutQualityEngine(root, factory) {
+      const api = factory();
+      if (typeof module === 'object' && module.exports) module.exports = api;
+      if (root) root.B2EBreakoutQualityEngine = api;
+    })(typeof globalThis !== 'undefined' ? globalThis : this, function createB2EBreakoutQualityEngine() {
+      'use strict';
+    
+      const ENGINE_VERSION = '1.0.0-b2e-breakout-quality';
+      const REQUIRED_B2E_ENGINE_VERSION = '2.0.0-b2e';
+      const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+      const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
+    
+      function freezeDeep(value) {
+        if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+        Object.freeze(value);
+        for (const key of Object.keys(value)) freezeDeep(value[key]);
+        return value;
+      }
+      function isObject(value) { return Boolean(value && typeof value === 'object' && !Array.isArray(value)); }
+      function blocked(code, meta = {}) {
+        return freezeDeep({
+          engine_version: ENGINE_VERSION,
+          policy_version: meta.policyVersion || null,
+          status: 'BLOCKED',
+          admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
+          snapshot_id: meta.snapshotId || null,
+          symbol: meta.symbol || null,
+          timeframe: meta.timeframe || null,
+          analysis_as_of_ms: meta.asOf ?? null,
+          breakouts: [],
+          diagnostics: { lifecycle_count: 0, evaluated_count: 0, insufficient_count: 0 }
+        });
+      }
+      function validatePolicy(policy) {
+        if (!isObject(policy) || typeof policy.version !== 'string' || !policy.version.trim() ||
+            policy.b2e_engine_version !== REQUIRED_B2E_ENGINE_VERSION ||
+            typeof policy.b2e_policy_version !== 'string' || !policy.b2e_policy_version.trim() ||
+            typeof policy.b1_contract_version !== 'string' || !policy.b1_contract_version.trim() ||
+            typeof policy.b1_validator_version !== 'string' || !policy.b1_validator_version.trim() ||
+            typeof policy.b1_quality_policy_version !== 'string' || !policy.b1_quality_policy_version.trim() ||
+            !Number.isSafeInteger(policy.finality_safety_lag_ms) || policy.finality_safety_lag_ms < 0 ||
+            !Number.isSafeInteger(policy.atr_period) || policy.atr_period < 2 || policy.atr_period > 100 ||
+            !Number.isSafeInteger(policy.volume_lookback) || policy.volume_lookback < 2 || policy.volume_lookback > 200 ||
+            !Number.isFinite(policy.volume_expansion_min_ratio) || policy.volume_expansion_min_ratio <= 0 ||
+            !Number.isFinite(policy.range_expansion_min_atr) || policy.range_expansion_min_atr <= 0 ||
+            !Number.isFinite(policy.directional_body_min_ratio) || policy.directional_body_min_ratio < 0 ||
+            policy.directional_body_min_ratio > 1 ||
+            !Number.isFinite(policy.close_location_min) || policy.close_location_min < 0.5 ||
+            policy.close_location_min > 1 ||
+            !['volume_base', 'volume_quote'].includes(policy.volume_field)) return 'B2E_BREAKOUT_QUALITY_POLICY_INVALID';
+        return null;
+      }
+      function validateCandle(candle, snapshot, timeframe, stepMs, asOf, lagMs) {
+        if (!isObject(candle) || !Number.isSafeInteger(candle.open_time_ms) ||
+            !Number.isSafeInteger(candle.close_time_ms)) return 'CANDLE_TIME_INVALID';
+        if (candle.close_time_ms - candle.open_time_ms !== stepMs ||
+            candle.open_time_ms % stepMs !== 0) return 'CANDLE_ALIGNMENT_INVALID';
+        if (candle.close_time_ms + lagMs > asOf || !CLOSED_STATES.has(candle.closed_state)) return 'CANDLE_NOT_FINAL_CLOSED';
+        if (candle.canonical_symbol !== snapshot.canonical_symbol ||
+            candle.market_type !== snapshot.market_type || candle.timeframe !== timeframe) return 'CANDLE_PROVENANCE_MISMATCH';
+        if (['open', 'high', 'low', 'close'].some(k => !Number.isFinite(candle[k]) || candle[k] <= 0) ||
+            candle.high < Math.max(candle.open, candle.close, candle.low) ||
+            candle.low > Math.min(candle.open, candle.close, candle.high)) return 'CANDLE_OHLC_INVALID';
+        return null;
+      }
+      function calculateAtrBefore(candles, breakIndex, period) {
+        const prior = candles.slice(0, breakIndex);
+        if (prior.length < period + 1) return null;
+        const ranges = [];
+        for (let i = 1; i < prior.length; i++) {
+          const current = prior[i];
+          const previousClose = prior[i - 1].close;
+          ranges.push(Math.max(current.high - current.low,
+            Math.abs(current.high - previousClose), Math.abs(current.low - previousClose)));
+        }
+        let atr = ranges.slice(0, period).reduce((sum, x) => sum + x, 0) / period;
+        for (let i = period; i < ranges.length; i++) atr = ((atr * (period - 1)) + ranges[i]) / period;
+        return Number.isFinite(atr) && atr > 0 ? atr : null;
+      }
+      function calculateVolumeRatio(candles, breakIndex, field, lookback) {
+        if (breakIndex < lookback) return null;
+        const prior = candles.slice(breakIndex - lookback, breakIndex)
+          .map(c => c[field]).filter(v => Number.isFinite(v) && v >= 0);
+        const current = candles[breakIndex][field];
+        if (prior.length !== lookback || !Number.isFinite(current) || current < 0) return null;
+        const average = prior.reduce((sum, value) => sum + value, 0) / prior.length;
+        return average > 0 ? current / average : null;
+      }
+      function classify(flags) {
+        const available = Object.values(flags).filter(value => value !== null);
+        const positives = available.filter(Boolean).length;
+        if (available.length < 3) return 'PARTIAL_EVIDENCE';
+        if (positives >= 3) return 'STRONG_EVIDENCE';
+        if (positives === 2) return 'MIXED_EVIDENCE';
+        return 'WEAK_EVIDENCE';
+      }
+    
+      function analyze(input) {
+        const policy = input && input.policy;
+        const snapshot = input && input.snapshot;
+        const report = input && input.quality_report;
+        const b2e = input && input.b2e_result;
+        const asOf = input && input.analysis_as_of_ms;
+        const meta = {
+          policyVersion: policy && policy.version,
+          snapshotId: snapshot && snapshot.snapshot_id,
+          symbol: snapshot && snapshot.canonical_symbol,
+          timeframe: input && input.timeframe,
+          asOf
+        };
+        if (!isObject(snapshot) || !isObject(report) || !isObject(b2e)) return blocked('B2E_BREAKOUT_QUALITY_INPUT_MISSING', meta);
+        if (!Number.isSafeInteger(asOf) || asOf <= 0 || snapshot.analysis_as_of_ms !== asOf ||
+            snapshot.provider_server_time_ms !== asOf || !isObject(snapshot.provider_metadata) ||
+            snapshot.provider_metadata.time_source !== 'provider') return blocked('B1_ANALYSIS_CUTOFF_INVALID', meta);
+        if (typeof snapshot.snapshot_id !== 'string' || !snapshot.snapshot_id ||
+            snapshot.contract_version !== (policy && policy.b1_contract_version) ||
+            typeof snapshot.canonical_symbol !== 'string' || !snapshot.canonical_symbol ||
+            typeof snapshot.market_type !== 'string' || !snapshot.market_type) return blocked('B1_SNAPSHOT_IDENTITY_INVALID', meta);
+        const keys = Object.keys(snapshot.candles_by_timeframe || {});
+        const timeframe = keys.length === 1 ? keys[0] : null;
+        const stepMs = TIMEFRAME_MS[timeframe];
+        meta.timeframe = timeframe;
+        if (!stepMs || (input.timeframe && input.timeframe !== timeframe)) return blocked('B2E_TIMEFRAME_SCOPE_INVALID', meta);
+        const policyError = validatePolicy(policy);
+        if (policyError) return blocked(policyError, meta);
+        if (report.status !== 'VALID' || report.snapshot_id !== snapshot.snapshot_id ||
+            report.symbol !== snapshot.canonical_symbol || report.timeframe !== timeframe ||
+            report.analysis_as_of_ms !== asOf || report.validator_version !== policy.b1_validator_version ||
+            report.policy_version !== policy.b1_quality_policy_version ||
+            !Number.isSafeInteger(report.checked_at_ms) || report.checked_at_ms < 0) return blocked('B1_QUALITY_REPORT_IDENTITY_MISMATCH_OR_INVALID', meta);
+        if (b2e.status !== 'VALID' || b2e.engine_version !== policy.b2e_engine_version ||
+            b2e.policy_version !== policy.b2e_policy_version ||
+            b2e.snapshot_id !== snapshot.snapshot_id || b2e.symbol !== snapshot.canonical_symbol ||
+            b2e.timeframe !== timeframe || b2e.analysis_as_of_ms !== asOf ||
+            b2e.admission?.status !== 'ADMITTED' || b2e.admission.snapshot_id !== snapshot.snapshot_id ||
+            !Array.isArray(b2e.lifecycles)) return blocked('B2E_RESULT_IDENTITY_MISMATCH', meta);
+        const candles = snapshot.candles_by_timeframe[timeframe];
+        if (!Array.isArray(candles) || candles.length !== report.closed_count ||
+            report.valid_count < candles.length || report.insufficient_history === true) return blocked('B1_QUALITY_CANDLE_COUNT_MISMATCH', meta);
+        for (let i = 0; i < candles.length; i++) {
+          const error = validateCandle(candles[i], snapshot, timeframe, stepMs, asOf, policy.finality_safety_lag_ms);
+          if (error) return blocked(error, meta);
+          if (i > 0 && candles[i].open_time_ms - candles[i - 1].open_time_ms !== stepMs) return blocked('B1_CANDLE_ORDER_OR_GAP_INVALID', meta);
+        }
+        const indexByOpen = new Map(candles.map((c, i) => [c.open_time_ms, i]));
+        const breakouts = [];
+        for (const lifecycle of b2e.lifecycles) {
+          if (!isObject(lifecycle) || typeof lifecycle.breakout_event_id !== 'string' ||
+              !['BULLISH', 'BEARISH'].includes(lifecycle.direction) ||
+              !Number.isSafeInteger(lifecycle.breakout_candle_open_time_ms) ||
+              !Number.isSafeInteger(lifecycle.breakout_candle_close_time_ms) ||
+              !Number.isSafeInteger(lifecycle.breakout_available_at_ms) ||
+              !isObject(lifecycle.historical_zone) ||
+              !Number.isFinite(lifecycle.historical_zone.lower_bound) ||
+              !Number.isFinite(lifecycle.historical_zone.upper_bound) ||
+              lifecycle.historical_zone.upper_bound < lifecycle.historical_zone.lower_bound) {
+            return blocked('B2E_BREAKOUT_LIFECYCLE_INVALID', meta);
+          }
+          const index = indexByOpen.get(lifecycle.breakout_candle_open_time_ms);
+          const candle = index === undefined ? null : candles[index];
+          const zone = lifecycle.historical_zone;
+          if (!candle || candle.close_time_ms !== lifecycle.breakout_candle_close_time_ms ||
+              lifecycle.breakout_available_at_ms !== candle.close_time_ms + policy.finality_safety_lag_ms ||
+              (lifecycle.direction === 'BULLISH' &&
+                (zone.role !== 'RESISTANCE' || candle.close <= zone.upper_bound)) ||
+              (lifecycle.direction === 'BEARISH' &&
+                (zone.role !== 'SUPPORT' || candle.close >= zone.lower_bound))) {
+            return blocked('B2E_BREAKOUT_CANDLE_OR_ZONE_PROVENANCE_INVALID', meta);
+          }
+          const atr = calculateAtrBefore(candles, index, policy.atr_period);
+          const range = candle.high - candle.low;
+          const bodyRatio = range > 0 ? Math.abs(candle.close - candle.open) / range : null;
+          const closeLocation = range > 0 ? (candle.close - candle.low) / range : null;
+          const volumeRatio = calculateVolumeRatio(candles, index, policy.volume_field, policy.volume_lookback);
+          const rangeAtr = atr && range > 0 ? range / atr : null;
+          const breakDistance = lifecycle.direction === 'BULLISH'
+            ? candle.close - zone.upper_bound
+            : zone.lower_bound - candle.close;
+          const breakDistanceAtr = atr ? breakDistance / atr : null;
+          const directionalBody = bodyRatio === null ? null :
+            (lifecycle.direction === 'BULLISH' ? candle.close > candle.open : candle.close < candle.open) &&
+            bodyRatio >= policy.directional_body_min_ratio;
+          const closeQuality = closeLocation === null ? null :
+            (lifecycle.direction === 'BULLISH'
+              ? closeLocation >= policy.close_location_min
+              : closeLocation <= (1 - policy.close_location_min));
+          const flags = {
+            volume_expansion: volumeRatio === null ? null : volumeRatio >= policy.volume_expansion_min_ratio,
+            range_expansion: rangeAtr === null ? null : rangeAtr >= policy.range_expansion_min_atr,
+            directional_body: directionalBody,
+            close_quality: closeQuality
+          };
+          const evidenceAvailable = Object.values(flags).filter(v => v !== null).length;
+          const evidencePositive = Object.values(flags).filter(v => v === true).length;
+          breakouts.push({
+            breakout_event_id: lifecycle.breakout_event_id,
+            lifecycle_id: lifecycle.lifecycle_id,
+            direction: lifecycle.direction,
+            breakout_candle_open_time_ms: candle.open_time_ms,
+            breakout_candle_close_time_ms: candle.close_time_ms,
+            retest_status: lifecycle.status,
+            original_zone_role: zone.role,
+            zone_lower_bound: zone.lower_bound,
+            zone_upper_bound: zone.upper_bound,
+            metrics: {
+              atr_before_break: atr,
+              candle_range: range,
+              range_atr: rangeAtr,
+              body_ratio: bodyRatio,
+              close_location: closeLocation,
+              volume_ratio: volumeRatio,
+              break_distance_price: breakDistance,
+              break_distance_atr: breakDistanceAtr
+            },
+            evidence_flags: flags,
+            evidence_available_count: evidenceAvailable,
+            evidence_positive_count: evidencePositive,
+            quality_status: classify(flags)
+          });
+        }
+        return freezeDeep({
+          engine_version: ENGINE_VERSION,
+          policy_version: policy.version,
+          status: 'VALID',
+          admission: {
+            status: 'ADMITTED',
+            snapshot_id: snapshot.snapshot_id,
+            b2e_engine_version: b2e.engine_version,
+            b2e_policy_version: b2e.policy_version,
+            b1_validator_version: report.validator_version,
+            b1_quality_policy_version: report.policy_version
+          },
+          snapshot_id: snapshot.snapshot_id,
+          symbol: snapshot.canonical_symbol,
+          timeframe,
+          analysis_as_of_ms: asOf,
+          breakouts,
+          diagnostics: {
+            lifecycle_count: b2e.lifecycles.length,
+            evaluated_count: breakouts.length,
+            insufficient_count: breakouts.filter(b => b.quality_status === 'PARTIAL_EVIDENCE').length,
+            strong_evidence_count: breakouts.filter(b => b.quality_status === 'STRONG_EVIDENCE').length,
+            mixed_evidence_count: breakouts.filter(b => b.quality_status === 'MIXED_EVIDENCE').length,
+            weak_evidence_count: breakouts.filter(b => b.quality_status === 'WEAK_EVIDENCE').length
+          }
+        });
+      }
+    
+      return Object.freeze({ ENGINE_VERSION, REQUIRED_B2E_ENGINE_VERSION, analyze });
+    });
+    
+
+    // Embedded research engine: src/analysis/market-impulse-event-engine.js
+    (function attachMarketImpulseEventEngine(root, factory) {
+      const api = factory();
+      if (typeof module === 'object' && module.exports) module.exports = api;
+      if (root) root.MarketImpulseEventEngine = api;
+    })(typeof globalThis !== 'undefined' ? globalThis : this, function createMarketImpulseEventEngine() {
+      'use strict';
+    
+      const ENGINE_VERSION = '1.0.0-market-impulse-event';
+      const REQUIRED_B2E_ENGINE_VERSION = '2.0.0-b2e';
+      const REQUIRED_ZONE_CONTEXT_ENGINE_VERSION = '1.0.0-b2d-zone-context';
+      const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+      const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
+    
+      function freezeDeep(value) {
+        if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+        Object.freeze(value);
+        for (const key of Object.keys(value)) freezeDeep(value[key]);
+        return value;
+      }
+      function isObject(value) { return Boolean(value && typeof value === 'object' && !Array.isArray(value)); }
+      function blocked(code, meta = {}) {
+        return freezeDeep({
+          engine_version: ENGINE_VERSION, policy_version: meta.policyVersion || null,
+          status: 'BLOCKED',
+          admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
+          snapshot_id: meta.snapshotId || null, symbol: meta.symbol || null,
+          timeframe: meta.timeframe || null, analysis_as_of_ms: meta.asOf ?? null,
+          event: null, diagnostics: { candle_count: 0 }
+        });
+      }
+      function validatePolicy(policy) {
+        if (!isObject(policy) || typeof policy.version !== 'string' || !policy.version.trim() ||
+            !Number.isSafeInteger(policy.atr_period) || policy.atr_period < 2 || policy.atr_period > 100 ||
+            !Number.isSafeInteger(policy.window_bars) || policy.window_bars < 2 || policy.window_bars > 20 ||
+            !Number.isSafeInteger(policy.volume_lookback) || policy.volume_lookback < 2 || policy.volume_lookback > 200 ||
+            !Number.isFinite(policy.impulse_displacement_atr) || policy.impulse_displacement_atr <= 0 ||
+            !Number.isFinite(policy.selloff_displacement_atr) || policy.selloff_displacement_atr < policy.impulse_displacement_atr ||
+            !Number.isFinite(policy.range_expansion_min_atr) || policy.range_expansion_min_atr <= 0 ||
+            !Number.isFinite(policy.volume_expansion_min_ratio) || policy.volume_expansion_min_ratio <= 0 ||
+            !Number.isFinite(policy.directional_pressure_min) || policy.directional_pressure_min < 0.5 ||
+            policy.directional_pressure_min > 1 ||
+            !Number.isFinite(policy.close_location_max) || policy.close_location_max <= 0 ||
+            policy.close_location_max >= 0.5 ||
+            !Number.isSafeInteger(policy.context_lookback_bars) || policy.context_lookback_bars < 0 ||
+            policy.context_lookback_bars > 500 ||
+            !['volume_base', 'volume_quote'].includes(policy.volume_field) ||
+            typeof policy.b1_contract_version !== 'string' || !policy.b1_contract_version.trim() ||
+            typeof policy.b1_validator_version !== 'string' || !policy.b1_validator_version.trim() ||
+            typeof policy.b1_quality_policy_version !== 'string' || !policy.b1_quality_policy_version.trim() ||
+            typeof policy.b2e_policy_version !== 'string' || !policy.b2e_policy_version.trim() ||
+            typeof policy.zone_context_policy_version !== 'string' || !policy.zone_context_policy_version.trim() ||
+            !Number.isSafeInteger(policy.finality_safety_lag_ms) || policy.finality_safety_lag_ms < 0) return 'MARKET_IMPULSE_POLICY_INVALID';
+        return null;
+      }
+      function validateCandle(candle, snapshot, timeframe, stepMs, asOf, lagMs) {
+        if (!isObject(candle) || !Number.isSafeInteger(candle.open_time_ms) ||
+            !Number.isSafeInteger(candle.close_time_ms)) return 'CANDLE_TIME_INVALID';
+        if (candle.close_time_ms - candle.open_time_ms !== stepMs ||
+            candle.open_time_ms % stepMs !== 0) return 'CANDLE_ALIGNMENT_INVALID';
+        if (candle.close_time_ms + lagMs > asOf || !CLOSED_STATES.has(candle.closed_state)) return 'CANDLE_NOT_FINAL_CLOSED';
+        if (candle.canonical_symbol !== snapshot.canonical_symbol ||
+            candle.market_type !== snapshot.market_type || candle.timeframe !== timeframe) return 'CANDLE_PROVENANCE_MISMATCH';
+        if (['open', 'high', 'low', 'close'].some(k => !Number.isFinite(candle[k]) || candle[k] <= 0) ||
+            candle.high < Math.max(candle.open, candle.close, candle.low) ||
+            candle.low > Math.min(candle.open, candle.close, candle.high)) return 'CANDLE_OHLC_INVALID';
+        return null;
+      }
+      function atrBefore(candles, startIndex, period) {
+        const prior = candles.slice(0, startIndex);
+        if (prior.length < period + 1) return null;
+        const tr = [];
+        for (let i = 1; i < prior.length; i++) {
+          const c = prior[i], prev = prior[i - 1].close;
+          tr.push(Math.max(c.high - c.low, Math.abs(c.high - prev), Math.abs(c.low - prev)));
+        }
+        let atr = tr.slice(0, period).reduce((sum, x) => sum + x, 0) / period;
+        for (let i = period; i < tr.length; i++) atr = ((atr * (period - 1)) + tr[i]) / period;
+        return Number.isFinite(atr) && atr > 0 ? atr : null;
+      }
+      function volumeExpansion(candles, startIndex, windowBars, field, lookback) {
+        if (startIndex < lookback) return null;
+        const baseline = candles.slice(startIndex - lookback, startIndex).map(c => c[field]);
+        const recent = candles.slice(startIndex, startIndex + windowBars).map(c => c[field]);
+        if (baseline.length !== lookback || [...baseline, ...recent].some(v => !Number.isFinite(v) || v < 0)) return null;
+        const baseAverage = baseline.reduce((s, x) => s + x, 0) / baseline.length;
+        const recentAverage = recent.reduce((s, x) => s + x, 0) / recent.length;
+        return baseAverage > 0 ? recentAverage / baseAverage : null;
+      }
+      function analyze(input) {
+        const policy = input && input.policy;
+        const snapshot = input && input.snapshot;
+        const report = input && input.quality_report;
+        const b2e = input && input.b2e_result;
+        const zoneContext = input && input.zone_context_result;
+        const asOf = input && input.analysis_as_of_ms;
+        const meta = {
+          policyVersion: policy && policy.version, snapshotId: snapshot && snapshot.snapshot_id,
+          symbol: snapshot && snapshot.canonical_symbol, timeframe: input && input.timeframe, asOf
+        };
+        if (!isObject(snapshot) || !isObject(report) || !isObject(b2e)) return blocked('MARKET_IMPULSE_INPUT_MISSING', meta);
+        if (!Number.isSafeInteger(asOf) || asOf <= 0 || snapshot.analysis_as_of_ms !== asOf ||
+            snapshot.provider_server_time_ms !== asOf || !isObject(snapshot.provider_metadata) ||
+            snapshot.provider_metadata.time_source !== 'provider') return blocked('B1_ANALYSIS_CUTOFF_INVALID', meta);
+        if (typeof snapshot.snapshot_id !== 'string' || !snapshot.snapshot_id ||
+            snapshot.contract_version !== (policy && policy.b1_contract_version) ||
+            typeof snapshot.canonical_symbol !== 'string' || !snapshot.canonical_symbol ||
+            typeof snapshot.market_type !== 'string' || !snapshot.market_type) return blocked('B1_SNAPSHOT_IDENTITY_INVALID', meta);
+        const keys = Object.keys(snapshot.candles_by_timeframe || {});
+        const timeframe = keys.length === 1 ? keys[0] : null;
+        const stepMs = TIMEFRAME_MS[timeframe];
+        meta.timeframe = timeframe;
+        if (!stepMs || (input.timeframe && input.timeframe !== timeframe)) return blocked('MARKET_IMPULSE_TIMEFRAME_INVALID', meta);
+        const policyError = validatePolicy(policy);
+        if (policyError) return blocked(policyError, meta);
+        if (report.status !== 'VALID' || report.snapshot_id !== snapshot.snapshot_id ||
+            report.symbol !== snapshot.canonical_symbol || report.timeframe !== timeframe ||
+            report.analysis_as_of_ms !== asOf || report.validator_version !== policy.b1_validator_version ||
+            report.policy_version !== policy.b1_quality_policy_version ||
+            !Number.isSafeInteger(report.checked_at_ms) || report.checked_at_ms < 0) return blocked('B1_QUALITY_REPORT_IDENTITY_MISMATCH', meta);
+        if (b2e.status !== 'VALID' || b2e.engine_version !== REQUIRED_B2E_ENGINE_VERSION ||
+            b2e.policy_version !== policy.b2e_policy_version ||
+            b2e.snapshot_id !== snapshot.snapshot_id || b2e.symbol !== snapshot.canonical_symbol ||
+            b2e.timeframe !== timeframe || b2e.analysis_as_of_ms !== asOf ||
+            b2e.admission?.status !== 'ADMITTED' || b2e.admission.snapshot_id !== snapshot.snapshot_id ||
+            !Array.isArray(b2e.lifecycles) || b2e.lifecycles.some(l => !isObject(l) ||
+              !['BULLISH', 'BEARISH'].includes(l.direction) ||
+              !['RETEST_SUCCESSFUL', 'RETEST_FAILED', 'RETEST_EXPIRED', 'WAITING_RETEST',
+                'RETEST_PENDING_CONFIRMATION', 'RETEST_UNRESOLVED'].includes(l.status))) return blocked('B2E_RESULT_IDENTITY_MISMATCH', meta);
+        if (zoneContext != null && (zoneContext.status !== 'VALID' ||
+            zoneContext.engine_version !== REQUIRED_ZONE_CONTEXT_ENGINE_VERSION ||
+            zoneContext.policy_version !== policy.zone_context_policy_version ||
+            zoneContext.snapshot_id !== snapshot.snapshot_id || zoneContext.symbol !== snapshot.canonical_symbol ||
+            zoneContext.timeframe !== timeframe || zoneContext.analysis_as_of_ms !== asOf ||
+            zoneContext.admission?.status !== 'ADMITTED')) return blocked('B2D_ZONE_CONTEXT_IDENTITY_MISMATCH', meta);
+        const candles = snapshot.candles_by_timeframe[timeframe];
+        if (!Array.isArray(candles) || candles.length !== report.closed_count ||
+            report.valid_count < candles.length || report.insufficient_history === true) return blocked('B1_CANDLE_COUNT_MISMATCH', meta);
+        for (let i = 0; i < candles.length; i++) {
+          const error = validateCandle(candles[i], snapshot, timeframe, stepMs, asOf, policy.finality_safety_lag_ms);
+          if (error) return blocked(error, meta);
+          if (i > 0 && candles[i].open_time_ms - candles[i - 1].open_time_ms !== stepMs) return blocked('B1_CANDLE_ORDER_OR_GAP_INVALID', meta);
+        }
+        const windowStart = candles.length - policy.window_bars;
+        if (windowStart < 0) return blocked('INSUFFICIENT_IMPULSE_WINDOW', meta);
+        const atr = atrBefore(candles, windowStart, policy.atr_period);
+        if (!(atr > 0)) return blocked('ATR_INSUFFICIENT_OR_ZERO', meta);
+        const window = candles.slice(windowStart);
+        const first = window[0], last = window[window.length - 1];
+        const signedDisplacement = last.close - first.open;
+        const direction = signedDisplacement < 0 ? 'BEARISH' : signedDisplacement > 0 ? 'BULLISH' : 'NEUTRAL';
+        const displacementAtr = Math.abs(signedDisplacement) / atr;
+        const ranges = window.map((c, i) => {
+          const previousClose = i === 0 ? candles[windowStart - 1].close : window[i - 1].close;
+          return Math.max(c.high - c.low, Math.abs(c.high - previousClose), Math.abs(c.low - previousClose));
+        });
+        const averageRange = ranges.reduce((sum, x) => sum + x, 0) / ranges.length;
+        const rangeExpansionAtr = averageRange / atr;
+        const directionalPressure = direction === 'NEUTRAL' ? 0 : window.filter(c => {
+          const range = c.high - c.low;
+          if (!(range > 0)) return false;
+          const closeLocation = (c.close - c.low) / range;
+          return direction === 'BEARISH'
+            ? c.close < c.open && closeLocation <= policy.close_location_max
+            : c.close > c.open && closeLocation >= (1 - policy.close_location_max);
+        }).length / window.length;
+        const volumeRatio = volumeExpansion(candles, windowStart, policy.window_bars, policy.volume_field, policy.volume_lookback);
+        const flags = {
+          displacement: displacementAtr >= policy.impulse_displacement_atr,
+          range_expansion: rangeExpansionAtr >= policy.range_expansion_min_atr,
+          directional_pressure: directionalPressure >= policy.directional_pressure_min,
+          volume_expansion: volumeRatio === null ? null : volumeRatio >= policy.volume_expansion_min_ratio
+        };
+        const positive = Object.values(flags).filter(v => v === true).length;
+        let classification = 'NO_IMPULSE';
+        if (direction !== 'NEUTRAL' && flags.displacement && flags.directional_pressure) {
+          if (direction === 'BEARISH' && displacementAtr >= policy.selloff_displacement_atr &&
+              flags.range_expansion && flags.volume_expansion === true) classification = 'STRONG_SELL_OFF';
+          else if (direction === 'BEARISH' && displacementAtr >= policy.selloff_displacement_atr &&
+              flags.range_expansion && flags.volume_expansion === null) classification = 'SELL_OFF_PARTIAL_EVIDENCE';
+          else if (direction === 'BEARISH') classification = 'BEARISH_IMPULSE';
+          else classification = 'BULLISH_IMPULSE';
+        } else if (direction !== 'NEUTRAL' && displacementAtr >= policy.impulse_displacement_atr) {
+          classification = 'DIRECTIONAL_MOVE_UNCONFIRMED';
+        }
+        const contextCutoff = candles[windowStart].open_time_ms - policy.context_lookback_bars * stepMs;
+        const bearishBreakouts = b2e.lifecycles.filter(l => l.direction === 'BEARISH' &&
+          Number.isSafeInteger(l.breakout_candle_open_time_ms) &&
+          l.breakout_candle_open_time_ms >= contextCutoff &&
+          l.breakout_candle_open_time_ms <= last.open_time_ms).map(l => ({
+            breakout_event_id: l.breakout_event_id,
+            lifecycle_id: l.lifecycle_id,
+            retest_status: l.status,
+            interpretation: l.status === 'RETEST_SUCCESSFUL'
+              ? 'BROKEN_SUPPORT_HELD_AS_RESISTANCE'
+              : l.status === 'RETEST_FAILED'
+                ? 'SUPPORT_RECLAIMED_BREAKDOWN_INVALIDATED'
+                : 'BREAKDOWN_RETEST_UNRESOLVED'
+          }));
+        return freezeDeep({
+          engine_version: ENGINE_VERSION,
+          policy_version: policy.version,
+          status: 'VALID',
+          admission: {
+            status: 'ADMITTED',
+            snapshot_id: snapshot.snapshot_id,
+            b2e_engine_version: b2e.engine_version,
+            b2e_policy_version: b2e.policy_version,
+            zone_context_engine_version: zoneContext ? zoneContext.engine_version : null
+          },
+          snapshot_id: snapshot.snapshot_id,
+          symbol: snapshot.canonical_symbol,
+          timeframe,
+          analysis_as_of_ms: asOf,
+          event: {
+            classification,
+            direction,
+            window_start_open_time_ms: first.open_time_ms,
+            window_end_close_time_ms: last.close_time_ms,
+            window_bars: policy.window_bars,
+            metrics: {
+              atr_before_window: atr,
+              signed_displacement_price: signedDisplacement,
+              displacement_atr: displacementAtr,
+              average_true_range: averageRange,
+              range_expansion_atr: rangeExpansionAtr,
+              directional_pressure: directionalPressure,
+              volume_ratio: volumeRatio
+            },
+            evidence_flags: flags,
+            positive_evidence_count: positive,
+            bearish_breakout_context: bearishBreakouts,
+            zone_context: zoneContext ? zoneContext.active_zone_selection : null
+          },
+          diagnostics: {
+            candle_count: candles.length,
+            bearish_breakout_context_count: bearishBreakouts.length,
+            volume_evidence_available: volumeRatio !== null
+          }
+        });
+      }
+      return Object.freeze({ ENGINE_VERSION, analyze });
+    });
+    
+
+    // Embedded research engine: src/analysis/shadow-decision-engine.js
+        (function attachShadowDecisionEngine(root, factory) {
+      const api = factory();
+      if (typeof module === 'object' && module.exports) module.exports = api;
+      if (root) root.ShadowDecisionEngine = api;
+    })(typeof globalThis !== 'undefined' ? globalThis : this, function createShadowDecisionEngine() {
+      'use strict';
+    
+      const ENGINE_VERSION = '1.1.0-shadow-context';
+      const POLICY_VERSION = 'shadow-decision-context-policy-v1';
+      const DIRECTIONS = new Set(['LONG', 'SHORT']);
+      const RETEST_SUPPORT = new Set(['RETEST_SUCCESSFUL']);
+      const RETEST_CONFLICT = new Set(['RETEST_FAILED']);
+      const RETEST_WAIT = new Set(['WAITING_RETEST', 'RETEST_PENDING_CONFIRMATION', 'RETEST_UNRESOLVED']);
+      const RETEST_NEUTRAL = new Set(['RETEST_EXPIRED']);
+    
+      function freezeDeep(value) {
+        if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+        Object.freeze(value);
+        for (const key of Object.keys(value)) freezeDeep(value[key]);
+        return value;
+      }
+      function isObject(value) {
+        return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+      }
+      function blocked(code, input = {}) {
+        return freezeDeep({
+          engine_version: ENGINE_VERSION, policy_version: POLICY_VERSION,
+          status: 'BLOCKED', admission: { status: 'BLOCKED', reasons: [{ code, severity: 'CRITICAL' }] },
+          snapshot_id: input.snapshot_id || null, symbol: input.symbol || null,
+          timeframe: input.timeframe || null, analysis_as_of_ms: input.analysis_as_of_ms ?? null,
+          decisions: [], diagnostics: { candidate_count: 0, confirmed_count: 0, aligned_count: 0, conflicted_count: 0 }
+        });
+      }
+      function sameScope(result, input) {
+        return isObject(result) && result.status === 'VALID' &&
+          result.snapshot_id === input.snapshot_id && result.symbol === input.symbol &&
+          result.timeframe === input.timeframe && result.analysis_as_of_ms === input.analysis_as_of_ms &&
+          isObject(result.admission) && result.admission.status === 'ADMITTED' &&
+          result.admission.snapshot_id === input.snapshot_id;
+      }
+      function nearestOpposingZone(zoneContext, direction) {
+        if (!zoneContext || zoneContext.status !== 'VALID' || !isObject(zoneContext.active_zone_selection)) return null;
+        const selection = zoneContext.active_zone_selection;
+        const zone = direction === 'LONG' ? selection.nearest_resistance : selection.nearest_support;
+        if (!isObject(zone) || !Number.isFinite(zone.distance_atr) ||
+            !Number.isFinite(zone.lower_bound) || !Number.isFinite(zone.upper_bound)) return null;
+        return zone;
+      }
+      function zoneAssessment(zoneContext, direction, thresholds) {
+        const zone = nearestOpposingZone(zoneContext, direction);
+        if (!zone) return { state: zoneContext && zoneContext.status === 'VALID' ? 'CLEAR' : 'UNAVAILABLE',
+          distance_atr: null, zone_id: null, reason: zoneContext && zoneContext.status === 'VALID' ? 'NO_ACTIVE_OPPOSING_ZONE' : 'ZONE_CONTEXT_UNAVAILABLE' };
+        const distance = zone.distance_atr;
+        if (distance <= thresholds.very_near_atr) return { state: 'VERY_NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_VERY_NEAR' };
+        if (distance <= thresholds.near_atr) return { state: 'NEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NEAR' };
+        return { state: 'CLEAR', distance_atr: distance, zone_id: zone.zone_id, reason: 'OPPOSING_ZONE_NOT_NEAR' };
+      }
+      function latestRelevantBreakout(quality, direction, cutoff) {
+        if (!quality || quality.status !== 'VALID' || !Array.isArray(quality.breakouts)) return null;
+        const expected = direction === 'LONG' ? 'BULLISH' : 'BEARISH';
+        return quality.breakouts.filter(item => isObject(item) && item.direction === expected &&
+          Number.isSafeInteger(item.breakout_candle_close_time_ms) &&
+          item.breakout_candle_close_time_ms <= cutoff)
+          .sort((a, b) => b.breakout_candle_close_time_ms - a.breakout_candle_close_time_ms)[0] || null;
+      }
+      function breakoutAssessment(quality, direction, cutoff) {
+        const item = latestRelevantBreakout(quality, direction, cutoff);
+        if (!item) return { state: quality && quality.status === 'VALID' ? 'NO_MATCHING_BREAKOUT' : 'UNAVAILABLE',
+          quality_status: null, retest_status: null, event_id: null, reason: 'NO_DIRECTIONAL_BREAKOUT_EVIDENCE' };
+        let state = 'MIXED';
+        if (item.quality_status === 'STRONG_EVIDENCE') state = 'STRONG';
+        else if (item.quality_status === 'WEAK_EVIDENCE') state = 'WEAK';
+        else if (item.quality_status === 'PARTIAL_EVIDENCE') state = 'INSUFFICIENT';
+        let retest = 'UNKNOWN';
+        if (RETEST_SUPPORT.has(item.retest_status)) retest = 'SUPPORTS';
+        else if (RETEST_CONFLICT.has(item.retest_status)) retest = 'CONFLICTS';
+        else if (RETEST_WAIT.has(item.retest_status)) retest = 'WAITING';
+        else if (RETEST_NEUTRAL.has(item.retest_status)) retest = 'EXPIRED';
+        return { state, quality_status: item.quality_status || 'UNKNOWN',
+          retest_status: item.retest_status || 'UNKNOWN', retest_assessment: retest,
+          event_id: item.breakout_event_id || null, reason: 'LATEST_SAME_DIRECTION_BREAKOUT' };
+      }
+      function analyze(input, options = {}) {
+        if (!isObject(input)) return blocked('SHADOW_INPUT_MISSING');
+        const meta = { snapshot_id: input.snapshot_id, symbol: input.symbol,
+          timeframe: input.timeframe, analysis_as_of_ms: input.analysis_as_of_ms };
+        if (options !== undefined && !isObject(options)) return blocked('SHADOW_OPTIONS_INVALID', input);
+        const thresholds = {
+          very_near_atr: options.zone_very_near_atr ?? 0.35,
+          near_atr: options.zone_near_atr ?? 0.75
+        };
+        if (!Number.isFinite(thresholds.very_near_atr) || !Number.isFinite(thresholds.near_atr) ||
+            thresholds.very_near_atr < 0 || thresholds.near_atr <= thresholds.very_near_atr) {
+          return blocked('SHADOW_ZONE_POLICY_INVALID', input);
+        }
+    
+        if (typeof meta.snapshot_id !== 'string' || !meta.snapshot_id ||
+            typeof meta.symbol !== 'string' || !meta.symbol ||
+            !['1h', '4h', '1d'].includes(meta.timeframe) ||
+            !Number.isSafeInteger(meta.analysis_as_of_ms) || meta.analysis_as_of_ms <= 0) {
+          return blocked('SHADOW_SCOPE_INVALID', meta);
+        }
+        const setups = input.setups, regime = input.regime, impulse = input.impulse;
+        if (!sameScope(setups, meta)) return blocked('SHADOW_B7_SCOPE_OR_STATUS_INVALID', meta);
+        if (!sameScope(regime, meta)) return blocked('SHADOW_REGIME_SCOPE_OR_STATUS_INVALID', meta);
+        if (!sameScope(impulse, meta)) return blocked('SHADOW_IMPULSE_SCOPE_OR_STATUS_INVALID', meta);
+        for (const [name, result] of [['breakout_quality', input.breakout_quality], ['zone_context', input.zone_context]]) {
+          if (result != null && result.status === 'VALID' && !sameScope(result, meta)) {
+            return blocked('SHADOW_' + name.toUpperCase() + '_SCOPE_MISMATCH', meta);
+          }
+        }
+        const regimeBias = regime.directional_bias;
+        const impulseEvent = impulse.event;
+        if (!['BULLISH', 'BEARISH', 'NEUTRAL'].includes(regimeBias) || !isObject(impulseEvent) ||
+            typeof impulseEvent.classification !== 'string' ||
+            !['BULLISH', 'BEARISH', 'NEUTRAL'].includes(impulseEvent.direction)) {
+          return blocked('SHADOW_CONTEXT_FIELDS_INVALID', meta);
+        }
+        const candidates = Array.isArray(setups.setup_candidates) ? setups.setup_candidates : [];
+        const decisions = [];
+        for (const candidate of candidates) {
+          if (!isObject(candidate) || !DIRECTIONS.has(candidate.direction) ||
+              typeof candidate.setup_id !== 'string' || !candidate.setup_id ||
+              !['CONFIRMED', 'PENDING'].includes(candidate.status) ||
+              !Number.isSafeInteger(candidate.available_at_ms) || candidate.available_at_ms > meta.analysis_as_of_ms) continue;
+          const expectedBias = candidate.direction === 'LONG' ? 'BULLISH' : 'BEARISH';
+          const regimeAlignment = regimeBias === expectedBias ? 'ALIGNED' : regimeBias === 'NEUTRAL' ? 'NEUTRAL' : 'CONFLICT';
+          const impulseRelevant = !['NO_IMPULSE', 'DIRECTIONAL_MOVE_UNCONFIRMED'].includes(impulseEvent.classification);
+          const impulseAlignment = !impulseRelevant || impulseEvent.direction === 'NEUTRAL' ? 'NO_CONFIRMATION' :
+            impulseEvent.direction === expectedBias ? 'SUPPORTS' : 'CONFLICTS';
+          const zone = zoneAssessment(input.zone_context, candidate.direction, thresholds);
+          const breakout = breakoutAssessment(input.breakout_quality, candidate.direction, meta.analysis_as_of_ms);
+          const reasons = [];
+          let shadowState = 'UNCONFIRMED';
+          if (candidate.status !== 'CONFIRMED') {
+            shadowState = 'PENDING'; reasons.push('B7_SETUP_NOT_CONFIRMED');
+          } else if (regimeAlignment === 'CONFLICT' || impulseAlignment === 'CONFLICTS' ||
+              zone.state === 'VERY_NEAR' || breakout.retest_assessment === 'CONFLICTS') {
+            shadowState = 'CONFLICT';
+            if (regimeAlignment === 'CONFLICT') reasons.push('REGIME_OPPOSES_SETUP');
+            if (impulseAlignment === 'CONFLICTS') reasons.push('IMPULSE_OPPOSES_SETUP');
+            if (zone.state === 'VERY_NEAR') reasons.push('OPPOSING_ZONE_VERY_NEAR');
+            if (breakout.retest_assessment === 'CONFLICTS') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_FAILED');
+          } else if (regimeAlignment === 'ALIGNED' && impulseAlignment === 'SUPPORTS' &&
+              zone.state !== 'NEAR' && breakout.retest_assessment !== 'WAITING') {
+            shadowState = 'ALIGNED'; reasons.push('REGIME_AND_IMPULSE_SUPPORT_SETUP');
+          } else if (regimeAlignment === 'ALIGNED') {
+            shadowState = 'WATCH'; reasons.push('PARTIAL_DIRECTIONAL_ALIGNMENT');
+          } else {
+            reasons.push('REGIME_DIRECTION_NOT_ESTABLISHED');
+          }
+          if (zone.state === 'NEAR') reasons.push('OPPOSING_ZONE_NEAR');
+          if (zone.state === 'VERY_NEAR' && !reasons.includes('OPPOSING_ZONE_VERY_NEAR')) reasons.push('OPPOSING_ZONE_VERY_NEAR');
+          if (breakout.state === 'STRONG') reasons.push('SAME_DIRECTION_BREAKOUT_STRONG_EVIDENCE');
+          if (breakout.state === 'WEAK') reasons.push('SAME_DIRECTION_BREAKOUT_WEAK_EVIDENCE');
+          if (breakout.retest_assessment === 'SUPPORTS') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_SUCCESSFUL');
+          if (breakout.retest_assessment === 'WAITING') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_PENDING');
+          if (breakout.retest_assessment === 'EXPIRED') reasons.push('SAME_DIRECTION_BREAKOUT_RETEST_EXPIRED');
+          decisions.push({
+            setup_id: candidate.setup_id, setup_type: candidate.setup_type || 'UNKNOWN',
+            direction: candidate.direction, setup_status: candidate.status,
+            available_at_ms: candidate.available_at_ms, shadow_state: shadowState,
+            regime_alignment: regimeAlignment, impulse_alignment: impulseAlignment,
+            zone_context: zone, breakout_context: breakout,
+            invalidation_level: Number.isFinite(candidate.invalidation_level) ? candidate.invalidation_level : null,
+            reason_codes: [...new Set(reasons)],
+            explanation: 'Исследовательская оценка B7, режима, импульса, зон и пробоев. Не является торговым сигналом.'
+          });
+        }
+        const confirmed = decisions.filter(x => x.setup_status === 'CONFIRMED');
+        const counts = {
+          candidate_count: decisions.length, confirmed_count: confirmed.length,
+          aligned_count: confirmed.filter(x => x.shadow_state === 'ALIGNED').length,
+          watch_count: confirmed.filter(x => x.shadow_state === 'WATCH').length,
+          conflicted_count: confirmed.filter(x => x.shadow_state === 'CONFLICT').length,
+          unconfirmed_count: confirmed.filter(x => x.shadow_state === 'UNCONFIRMED').length,
+          pending_count: decisions.filter(x => x.setup_status === 'PENDING').length,
+          zone_context_available: Boolean(input.zone_context && input.zone_context.status === 'VALID'),
+          breakout_quality_available: Boolean(input.breakout_quality && input.breakout_quality.status === 'VALID')
+        };
+        return freezeDeep({
+          engine_version: ENGINE_VERSION, policy_version: POLICY_VERSION, status: 'VALID',
+          admission: { status: 'ADMITTED', snapshot_id: meta.snapshot_id,
+            b7_engine_version: setups.engine_version, regime_engine_version: regime.engine_version,
+            impulse_engine_version: impulse.engine_version },
+          snapshot_id: meta.snapshot_id, symbol: meta.symbol, timeframe: meta.timeframe,
+          analysis_as_of_ms: meta.analysis_as_of_ms, regime: regime.regime,
+          zone_distance_thresholds_atr: thresholds,
+          impulse_classification: impulseEvent.classification, decisions, diagnostics: counts,
+          production_decision_unchanged: true
+        });
+      }
+      return Object.freeze({ ENGINE_VERSION, POLICY_VERSION, analyze });
+    });
+
