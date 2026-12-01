@@ -439,6 +439,22 @@
       ]
     },
     {
+      "id": "application.live-data-lifecycle",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/live-data-lifecycle.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "chart.candle-chart",
+        "data.okx-live-ticker",
+        "legacy.inline-runtime"
+      ]
+    },
+    {
       "id": "application.market-presentation",
       "layer": "application",
       "files": [
@@ -951,7 +967,8 @@
         "application.okx-live-tick-controller",
         "chart.candle-chart",
         "ui.chart-controls-controller",
-        "legacy.inline-runtime"
+        "legacy.inline-runtime",
+        "application.live-data-lifecycle"
       ]
     },
     {
@@ -994,7 +1011,8 @@
         "application.journal-service",
         "application.market-data-runtime",
         "journal.journal-capture-policy",
-        "legacy.inline-runtime"
+        "legacy.inline-runtime",
+        "application.live-data-lifecycle"
       ]
     },
     {

@@ -3,7 +3,8 @@ const assert=require('node:assert/strict'),vm=require('node:vm');
 const {modularRender}=require('../tools/build-bplus-modular.cjs');
 const {verifyBaseline}=require('../tools/build-stage-b-compat.cjs');
 const {html,factories}=modularRender();
-assert.equal(factories.length, 19);
+assert.equal(factories.length, 20);
+assert.ok(factories.includes('src/app/runtime/live-data-lifecycle.cjs'));
 assert.ok(factories.includes('src/app/journal/journal-ui-controller.cjs'));
 assert.ok(factories.includes('src/app/journal/journal-auth-controller.cjs'));
 assert.notEqual(html,verifyBaseline().html);
@@ -20,6 +21,8 @@ assert.ok(html.includes('const renderSuccess=createMarketPresentationCoordinator
 assert.ok(html.includes('function createMarketDataRuntime('));
 assert.ok(html.includes('const marketDataRuntime=createMarketDataRuntime('));
 assert.ok(html.includes('function createOkxLiveTickController('));
+assert.ok(html.includes('function createLiveDataLifecycle('));
+assert.ok(html.includes('const liveDataLifecycle=createLiveDataLifecycle('));
 assert.ok(html.includes('const okxLiveTickController = createOkxLiveTickController('));
 assert.ok(html.includes('okxLiveTickController=applicationBootstrap.okxLiveTickController;'));
 assert.ok(html.includes('function createApplicationBootstrap('));
@@ -43,4 +46,4 @@ assert.equal(html.includes('function renderSuccess(dataset, analysis) {'),false)
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 assert.equal(scripts.length,4);
 for(let i=0;i<scripts.length;i++)new vm.Script(scripts[i],{filename:'modular-inline-'+i+'.js'});
-console.log('PASS modular composition syntax and eighteen real factory bindings; frozen compatibility build unchanged');
+console.log('PASS modular composition syntax and twenty runtime factory bindings; frozen compatibility build unchanged');

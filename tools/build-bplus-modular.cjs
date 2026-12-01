@@ -173,18 +173,49 @@ function modularRender(rootDir=root){
       return text.slice(0,i)+replacement+text.slice(j);
     }
     if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
+      const lifecyclePath='src/app/runtime/live-data-lifecycle.cjs';
+      const lifecycleCode=fs.readFileSync(path.resolve(rootDir,lifecyclePath),'utf8');
+      const lifecycleFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(lifecycleFooter.test(lifecycleCode),'missing live data lifecycle export');
+      const lifecycleFactory=lifecycleCode.replace(lifecycleFooter,'').replace(/^'use strict';\s*/,'');
+      const lifecycleStart="    const LIVE_TICKER_STALE_MS = 10000;";
+      const lifecycleEnd="\n\n    const chart = new CandleChart(document.getElementById('chartCanvas'));";
+      const lifecycleI=text.indexOf(lifecycleStart),lifecycleJ=text.indexOf(lifecycleEnd,lifecycleI);
+      assert.ok(lifecycleI>=0&&lifecycleJ>lifecycleI,'live data lifecycle boundary changed');
+      const compat=lifecycleCode.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
+      assert.ok(compat,'missing live data lifecycle parity markers');
+      assert.equal(compat[1].trim(),text.slice(lifecycleI,lifecycleJ).trim(),'live data lifecycle must remain byte-equivalent to legacy body');
+      const lifecycleBinding=[
+        lifecycleFactory,
+        "    const POLL_INTERVAL_MS = 30000;",
+        "    const liveDataLifecycle=createLiveDataLifecycle({",
+        "      state,makeKey,document,OKX_PREVIEW,okxTicker,BybitWsClient,fmtPrice,",
+        "      B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,",
+        "      loadAndAnalyze:(...args)=>loadAndAnalyze(...args),BybitAdapter",
+        "    });",
+        "    const {LIVE_TICKER_STALE_MS,LIVE_KLINE_STALE_MS,LIVE_CONFIRM_RECONCILE_DELAY_MS,",
+        "      clearLiveDataState,renderLiveDiagnostics,freshLiveTicker,isOlderProviderEvent,",
+        "      renderLivePrice,scheduleLiveRestReconciliation,handleLiveTicker,freshLiveKline,",
+        "      reapplyLiveKlineAfterRest,handleLiveKline,startPeriodicPoll,stopPeriodicPoll",
+        "    }=liveDataLifecycle;"
+      ].join('\n')+'\n';
+      let transformed=text.slice(0,lifecycleI)+lifecycleBinding+text.slice(lifecycleJ);
+      const chartDeclaration="    const chart = new CandleChart(document.getElementById('chartCanvas'));";
+      assert.equal(transformed.split(chartDeclaration).length,2,'chart instance declaration changed');
+      transformed=transformed.replace(chartDeclaration,chartDeclaration+"\n    liveDataLifecycle.setChart(chart);");
       const chartStart="    // Compact TradingView-style chart controls.";
       const chartEnd="    syncChartDisplayControls();";
-      const chartI=text.indexOf(chartStart),chartJ=text.lastIndexOf(chartEnd);
+      const chartI=transformed.indexOf(chartStart),chartJ=transformed.lastIndexOf(chartEnd);
       assert.ok(chartI>=0&&chartJ>chartI,'chart controls boundary changed');
-      const chartBlock=text.slice(chartI,chartJ+chartEnd.length);
+      const chartBlock=transformed.slice(chartI,chartJ+chartEnd.length);
       assert.ok(chartBlock.includes("data-ca-chart-action")&&chartBlock.includes("data-chart-mode")&&chartBlock.includes("data-chart-layer"),'chart controls handlers changed');
-      const replacement=[
+      const chartReplacement=[
         "    let applicationBootstrap=null;",
         "    function syncChartDisplayControls(){if(applicationBootstrap)applicationBootstrap.chartControlsController.sync();}",
         ""
-      ].join('\n');
-      return text.slice(0,chartI)+replacement+text.slice(chartJ+chartEnd.length);
+      ].join('\n')+'\n';
+      used.add(lifecyclePath);
+      return transformed.slice(0,chartI)+chartReplacement+transformed.slice(chartJ+chartEnd.length);
     }
     if(part.path==='src/app/legacy/fragment-023-after-journal.jsfrag'){
       const viewPath='src/app/journal/journal-view-controller.cjs';
@@ -276,7 +307,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+13,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+14,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']
