@@ -979,7 +979,8 @@
         "ui.chart-controls-controller",
         "legacy.inline-runtime",
         "application.live-data-lifecycle",
-        "application.bybit-live-hooks-controller"
+        "application.bybit-live-hooks-controller",
+        "application.startup-controller"
       ]
     },
     {
@@ -1084,6 +1085,23 @@
       "format": "commonjs",
       "migrationState": "isolated-factory",
       "dependsOn": [
+        "data.bybit-websocket-client"
+      ]
+    },
+    {
+      "id": "application.startup-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/application-startup-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.load-and-analyze",
+        "application.live-data-lifecycle",
+        "application.journal-service",
+        "application.journal-auth-controller",
+        "data.okx-live-ticker",
         "data.bybit-websocket-client"
       ]
     }

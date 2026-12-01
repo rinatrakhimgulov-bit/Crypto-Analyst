@@ -21,6 +21,12 @@ function createApplicationBootstrap({
   createMarketLifecycleController,
   createBybitLiveHooksController,
   bybitHooks,
+  createApplicationStartupController,
+  initializeAuth,
+  initializeJournal,
+  onJournalError,
+  startPeriodicPoll,
+  stopPeriodicPoll,
   createOkxLiveTickController,
   createChartControlsController
 } = {}) {
@@ -31,6 +37,9 @@ function createApplicationBootstrap({
       typeof resetStageBMtf !== 'function' || typeof loadAndAnalyze !== 'function' ||
       typeof freshLiveTicker !== 'function' || typeof renderLivePrice !== 'function' ||
       typeof scheduleLiveRestReconciliation !== 'function' || typeof intervalToMs !== 'function' ||
+      typeof createApplicationStartupController !== 'function' || typeof initializeAuth !== 'function' ||
+      typeof initializeJournal !== 'function' || typeof onJournalError !== 'function' ||
+      typeof startPeriodicPoll !== 'function' || typeof stopPeriodicPoll !== 'function' ||
       [createMarketSelectionController, createMarketLifecycleController,
         createOkxLiveTickController, createChartControlsController].some(fn => typeof fn !== 'function') ||
       (okxPreview && (!okxTicker || typeof okxTicker.start !== 'function' || typeof okxTicker.stop !== 'function')) ||
@@ -77,6 +86,12 @@ function createApplicationBootstrap({
   } else {
     bybitLiveHooksController = createBybitLiveHooksController({ client: bybitWsClient, hooks: bybitHooks });
   }
+
+  const startupController = createApplicationStartupController({
+    initializeAuth, initializeJournal, onJournalError, loadAndAnalyze,
+    startPeriodicPoll, stopPeriodicPoll, okxPreview, okxTicker, bybitWsClient,
+    getMarket: () => ({ symbol: state.symbol, interval: state.interval })
+  });
 
   let dynamicSymbolButton = null;
   function selectChartMarket(nextSymbol, nextTimeframe) {
@@ -157,6 +172,9 @@ function createApplicationBootstrap({
   }
 
   return Object.freeze({
+    initialize: startupController.initialize,
+    start: startupController.start,
+    stop: startupController.stop,
     attach,
     detach,
     isAttached: () => attached,
@@ -165,7 +183,8 @@ function createApplicationBootstrap({
     okxLiveTickController,
     marketSelectionController,
     marketLifecycleController,
-    bybitLiveHooksController
+    bybitLiveHooksController,
+    startupController
   });
 }
 

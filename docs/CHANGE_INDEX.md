@@ -678,3 +678,11 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - Added Refresh and Reset View actions to the chart controls controller.
 - Removed direct legacy-host listeners from the modular build path.
 - Added action and composition-root regression coverage.
+
+
+## 2026-12-01 — B+ application startup composition
+
+- Added `application.startup-controller` for auth/journal initialization and market runtime startup/shutdown.
+- Composed initialize, attach and start through the application workspace root.
+- Added rollback, idempotency, market switching/restart and startup error regression coverage.
+- Removed direct startup calls from the modular host transform.

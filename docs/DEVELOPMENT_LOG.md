@@ -1503,3 +1503,14 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Removed the corresponding direct event listeners from the modular host transform.
 - No chart drawing, market-data, B1/B2, scenario or journal behavior was changed.
 - Exact-head CI is pending for this checkpoint.
+
+
+## 2026-12-01 — B+ application startup composition
+
+- Added `createApplicationStartupController` for auth initialization, journal initialization, initial analysis, periodic polling and provider startup/shutdown.
+- Composed the startup controller through `createApplicationBootstrap`, making the market-workspace root responsible for explicit initialize/attach/start sequencing.
+- Startup is idempotent; stop is idempotent; failed polling/stream startup attempts trigger cleanup.
+- Removed the corresponding direct initialization and startup calls from the modular legacy host transform.
+- Added isolated startup tests and expanded bootstrap integration coverage.
+- No B1/B2 algorithms, data contracts, WebSocket protocol, candle finality or journal schema changed.
+- Exact-head browser and live-scanner CI is pending for this checkpoint.

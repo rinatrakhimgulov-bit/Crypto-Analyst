@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { createApplicationBootstrap } = require('../src/app/bootstrap/application-bootstrap.cjs');
 const { createBybitLiveHooksController } = require('../src/app/runtime/bybit-live-hooks-controller.cjs');
+const { createApplicationStartupController } = require('../src/app/runtime/application-startup-controller.cjs');
 
 class FakeElement {
   constructor(dataset = {}) {
@@ -83,7 +84,9 @@ function fixture({ okxPreview = true } = {}) {
   const bybitWsClient = {
     hooks: { ...previousHooks },
     attachLifecycle() { events.push('bybit-lifecycle-attach'); },
-    detachLifecycle() { events.push('bybit-lifecycle-detach'); }
+    detachLifecycle() { events.push('bybit-lifecycle-detach'); },
+    start(symbol,interval) { events.push(['bybit-start',symbol,interval]); },
+    stop(manual) { events.push(['bybit-stop',manual]); }
   };
   const bybitHooks = {
     onStatus:()=>events.push('status'),
@@ -100,10 +103,16 @@ function fixture({ okxPreview = true } = {}) {
     chart: {},
     makeKey: () => 'key',
     okxPreview,
-    okxTicker: { start() {}, stop() {} },
+    okxTicker: { start(symbol,interval) { events.push(['okx-start',symbol,interval]); }, stop() { events.push('okx-stop'); } },
     bybitWsClient,
     createBybitLiveHooksController,
     bybitHooks,
+    createApplicationStartupController,
+    initializeAuth:()=>events.push('auth-init'),
+    initializeJournal:()=>{events.push('journal-init');return Promise.resolve();},
+    onJournalError:error=>events.push(['journal-error',error.message]),
+    startPeriodicPoll:()=>events.push('poll-start'),
+    stopPeriodicPoll:()=>events.push('poll-stop'),
     resetStageBMtf: () => {},
     loadAndAnalyze: (...args) => loads.push(args),
     freshLiveTicker: () => null,
@@ -124,9 +133,15 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.bootstrap.okxLiveTickController.handleTick instanceof Function, true);
   assert.equal(f.bootstrap.attach(), true);
   assert.equal(f.bootstrap.attach(), false, 'attach is idempotent');
-  assert.deepEqual(f.events, ['chart-attach', 'lifecycle-attach']);
+  assert.equal(f.bootstrap.initialize(), true);
+  assert.equal(f.bootstrap.initialize(), false);
+  assert.deepEqual(f.events.slice(0,2), ['auth-init','journal-init']);
+  assert.deepEqual(f.events.slice(2), ['chart-attach', 'lifecycle-attach']);
+  assert.equal(f.bootstrap.start(), true);
+  assert.equal(f.bootstrap.start(), false);
+  assert.deepEqual(f.loads, [[true]]);
   f.calls.find(x=>x[0]==='chart')[1].onRefresh();
-  assert.deepEqual(f.loads, [[false]], 'chart refresh requests a non-forced market refresh');
+  assert.deepEqual(f.loads, [[true],[false]], 'startup loads the selected market and chart refresh requests a non-forced refresh');
   assert.equal(f.window.__BplusSelectChartMarket, f.bootstrap.selectChartMarket);
 
   assert.equal(f.bootstrap.selectChartMarket('ETHUSDT', '60'), true);
@@ -153,6 +168,8 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.state.symbol, 'BNBUSDT', 'invalid scanner event is ignored');
   assert.equal(f.window.listenerCount('ca-scan-open'), 1);
 
+  assert.equal(f.bootstrap.stop(), true);
+  assert.equal(f.bootstrap.stop(), false, 'startup stop is idempotent');
   assert.equal(f.bootstrap.detach(), true);
   assert.equal(f.bootstrap.detach(), false, 'detach is idempotent');
   assert.deepEqual(f.events.slice(-2), ['chart-detach', 'lifecycle-detach']);
@@ -167,13 +184,16 @@ function fixture({ okxPreview = true } = {}) {
 {
   const f = fixture({ okxPreview: false });
   assert.deepEqual(f.calls.map(x => x[0]), ['chart', 'tick', 'selection']);
+  f.bootstrap.initialize();
   f.bootstrap.attach();
+  f.bootstrap.start();
   assert.ok(f.events.includes('bybit-lifecycle-attach'));
   assert.ok(!f.events.includes('lifecycle-attach'));
   assert.equal(f.bootstrap.bybitLiveHooksController.isAttached(), true);
   for (const name of Object.keys(f.bybitHooks)) assert.equal(f.bybitWsClient.hooks[name], f.bybitHooks[name]);
   f.bybitWsClient.hooks.onStatus();
   assert.ok(f.events.includes('status'));
+  f.bootstrap.stop();
   f.bootstrap.detach();
   assert.ok(f.events.includes('bybit-lifecycle-detach'));
   assert.equal(f.bootstrap.bybitLiveHooksController.isAttached(), false);

@@ -155,6 +155,9 @@ function modularRender(rootDir=root){
       transformed=transformed.slice(0,driveI)+"    googleDriveBackupController.attach();\n"+transformed.slice(driveJ+driveEventEnd.length);
       assert.ok(transformed.includes("    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));\n    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());"),'chart refresh/reset binding block changed');
       transformed=transformed.replace("    document.getElementById('refreshBtn').addEventListener('click', () => loadAndAnalyze(false));\n    document.getElementById('resetViewBtn').addEventListener('click', () => chart.resetView());",'');
+      const startupFactory=readFactory('src/app/runtime/application-startup-controller.cjs');
+      assert.ok(transformed.includes("    journalAuthController.initialize();\n    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));"),'journal/auth startup boundary changed');
+      transformed=transformed.replace("    journalAuthController.initialize();\n    journalInitialize().catch(error=>journalSetStatus(error?.message||String(error),'error'));",'');
       const bybitHooksFactory=readFactory('src/app/runtime/bybit-live-hooks-controller.cjs');
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
@@ -171,19 +174,26 @@ function modularRender(rootDir=root){
       const original=transformed.slice(start,finish);
       assert.ok(original.includes("window.addEventListener('pagehide'")&&original.includes("window.addEventListener('pageshow'"),'page lifecycle boundary changed');
       const compositionBinding=[
+        startupFactory,
         bybitHooksFactory,
         "applicationBootstrap=createApplicationBootstrap({",
         "  document,window,state,chart,makeKey,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient,",
         "  resetStageBMtf,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
         "  intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
-        "  createMarketSelectionController,createMarketLifecycleController,createBybitLiveHooksController,bybitHooks:{onStatus:()=>{renderConnStatus();renderLivePrice();},onRecovered:(_reason,syncMeta)=>loadAndAnalyze(false,syncMeta),onTicker:handleLiveTicker,onKline:handleLiveKline},createOkxLiveTickController,createChartControlsController",
+        "  createMarketSelectionController,createMarketLifecycleController,createBybitLiveHooksController,bybitHooks:{onStatus:()=>{renderConnStatus();renderLivePrice();},onRecovered:(_reason,syncMeta)=>loadAndAnalyze(false,syncMeta),onTicker:handleLiveTicker,onKline:handleLiveKline},",
+        "  createApplicationStartupController,initializeAuth:()=>journalAuthController.initialize(),initializeJournal:journalInitialize,onJournalError:error=>journalSetStatus(error?.message||String(error),'error'),startPeriodicPoll,stopPeriodicPoll,",
+        "  createOkxLiveTickController,createChartControlsController",
         "});",
         "okxLiveTickController=applicationBootstrap.okxLiveTickController;",
+        "applicationBootstrap.initialize();",
         "applicationBootstrap.attach();"
       ].join('\n');
       const replacement='\n'+selectionFactory+'\n'+lifecycleFactory+'\n'+tickFactory+'\n'+chartFactory+'\n'+bootstrapFactory+'\n'+compositionBinding+'\n\n';
       const keepStart=finish+"    }\n\n".length;
-      return transformed.slice(0,start)+replacement+transformed.slice(keepStart);
+      const marketStartI=transformed.indexOf("    loadAndAnalyze(true);\n    startPeriodicPoll();\n    if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);\n    else okxTicker.start(state.symbol,state.interval);",keepStart);
+      assert.ok(marketStartI>=keepStart,'market startup call block changed');
+      const marketStartJ=marketStartI+"    loadAndAnalyze(true);\n    startPeriodicPoll();\n    if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);\n    else okxTicker.start(state.symbol,state.interval);".length;
+      return transformed.slice(0,start)+replacement+'\\napplicationBootstrap.start();\\n'+transformed.slice(keepStart,marketStartI)+transformed.slice(marketStartJ);
     }
     if(part.path==='src/app/legacy/fragment-021.jsfrag'){
       const dataPath='src/app/data/market-data-runtime.cjs';
@@ -357,7 +367,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+17,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+18,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']
