@@ -20,6 +20,7 @@ jobs:
       - run: node tests/bplus-application-runtime.test.cjs
       - run: node tests/bplus-journal-service.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
+      - run: node tests/bplus-market-presentation.test.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
       - uses: actions/upload-artifact@v4
@@ -53,3 +54,5 @@ jobs:
         env:
           CA_TEST_HTML: dist/bplus-modular.html
         run: node tests/b2-app-browser-integration.cjs
+      - name: Full analytical result parity between frozen and modular browser builds
+        run: node tests/bplus-browser-analytics-parity.test.cjs

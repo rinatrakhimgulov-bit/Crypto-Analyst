@@ -1,0 +1,5 @@
+# B+2: analysis/presentation port
+
+At previous head 8fffbf381a3b2742bdafe6797d781462743c6c8d, run 46602321012 passed all unit, build and three Chromium regression tests. First browser attempt failed only at installing Playwright dependencies on ubuntu-latest (26.04); pinning Ubuntu 24.04 resolved it.
+
+This commit adds a separately testable market-presentation coordinator. On the modular runtime path it computes B2 before handing dataset, basic analysis and B2 result to the old renderer; the old renderer no longer invokes B2. Compatibility output retains exact original bytes. Journal capture retains its existing independent B2 invocation and AVWAP behavior; no caching/algorithm changes. Adds isolated port tests and full browser result comparison (24 fixtures: 2 instruments, 3 TFs, 3 shapes and invalid quality), with fixed time, isolated contexts and blocked external traffic. Actual CI verification required; fixture parity does not establish accuracy on real markets. Remaining DOM render code, live-stream and timer lifecycle, storage/receipt bridges, deployment and real-device testing remain transitional. No design work, new UI, or stable preview change.
