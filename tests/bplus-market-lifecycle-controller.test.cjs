@@ -18,7 +18,7 @@ assert.equal(document.count('visibilitychange'),1);assert.equal(window.count('pa
 document.dispatch('visibilitychange');assert.deepEqual(events,[['stop']],'hidden page must stop the live ticker');
 document.visibilityState='visible';document.dispatch('visibilitychange');assert.deepEqual(events.slice(-2),[['load',false],['start','BTCUSDT','240']]);
 window.dispatch('pagehide');assert.deepEqual(events.at(-1),['stop']);
-window.dispatch('pageshow',{persisted:false});assert.equal(events.length,5,'ordinary pageshow must not duplicate a live restart');
+window.dispatch('pageshow',{persisted:false});assert.equal(events.length,4,'ordinary pageshow must not duplicate a live restart');
 state.symbol='SOLUSDT';state.interval='60';window.dispatch('pageshow',{persisted:true});assert.deepEqual(events.slice(-2),[['load',false],['start','SOLUSDT','60']],'bfcache restore must reload and restart the current selection');
 assert.equal(controller.detach(),true);assert.equal(controller.detach(),false);assert.equal(controller.isAttached(),false);
 const before=events.length;document.dispatch('visibilitychange');window.dispatch('pagehide');window.dispatch('pageshow',{persisted:true});assert.equal(events.length,before,'detached lifecycle must not react');
