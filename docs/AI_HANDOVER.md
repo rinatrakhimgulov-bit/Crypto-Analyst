@@ -1,10 +1,25 @@
 Crypto Analyst — AI Handover & Product Foundation
 
-Версия документа: 1.0
+Версия документа: 1.1
 Дата создания: 26.11.2026
+Дата актуализации: 01.12.2026
 Репозиторий: rinatrakhimgulov-bit/Crypto-Analyst
 Основная ветка: main
 Основной исходный файл: CryptoAnalyst_StageA_S6_updated.html
+Активная модульная ветка: architecture/modular-core-2026-12-01
+Draft PR: #122 (base: architecture/crypto-analyst-v2; не объединён)
+
+## Текущий статус модульной архитектуры — 01.12.2026
+
+- Архитектура: modular monolith, один application composition root, один generated browser release.
+- Реестр: 93 модуля; 26 isolated factories; 25 runtime factories; 45 global-compat modules; 31 legacy fragment.
+- M2 application composition прошёл B+ compatibility/browser, R2 browser/mobile, analytical regression и live OKX scanner admission на code head 29bc0c25.
+- Live scanner: 169 запросов без transport/browser errors; 25/25 допущены на 4H, 3/3 на 1H, 3/4 на 1D; ZEC 1D корректно заблокирован из-за недостаточной истории.
+- Последний hardening-коммит f9f49d4 удаляет скрытые globalThis fallback из новых Bybit/MTF factories. Architecture/unit/build verification прошла; полный browser rerun выполняется.
+- Stage B compatibility baseline не изменён. PR #122 остаётся Draft; main не трогали.
+- Следующий этап: M3 — поэтапный перевод оставшихся global-compat модулей и legacy fragments на явные ESM/модульные границы. Не вводить Vite до чистой ESM entrypoint.
+- Нельзя трактовать архитектурные или scanner admission тесты как доказательство точности торговых прогнозов или прибыльности.
+
 
 ⸻
 

@@ -1,6 +1,6 @@
 # Modular Architecture V1 — Crypto Analyst
 Date: 2026-12-01
-Status: Phase 1 contract and enforcement introduced; migration remains incremental.
+Status: M1 inventory/enforcement complete; M2 application composition accepted on `29bc0c25`; M3 browser-global/legacy migration remains incremental.
 Working branch: `architecture/modular-core-2026-12-01`, based on `architecture/crypto-analyst-v2` at `09e537712015c101ad99dbfcd7c871880adba395`.
 
 ## Decision
@@ -9,7 +9,7 @@ Use a **modular monolith**: one application, one explicit composition root, stab
 ## What the repository actually contains
 The current source tree is not a single 18k-line HTML source. It already contains 34 analysis engines, three OKX data modules, three journal modules, eight research modules, isolated CommonJS application factories, a scanner, a source build manifest and a deterministic compatibility builder. It also still contains 31 `.jsfrag` legacy runtime fragments plus one build-only compatibility fragment, browser-global/UMD modules, CommonJS factories and transitional UI bindings. The delivered HTML is a generated compatibility artifact.
 
-The existing modular build extracts and invokes twenty-four runtime factories across application, chart, data, journal and UI boundaries: B2 coordination, basic analytics, chart rendering, application state, journal persistence, journal presentation, journal operations, journal UI, journal cloud receipts, cloud-sync and authentication, market presentation, load orchestration, market-data runtime, market selection, venue lifecycle, OKX live-tick handling, Bybit WebSocket transport, Bybit live-hook bindings, Bybit live-data lifecycle, application startup orchestration, Google Drive backup, chart controls and the application composition root. Each boundary is dependency-injected and covered by isolated tests; the generated browser build is checked against the frozen compatibility build and the browser integration suite. The registry makes every source file and its current migration state explicit.
+The existing modular build extracts and invokes twenty-five runtime factories across application, chart, data, journal and UI boundaries: B2 coordination, basic analytics, chart rendering, application state, journal persistence, journal presentation, journal operations, journal UI, journal cloud receipts, cloud-sync and authentication, market presentation, load orchestration, market-data runtime, market selection, venue lifecycle, OKX live-tick handling, Bybit WebSocket transport, Bybit live-hook bindings, Bybit live-data lifecycle, Stage B MTF diagnostic controller, application startup orchestration, Google Drive backup, chart controls and the application composition root. Each boundary is dependency-injected and covered by isolated tests; the generated browser build is checked against the frozen compatibility build and the browser integration suite. The registry makes every source file and its current migration state explicit.
 
 ## Toolchain decision
 The earlier idea of adding Vite immediately is deferred after inspecting the actual source. The application currently relies on a deterministic manifest builder, UMD/global scripts, CommonJS factories and 32 ordered legacy fragments. Introducing Vite now would create a second build pipeline before there is a clean ESM application entry point; it would not remove the legacy global coupling by itself.
@@ -43,8 +43,8 @@ Allowed dependency direction is encoded in `src/core/module-contract.cjs`. The r
 
 ## Phases
 - **M1 — inventory and enforcement (this commit):** module registry, dependency policy, source coverage, npm scripts and CI gate.
-- **M2 — application composition and boundaries (in progress):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation and the top-level market-workspace composition root are now isolated. Scanner analysis is composed separately from its UI. Supabase authentication, journal UI bindings, Google Drive backup and the Bybit WebSocket transport are now isolated; the final browser workspace integration audit still requires extraction and parity.
-- **M3 — migrate browser globals/legacy fragments:** move to explicit ES modules in small batches with exact output parity. Keep CommonJS only for Node tooling where useful.
+- **M2 — application composition and boundaries (accepted):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, MTF diagnostic execution, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation, startup sequencing and the top-level market-workspace composition root are isolated. Scanner analysis is composed separately from its UI. Supabase authentication, journal UI bindings, Google Drive backup and the Bybit WebSocket transport/hooks are isolated. Exact B+ browser, R2 browser/mobile, analytical regression and live scanner admission passed on code head `29bc0c25`.
+- **M3 — migrate browser globals/legacy fragments (next):** 45 global-compat modules and 31 ordered fragments remain transitional. Move to explicit ES modules in small batches with exact output parity. Keep CommonJS for Node tooling and dependency-injected factories where useful.
 - **M4 — single ESM build pipeline:** select/pin Vite only after an ESM entrypoint exists; commit lockfile and build ID; no parallel source-of-truth.
 - **M5 — UI and platform shells:** preserve one domain/application core and create browser, iOS, Android and desktop shells only after browser parity.
 - **M6 — production acceptance:** golden datasets, journal migration/export/import, scanner regression, Safari and rollback.
@@ -57,8 +57,8 @@ No B1/B2/B7 formula changes, no new indicators, no LONG/SHORT/WAIT policy change
 
 - **Market data:** `createMarketDataRuntime` owns provider selection, OKX REST normalization and venue-scoped cache keys. Bybit remains the default path; OKX is opt-in in the browser candidate. The scanner preview explicitly selects OKX.
 - **Live market lifecycle:** the OKX tick controller owns freshness-gated ticker updates to the forming candle and one-time REST reconciliation at the next candle boundary. The lifecycle controller handles hidden/visible, `pagehide` and persisted `pageshow` transitions. Closed-candle analytical inputs remain separate from display-only live ticks.
-- **Market selection and chart controls:** symbol/timeframe changes share one controller path for manual and scanner-driven navigation. Chart zoom, fit, cursor, display modes and layer toggles are isolated behind an attach/detach controller.
-- **Composition root:** one application bootstrap composes the chart controls, live-tick controller, market selection and venue lifecycle. It does not duplicate chart instances, analytical calculations or storage.
+- **Market selection and chart controls:** symbol/timeframe changes share one controller path for manual and scanner-driven navigation. Refresh/reset, zoom, fit, cursor, display modes, layer toggles and the Stage B MTF action are owned by lifecycle-aware controllers.
+- **Composition root:** one application bootstrap composes chart controls, live-tick, market selection, venue lifecycle, Bybit hooks, MTF diagnostic controller and startup controller. It explicitly sequences initialize/attach/start/stop and does not duplicate chart instances, analytical calculations or storage.
 - **Journal:** persistence remains in the existing journal service. Cloud receipts, read-only presentation, record operations, UI event bindings, Supabase authentication and cloud-sync orchestration are separate injected modules. Google Drive backup is isolated behind its own controller; the journal service and cloud-sync ownership remain unchanged.
 - **Scanner:** analysis and scheduling are composed through an injected scanner runtime; the scanner UI is mounted by a separate UI entry. Live OKX admission is tested independently from chart decisions.
 
@@ -102,7 +102,7 @@ The Bybit WebSocket transport client is extracted into `createBybitWebSocketClie
 ### M2 checkpoint — Google Drive backup controller
 `createGoogleDriveBackupController` now owns the existing Google OAuth token request, Google Picker folder selection, folder preference in localStorage, immutable journal snapshot validation and explicit multipart upload. The existing client ID, API key, Drive scope, folder storage key, JSON envelope, filename pattern and upload endpoint are preserved. The controller attaches and detaches its two UI listeners idempotently; upload still occurs only after the user presses the backup button. Exact legacy-body parity and isolated mock tests cover OAuth/Picker flow, folder persistence, read-only journal protection, upload success/failure and local-data preservation. Tests use synthetic journal data and do not access the owner's Google account.
 
-The Bybit transport, hook ownership and Drive backup controller are now isolated. Remaining work includes chart-host startup bindings, journal initialization orchestration and a final scanner-to-workspace integration audit.
+The Bybit transport/hooks, Drive backup, startup sequencing, chart actions and MTF diagnostic controller are isolated. Browser/mobile parity and scanner integration passed on `29bc0c25`. The remaining global UI shell and browser-script adapters move to M3.
 
 
 ### M2 checkpoint — Bybit WebSocket transport
@@ -113,3 +113,11 @@ The isolated test covers exact legacy parity, dependency validation, topic const
 
 ### Stage B MTF diagnostic execution
 The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns the B1-MTF/B2A/B2B/B2C/B2F orchestration, abortable generation lifecycle and status/result rendering through injected dependencies. The application composition root owns the button listener and delegates the action. Its authority remains `DIAGNOSTIC_ONLY`; it cannot alter LONG/SHORT/WAIT.
+
+
+## M2 acceptance evidence
+
+- Code head `29bc0c25bebbf867cc38c6cf1ce41291f0aebf18`: B+ compatibility build SUCCESS (26/26 browser steps), R2 Browser and Mobile Integration SUCCESS, Analytical Engine Integration SUCCESS, B+ live scanner admission SUCCESS.
+- Live OKX scanner evidence: 25/25 selected markets passed B1/B2 on 4H; 3/3 passed on 1H; 3/4 passed on 1D. ZEC 1D was correctly blocked for insufficient listing history. 169 requests; zero transport/page errors.
+- Latest hardening head `f9f49d4c623aff8205368bce38728188bf28ae0f`: architecture/unit tests and modular/visual/phone/scanner-phone build passed; full browser rerun is in progress.
+- This establishes structural/runtime compatibility, not predictive accuracy or profitability.

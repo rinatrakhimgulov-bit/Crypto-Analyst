@@ -1492,7 +1492,7 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Hook detach restores the previous callback only when the controller still owns the slot; a later owner is not overwritten.
 - Added isolated unit tests and expanded application-bootstrap integration tests.
 - No WebSocket protocol, candle handling, data-quality rules, B1/B2 logic, scenario logic or journal schema changed.
-- Exact-head CI is pending for this checkpoint; the previous checkpoint's browser integration and live OKX scanner replay passed.
+- Exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner CI passed on code head `29bc0c25`.
 
 
 ## 2026-12-01 — B+ chart refresh/reset action extraction
@@ -1502,7 +1502,7 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Both bindings now share the chart controller's attach/detach lifecycle, with isolated unit tests and bootstrap callback verification.
 - Removed the corresponding direct event listeners from the modular host transform.
 - No chart drawing, market-data, B1/B2, scenario or journal behavior was changed.
-- Exact-head CI is pending for this checkpoint.
+- Exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner CI passed on code head `29bc0c25`.
 
 
 ## 2026-12-01 — B+ application startup composition
@@ -1513,7 +1513,7 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Removed the corresponding direct initialization and startup calls from the modular legacy host transform.
 - Added isolated startup tests and expanded bootstrap integration coverage.
 - No B1/B2 algorithms, data contracts, WebSocket protocol, candle finality or journal schema changed.
-- Exact-head browser and live-scanner CI is pending for this checkpoint.
+- Exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner CI passed on code head `29bc0c25`.
 
 
 ## 2026-12-01 — B+ Stage B MTF action binding
@@ -1534,3 +1534,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Added isolated pipeline, error, cancellation and bootstrap regression coverage.
 - No trading scenario or decision authority changed.
 - Exact-head CI is pending for this checkpoint.
+
+
+## 2026-12-01 — M2 application composition acceptance
+
+- Accepted the M2 application composition boundary after exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner workflows passed on code head `29bc0c25`.
+- The browser release invokes 25 runtime factories. The registry contains 93 modules, 26 isolated factories, 45 global-compat modules, 3 build-only entries, 6 assets, 12 CommonJS modules and one quarantined legacy module.
+- Live OKX scanner admission completed 169 requests with zero transport/page errors: 25/25 4H, 3/3 1H, 3/4 1D; ZEC 1D was blocked for insufficient listing history.
+- MTF diagnostic authority remains `DIAGNOSTIC_ONLY`; no B1/B2 formulas, LONG/SHORT/WAIT policy, journal schema or Stage B compatibility baseline changed.
+- Hardening commit `f9f49d4` removes implicit global fallbacks from new Bybit/MTF factories. Architecture/unit/build verification passed; its full browser rerun is still pending.
+- Next phase: M3 migration of remaining global-compat browser modules and ordered legacy fragments.

@@ -1,10 +1,27 @@
 
 # Crypto Analyst — Project State
 
-**Дата актуализации:** 2026-11-29  
+**Дата актуализации:** 2026-12-01  
 **Основная ветка:** `main`  
 **Основной исходный файл:** `CryptoAnalyst_StageA_S6_updated.html`  
-**Текущее состояние:** B2-A–B2-G находятся в `main`; B3 chart UI также находится в `main`. TA-2 новый интерфейс вынесен в Draft PR #84 и пока не объединён. B2-H реализован отдельным диагностическим модулем в Draft PR #85, который построен поверх ветки TA-2. B1/B2 ядро и LONG/SHORT/WAIT не должны меняться из-за B2-H. Текущие exact-head GitHub Actions для B2-H исторического replay и браузерной интеграции ожидаются; проверка владельцем на iPhone/Safari не выполнена.
+**Текущее состояние:** B2-A–B2-G и B3 остаются в `main`. TA-2 и B2-H развиваются в отдельных Draft PR #84/#85. Модульная архитектура развивается отдельно в Draft PR #122 на ветке `architecture/modular-core-2026-12-01` (base: `architecture/crypto-analyst-v2`); PR не объединён, `main` не изменён. На проверенном кодовом head `29bc0c2` прошли B+ compatibility/browser build, R2 browser/mobile integration, analytical regression и live OKX scanner admission. Последний hardening-коммит `f9f49d4` прошёл architecture/unit/build verification; его полный браузерный повтор ещё выполняется. Замороженная совместимая сборка Stage B и её аналитические формулы не изменялись.
+
+
+## 0. Текущий статус модульной архитектуры (2026-12-01)
+
+- Архитектурное решение: **modular monolith**, один продукт, один composition root, один генерируемый браузерный релиз. Микросервисы и второй build pipeline не вводятся.
+- Рабочая ветка: `architecture/modular-core-2026-12-01`.
+- Draft PR: [#122](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/122), base `architecture/crypto-analyst-v2`. Не объединён.
+- Реестр: 93 модуля; 26 isolated factories; 25 runtime factories в браузерной сборке; 45 global-compat модулей; 31 упорядоченный legacy fragment. M1 завершён; M2 application composition прошёл полную интеграцию на code head `29bc0c2`; M3 должен постепенно убрать global-compat и legacy-зависимости.
+- M2 exact-head evidence на `29bc0c25`:
+  - B+ compatibility build: SUCCESS, 26/26 browser steps.
+  - R2 browser/mobile integration: SUCCESS.
+  - Analytical Engine Integration Candidate: SUCCESS.
+  - Live OKX scanner admission: SUCCESS, 169 запросов; 25/25 на 4H, 3/3 на 1H, 3/4 на 1D. ZEC на 1D заблокирован по недостаточной истории листинга.
+- Последний hardening-коммит `f9f49d4` убрал скрытые `globalThis` fallback из новых Bybit/MTF factories и уточнил подпись источника. Architecture/unit/build verification прошла; полный browser rerun выполняется.
+- M2 не доказывает точность прогнозов или прибыльность. Сканер и MTF probe остаются диагностическими; LONG/SHORT/WAIT и торговая авторизация не менялись.
+- Следующий этап M3: перевод оставшихся browser-global UI/analysis modules и legacy fragments на явные модульные границы с source/output parity. Vite рассматривается только после появления чистой ESM entrypoint.
+- Native iOS/Android packaging не входит в M2; это отдельный platform-shell этап после стабилизации модульного ядра.
 
 ---
 

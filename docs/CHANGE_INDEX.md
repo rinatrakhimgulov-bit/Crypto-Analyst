@@ -701,3 +701,13 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - Moved MTF diagnostic execution, cancellation and panel rendering out of the legacy fragment.
 - Delegated the existing button action through the application composition root.
 - Added isolated and integration regression coverage; diagnostic authority remains read-only.
+
+
+## 2026-12-01 — M2 application composition acceptance
+
+- B+ compatibility/browser suite: SUCCESS (26/26 browser steps) on code head `29bc0c25`.
+- R2 browser/mobile integration: SUCCESS.
+- Analytical Engine Integration Candidate: SUCCESS.
+- Live OKX scanner admission: SUCCESS; 169 requests, 25/25 4H, 3/3 1H, 3/4 1D; ZEC 1D correctly blocked for insufficient listing history.
+- Registry: 93 modules, 26 isolated factories; generated browser release: 25 runtime factories.
+- M2 accepted; M3 global-compat/legacy-fragment migration is next. PR #122 remains Draft and unmerged.
