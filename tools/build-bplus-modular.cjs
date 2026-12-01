@@ -44,6 +44,7 @@ function modularRender(rootDir=root){
       const receiptBinding="const cloudReceipts=createJournalCloudReceiptStore({window,getDatabase:()=>journalService.getDatabase(),canonical:journalService.canonical});";
       let transformed=text.slice(0,ri)+receiptFactory+'\n'+receiptBinding+'\n'+text.slice(rj);
       const syncFactory=readFactory('src/app/journal/journal-cloud-sync-controller.cjs');
+      const authFactory=readFactory('src/app/journal/journal-auth-controller.cjs');
       const pushStart="    function cloudPushStatus(message,kind=''){";
       const authStart="    function cloudAuthSetStatus(message, kind = '') {";
       const pushI=transformed.indexOf(pushStart),pushJ=transformed.indexOf(authStart,pushI);
@@ -52,13 +53,16 @@ function modularRender(rootDir=root){
       assert.ok(pushBlock.includes('async function cloudPushRun(manual)'),'cloud push runner missing');
       const syncBinding=[
         syncFactory,
-        "const cloudPushController=createJournalCloudSyncController({document,window,journalState,journalClone,journalValidateEnvelope,JournalCloudPush,cloudReceipts,getClient:()=>cloudSupabaseClient,getDatabase:()=>journalService.getDatabase(),Date});",
+        "const cloudPushController=createJournalCloudSyncController({document,window,journalState,journalClone,journalValidateEnvelope,JournalCloudPush,cloudReceipts,getClient:()=>journalAuthController.getClient(),getDatabase:()=>journalService.getDatabase(),Date});",
         "function cloudPushStatus(message,kind=''){return cloudPushController.setStatus(message,kind);}",
         "function cloudPushButtons(){return cloudPushController.renderButtons();}",
         "function cloudPushSchedule(delay=1500){return cloudPushController.schedule(delay);}",
         "function cloudPushRun(manual){return cloudPushController.run(manual);}"
       ].join('\n')+'\n';
       transformed=transformed.slice(0,pushI)+syncBinding+transformed.slice(pushJ);
+      const authStateDeclaration="    let cloudSupabaseClient = null;\n    let cloudAuthBusy = false;";
+      assert.ok(transformed.includes(authStateDeclaration),'journal auth state declaration changed');
+      transformed=transformed.replace(authStateDeclaration,'');
       const stateDeclaration="    let cloudPushOwner = null, cloudPushBusy = false, cloudPushTimer = null, cloudPushConsent = null, cloudPushPending = false;";
       assert.ok(transformed.includes(stateDeclaration),'cloud sync state declaration changed');
       transformed=transformed.replace(stateDeclaration,'');
@@ -70,6 +74,20 @@ function modularRender(rootDir=root){
       transformed=transformed.replace(pauseBlock,"        document.getElementById('cloudPauseBtn').addEventListener('click',()=>cloudPushController.pause());");
 
 
+      const authStart="    function cloudAuthSetStatus(message, kind = '') {";
+      const authEnd="    document.getElementById('driveChooseFolderBtn').addEventListener('click', async () => {";
+      const authI=transformed.indexOf(authStart),authJ=transformed.indexOf(authEnd,authI);
+      assert.ok(authI>=0&&authJ>authI,'journal authentication boundary changed');
+      const authBlock=transformed.slice(authI,authJ);
+      assert.ok(authBlock.includes('async function cloudAuthInitialize()')&&authBlock.includes('auth.onAuthStateChange'),'journal authentication flow changed');
+      const authBinding=[
+        authFactory,
+        "const journalAuthController=createJournalAuthController({document,window,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,getCloudPushController:()=>cloudPushController});"
+      ].join('\n')+'\n';
+      transformed=transformed.slice(0,authI)+authBinding+transformed.slice(authJ);
+      const authInitCall="    cloudAuthInitialize();";
+      assert.equal(transformed.split(authInitCall).length,2,'journal auth initialization call changed');
+      transformed=transformed.replace(authInitCall,"    journalAuthController.initialize();");
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
       const tickFactory=readFactory('src/app/runtime/okx-live-tick-controller.cjs');
@@ -238,7 +256,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+11,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+12,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

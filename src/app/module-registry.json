@@ -996,6 +996,19 @@
         "journal.journal-capture-policy",
         "legacy.inline-runtime"
       ]
+    },
+    {
+      "id": "application.journal-auth-controller",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-auth-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-cloud-sync-controller",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }

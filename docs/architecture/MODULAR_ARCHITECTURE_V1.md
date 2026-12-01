@@ -43,7 +43,7 @@ Allowed dependency direction is encoded in `src/core/module-contract.cjs`. The r
 
 ## Phases
 - **M1 — inventory and enforcement (this commit):** module registry, dependency policy, source coverage, npm scripts and CI gate.
-- **M2 — application composition and boundaries (in progress):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation and the top-level market-workspace composition root are now isolated. Scanner analysis is composed separately from its UI. Cloud-authentication UI, the remaining legacy event bindings and the final scanner-to-main-workspace mount still require extraction and browser parity.
+- **M2 — application composition and boundaries (in progress):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation and the top-level market-workspace composition root are now isolated. Scanner analysis is composed separately from its UI. The Supabase authentication controller is now isolated; remaining legacy event bindings and the final scanner-to-main-workspace mount still require extraction and browser parity.
 - **M3 — migrate browser globals/legacy fragments:** move to explicit ES modules in small batches with exact output parity. Keep CommonJS only for Node tooling where useful.
 - **M4 — single ESM build pipeline:** select/pin Vite only after an ESM entrypoint exists; commit lockfile and build ID; no parallel source-of-truth.
 - **M5 — UI and platform shells:** preserve one domain/application core and create browser, iOS, Android and desktop shells only after browser parity.
@@ -66,8 +66,12 @@ The architecture and browser tests establish structural parity and runtime behav
 
 
 ### M2 checkpoint — journal cloud sync
-The cloud-upload controller now owns explicit per-session consent, account identity, scheduled uploads, pause state, pending-run coalescing and authenticated-session guards. Supabase sign-in/out remains in the host. The controller validates and snapshots the local journal before calling the existing cloud-push service; it only writes owner-scoped SHA-256 receipts after the existing service verifies exact server read-back. Missing IndexedDB/WebCrypto disables the receipt optimization without blocking a verified upload. A failed or interrupted upload leaves the local archive untouched.
+The cloud-upload controller now owns explicit per-session consent, account identity, scheduled uploads, pause state, pending-run coalescing and authenticated-session guards. The new journal auth controller owns the existing Supabase client creation, OAuth redirect, sign-in/out handlers and session rendering. It exposes the client through a getter consumed by the cloud-sync controller; upload consent and owner-scoped scheduling remain in that separate controller. The controller validates and snapshots the local journal before calling the existing cloud-push service; it only writes owner-scoped SHA-256 receipts after the existing service verifies exact server read-back. Missing IndexedDB/WebCrypto disables the receipt optimization without blocking a verified upload. A failed or interrupted upload leaves the local archive untouched.
 
 
 ### M2 checkpoint — journal operations
 Observation capture, event-driven auto-capture, snapshot deduplication, immutable JSON import/export, follow-up notes and actual-trade records now run through an injected journal operations controller. The existing journal service remains the sole persistence owner; the capture policy and B2 coordinator remain unchanged. The host retains only a small UI availability bridge and the existing event bindings. Unit tests cover manual/automatic capture, cooldown, duplicates, read-only state, import conflicts, export, follow-up validation and realized PnL calculation.
+
+
+### M2 checkpoint — journal authentication
+Supabase authentication UI and session lifecycle now run through `createJournalAuthController`. The controller preserves the existing HTTPS gate, publishable key, GitHub OAuth provider, PKCE flow, redirect cleanup, session restoration, sign-in/out state and local-only fallback. It does not own upload consent or cloud writes; the cloud-sync controller receives its client through an injected getter. Tests use a fake Supabase client and do not contact the user's account.
