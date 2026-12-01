@@ -9,7 +9,7 @@ Use a **modular monolith**: one application, one explicit composition root, stab
 ## What the repository actually contains
 The current source tree is not a single 18k-line HTML source. It already contains 34 analysis engines, three OKX data modules, three journal modules, eight research modules, isolated CommonJS application factories, a scanner, a source build manifest and a deterministic compatibility builder. It also still contains 32 `.jsfrag` legacy runtime fragments, browser-global/UMD modules, CommonJS factories and transitional UI bindings. The delivered HTML is a generated compatibility artifact.
 
-The existing modular build extracts and invokes fifteen factories across application, chart, journal and UI boundaries: application state, basic analytics, B2 coordinator, chart, journal service, load coordinator and market-presentation coordinator. Their isolated tests and browser parity checks remain the foundation. The registry added in this phase makes every source file and its current migration state explicit.
+The existing modular build extracts and invokes fifteen factories across application, chart, journal and UI boundaries: B2 coordination, basic analytics, chart rendering, market-data provider selection, application state, journal persistence, journal presentation, market presentation, load orchestration, journal cloud receipts, market selection, venue lifecycle, OKX live-tick handling, chart controls and the application composition root. Each boundary is dependency-injected and covered by isolated tests; the generated browser build is checked against the frozen compatibility build and the browser integration suite. The registry makes every source file and its current migration state explicit.
 
 ## Toolchain decision
 The earlier idea of adding Vite immediately is deferred after inspecting the actual source. The application currently relies on a deterministic manifest builder, UMD/global scripts, CommonJS factories and 32 ordered legacy fragments. Introducing Vite now would create a second build pipeline before there is a clean ESM application entry point; it would not remove the legacy global coupling by itself.
@@ -43,7 +43,7 @@ Allowed dependency direction is encoded in `src/core/module-contract.cjs`. The r
 
 ## Phases
 - **M1 — inventory and enforcement (this commit):** module registry, dependency policy, source coverage, npm scripts and CI gate.
-- **M2 — finish application composition:** isolate event binding, timer/WebSocket lifecycle, storage and scanner bootstrap; remove duplicated inline bodies.
+- **M2 — application composition and boundaries (in progress):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, journal cloud receipts, journal presentation and the top-level market-workspace composition root are now isolated. Scanner analysis is composed separately from its UI. Journal capture/import/export and cloud-authentication orchestration, the remaining legacy event bindings and the final scanner-to-main-workspace mount still require extraction and browser parity.
 - **M3 — migrate browser globals/legacy fragments:** move to explicit ES modules in small batches with exact output parity. Keep CommonJS only for Node tooling where useful.
 - **M4 — single ESM build pipeline:** select/pin Vite only after an ESM entrypoint exists; commit lockfile and build ID; no parallel source-of-truth.
 - **M5 — UI and platform shells:** preserve one domain/application core and create browser, iOS, Android and desktop shells only after browser parity.
@@ -51,3 +51,15 @@ Allowed dependency direction is encoded in `src/core/module-contract.cjs`. The r
 
 ## Explicit non-goals in M1
 No B1/B2/B7 formula changes, no new indicators, no LONG/SHORT/WAIT policy changes, no journal schema or cloud migration, no visual redesign, no Stage C work and no edits to `main`.
+
+
+## M2 implementation checkpoints
+
+- **Market data:** `createMarketDataRuntime` owns provider selection, OKX REST normalization and venue-scoped cache keys. Bybit remains the default path; OKX is opt-in in the browser candidate. The scanner preview explicitly selects OKX.
+- **Live market lifecycle:** the OKX tick controller owns freshness-gated ticker updates to the forming candle and one-time REST reconciliation at the next candle boundary. The lifecycle controller handles hidden/visible, `pagehide` and persisted `pageshow` transitions. Closed-candle analytical inputs remain separate from display-only live ticks.
+- **Market selection and chart controls:** symbol/timeframe changes share one controller path for manual and scanner-driven navigation. Chart zoom, fit, cursor, display modes and layer toggles are isolated behind an attach/detach controller.
+- **Composition root:** one application bootstrap composes the chart controls, live-tick controller, market selection and venue lifecycle. It does not duplicate chart instances, analytical calculations or storage.
+- **Journal:** persistence remains in the existing journal service. Cloud receipt storage and the read-only journal presentation view are separate injected modules. Capture, import/export, cloud authentication/push orchestration and Drive backup remain transitional host responsibilities.
+- **Scanner:** analysis and scheduling are composed through an injected scanner runtime; the scanner UI is mounted by a separate UI entry. Live OKX admission is tested independently from chart decisions.
+
+The architecture and browser tests establish structural parity and runtime behavior only. They do not establish predictive accuracy or profitability.

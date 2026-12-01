@@ -13,6 +13,6 @@
     "build:modular": "node tools/build-bplus-modular.cjs",
     "test:modular": "node tests/bplus-modular-build.test.cjs",
     "build:scanner": "node tools/build-bplus-scanner-core.cjs",
-    "build:all": "npm run validate:architecture && npm run build:compat && npm run test:modular && npm run build:modular && npm run build:scanner"
+    "build:all": "npm run validate:architecture && npm run test:architecture && npm run build:compat && npm run test:modular && npm run build:modular && npm run build:scanner"
   }
 }
