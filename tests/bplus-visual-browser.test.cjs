@@ -23,15 +23,32 @@ const html=fs.readFileSync('dist/bplus-visual.html','utf8');
   await page.locator('[data-ca-nav="menu"]').click();await page.locator('.ca-menu button').filter({hasText:'Качество'}).click();assert.ok(await page.locator('#dataTabContent').isVisible());
   await page.locator('[data-ca-nav="chart"]').click();assert.ok(await page.locator('#chartCanvas').isVisible());
   await page.locator('#caFullscreen').click();assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.locator('#caFullscreen').click();
-  const assets=await page.evaluate(async()=>{for(const prop of ['--ca-space','--ca-mountain']){const raw=getComputedStyle(document.body).getPropertyValue(prop);const im=new Image();im.src=raw.match(/url\(["']?(.*?)["']?\)/)[1];await im.decode();}return true});
-  assert.equal(assets,true);
+  assert.equal(await page.locator('.ca-mountains,.ca-footer').count(),0);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.ca-brandbar')).backgroundImage.includes('url(')),false);
+  assert.equal(await page.locator('#caSymbol').inputValue(),'BTCUSDT');
+  assert.equal(await page.locator('#caInterval').inputValue(),'240');
+  await page.locator('#caSymbol').selectOption('ETHUSDT');
+  assert.equal(await page.evaluate(()=>window.__CryptoAnalystTestHooks.state.symbol),'ETHUSDT');
+  await page.locator('#caSymbol').selectOption('BTCUSDT');
+  await page.locator('#caInterval').selectOption('60');
+  assert.equal(await page.evaluate(()=>window.__CryptoAnalystTestHooks.state.interval),'60');
+  await page.locator('#caInterval').selectOption('240');
+  await page.locator('#caLayerToggle').click();
+  assert.ok(await page.locator('#chartLayerControls').isVisible());
+  await page.locator('#caLayerToggle').click();
+  assert.ok(!(await page.locator('#chartLayerControls').isVisible()));
+  assert.equal(await page.locator('.ca-summary-tabs button svg').count(),3);
+  assert.equal(await page.locator('.ca-scenario-meta').count(),1);
+  assert.ok((await page.locator('.ca-scenario-meta').textContent()).includes('Не рассчитана'));
+  await page.screenshot({path:'dist/bplus-portrait.png',fullPage:true,animations:'disabled'});
   for(const [width,height] of [[390,844],[844,390],[1440,900]]){
     await page.setViewportSize({width,height});await page.waitForTimeout(120);
     const m=await page.evaluate(()=>({w:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,chart:document.getElementById('chartCanvas').getBoundingClientRect().width}));
     assert.ok(m.w<=m.client+1,JSON.stringify(m));assert.ok(m.chart>=280,JSON.stringify(m));
-    if(width===844)assert.equal(await page.locator('.ca-insights').isVisible(),false);
+    if(width===844){assert.equal(await page.locator('.ca-insights').isVisible(),false);await page.screenshot({path:'dist/bplus-landscape.png',fullPage:true,animations:'disabled'});}
+    if(width===1440)await page.screenshot({path:'dist/bplus-desktop.png',fullPage:true,animations:'disabled'});
   }
   assert.deepStrictEqual(errors,[]);await c.close();
-  console.log('PASS approved visual candidate: navigation, no fake data, assets decode, chart fullscreen, portrait/landscape/desktop layout');
+  console.log('PASS approved visual candidate: navigation, no fake data, no decorative scenes, instrument/timeframe selectors, layer controls, chart fullscreen, portrait/landscape/desktop layout');
  }finally{await browser.close();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -13,7 +13,39 @@
   header.append(brand);main.prepend(header);
   const top=main.querySelector('.topbar');
   const fullscreen=btn('⤢',()=>{main.classList.toggle('ca-fullscreen');fullscreen.setAttribute('aria-pressed',String(main.classList.contains('ca-fullscreen')));window.dispatchEvent(new Event('resize'));},'btn');
-  fullscreen.id='caFullscreen';fullscreen.setAttribute('aria-label','Развернуть график');fullscreen.setAttribute('aria-pressed','false');top.querySelector('.controls').append(fullscreen);
+  fullscreen.id='caFullscreen';fullscreen.setAttribute('aria-label','Развернуть график');fullscreen.setAttribute('aria-pressed','false');
+  const controls=top.querySelector('.controls'), price=top.querySelector('.price-box');
+  // Original selector buttons stay in the DOM as the sole authority for instrument and timeframe changes.
+  controls.hidden=true;controls.classList.add('ca-legacy-controls');
+  const svg=(path)=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+  const iconPaths={trend:'<path d="m3 17 7-7 4 4 7-9m-6 0h6v6"/>',target:'<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4"/><path d="m11 13 9-9m-4 0h4v4"/>',bars:'<path d="M4 20v-6h3v6zM10 20V9h3v11zM16 20V4h3v16z"/>',layers:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',book:'<path d="M12 5c-3-3-7-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2v16"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',candles:'<path d="M6 3v4m0 8v6m6-18v9m0 6v3m6-18v3m0 8v7"/><rect x="4" y="7" width="4" height="8" rx=".5"/><rect x="10" y="12" width="4" height="6" rx=".5"/><rect x="16" y="6" width="4" height="8" rx=".5"/>'};
+  function makeSelect(id,sourceId,attr,label){
+    const select=el('select','ca-quote-select');select.id=id;select.setAttribute('aria-label',label);
+    const original=[...by(sourceId).querySelectorAll('button')];
+    for(const button of original){const opt=el('option','',button.textContent.trim());opt.value=button.dataset[attr];select.append(opt)}
+    const sync=()=>{const active=original.find(x=>x.classList.contains('active'));if(active)select.value=active.dataset[attr]};
+    sync();select.addEventListener('change',()=>original.find(x=>x.dataset[attr]===select.value)?.click());
+    const observer=new MutationObserver(sync);original.forEach(x=>observer.observe(x,{attributes:true,attributeFilter:['class']}));
+    return select;
+  }
+  const instrument=el('div','ca-instrument'),coin=el('span','ca-coin','₿'),instrumentText=el('div','ca-instrument-text'),symbol=makeSelect('caSymbol','symbolSeg','symbol','Торговый инструмент'),instrumentName=el('small','','Bitcoin / Tether');
+  instrumentText.append(symbol,instrumentName);instrument.append(coin,instrumentText);
+  symbol.addEventListener('change',()=>{coin.textContent=symbol.value==='ETHUSDT'?'Ξ':'₿';coin.classList.toggle('eth',symbol.value==='ETHUSDT');instrumentName.textContent=symbol.value==='ETHUSDT'?'Ethereum / Tether':'Bitcoin / Tether'});
+  const timeframe=makeSelect('caInterval','tfSeg','tf','Таймфрейм'),quoteTools=el('div','ca-quote-tools');
+  const layers=btn('',()=>{const on=panel.classList.toggle('ca-layers-open');layers.setAttribute('aria-expanded',String(on));const d=panel.querySelector('.chart-layer-details');if(d)d.open=on;window.dispatchEvent(new Event('resize'));},'btn');
+  layers.id='caLayerToggle';layers.setAttribute('aria-label','Слои графика');layers.setAttribute('aria-expanded','false');layers.innerHTML=svg(iconPaths.candles);
+  fullscreen.innerHTML=svg(iconPaths.expand);
+  quoteTools.append(timeframe,layers,fullscreen);top.append(instrument,price,quoteTools);
+  const diagnostic=el('div','ca-quote-diagnostics');
+  diagnostic.append(by('liveDiagnostics'),by('lastUpdate'));top.append(diagnostic);
+  // Source remains visible beside the quote; full diagnostics remain in the data tab/menu.
+  const legend=el('div','ca-chart-key');
+  for(const [label,cls] of [['Сопротивление (R)','resistance'],['Поддержка (S)','support'],['Структура (HL / HH)','structure']]){
+    const row=el('div'),mark=el('i',cls);row.append(mark,el('span','',label));legend.append(row);
+  }
+  const chartStage=panel.querySelector('.chart-wrap');chartStage.append(legend);
+  const layerObserver=new MutationObserver(()=>{legend.hidden=!['zones','pivots','trendlines'].some(key=>panel.querySelector('[data-chart-layer="'+key+'"]')?.getAttribute('aria-pressed')==='true')});
+  panel.querySelectorAll('[data-chart-layer]').forEach(x=>layerObserver.observe(x,{attributes:true,attributeFilter:['aria-pressed']}));
   const ids={chart:'analysisTabBtn',analysis:'structureTabBtn',scenarios:'scenariosTabBtn',data:'dataTabBtn',decision:'decisionTabBtn',journal:'journalTabBtn'};
   const panels=['analysisTabContent','structureTabContent','scenarioTabContent','dataTabContent','decisionTabContent','journalCard'].map(by);
   const scanner=el('section','ca-scanner');scanner.id='caScanner';scanner.hidden=true;scanner.append(el('h2','','Скринер'),el('p','','Скринер расширенного списка активов ещё не реализован. Доступны текущие инструменты BTC и ETH на графике.'));main.append(scanner);
@@ -34,22 +66,32 @@
     b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[key]+'</svg>';b.append(el('span','',label));nav.append(b);navButtons[key]=b;
   }
   for(const [key,label] of [['analysis','Рыночная структура'],['scenarios','Сценарии B7'],['decision','Аналитическое решение'],['data','Качество и источник данных'],['journal','Журнал и резервные копии']])menu.append(btn(label,()=>open(key)));
+  menu.append(btn('Обновить рыночные данные',()=>{by('refreshBtn').click();menu.hidden=true}),diagnostic);
+  const headerActions=el('div','ca-header-actions');
+  const statusButton=btn('',()=>open('data'),'ca-header-button');statusButton.setAttribute('aria-label','Качество данных');statusButton.innerHTML=svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>');
+  const settings=btn('',()=>{menu.hidden=!menu.hidden},'ca-header-button');settings.setAttribute('aria-label','Меню');settings.innerHTML=svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>');
+  headerActions.append(statusButton,settings);header.append(headerActions);
   document.body.append(nav,menu);highlight('chart');
   const insights=el('div','ca-insights'),summary=el('section','ca-summary'),journal=el('section','ca-summary');
   const summaryTabs=el('div','ca-summary-tabs'),rows=el('div',''),timeline=el('div','ca-timeline'),counts=el('div','ca-journal-counts');
   summary.append(summaryTabs,rows,btn('Открыть подробный анализ',()=>open(view==='scenario'?'scenarios':view==='impulse'?'data':'analysis')));
-  journal.append(el('h2','','Журнал рынка'),el('p','ca-sub','История наблюдений · выводы'),timeline,counts,btn('Открыть журнал',()=>open('journal')));
+  const journalHead=el('div','ca-journal-heading');journalHead.innerHTML=svg(iconPaths.book);const journalTitle=el('div');journalTitle.append(el('h2','','Журнал рынка'),el('p','ca-sub','История наблюдений · выводы · стратегия'));journalHead.append(journalTitle);journal.append(journalHead,timeline,counts,btn('Открыть журнал',()=>open('journal')));
   insights.append(summary,journal);panel.append(insights);
   const scenario=el('section','ca-scenario'),scenarioText=el('div'),scenarioReason=el('p'),scenarioBadge=el('span','decision-pill decision-WAIT','WAIT');
-  scenarioText.append(el('strong','','Аналитический сценарий'),scenarioReason);scenario.append(scenarioText,scenarioBadge,btn('Подробнее о решении',()=>open('decision')));
-  panel.append(scenario,el('div','ca-mountains'),el('div','ca-footer','B — Journal Intelligence'));
+  const scenarioMeta=el('div','ca-scenario-meta');
+  scenarioMeta.append(el('span','','Цель: не определена'),el('span','','Отмена: см. сценарии B7'),el('span','','Вероятность: Не рассчитана'));
+  scenarioText.append(el('strong','','Аналитический сценарий'),scenarioReason);
+  const scenarioIcon=el('div','ca-scenario-icon');scenarioIcon.innerHTML=svg(iconPaths.target);
+  const scenarioLink=btn('Подробнее о решении',()=>open('decision'));scenarioLink.classList.add('ca-scenario-link');
+  scenario.append(scenarioIcon,scenarioText,scenarioBadge,scenarioMeta,scenarioLink);
+  panel.append(scenario);
   let view='structure';const tabs={};
   for(const [key,label] of [['structure','Структура'],['scenario','Сценарий'],['impulse','Импульс']]){
-    const b=btn(label,()=>{view=key;render()},'');b.setAttribute('aria-pressed',String(key===view));summaryTabs.append(b);tabs[key]=b;
+    const b=btn('',()=>{view=key;render()},'');b.innerHTML=svg(iconPaths[key==='structure'?'trend':key==='scenario'?'target':'bars']);b.append(el('span','',label));b.setAttribute('aria-pressed',String(key===view));summaryTabs.append(b);tabs[key]=b;
   }
   const value=(id)=>by(id)?.textContent?.trim()||'—';
   const kv=(id,re)=>{const row=[...(by(id)?.querySelectorAll('.kv-row')||[])].find(n=>re.test(n.querySelector('.kv-k')?.textContent||''));return row?.querySelector('.kv-v')?.textContent?.trim()||'—'};
-  function item(label,val){const n=el('div','ca-summary-row');n.append(el('strong','',label),el('span','',val));return n}
+  function item(label,val){const n=el('div','ca-summary-row'),icon=el('div','ca-row-icon'),content=el('div');icon.innerHTML=svg(iconPaths[/Структура|решение/.test(label)?'trend':/зоны|Поддержка|Сопротивление/.test(label)?'layers':/Импульс/.test(label)?'bolt':'bars']);content.append(el('strong','',label),el('span','',val));n.append(icon,content);return n}
   function render(){
     Object.entries(tabs).forEach(([key,b])=>b.setAttribute('aria-pressed',String(view===key)));
     const b2Valid=value('b2Status').startsWith('VALID');
@@ -57,14 +99,15 @@
     const decision=/^(LONG|SHORT|WAIT)$/.test(value('decisionBadge'))?value('decisionBadge'):'WAIT';
     const reason=by('decisionReasons')?.querySelector('li')?.textContent||'Ожидание данных';
     const structure=b2Valid?kv('b2StructureList',/^Структура$/):'Нет подтверждённых данных';
-    const selected=view==='structure'?[['Структура',structure],['Поддержка',b2Valid?kv('advancedAnalyticsList',/поддержк/i):'—'],['Сопротивление',b2Valid?kv('advancedAnalyticsList',/сопротивлен/i):'—'],['Контекст',b2Valid?kv('advancedAnalyticsList',/режим/i):'—']]:view==='scenario'?[['Базовое решение',decision],['Причина',reason],['Кандидаты B7',value('b7Status')]]:[['Режим',advancedValid?kv('advancedAnalyticsList',/режим/i):'—'],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['ATR',value('tileAtr')],['Объём',value('tileVol')]];
+    const selected=view==='structure'?[['Структура',structure],['Ключевые зоны','S: '+(b2Valid?kv('advancedAnalyticsList',/поддержк/i):'—')+' · R: '+(b2Valid?kv('advancedAnalyticsList',/сопротивлен/i):'—')],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['Контекст',b2Valid?kv('advancedAnalyticsList',/режим/i):'—']]:view==='scenario'?[['Базовое решение',decision],['Причина',reason],['Кандидаты B7',value('b7Status')]]:[['Режим',advancedValid?kv('advancedAnalyticsList',/режим/i):'—'],['Импульс',advancedValid?kv('advancedAnalyticsList',/импульс/i):'—'],['ATR',value('tileAtr')],['Объём',value('tileVol')]];
     rows.replaceChildren(...selected.map(([a,b])=>item(a,b)));
     scenarioBadge.textContent=decision;scenarioBadge.className='decision-pill decision-'+decision;scenarioReason.textContent=reason;
     const source=journalState.envelope;
     if(!journalState.ready){timeline.replaceChildren(el('div','ca-sub','Чтение журнала…'));counts.textContent='';return}
     const observations=source.observations.slice().sort((a,b)=>b.capturedAtMs-a.capturedAtMs).slice(0,3);
     timeline.replaceChildren(...(observations.length?observations.map(record=>{const n=el('div','ca-timeline-entry');n.append(el('strong','',record.market.symbol+' · '+record.decision),el('small','',new Date(record.capturedAtMs).toLocaleString('ru-RU')),el('span','',(record.analysisSnapshot.reasons||[])[0]||'Наблюдение сохранено'));return n}):[el('div','ca-sub','Пока нет сохранённых наблюдений.')]));
-    counts.textContent='Наблюдения '+source.observations.length+' · Отметки '+source.followups.length+' · Сделки '+source.actualTrades.length+(journalState.readOnly?' · Только чтение':'');
+    counts.replaceChildren(...[['Записи',source.observations.length],['Отметки',source.followups.length],['Сделки',source.actualTrades.length]].map(([label,count])=>{const box=el('span','ca-count-chip');box.append(el('span','',label),el('strong','',String(count)));return box}));
+    if(journalState.readOnly)counts.append(el('small','','Только чтение'));
   }
   let pending=false;const refresh=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render()})};
   const observer=new MutationObserver(refresh);

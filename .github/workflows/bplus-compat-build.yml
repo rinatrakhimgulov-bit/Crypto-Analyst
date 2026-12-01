@@ -71,3 +71,9 @@ jobs:
         env:
           CA_TEST_HTML: dist/bplus-visual.html
         run: node tests/journal-indexeddb-browser.test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crypto-analyst-visual-review
+          path: dist/bplus-*.png
+          if-no-files-found: warn
