@@ -1,0 +1,67 @@
+name: Publish isolated B+ phone preview
+on:
+  push:
+    branches:
+      - integration/stage-b-pr89-resolved-2026-11-30
+    paths:
+      - '.github/workflows/deploy-bplus-phone-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 91297a13f54f44372d917e3ef4824a4686a46415
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Download exact previously verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-bplus-compat
+          run-id: 46617228519
+          github-token: ${{ github.token }}
+          path: verified
+      - name: Verify identical isolated preview bytes
+        run: |
+          node tools/build-bplus-phone-preview.cjs
+          cmp dist/bplus-phone-preview.html verified/bplus-phone-preview.html
+          grep -q 'bplus-phone-preview-isolated-v1' verified/bplus-phone-preview.html
+      - name: Preserve existing Pages routes and add phone preview
+        run: |
+          set -euo pipefail
+          mkdir -p site/preview/{pr-89,pr-111,pr-115,stage-b,bplus}
+          git show 9441a77b07e492c635e926e07c402c033d78740a:CryptoAnalyst_StageA_S6_updated.html > site/index.html
+          git show 605df5b6e234f68dd06b07c064c123b8833e7b3a:CryptoAnalyst_StageA_S6_updated.html > site/preview/pr-89/index.html
+          git show 536d0ab93a2fbd33b487104e4ffd35e02ebc0f5c:CryptoAnalyst_StageA_S6_updated.html > site/preview/stage-b/index.html
+          test "$(git hash-object site/preview/stage-b/index.html)" = 85d99a1733c85129e054a103638981e7ce1aeb67
+          cp site/preview/stage-b/index.html site/preview/pr-111/index.html
+          cp site/preview/stage-b/index.html site/preview/pr-115/index.html
+          cp verified/bplus-phone-preview.html site/preview/bplus/index.html
+          sha256sum site/preview/bplus/index.html
+          printf '%s\n' '91297a13f54f44372d917e3ef4824a4686a46415' > site/preview/bplus/build.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
