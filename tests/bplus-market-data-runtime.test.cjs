@@ -34,34 +34,44 @@ const { createMarketDataRuntime } = require('../src/app/data/market-data-runtime
   };
   const fakeWindow = search => ({ location: { search } });
 
-  const defaultRuntime = createMarketDataRuntime({
+  const bybitRuntime = createMarketDataRuntime({
     window: fakeWindow('?venue=bybit'),
     BybitAdapter: bybitAdapter,
     OkxRestAdapter: okxRestAdapter,
     B1DataContract: b1Contract,
     URLSearchParams
   });
-  assert.equal(defaultRuntime.isOkxPreview, false);
-  assert.strictEqual(defaultRuntime.selectedMarketAdapter, bybitAdapter);
-  assert.equal(defaultRuntime.makeKey('BTCUSDT', '240'), 'BTCUSDT:240');
-  assert.equal((await defaultRuntime.selectedMarketAdapter.fetchMarketSnapshot('ETHUSDT', '60')).provider, 'Bybit');
+  assert.equal(bybitRuntime.isOkxPreview, false);
+  assert.strictEqual(bybitRuntime.selectedMarketAdapter, bybitAdapter);
+  assert.equal(bybitRuntime.makeKey('BTCUSDT', '240'), 'BTCUSDT:240');
+  assert.equal((await bybitRuntime.selectedMarketAdapter.fetchMarketSnapshot('ETHUSDT', '60')).provider, 'Bybit');
   assert.equal(bybitCalls.length, 1);
 
-  const okxRuntime = createMarketDataRuntime({
+  const defaultRuntime = createMarketDataRuntime({
+    window: fakeWindow(''),
+    BybitAdapter: bybitAdapter,
+    OkxRestAdapter: okxRestAdapter,
+    B1DataContract: b1Contract,
+    URLSearchParams
+  });
+  assert.equal(defaultRuntime.isOkxPreview, true, 'OKX is the default venue');
+  assert.equal(defaultRuntime.selectedMarketAdapter.source, 'OKX');
+  assert.equal(defaultRuntime.selectedMarketAdapter.marketType, 'Linear Perpetual');
+  assert.equal(defaultRuntime.makeKey('BTCUSDT', '240'), 'okx:BTCUSDT:240');
+  assert.equal(defaultRuntime.makeKey('ETHUSDT', '60'), 'okx:ETHUSDT:60');
+
+  const explicitOkxRuntime = createMarketDataRuntime({
     window: fakeWindow('?venue=okx&source=preview'),
     BybitAdapter: bybitAdapter,
     OkxRestAdapter: okxRestAdapter,
     B1DataContract: b1Contract,
     URLSearchParams
   });
-  assert.equal(okxRuntime.isOkxPreview, true);
-  assert.equal(okxRuntime.selectedMarketAdapter.source, 'OKX');
-  assert.equal(okxRuntime.selectedMarketAdapter.marketType, 'Linear Perpetual');
-  assert.equal(okxRuntime.makeKey('BTCUSDT', '240'), 'okx:BTCUSDT:240');
-  assert.equal(okxRuntime.makeKey('ETHUSDT', '60'), 'okx:ETHUSDT:60');
+  assert.equal(explicitOkxRuntime.isOkxPreview, true);
+  assert.equal(explicitOkxRuntime.selectedMarketAdapter.source, 'OKX');
 
   const signal = { abort: true };
-  const result = await okxRuntime.selectedMarketAdapter.fetchMarketSnapshot('BTCUSDT', '240', signal, 250);
+  const result = await defaultRuntime.selectedMarketAdapter.fetchMarketSnapshot('BTCUSDT', '240', signal, 250);
   assert.deepEqual(okxCalls, [{ symbol: 'BTCUSDT', interval: '240', options: { limit: 250, signal } }]);
   assert.strictEqual(result, dataset);
   assert.equal(result.clockSkewMs, 100);
@@ -91,7 +101,7 @@ const { createMarketDataRuntime } = require('../src/app/data/market-data-runtime
     window: fakeWindow(''), BybitAdapter: {}, OkxRestAdapter: okxRestAdapter,
     B1DataContract: b1Contract, URLSearchParams
   }), /Bybit market adapter/);
-  console.log('PASS market-data runtime: default provider, OKX preview mapping, key namespace and dependency guards');
+  console.log('PASS market-data runtime: OKX default, explicit Bybit fallback, provider mapping, key namespace and dependency guards');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

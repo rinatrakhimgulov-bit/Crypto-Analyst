@@ -87,3 +87,7 @@ The chart workspace now listens for the scanner's `ca-scan-open` event and route
 
 ### M2 checkpoint — dynamic chart instrument selector
 The chart-first workspace now refreshes its instrument selector when the market composition root adds a scanner-selected symbol. It removes stale temporary options when the selected scanner instrument changes and updates the visible ticker label. Browser regression now dispatches `ca-scan-open` for SOLUSDT, verifies the chart state, timeframe, dynamic selector option and ticker label, then switches back to BTCUSDT.
+
+
+### Provider decision — OKX default, Bybit fallback
+The modular candidate now selects OKX REST/WS when no venue query is supplied. This is the default because the owner's Bybit API route is geo-blocked. Bybit remains available only through the explicit `?venue=bybit` query; `?venue=okx` is an explicit alias for the default. Provider identity remains part of the cache key, and the B1 canonical-data admission still applies. Browser and live-scanner checks validate the OKX route; this is a data-source compatibility decision, not a claim that the resulting market scenarios are profitable.

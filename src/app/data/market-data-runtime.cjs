@@ -25,7 +25,8 @@ function createMarketDataRuntime({
     throw new TypeError('URLSearchParams implementation is required');
   }
 
-  const isOkxPreview = new URLSearchParamsCtor(window.location.search).get('venue') === 'okx';
+  // OKX is the default because Bybit can be geo-blocked; retain Bybit as an explicit fallback.
+  const isOkxPreview = new URLSearchParamsCtor(window.location.search).get('venue') !== 'bybit';
   const OkxPreviewAdapter = {
     source: 'OKX',
     marketType: 'Linear Perpetual',
