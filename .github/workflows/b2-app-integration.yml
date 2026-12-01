@@ -92,3 +92,6 @@ jobs:
         run: node tests/stage-b-mtf-probe.test.cjs && node tests/stage-b-mtf-browser.test.cjs
       - name: Browser integration and mobile layout checks
         run: node tests/b2-app-browser-integration.cjs
+
+      - name: OKX unified browser preview regression
+        run: node tests/okx-preview-browser.test.cjs
