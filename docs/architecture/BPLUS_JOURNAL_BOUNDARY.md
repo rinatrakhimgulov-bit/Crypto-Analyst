@@ -1,0 +1,5 @@
+# B+2: journal schema and persistence boundary
+
+Previous runtime checkpoint b437903e02fa87616205d6d5b624570c60e6bf84 passed run 46601203689. Extracted exact journal constants, state, validation, immutable cloning, ID, initialization and persistence functions into host-injected factory. Compatibility assembly emits identical original bodies; standalone service uses its own state/DB handle/init promise. UI notification and cloud scheduling are injected, not implemented in the service. Original storage keys, limits, schema, merge semantics, and legacy source retention unchanged.
+
+Tests use synthetic records and mock storage (real archive merge function), compare original body against extracted service: legacy migration, archive coexistence, repeat initialization, idempotency, same-ID conflicts, validation, read-only on open/write/parse failures, immutable fields, instance state. No access to real journal, cloud or user storage. Actual IndexedDB integration remains a separate browser test. Capture/import/export UI, cloud scheduling and rendering still coupled. No new UI or deployment. Exact-head CI required.

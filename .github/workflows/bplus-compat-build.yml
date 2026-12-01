@@ -18,6 +18,7 @@ jobs:
       - run: node tests/bplus-basic-analytics.test.cjs
       - run: node tests/bplus-coordinator-chart.test.cjs
       - run: node tests/bplus-application-runtime.test.cjs
+      - run: node tests/bplus-journal-service.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
       - uses: actions/upload-artifact@v4
         with:
