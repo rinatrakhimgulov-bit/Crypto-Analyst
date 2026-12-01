@@ -1,0 +1,835 @@
+{
+  "schema": 1,
+  "baseline_commit": "536d0ab93a2fbd33b487104e4ffd35e02ebc0f5c",
+  "source": "Git tree at frozen Stage B commit",
+  "html": {
+    "path": "CryptoAnalyst_StageA_S6_updated.html",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "85d99a1733c85129e054a103638981e7ce1aeb67",
+    "size": 1069422,
+    "url": "https://api.github.com/repos/rinatrakhimgulov-bit/Crypto-Analyst/git/blobs/85d99a1733c85129e054a103638981e7ce1aeb67"
+  },
+  "files": [
+    {
+      "path": ".github/workflows/analytical-engine-integration.yml",
+      "sha": "b3f56a57213e6cb91b139fa846de3fc7e1c51cec",
+      "size": 1629
+    },
+    {
+      "path": ".github/workflows/anchored-vwap-historical-replay.yml",
+      "sha": "e725eaf98806c9d0c90d49dcb52b7a03d61b5544",
+      "size": 3684
+    },
+    {
+      "path": ".github/workflows/b1-candidate-verification.yml",
+      "sha": "1a68d333a19fa8a62abd96e3fad5b7b43043051a",
+      "size": 1141
+    },
+    {
+      "path": ".github/workflows/b2-app-integration.yml",
+      "sha": "5eed31a357a04a2f9ad006edb099e6b2911f5c8e",
+      "size": 4129
+    },
+    {
+      "path": ".github/workflows/b2-historical-replay.yml",
+      "sha": "e0b909153e0fc2c769392d2a3ac056ac015320f7",
+      "size": 6592
+    },
+    {
+      "path": ".github/workflows/b2-research-suite.yml",
+      "sha": "1490eec3d086b0b98c5e34a2dbdfc4bbe56a13c6",
+      "size": 1272
+    },
+    {
+      "path": ".github/workflows/b2a-causal-pivots.yml",
+      "sha": "b895ec34c374b2abef90289d7700828220c32fd1",
+      "size": 523
+    },
+    {
+      "path": ".github/workflows/b2b-swing-sequence.yml",
+      "sha": "0dc27ca057486bb9eb80b4a9e300443115d662ec",
+      "size": 603
+    },
+    {
+      "path": ".github/workflows/b2c-swing-structure.yml",
+      "sha": "d66b6c69f90f04efc6028589ac18ce5901599a80",
+      "size": 534
+    },
+    {
+      "path": ".github/workflows/b2d-support-resistance.yml",
+      "sha": "38d4af2d574d2729301126abf321c39d5db77741",
+      "size": 538
+    },
+    {
+      "path": ".github/workflows/b2d-zone-context-engine.yml",
+      "sha": "96a83dcc3f3fe97d991b1e496f1deec7ca4d5075",
+      "size": 1058
+    },
+    {
+      "path": ".github/workflows/b2e-breakout-quality-engine.yml",
+      "sha": "437c3cb26f2b392a1452187c269107d6840b18bb",
+      "size": 985
+    },
+    {
+      "path": ".github/workflows/b2e-breakout-retest.yml",
+      "sha": "a7e79546d59a5a822b41737fa1d4a6a5368eed86",
+      "size": 538
+    },
+    {
+      "path": ".github/workflows/b2f-mtf-structure-confluence.yml",
+      "sha": "243b4c926ad227cf2e5b648007b91e4570f56446",
+      "size": 557
+    },
+    {
+      "path": ".github/workflows/b2g-chart-projection.yml",
+      "sha": "13a0f9e7e391648dbb67303ecb2a1b4f186dc873",
+      "size": 537
+    },
+    {
+      "path": ".github/workflows/b2h-historical-replay.yml",
+      "sha": "c7a6e61346ecc68172d2445cf1908fcd3f423d11",
+      "size": 1737
+    },
+    {
+      "path": ".github/workflows/b5-market-journal.yml",
+      "sha": "f59a2e51e24e08ef59f7959f089c6ab3a06242d6",
+      "size": 889
+    },
+    {
+      "path": ".github/workflows/b7-setup-engine.yml",
+      "sha": "4a6e9096c90d3f851b2192921f765222582ada63",
+      "size": 1606
+    },
+    {
+      "path": ".github/workflows/b8-fixed-2r-research.yml",
+      "sha": "f3f21dac8299ddf134d1950a521f129f37e040ce",
+      "size": 1639
+    },
+    {
+      "path": ".github/workflows/b8-statistical-validation.yml",
+      "sha": "e7936b79ffc76d580bab3278c7eee93d2e0e6187",
+      "size": 1980
+    },
+    {
+      "path": ".github/workflows/deploy-preview-pages.yml",
+      "sha": "bea9b349854a9aa12cad7e869588c1a42d16729f",
+      "size": 4065
+    },
+    {
+      "path": ".github/workflows/deploy-stage-b-pr115-preview.yml",
+      "sha": "88c251fbc6d54355bb659f4a119f9972ac61cd61",
+      "size": 1760
+    },
+    {
+      "path": ".github/workflows/expanded-context-historical-replay.yml",
+      "sha": "4b74305981c25e7ec794d6efcc1f38ce9692755f",
+      "size": 2621
+    },
+    {
+      "path": ".github/workflows/market-impulse-event-engine.yml",
+      "sha": "c61c8fad9b125573d805ae9a3529ef93ca14e78e",
+      "size": 1002
+    },
+    {
+      "path": ".github/workflows/market-regime-engine.yml",
+      "sha": "43ab19fe4b14f2143f9c7c6d90076564371e73ee",
+      "size": 848
+    },
+    {
+      "path": ".github/workflows/mtf-actual-b1-historical-replay.yml",
+      "sha": "b2b8a03246845aceec1daedf619ecb721b8aae02",
+      "size": 2141
+    },
+    {
+      "path": ".github/workflows/mtf-provider-time-observation.yml",
+      "sha": "4b1fa5a190d9e98f82065b671939e3f3e8b104a3",
+      "size": 2749
+    },
+    {
+      "path": ".github/workflows/r2-browser-integration.yml",
+      "sha": "329008d9febbfe5afa0483fd8b2ef741ffc14d53",
+      "size": 824
+    },
+    {
+      "path": ".github/workflows/r2-causal-evidence-pipeline.yml",
+      "sha": "b6819b86348319c102b625a4072029563f40a474",
+      "size": 998
+    },
+    {
+      "path": ".github/workflows/shadow-context-dense-recent-replay.yml",
+      "sha": "c401c3344b686366caa6456715fddea5cfc1440c",
+      "size": 2916
+    },
+    {
+      "path": ".github/workflows/shadow-impulse-policy-sensitivity.yml",
+      "sha": "15b02f996a433369ce50e1ba453f6847379097e5",
+      "size": 3025
+    },
+    {
+      "path": ".github/workflows/squeeze-historical-replay.yml",
+      "sha": "12f20c321310dad81d780e2b5cc1e934ec93f7d5",
+      "size": 1938
+    },
+    {
+      "path": ".github/workflows/stage-b-2026-validation.yml",
+      "sha": "2c5454cbe6e8d8d88ea7268e683add92244cbc68",
+      "size": 1449
+    },
+    {
+      "path": ".github/workflows/stage-b-avwap.yml",
+      "sha": "59ab9cd13d7e8f855edbe6a04e6533546ea70a01",
+      "size": 794
+    },
+    {
+      "path": ".github/workflows/stage-b-heatmap.yml",
+      "sha": "a8629073f3fb9eaf0cba3c6a2877f08e106f9d33",
+      "size": 812
+    },
+    {
+      "path": ".github/workflows/stage-b-multiscale.yml",
+      "sha": "df9516943864ddf4d5c3f964193d4030a7d160a3",
+      "size": 812
+    },
+    {
+      "path": ".github/workflows/stage-b-ray-relevance.yml",
+      "sha": "d4ad81c4bec5683eaa0810f76fd4fb56fc21d20e",
+      "size": 696
+    },
+    {
+      "path": ".github/workflows/stage-b-zone-relevance.yml",
+      "sha": "e2ff9ed74497e5386e72653d66b8176dfb3ae070",
+      "size": 842
+    },
+    {
+      "path": ".github/workflows/technical-vision-engine.yml",
+      "sha": "ad4b4c43b5781b464c2d5ee62b0b8c8e232f5f27",
+      "size": 1285
+    },
+    {
+      "path": ".github/workflows/volume-context-historical-replay.yml",
+      "sha": "a3069ea57703aa8a35dc44a39b288b1dca719836",
+      "size": 2046
+    },
+    {
+      "path": "src/analysis/anchored-vwap-checkpoint-store.js",
+      "sha": "928426cedd3628a5c05a7db4a9940ec5f8926b9b",
+      "size": 4401
+    },
+    {
+      "path": "src/analysis/anchored-vwap-engine.js",
+      "sha": "7e4ce80785130912c4583a7bf317a836df0257a8",
+      "size": 8625
+    },
+    {
+      "path": "src/analysis/anchored-vwap-orchestrator.js",
+      "sha": "6b53f516e9612d1033fcfd71afaf9d514180ef38",
+      "size": 12679
+    },
+    {
+      "path": "src/analysis/anchored-vwap-session.js",
+      "sha": "d9fb0272886d5e9305f115cfaf4ca0221fb054bc",
+      "size": 6608
+    },
+    {
+      "path": "src/analysis/b2-causal-swing-engine.js",
+      "sha": "2a6134f481ed7037831b6877c9acd21a757f124f",
+      "size": 12767
+    },
+    {
+      "path": "src/analysis/b2b-swing-sequence-engine.js",
+      "sha": "185693b4e86f7d6a7b6eab2e2e4699383fbf6486",
+      "size": 10514
+    },
+    {
+      "path": "src/analysis/b2c-swing-structure-engine.js",
+      "sha": "6731ac177157863e443e7847368e09ad89229995",
+      "size": 30216
+    },
+    {
+      "path": "src/analysis/b2d-support-resistance-engine.js",
+      "sha": "50f13a4f8c70abf84cc735d075c3b621415e3b9e",
+      "size": 19446
+    },
+    {
+      "path": "src/analysis/b2d-zone-context-engine.js",
+      "sha": "b9e8911bb53f225980b4bfca0a185af0d6e20407",
+      "size": 15346
+    },
+    {
+      "path": "src/analysis/b2e-breakout-quality-engine.js",
+      "sha": "ae558972b39907ca416b0baf67d80ee717447401",
+      "size": 14300
+    },
+    {
+      "path": "src/analysis/b2e-breakout-retest-engine.js",
+      "sha": "ebddd9a1ecc217280fef3428be0e74cf3c42b296",
+      "size": 32243
+    },
+    {
+      "path": "src/analysis/b2f-mtf-structure-confluence-engine.js",
+      "sha": "5cab36d2e4410efb18417e62b51581c34e86bb57",
+      "size": 16303
+    },
+    {
+      "path": "src/analysis/b2g-chart-projection-engine.js",
+      "sha": "a4df826e4eef7f8532e279e689a5c5431328041b",
+      "size": 34462
+    },
+    {
+      "path": "src/analysis/b2h-trendline-engine.js",
+      "sha": "6c1da21676680d636965d7ee900275dce4ea7fc4",
+      "size": 23171
+    },
+    {
+      "path": "src/analysis/b2i-chart-pattern-engine.js",
+      "sha": "97e90ab7b50e481e4c7b4f5862f9b53c3166a92c",
+      "size": 17221
+    },
+    {
+      "path": "src/analysis/b7-explainable-setup-engine.js",
+      "sha": "91939b71602745d228dc4ea041d6ef0f6b528435",
+      "size": 25300
+    },
+    {
+      "path": "src/analysis/causal-evidence-pipeline.js",
+      "sha": "0de40dee1afe153dcc03e832baee34d96607b0c0",
+      "size": 22414
+    },
+    {
+      "path": "src/analysis/entry-readiness-engine.js",
+      "sha": "55065bcec31d5fb56d23a001a335ed2964264f2b",
+      "size": 13361
+    },
+    {
+      "path": "src/analysis/event-anchored-profile-engine.js",
+      "sha": "f03a7ecf5858848805a1aa1954250b107298ae8d",
+      "size": 4867
+    },
+    {
+      "path": "src/analysis/expanded-context-engine.js",
+      "sha": "9139f1d08e322201139d150fc48055aa475e5c65",
+      "size": 10573
+    },
+    {
+      "path": "src/analysis/frozen-zone-retest-engine.js",
+      "sha": "d96152523b70e889d7e1b89eb119cdcd0e7a913e",
+      "size": 3243
+    },
+    {
+      "path": "src/analysis/market-impulse-event-engine.js",
+      "sha": "5dbc1054a599028378fbf11726d8351ee3830a27",
+      "size": 15065
+    },
+    {
+      "path": "src/analysis/market-regime-engine.js",
+      "sha": "8bc5303ffa700a4b3fe01272137816262b056307",
+      "size": 17540
+    },
+    {
+      "path": "src/analysis/mtf-read-only-context.js",
+      "sha": "51cce6ab9abdbe7a39dfed62b873fb578be5c3e7",
+      "size": 6389
+    },
+    {
+      "path": "src/analysis/shadow-decision-engine.js",
+      "sha": "e899ac7c9ccad4438d52dde36f7efe9e02100a25",
+      "size": 12691
+    },
+    {
+      "path": "src/analysis/squeeze-engine.js",
+      "sha": "dcb577d2836e6e4feca17753be6392a79f9a0201",
+      "size": 3925
+    },
+    {
+      "path": "src/analysis/stage-b-anchored-vwap.js",
+      "sha": "f72dfaa02c5ca889faf8938a4fa72ea7910ff385",
+      "size": 6984
+    },
+    {
+      "path": "src/analysis/stage-b-context-adapter.js",
+      "sha": "d859358168f3f4c8dba5c2acf23a167d2c75473d",
+      "size": 7910
+    },
+    {
+      "path": "src/analysis/stage-b-level-heatmap.js",
+      "sha": "409f8d45f67a6091609bf9c976220c7bcea0b20e",
+      "size": 4987
+    },
+    {
+      "path": "src/analysis/stage-b-mtf-probe.js",
+      "sha": "8c9aab180be22c93cc862cc13c77d3174b033471",
+      "size": 2660
+    },
+    {
+      "path": "src/analysis/stage-b-multiscale-swings.js",
+      "sha": "1c66e53d2c495df079374e047568dd1f605bd217",
+      "size": 3337
+    },
+    {
+      "path": "src/analysis/stage-b-zone-relevance.js",
+      "sha": "7a851ce17348e9fa5f8f4f75ecfbdd2ad4e456de",
+      "size": 5336
+    },
+    {
+      "path": "src/analysis/technical-vision-engine.js",
+      "sha": "c9811c52ffe7542511bf70d6ab5c8111812eac4c",
+      "size": 24093
+    },
+    {
+      "path": "src/analysis/volume-context-engine.js",
+      "sha": "c8192c9d646ea77a9ade0781f409d500858dbc23",
+      "size": 4632
+    },
+    {
+      "path": "src/data/okx-live-ticker.js",
+      "sha": "9dbe1cc6c2b78130021ab1b3c57ade1192262940",
+      "size": 3479
+    },
+    {
+      "path": "src/data/okx-rest-adapter.js",
+      "sha": "16b3dd20f72d51afe58b30cdae01cf679d457e22",
+      "size": 4492
+    },
+    {
+      "path": "src/journal/journal-capture-policy.js",
+      "sha": "b18ab2364196282731d18adf036f0cca1fdbe45c",
+      "size": 4417
+    },
+    {
+      "path": "src/journal/journal-cloud-push.js",
+      "sha": "9889825e86b0045432f1571a2e3ab0c2dd35e1e2",
+      "size": 3260
+    },
+    {
+      "path": "src/journal/journal-local-archive.js",
+      "sha": "3366618bc39f2ee3868bac4f272a6185aee340b2",
+      "size": 2760
+    },
+    {
+      "path": "src/research/b8-candidate-collection.js",
+      "sha": "19dfef57d24943c8de8c5b50ec2e2c208e2c8266",
+      "size": 5487
+    },
+    {
+      "path": "src/research/b8-ema-baseline.js",
+      "sha": "1217f232697428995f1b63279d15b364fdb8fdd0",
+      "size": 3066
+    },
+    {
+      "path": "src/research/b8-journal-adapter.js",
+      "sha": "3258c02f34aac39c4d015e1b4e6ce13195a82b45",
+      "size": 9696
+    },
+    {
+      "path": "src/research/b8-journal-report.js",
+      "sha": "0ee239fd410528e6a8668d1a9f62b9873a76595b",
+      "size": 5048
+    },
+    {
+      "path": "src/research/b8-outcome-evaluator.js",
+      "sha": "9176d8f5b72bf61730fe8fc512fe66f79342ab0e",
+      "size": 9730
+    },
+    {
+      "path": "src/research/b8-risk-reward-study.js",
+      "sha": "20d4e79c1952cb2a9f175fcd66c8b5aa27ec8515",
+      "size": 5636
+    },
+    {
+      "path": "src/research/b8-statistics.js",
+      "sha": "82764b677907e4abffdb8ac3ff653dca19d8a392",
+      "size": 7328
+    },
+    {
+      "path": "src/research/stage-b-annotation-evaluator.js",
+      "sha": "ecf0fa94487e7e6731315e14bf7f32937e01bed0",
+      "size": 27637
+    },
+    {
+      "path": "tests/alternative-market-providers.test.cjs",
+      "sha": "22637dad98c467f3f699610d1add0bf3d554c330",
+      "size": 1318
+    },
+    {
+      "path": "tests/analytical-engine-integration.test.cjs",
+      "sha": "0f6d042bf21caf19efe91166cda804eb04bc1f59",
+      "size": 7742
+    },
+    {
+      "path": "tests/anchored-vwap-chart.test.cjs",
+      "sha": "d7d087cd1b0452aa2db6a70e2ac4ef9349be9c9f",
+      "size": 2490
+    },
+    {
+      "path": "tests/anchored-vwap-checkpoint-store.test.cjs",
+      "sha": "88978d9870019e533524a3a3c950c72e6cbe1d75",
+      "size": 4599
+    },
+    {
+      "path": "tests/anchored-vwap-checkpoint.test.cjs",
+      "sha": "01bb3d1d8c160aab20b14b46c159ef7a52e86435",
+      "size": 3045
+    },
+    {
+      "path": "tests/anchored-vwap-engine.test.cjs",
+      "sha": "3ea0b9492821360618f57bc3ecb2ca1a7b16ef09",
+      "size": 3798
+    },
+    {
+      "path": "tests/anchored-vwap-ledger.test.cjs",
+      "sha": "c11b5d7f731fddbd27b8de1e92088928e75da7cb",
+      "size": 6000
+    },
+    {
+      "path": "tests/anchored-vwap-session.test.cjs",
+      "sha": "44fbbebe04e7056390e2ae2d505c6938667b9ffa",
+      "size": 2035
+    },
+    {
+      "path": "tests/b1-browser-live-check.cjs",
+      "sha": "5d788e3c9042ec9472b61b53eac1051d1aa8d4a1",
+      "size": 36250
+    },
+    {
+      "path": "tests/b2-app-browser-integration.cjs",
+      "sha": "d1c7c12f35162855de14708a6b50c672d2771d0c",
+      "size": 35198
+    },
+    {
+      "path": "tests/b2-inline-source-parity.test.cjs",
+      "sha": "29c72eca82d5f6671d17f29a9828c7c36df3f02a",
+      "size": 1777
+    },
+    {
+      "path": "tests/b2a-causal-swing-engine.test.cjs",
+      "sha": "6e51538d6fdadd62bb8ef8e01bc36baac2e9ba6f",
+      "size": 11095
+    },
+    {
+      "path": "tests/b2b-swing-sequence-engine.test.cjs",
+      "sha": "db2c470ac489023464e211f70ec1294433f8549d",
+      "size": 13803
+    },
+    {
+      "path": "tests/b2c-swing-structure-engine.test.cjs",
+      "sha": "e67cbe85ef918e05bf4d8e45ff78b2e6c935107a",
+      "size": 30452
+    },
+    {
+      "path": "tests/b2d-source-inline-parity.test.cjs",
+      "sha": "f3dee16d03f81f5bc655847e5a716b51448da305",
+      "size": 1512
+    },
+    {
+      "path": "tests/b2d-support-resistance-engine.test.cjs",
+      "sha": "489ac020b8bcf467e4980d00693cf7130fba7105",
+      "size": 19309
+    },
+    {
+      "path": "tests/b2d-zone-context-engine.test.cjs",
+      "sha": "b8230082a9ccd9d35080fcaa22c032e34b01fd44",
+      "size": 9403
+    },
+    {
+      "path": "tests/b2de-dense-historical-replay.test.cjs",
+      "sha": "2f546e991d68f427ec9af84fb5ecb4d22546ce2e",
+      "size": 2886
+    },
+    {
+      "path": "tests/b2e-breakout-quality-engine.test.cjs",
+      "sha": "b294bd5fc49cff76a4139a9d8bdb1b3b48081138",
+      "size": 8282
+    },
+    {
+      "path": "tests/b2e-breakout-retest-engine.test.cjs",
+      "sha": "52765d6fd02c122cbe1921f706f807ef04c188f3",
+      "size": 26183
+    },
+    {
+      "path": "tests/b2f-mtf-structure-confluence-engine.test.cjs",
+      "sha": "18eab3367734647d12484cd97457407d38b4cf61",
+      "size": 20453
+    },
+    {
+      "path": "tests/b2fg-dense-mtf-projection.test.cjs",
+      "sha": "9c26908f516f7da44da197ced6dc1ca7e4564e97",
+      "size": 1799
+    },
+    {
+      "path": "tests/b2g-chart-projection-engine.test.cjs",
+      "sha": "e6c2f8d1fa1d5c7947841cbe34625a93db30404f",
+      "size": 24317
+    },
+    {
+      "path": "tests/b2h-source-inline-parity.test.cjs",
+      "sha": "060322b4987017713c58f05127fdbeaf5e381535",
+      "size": 794
+    },
+    {
+      "path": "tests/b2h-trendline-engine.test.cjs",
+      "sha": "33d7f8c6094c9c207ec9e4d1f9324930f45ea364",
+      "size": 26212
+    },
+    {
+      "path": "tests/b2hi-source-inline-parity.test.cjs",
+      "sha": "44425fd839e6155a3da6d173930ac5bf80a258f8",
+      "size": 642
+    },
+    {
+      "path": "tests/b2i-chart-pattern-engine.test.cjs",
+      "sha": "f0573ed91f4788f7c8fa35bac931eefe716b890d",
+      "size": 9531
+    },
+    {
+      "path": "tests/b5-market-journal-browser-check.cjs",
+      "sha": "64a41c6e9c4fcd6fabc97f7eb571ba19198f13f4",
+      "size": 18573
+    },
+    {
+      "path": "tests/b7-explainable-setup-engine.test.cjs",
+      "sha": "d6e1ef18303c4d41e72ac4a90b4f5c5360808233",
+      "size": 13895
+    },
+    {
+      "path": "tests/b8-candidate-collection.test.cjs",
+      "sha": "593bde3dd0dd8173af4e86d95ed4406079072732",
+      "size": 4779
+    },
+    {
+      "path": "tests/b8-ema-baseline.test.cjs",
+      "sha": "ddea627ddda3fe5971d6754469b9b2abb1a2808d",
+      "size": 3787
+    },
+    {
+      "path": "tests/b8-journal-adapter.test.cjs",
+      "sha": "b3567a42de5b21028e5e84ca36d226dbfcf56a2c",
+      "size": 6111
+    },
+    {
+      "path": "tests/b8-journal-report.test.cjs",
+      "sha": "f83495642b5022f1eb312327b7e0a3b9e790cdbd",
+      "size": 3622
+    },
+    {
+      "path": "tests/b8-outcome-evaluator.test.cjs",
+      "sha": "e706cab8b7811172b8402227a6e9300a6e393fc8",
+      "size": 6211
+    },
+    {
+      "path": "tests/b8-risk-reward-study.test.cjs",
+      "sha": "cbd57f438cbce333c467a3304cfd0f7500cf2818",
+      "size": 3036
+    },
+    {
+      "path": "tests/b8-statistics.test.cjs",
+      "sha": "babe6d62521e687dcd3d9483eb46810cfc3cfbaa",
+      "size": 2398
+    },
+    {
+      "path": "tests/causal-evidence-pipeline-parity.test.cjs",
+      "sha": "72be86cee3ef40ae22c3ec2f396497642fc5c1cc",
+      "size": 4070
+    },
+    {
+      "path": "tests/causal-evidence-pipeline.test.cjs",
+      "sha": "001213804a31bcfb4500ccbd351d92e1ac463528",
+      "size": 13956
+    },
+    {
+      "path": "tests/entry-readiness-engine.test.cjs",
+      "sha": "f7958ae8f0ea162da867edb3c2e8ab14d1fec1ca",
+      "size": 6348
+    },
+    {
+      "path": "tests/entry-readiness-historical-replay-report.test.cjs",
+      "sha": "700931efa4cb8541bbd842ad2b31d1b3be393f3a",
+      "size": 10510
+    },
+    {
+      "path": "tests/entry-readiness-historical-replay.test.cjs",
+      "sha": "cca7b0583f58e2e06fae039a3e1abfc2e1f191b5",
+      "size": 4134
+    },
+    {
+      "path": "tests/evaluate-stage-b-structure-annotations.test.cjs",
+      "sha": "c15594f611a89b33903ffae589f36efc25ca2ede",
+      "size": 715
+    },
+    {
+      "path": "tests/event-anchored-profile-engine.test.cjs",
+      "sha": "cd8705c62c3ed9185b93d2fb4fea59a22381f490",
+      "size": 2094
+    },
+    {
+      "path": "tests/expanded-context-engine.test.cjs",
+      "sha": "1517dbcf06e2da3ccebb54199afb13ef8cd863f9",
+      "size": 4120
+    },
+    {
+      "path": "tests/fetch-binance-um-recent-history.test.cjs",
+      "sha": "fa4de59ecbc9b34795412e828f03f058754a0021",
+      "size": 2673
+    },
+    {
+      "path": "tests/frozen-zone-retest-engine.test.cjs",
+      "sha": "661ed8348b539a09e424f275d3bc8c620dcb3d65",
+      "size": 2436
+    },
+    {
+      "path": "tests/journal-capture-policy.test.cjs",
+      "sha": "858031a3ac2b8a7be70889d6597bfe2322e24d41",
+      "size": 1685
+    },
+    {
+      "path": "tests/journal-cloud-push.test.cjs",
+      "sha": "82a291011ad61cbd6c2e2d557a50f0272770866d",
+      "size": 2652
+    },
+    {
+      "path": "tests/journal-indexeddb-browser.test.cjs",
+      "sha": "04a087bc04316a0b9f6403593392343787528b61",
+      "size": 3346
+    },
+    {
+      "path": "tests/market-impulse-event-engine.test.cjs",
+      "sha": "5d9e863aae781e3244a4fbca0d7d90a9b8f2b3a5",
+      "size": 8765
+    },
+    {
+      "path": "tests/market-regime-engine.test.cjs",
+      "sha": "4e9320eadd2aa98103eb0c29146d390301e037e8",
+      "size": 9710
+    },
+    {
+      "path": "tests/mtf_provider_time_diagnostics.test.cjs",
+      "sha": "a908a576e0890c4e0bbf533c108fc1b400e4babf",
+      "size": 1719
+    },
+    {
+      "path": "tests/okx-b1-admission.test.cjs",
+      "sha": "372ed6cf595998e051b636a030d598ad864f417b",
+      "size": 2658
+    },
+    {
+      "path": "tests/okx-live-stream.test.cjs",
+      "sha": "69aaf856d580da8e75d063a11fbb2ba6eb2a5d29",
+      "size": 1001
+    },
+    {
+      "path": "tests/okx-preview-browser.test.cjs",
+      "sha": "21af6d9abbe65943f4bba222d760d60e898fc8f4",
+      "size": 5416
+    },
+    {
+      "path": "tests/okx-rest-adapter.test.cjs",
+      "sha": "d7bb0ed8b7f0f2aae9335232b6aa38cd625ce8dd",
+      "size": 1921
+    },
+    {
+      "path": "tests/shadow-context-historical-replay-report.test.cjs",
+      "sha": "1556b8a31325f3ca0990cbf1ab95a1eef236c1e6",
+      "size": 4437
+    },
+    {
+      "path": "tests/shadow-context-historical-replay.test.cjs",
+      "sha": "a8550810439dffa2ac938bfde49168760994457c",
+      "size": 1192
+    },
+    {
+      "path": "tests/shadow-decision-engine.test.cjs",
+      "sha": "c4fc33347bb9ff8082bb84a9f4710350a21ff638",
+      "size": 9493
+    },
+    {
+      "path": "tests/shadow-impulse-policy-sensitivity-report.test.cjs",
+      "sha": "6dccecb6d851512230e7835f0b04c08dfe611273",
+      "size": 5821
+    },
+    {
+      "path": "tests/shadow-impulse-policy-sensitivity.test.cjs",
+      "sha": "7b375ec9fea9ab74fb6576d360940046c11f3364",
+      "size": 4236
+    },
+    {
+      "path": "tests/squeeze-engine.test.cjs",
+      "sha": "cad1c71f51dd5fce45c9377a2e79fb3f078fe0e3",
+      "size": 3493
+    },
+    {
+      "path": "tests/stage-b-anchored-vwap.test.cjs",
+      "sha": "41f996159c22a84d0abe4b81b05f608137f3fe21",
+      "size": 3133
+    },
+    {
+      "path": "tests/stage-b-annotation-evaluator.test.cjs",
+      "sha": "3cb5b6d5736ca4ad308e576220450b20677acc2c",
+      "size": 8140
+    },
+    {
+      "path": "tests/stage-b-evidence-ledger.test.cjs",
+      "sha": "a9d7a763ac4552ffe5ce76df591776ee40bebfaa",
+      "size": 2876
+    },
+    {
+      "path": "tests/stage-b-filter-ablation.test.cjs",
+      "sha": "89d8419ad8056ff6b6eb4bb23fbc2847b2aa758f",
+      "size": 2935
+    },
+    {
+      "path": "tests/stage-b-level-heatmap.test.cjs",
+      "sha": "2412caf864ce892b1272dd88fc80e4b38bc2f5a3",
+      "size": 2294
+    },
+    {
+      "path": "tests/stage-b-mtf-browser.test.cjs",
+      "sha": "2df237df4b137d4488ad8b939827350dfa74b6fa",
+      "size": 2657
+    },
+    {
+      "path": "tests/stage-b-mtf-probe.test.cjs",
+      "sha": "42740afff37cb22299ed9894ca7a4434ccbfd0e2",
+      "size": 2293
+    },
+    {
+      "path": "tests/stage-b-multiscale-swings.test.cjs",
+      "sha": "1993542af7b1076b85ad59d6f7e2a8b03b8d65df",
+      "size": 2840
+    },
+    {
+      "path": "tests/stage-b-scenario-lifecycle.test.cjs",
+      "sha": "64748fc21ee5e5cf3fa611be7f22e473483b22a9",
+      "size": 4254
+    },
+    {
+      "path": "tests/stage-b-sequential-comparison.test.cjs",
+      "sha": "4cca0a4a172daf4f30b5ec6d8998a0355603af02",
+      "size": 1802
+    },
+    {
+      "path": "tests/stage-b-structure-manual-review-pack.test.cjs",
+      "sha": "46a9c8ca77712a44e91e2282d92a6e6e0247ca4a",
+      "size": 4084
+    },
+    {
+      "path": "tests/stage-b-zone-relevance.test.cjs",
+      "sha": "82f3c87180b2a52fa435a177735a0df8ce62b56f",
+      "size": 2445
+    },
+    {
+      "path": "tests/technical-vision-engine.test.cjs",
+      "sha": "b1f81be0ca8fc7060669db31a3507ff5027af6a6",
+      "size": 14132
+    },
+    {
+      "path": "tests/technical-vision-html-integration.test.cjs",
+      "sha": "4ae6002d88c33986d4c232755e3bb46fbe0acebb",
+      "size": 3214
+    },
+    {
+      "path": "tests/volume-context-engine.test.cjs",
+      "sha": "3d19c38c1179efa9a6504069425f81ca5b83b827",
+      "size": 3582
+    }
+  ]
+}
