@@ -730,7 +730,10 @@
         "data.okx-market-universe",
         "scanner.okx-request-gate",
         "scanner.scan-analyzer",
-        "scanner.scan-scheduler"
+        "scanner.scan-scheduler",
+        "analysis.squeeze-engine",
+        "data.okx-rest-adapter",
+        "scanner.runtime-factory"
       ]
     },
     {
@@ -794,7 +797,8 @@
       "id": "ui.scanner",
       "layer": "ui",
       "files": [
-        "src/app/scanner/scanner-ui.js"
+        "src/app/scanner/scanner-ui.js",
+        "src/app/scanner/scanner-ui-bootstrap.js"
       ],
       "format": "browser-script",
       "migrationState": "global-compat",
@@ -831,6 +835,23 @@
       "format": "css",
       "migrationState": "asset",
       "dependsOn": []
+    },
+    {
+      "id": "scanner.runtime-factory",
+      "layer": "scanner",
+      "files": [
+        "src/app/scanner/scanner-runtime-factory.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": [
+        "analysis.squeeze-engine",
+        "application.b2-analysis-coordinator",
+        "data.okx-market-universe",
+        "data.okx-rest-adapter",
+        "scanner.scan-analyzer",
+        "scanner.scan-scheduler"
+      ]
     }
   ]
 }
