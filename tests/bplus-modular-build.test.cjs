@@ -34,6 +34,7 @@ assert.ok(html.includes('const liveDataLifecycle=createLiveDataLifecycle('));
 assert.ok(html.includes('const okxLiveTickController = createOkxLiveTickController('));
 assert.ok(html.includes('okxLiveTickController=applicationBootstrap.okxLiveTickController;'));
 assert.ok(html.includes('function createApplicationBootstrap('));
+assert.ok(html.includes('function createApplicationStartupController('));
 assert.ok(html.includes('applicationBootstrap=createApplicationBootstrap('));
 assert.ok(html.includes('applicationBootstrap.initialize();'));
 assert.ok(html.includes('applicationBootstrap.attach();'));

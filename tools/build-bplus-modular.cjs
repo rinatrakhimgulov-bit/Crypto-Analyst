@@ -193,7 +193,7 @@ function modularRender(rootDir=root){
       const marketStartI=transformed.indexOf("    loadAndAnalyze(true);\n    startPeriodicPoll();\n    if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);\n    else okxTicker.start(state.symbol,state.interval);",keepStart);
       assert.ok(marketStartI>=keepStart,'market startup call block changed');
       const marketStartJ=marketStartI+"    loadAndAnalyze(true);\n    startPeriodicPoll();\n    if (!OKX_PREVIEW) BybitWsClient.start(state.symbol, state.interval);\n    else okxTicker.start(state.symbol,state.interval);".length;
-      return transformed.slice(0,start)+replacement+'\\napplicationBootstrap.start();\\n'+transformed.slice(keepStart,marketStartI)+transformed.slice(marketStartJ);
+      return transformed.slice(0,start)+replacement+'\napplicationBootstrap.start();\n'+transformed.slice(keepStart,marketStartI)+transformed.slice(marketStartJ);
     }
     if(part.path==='src/app/legacy/fragment-021.jsfrag'){
       const dataPath='src/app/data/market-data-runtime.cjs';
