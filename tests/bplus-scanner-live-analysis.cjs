@@ -22,6 +22,7 @@ const gate=createOkxRequestGate();
    catch(e){report.transportErrors.push(String(e?.message||e));return r.abort()}
   });
   await page.goto('http://127.0.0.1:'+server.address().port+'/?test=1&venue=okx');
+  assert.equal(await page.evaluate(()=>typeof window.__BplusSelectChartMarket),'function','MARKET_SELECTION_BOOTSTRAP');
   await page.waitForFunction(()=>window.__BplusScannerTestHooks&&window.__CryptoAnalystTestHooks?.journal.state.ready);
   const catalog=await page.evaluate(()=>window.__BplusScannerTestHooks.universe());
   report.eligibleCount=catalog.eligibleCount;report.selected=catalog.markets.map(m=>({symbol:m.symbol,category:m.instCategory,listedAtMs:m.listedAtMs,turnover:m.approxTurnoverUSDT,spread:m.spreadBps}));

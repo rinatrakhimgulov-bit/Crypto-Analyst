@@ -8,6 +8,7 @@ on:
       - 'tests/bplus-scanner-live-analysis.cjs'
       - 'src/app/scanner/**'
       - 'src/app/runtime/**'
+      - 'src/app/bootstrap/**'
       - 'src/app/module-registry.json'
       - 'tools/build-bplus-modular.cjs'
       - 'tools/build-bplus-visual.cjs'
