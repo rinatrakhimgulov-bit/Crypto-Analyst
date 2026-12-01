@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{decode}=require('../tools/observe_okx_live_stream.cjs');
+const now=10800000+1000,inst='BTC-USDT-SWAP',r=['10800000','10','11','9','10','100','2','20','0'];
+assert.equal(decode('candle1H',inst,[r],now)[0].base,2);
+assert.throws(()=>decode('candle1H',inst,[[...r.slice(0,8),'1']],now),/FUTURE_CONFIRM/);
+assert.throws(()=>decode('candle1H',inst,[[...r.slice(0,3),'12',...r.slice(4)]],now),/CANDLE_OHLC/);
+assert.throws(()=>decode('candle1H',inst,[['10800001',...r.slice(1)]],now),/CANDLE_TIME/);
+assert.equal(decode('tickers',inst,[{instId:inst,instType:'SWAP',last:'10.3',ts:String(now)}],now)[0].price,10.3);
+assert.throws(()=>decode('tickers',inst,[{instId:'ETH-USDT-SWAP',instType:'SWAP',last:'10',ts:String(now)}],now),/TICKER_SCOPE/);
+assert.throws(()=>decode('tickers',inst,[{instId:inst,instType:'SWAP',last:'10',ts:'1'}],now),/TICKER_TIME/);
+console.log('PASS OKX stream schema, scope, UTC boundary, explicit finality and event time');

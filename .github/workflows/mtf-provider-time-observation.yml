@@ -4,6 +4,8 @@ on:
     paths:
       - 'tools/mtf_provider_time_diagnostics.cjs'
       - 'tools/observe_alternative_market_providers.cjs'
+      - 'tools/observe_okx_live_stream.cjs'
+      - 'tests/okx-live-stream.test.cjs'
       - 'tests/alternative-market-providers.test.cjs'
       - 'tools/observe_bybit_mtf_provider_time.cjs'
       - 'tests/mtf_provider_time_diagnostics.test.cjs'
@@ -46,4 +48,22 @@ jobs:
         with:
           name: alternative-market-provider-report
           path: alternative-market-provider-report.json
+          if-no-files-found: warn
+
+  okx-stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/okx-live-stream.test.cjs
+      - name: Observe actual OKX ticker and candle WebSockets
+        run: node tools/observe_okx_live_stream.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: okx-live-stream-report
+          path: okx-live-stream-report.json
           if-no-files-found: warn
