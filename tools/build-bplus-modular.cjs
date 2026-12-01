@@ -16,46 +16,25 @@ function modularRender(rootDir=root){
   const used=new Set();
   const result=render(rootDir,{transformPart(part,text){
     if(part.path==='src/app/legacy/fragment-034.jsfrag'){
-      const selectionPath='src/app/runtime/market-selection-controller.cjs';
-      const code=fs.readFileSync(path.resolve(rootDir,selectionPath),'utf8');
-      const footer=/\nif\(typeof module==='object'&&module\.exports\)module\.exports=\{[^}]+\};\s*$/;
-      assert.ok(footer.test(code),'missing market selection export');
-      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
       const header="    document.querySelectorAll('#symbolSeg button').forEach(btn => {";
       const end="    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);";
       const start=text.indexOf(header),finish=text.indexOf(end,start);
       assert.ok(start>=0&&finish>start,'market selection event boundary changed');
       const original=text.slice(start,finish);
       assert.ok(original.includes("document.querySelectorAll('#tfSeg button')"),'timeframe handler boundary changed');
-      const replacement='\n'+factory+'\n'+[
-        "    const marketSelectionController=createMarketSelectionController({state,chart,resetStageBMtf,loadAndAnalyze,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient});",
-        "    function selectChartMarket(nextSymbol,nextTf){",
-        "      const symbolButtons=[...document.querySelectorAll('#symbolSeg button')],tfButtons=[...document.querySelectorAll('#tfSeg button')];",
-        "      const symbolBtn=symbolButtons.find(b=>b.dataset.symbol===nextSymbol),tfBtn=tfButtons.find(b=>b.dataset.tf===nextTf);",
-        "      if(!symbolBtn||!tfBtn)return false;",
-        "      const changed=marketSelectionController.select(nextSymbol,nextTf);",
-        "      if(!changed)return false;",
-        "      symbolButtons.forEach(b=>b.classList.toggle('active',b===symbolBtn));",
-        "      tfButtons.forEach(b=>b.classList.toggle('active',b===tfBtn));",
-        "      return true;",
-        "    }",
-        "    window.__BplusSelectChartMarket=selectChartMarket;",
-        "    document.getElementById('symbolSeg').addEventListener('click',event=>{",
-        "      const btn=event.target.closest('button[data-symbol]');if(btn)selectChartMarket(btn.dataset.symbol,state.interval);",
-        "    });",
-        "    document.getElementById('tfSeg').addEventListener('click',event=>{",
-        "      const btn=event.target.closest('button[data-tf]');if(btn)selectChartMarket(state.symbol,btn.dataset.tf);",
-        "    });"
-      ].join('\n')+'\n';
-      used.add(selectionPath);
-      return text.slice(0,start)+replacement+text.slice(finish);
+      return text.slice(0,start)+'    // Market selection bindings are attached by applicationBootstrap.\\n'+text.slice(finish);
     }
     if(part.path==='src/app/legacy/fragment-035.jsfrag'){
-      const receiptPath='src/app/journal/journal-cloud-receipt-store.cjs';
-      const receiptCode=fs.readFileSync(path.resolve(rootDir,receiptPath),'utf8');
-      const receiptFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
-      assert.ok(receiptFooter.test(receiptCode),'missing journal cloud receipt store export');
-      const receiptFactory=receiptCode.replace(receiptFooter,'').replace(/^'use strict';\s*/,'');
+      const readFactory=(factoryPath,conditional=false)=>{
+        const code=fs.readFileSync(path.resolve(rootDir,factoryPath),'utf8');
+        const footer=conditional
+          ? /\nif\(typeof module==='object'&&module\.exports\)module\.exports=\{[^}]+\};\s*$/
+          : /\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+        assert.ok(footer.test(code),'missing factory export: '+factoryPath);
+        used.add(factoryPath);
+        return code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      };
+      const receiptFactory=readFactory('src/app/journal/journal-cloud-receipt-store.cjs');
       const receiptStart="    const cloudReceipts={";
       const receiptEnd="    function cloudPushStatus(message,kind='')";
       const ri=text.indexOf(receiptStart),rj=text.indexOf(receiptEnd,ri);
@@ -65,21 +44,29 @@ function modularRender(rootDir=root){
       const receiptBinding="const cloudReceipts=createJournalCloudReceiptStore({window,getDatabase:()=>journalService.getDatabase(),canonical:journalService.canonical});";
       let transformed=text.slice(0,ri)+receiptFactory+'\n'+receiptBinding+'\n'+text.slice(rj);
 
-      const lifecyclePath='src/app/runtime/market-lifecycle-controller.cjs';
-      const code=fs.readFileSync(path.resolve(rootDir,lifecyclePath),'utf8');
-      const footer=/\nif\(typeof module==='object'&&module\.exports\)module\.exports=\{[^}]+\};\s*$/;
-      assert.ok(footer.test(code),'missing market lifecycle export');
-      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
-      const header="    else {\n      document.addEventListener('visibilitychange',()=>{";
+      const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
+      const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
+      const tickFactory=readFactory('src/app/runtime/okx-live-tick-controller.cjs');
+      const chartFactory=readFactory('src/app/ui/chart-controls-controller.cjs');
+      const bootstrapFactory=readFactory('src/app/bootstrap/application-bootstrap.cjs');
+      const header="    if (!OKX_PREVIEW) BybitWsClient.attachLifecycle();\n    else {\n      document.addEventListener('visibilitychange',()=>{";
       const start=transformed.indexOf(header);
       const endMarker="    }\n\n    loadAndAnalyze(true);";
       const finish=transformed.indexOf(endMarker,start);
-      assert.ok(start>=0&&finish>start,'OKX lifecycle listener boundary changed');
+      assert.ok(start>=0&&finish>start,'application lifecycle composition boundary changed');
       const original=transformed.slice(start,finish);
       assert.ok(original.includes("window.addEventListener('pagehide'")&&original.includes("window.addEventListener('pageshow'"),'page lifecycle boundary changed');
-      const replacement='\n    else {\n'+factory+'\n      const marketLifecycleController=createMarketLifecycleController({document,window,state,loadAndAnalyze,okxTicker});\n      marketLifecycleController.attach();\n    }\n\n';
-      used.add(receiptPath);
-      used.add(lifecyclePath);
+      const compositionBinding=[
+        "applicationBootstrap=createApplicationBootstrap({",
+        "  document,window,state,chart,makeKey,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient,",
+        "  resetStageBMtf,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
+        "  intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
+        "  createMarketSelectionController,createMarketLifecycleController,createOkxLiveTickController,createChartControlsController",
+        "});",
+        "okxLiveTickController=applicationBootstrap.okxLiveTickController;",
+        "applicationBootstrap.attach();"
+      ].join('\n');
+      const replacement='\n'+selectionFactory+'\n'+lifecycleFactory+'\n'+tickFactory+'\n'+chartFactory+'\n'+bootstrapFactory+'\n'+compositionBinding+'\n\n';
       const keepStart=finish+"    }\n\n".length;
       return transformed.slice(0,start)+replacement+transformed.slice(keepStart);
     }
@@ -122,38 +109,18 @@ function modularRender(rootDir=root){
       return text.slice(0,i)+replacement+text.slice(j);
     }
     if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
-      const chartPath='src/app/ui/chart-controls-controller.cjs';
-      const chartCode=fs.readFileSync(path.resolve(rootDir,chartPath),'utf8');
-      const chartFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
-      assert.ok(chartFooter.test(chartCode),'missing chart controls export');
-      const chartFactory=chartCode.replace(chartFooter,'').replace(/^'use strict';\s*/,'');
       const chartStart="    // Compact TradingView-style chart controls.";
       const chartEnd="    syncChartDisplayControls();";
       const chartI=text.indexOf(chartStart),chartJ=text.lastIndexOf(chartEnd);
       assert.ok(chartI>=0&&chartJ>chartI,'chart controls boundary changed');
       const chartBlock=text.slice(chartI,chartJ+chartEnd.length);
       assert.ok(chartBlock.includes("data-ca-chart-action")&&chartBlock.includes("data-chart-mode")&&chartBlock.includes("data-chart-layer"),'chart controls handlers changed');
-      const chartBinding=[
-        "const chartControlsController=createChartControlsController({document,chart});",
-        "chartControlsController.attach();",
-        "function syncChartDisplayControls(){chartControlsController.sync();}"
+      const replacement=[
+        "    let applicationBootstrap=null;",
+        "    function syncChartDisplayControls(){if(applicationBootstrap)applicationBootstrap.chartControlsController.sync();}",
+        ""
       ].join('\n');
-      const transformed=text.slice(0,chartI)+chartFactory+'\n'+chartBinding+'\n'+text.slice(chartJ+chartEnd.length);
-
-      const controllerPath='src/app/runtime/okx-live-tick-controller.cjs';
-      const code=fs.readFileSync(path.resolve(rootDir,controllerPath),'utf8');
-      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
-      assert.ok(footer.test(code),'missing OKX live-tick controller export');
-      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
-      const binding=[
-        "okxLiveTickController=createOkxLiveTickController({",
-        "  state,chart,makeKey,intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
-        "  freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation",
-        "});"
-      ].join('\n');
-      used.add(chartPath);
-      used.add(controllerPath);
-      return transformed+'\n'+factory+'\n'+binding+'\n';
+      return text.slice(0,chartI)+replacement+text.slice(chartJ+chartEnd.length);
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
@@ -176,7 +143,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+7,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+8,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ["},journalDb&&window.crypto?.subtle?cloudReceipts:null);","},journalService.getDatabase()&&window.crypto?.subtle?cloudReceipts:null);"],

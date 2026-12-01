@@ -933,6 +933,26 @@
       "dependsOn": [
         "application.journal-service"
       ]
+    },
+    {
+      "id": "ui.application-bootstrap",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/application-bootstrap.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "application.market-data-runtime",
+        "application.market-selection-controller",
+        "application.market-lifecycle-controller",
+        "application.okx-live-tick-controller",
+        "chart.candle-chart",
+        "ui.chart-controls-controller",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }
