@@ -174,7 +174,43 @@ function modularRender(rootDir=root){
         'journalViewController=createJournalViewController({document,journalState,fmtPrice,Date});'
       ].join('\n')+'\n';
       used.add(viewPath);
-      return withoutSelectors.slice(0,statusI)+replacement+withoutSelectors.slice(captureI);
+      const withView=withoutSelectors.slice(0,statusI)+replacement+withoutSelectors.slice(captureI);
+      const operationsPath='src/app/journal/journal-operations-controller.cjs';
+      const operationsCode=fs.readFileSync(path.resolve(rootDir,operationsPath),'utf8');
+      const operationsFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(operationsFooter.test(operationsCode),'missing journal operations controller export');
+      const operationsFactory=operationsCode.replace(operationsFooter,'').replace(/^'use strict';\s*/,'');
+      const canStart="    function journalCanCapture() {";
+      const updateStart="    function journalUpdateCaptureAvailability() {";
+      const canI=withView.indexOf(canStart),updateI=withView.indexOf(updateStart,canI);
+      assert.ok(canI>=0&&updateI>canI,'journal capture admission boundary changed');
+      const canBlock=withView.slice(canI,updateI);
+      assert.ok(canBlock.includes('JOURNAL_MAX_OBSERVATIONS'),'journal capture gate body changed');
+      const withCan=withView.slice(0,canI)+
+        'function journalCanCapture(){return journalOperationsController?journalOperationsController.canCapture():false;}\n'+
+        withView.slice(updateI);
+      const operationStart="    function journalCaptureKey(dataset, analysis, report) {";
+      const tfStart="    function tfLabel(interval) {";
+      const operationI=withCan.indexOf(operationStart),tfI=withCan.indexOf(tfStart,operationI);
+      assert.ok(operationI>=0&&tfI>operationI,'journal operation boundary changed');
+      const operationBlock=withCan.slice(operationI,tfI);
+      assert.ok(operationBlock.includes('async function journalCaptureObservation')&&
+        operationBlock.includes('async function journalAddActualTrade'),'journal operations are incomplete');
+      const operationBinding=[
+        operationsFactory,
+        'var journalOperationsController=null;',
+        'function journalCaptureKey(...args){return journalOperationsController.captureKey(...args);}',
+        'async function journalCaptureObservation(...args){return journalOperationsController.captureObservation(...args);}',
+        'async function journalAutoCaptureObservation(){return journalOperationsController.autoCaptureObservation();}',
+        'function journalExport(){return journalOperationsController.exportJournal();}',
+        'async function journalImportEnvelope(...args){return journalOperationsController.importEnvelope(...args);}',
+        'async function journalImportFile(...args){return journalOperationsController.importFile(...args);}',
+        'async function journalAddFollowup(...args){return journalOperationsController.addFollowup(...args);}',
+        'async function journalAddActualTrade(...args){return journalOperationsController.addActualTrade(...args);}',
+        'journalOperationsController=createJournalOperationsController({document,window,state,makeKey,journalState,JOURNAL_MAX_OBSERVATIONS,JOURNAL_MAX_CANDLES,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,JOURNAL_RECORD_SCHEMA_VERSION,journalWriteEnvelope,journalValidateEnvelope,journalId,journalClone,journalSameRecord,JournalCapturePolicy,fmtPrice,freshLiveTicker,runB2Analysis,OKX_PREVIEW,Blob,URL,setStatus:journalSetStatus,Date});'
+      ].join('\n')+'\n';
+      used.add(operationsPath);
+      return withCan.slice(0,operationI)+operationBinding+withCan.slice(tfI);
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
@@ -197,7 +233,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+10,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+11,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

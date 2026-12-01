@@ -979,6 +979,23 @@
         "journal.journal-cloud-push",
         "application.journal-cloud-receipt-store"
       ]
+    },
+    {
+      "id": "application.journal-operations-controller",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-operations-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.b2-analysis-coordinator",
+        "application.journal-service",
+        "application.market-data-runtime",
+        "journal.journal-capture-policy",
+        "legacy.inline-runtime"
+      ]
     }
   ]
 }
