@@ -68,6 +68,33 @@ function modularRender(rootDir=root){
       const keepStart=finish+"    }\n\n".length;
       return text.slice(0,start)+replacement+text.slice(keepStart);
     }
+    if(part.path==='src/app/legacy/fragment-021.jsfrag'){
+      const dataPath='src/app/data/market-data-runtime.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,dataPath),'utf8');
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(footer.test(code),'missing market data runtime export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const start="    const OKX_PREVIEW = new URLSearchParams(window.location.search).get('venue') === 'okx';";
+      const end="    const selectedMarketAdapter=OKX_PREVIEW?OkxPreviewAdapter:BybitAdapter;";
+      const i=text.indexOf(start),j=text.indexOf(end,i);
+      assert.ok(i>=0&&j>=i&&text.indexOf(start,i+1)===-1,'provider selection boundary changed');
+      const binding=[
+        "const marketDataRuntime=createMarketDataRuntime({window,BybitAdapter,OkxRestAdapter,B1DataContract});",
+        "const OKX_PREVIEW=marketDataRuntime.isOkxPreview;",
+        "const selectedMarketAdapter=marketDataRuntime.selectedMarketAdapter;",
+        "const makeKey=marketDataRuntime.makeKey;"
+      ].join('\n')+'\n';
+      used.add(dataPath);
+      return text.slice(0,i)+factory+'\n'+binding+text.slice(j+end.length);
+    }
+    if(part.path==='src/app/legacy/fragment-022-before-state.jsfrag'){
+      const keyStart="    function makeKey(symbol, interval) {";
+      const keyEnd="    function setStatusText(el, text, cls) {";
+      const i=text.indexOf(keyStart),j=text.indexOf(keyEnd,i);
+      assert.ok(i>=0&&j>i&&text.indexOf(keyStart,i+1)===-1,'makeKey boundary changed');
+      assert.ok(text.slice(i,j).includes('return OKX_PREVIEW ?'),'makeKey implementation changed');
+      return text.slice(0,i)+text.slice(j);
+    }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,presentationPath),'utf8');
