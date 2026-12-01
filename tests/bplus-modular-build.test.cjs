@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm');
 const {modularRender}=require('../tools/build-bplus-modular.cjs');
 const {verifyBaseline}=require('../tools/build-stage-b-compat.cjs');
 const {html,factories}=modularRender();
-assert.equal(factories.length,9);
+assert.equal(factories.length,10);
 assert.notEqual(html,verifyBaseline().html);
 assert.ok(html.includes('bplus-modular-runtime-candidate'));
 assert.ok(html.includes('const loadAndAnalyze=createLoadAndAnalyze('));
@@ -21,4 +21,4 @@ assert.equal(html.includes('function renderSuccess(dataset, analysis) {'),false)
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
 assert.equal(scripts.length,4);
 for(let i=0;i<scripts.length;i++)new vm.Script(scripts[i],{filename:'modular-inline-'+i+'.js'});
-console.log('PASS modular composition syntax and nine real factory bindings; frozen compatibility build unchanged');
+console.log('PASS modular composition syntax and ten real factory bindings; frozen compatibility build unchanged');
