@@ -43,16 +43,16 @@ function mountScannerUI({scanner,request,gate}){
    const chipBox=el('div','ca-scan-tags');for(const [,label] of signals)chipBox.append(el('span','',label));
    if(row?.status==='VALID'&&!stale&&!signals.length)chipBox.append(el('span','','Нет событий по фильтрам'));
    const time=el('small','',row?.asOfMs?'Снимок: '+new Date(row.asOfMs).toLocaleTimeString('ru-RU'):'');
-   const open=button('Открыть график',()=>{if(row?.status!=='VALID'||Date.now()-row.asOfMs>120000){draw();return}cancel();window.dispatchEvent(new CustomEvent('ca-scan-open',{detail:{symbol:m.symbol,interval:row?.interval||tf.value}}))});
-   open.disabled=!row||row.status!=='VALID'||stale;
+   const open=button('Открыть график',()=>{cancel();window.dispatchEvent(new CustomEvent('ca-scan-open',{detail:{symbol:m.symbol,interval:tf.value}}))});
+   open.title='Открыть график и загрузить его данные независимо от статуса сканирования';
    card.append(title,stats,context,chipBox,time,open);results.append(card);
   }
   if(!visible)results.append(el('p','ca-sub',markets.length?'Нет результатов по выбранному фильтру.':'Список пока пуст.'));
  }
  async function refresh(){
   if(busy)return;busy=true;cancelled=false;const id=++generation;controller=new AbortController();sync();status.textContent='Загрузка списка OKX…';
-  try{const u=await OkxMarketUniverse.fetchUniverse({request,signal:controller.signal});if(id!==generation)return;markets=u.markets;catalogAt=u.asOfMs;rows=[];progress.max=Math.max(1,markets.length);progress.value=0;status.textContent='Отобрано '+markets.length+' из '+u.eligibleCount+' подходящих. История не проверена.';draw();}
-  catch(e){if(id===generation)status.textContent='Ошибка каталога: '+String(e?.message||e);}
+  try{const u=await OkxMarketUniverse.fetchUniverse({request,signal:controller.signal});if(id!==generation)return;markets=u.markets;catalogAt=u.asOfMs;window.dispatchEvent(new CustomEvent('ca-market-catalog',{detail:{symbols:markets.map(m=>m.symbol),asOfMs:catalogAt}}));rows=[];progress.max=Math.max(1,markets.length);progress.value=0;status.textContent='Отобрано '+markets.length+' из '+u.eligibleCount+' подходящих. История не проверена.';draw();}
+  catch(e){if(id===generation)status.textContent='Ошибка каталога: '+String(e?.message||e)+'. Стартовые инструменты доступны в списке графика.';}
   finally{busy=false;controller=null;if(cancelled)status.textContent='Остановлено.';sync();}
  }
  async function start(){
@@ -69,4 +69,6 @@ function mountScannerUI({scanner,request,gate}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();else draw()});window.addEventListener('pagehide',cancel);
  setInterval(()=>{if(!host.hidden&&!document.hidden)draw()},15000);
  draw();
+ // Refresh only the catalogue, never auto-scan. Chart remains directly selectable offline.
+ refresh();
 }

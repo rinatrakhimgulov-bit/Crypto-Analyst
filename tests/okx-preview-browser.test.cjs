@@ -10,7 +10,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const faults=[],bybit=[];page.on('pageerror',e=>faults.push(e.message));page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});
-  const now=Date.now()-2000;
+  const now=Date.now()-2000;const scannerMode=process.env.CA_SCANNER_CORE==='1';
   let socket,subscription;await page.routeWebSocket('wss://ws.okx.com:8443/ws/v5/public',ws=>{socket=ws;ws.onMessage(msg=>{if(msg==='ping'){ws.send('pong');return;}const m=JSON.parse(msg);subscription=m.args[0];ws.send(JSON.stringify({event:'subscribe',arg:subscription}));});});
   await page.route('**/*',async r=>{
    const url=new URL(r.request().url());
@@ -21,20 +21,20 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    if(url.pathname.endsWith('/time'))data=[{ts:String(now)}];
    else if(url.pathname.endsWith('/instruments'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',instCategory:'1',listTime:String(now-100*86400000)}));
    else if(url.pathname.endsWith('/tickers'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',ts:String(Date.now())}));
-   else if(url.pathname.endsWith('/ticker'))data=[{instId:url.searchParams.get('instId'),instType:'SWAP',last:'60000',ts:String(now)}];
+   else if(url.pathname.endsWith('/ticker'))data=[{instId:url.searchParams.get('instId'),instType:'SWAP',last:scannerMode&&url.searchParams.get('instId')==='SOL-USDT-SWAP'?'150':'60000',ts:String(now)}];
    else if(url.pathname.endsWith('/candles')){
     const step={'1H':3600000,'4H':14400000,'1Dutc':86400000}[url.searchParams.get('bar')],boundary=Math.floor(now/step)*step;
     const after=url.searchParams.get('after'),n=Number(url.searchParams.get('limit')),first=after?Number(after)-step:boundary;
-    data=Array.from({length:n},(_,i)=>{const t=first-i*step,c=60000+Math.sin(t/step/4)*100+Math.cos(t/step/9)*50;
+    data=Array.from({length:n},(_,i)=>{const t=first-i*step,base=scannerMode&&url.searchParams.get('instId')==='SOL-USDT-SWAP'?150:60000,k=base/60000,c=base+k*(Math.sin(t/step/4)*100+Math.cos(t/step/9)*50);
       if(process.env.CA_VISUAL_REVIEW==='1'){
         const open=c+Math.sin(t/step*1.7)*22,high=Math.max(c,open)+8,low=Math.min(c,open)-8,volume=100+Math.abs(Math.sin(t/step*.8))*170;
         return [String(t),String(open),String(high),String(low),String(c),String(volume),String(volume/10),String(c*volume/10),t===boundary?'0':'1'];
       }
-      return [String(t),String(c-1),String(c+3),String(c-3),String(c),'100','10',String(c*10),t===boundary?'0':'1'];});
+      return [String(t),String(c-k),String(c+3*k),String(c-3*k),String(c),'100','10',String(c*10),t===boundary?'0':'1'];});
    }else return r.abort();
    return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({code:'0',data})});
   });
-  await page.goto('http://127.0.0.1:'+server.address().port+'/?test=1&venue=okx',{waitUntil:'domcontentloaded'});
+  await page.goto('http://127.0.0.1:'+server.address().port+(scannerMode?'/?test=1':'/?test=1&venue=okx'),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h&&[...h.state.snapshotsByKey.values()].some(x=>x.dataset.source==='OKX');},{timeout:20000});
   const result=await page.evaluate(()=>{
    const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()].find(x=>x.dataset.source==='OKX').dataset,b=h.runB2Analysis(d);
@@ -97,9 +97,25 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
   console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');
   console.log('PASS unified OKX browser REST, chart, B1/B2 and causal pipeline; no Bybit traffic',result);
   if(process.env.CA_SCANNER_CORE==='1'){
+   // Direct selection on chart without opening scanner; catalogue updates independently.
+   await page.waitForFunction(()=>Array.from(document.querySelector('#caSymbol').options).some(o=>o.value==='SOLUSDT'));
+   const graphSelected=async(sym,tf)=>{await page.waitForFunction(({sym,tf})=>{const h=window.__CryptoAnalystTestHooks;return h.state.symbol===sym&&h.state.interval===tf&&h.state.snapshotsByKey.get('okx:'+sym+':'+tf)?.dataset.qualityReport.status==='VALID'&&document.getElementById('chartTitle').textContent.includes(sym)},{sym,tf},{timeout:20000});};
+   await page.locator('#caSymbol').selectOption('SOLUSDT');
+   await graphSelected('SOLUSDT','240');
+   assert.ok(await page.locator('#chartCanvas').isVisible());
+   assert.ok(await page.evaluate(()=>window.__CryptoAnalystTestHooks.chart.candles.at(-1).close<200),'SOL chart must not retain BTC candles');
+   await page.waitForFunction(()=>document.getElementById('connStatus').textContent.includes('WAIT_TICK'));
+   assert.equal(subscription.instId,'SOL-USDT-SWAP');tick(155,Date.now());
+   await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.chart.candles.at(-1).close===155);
+   await page.locator('#caSymbol').selectOption('BTCUSDT');await graphSelected('BTCUSDT','240');
    await page.locator('[data-ca-nav="scanner"]').click();
    await page.locator('#caUniverseRefresh').click();await page.waitForFunction(()=>document.querySelectorAll('.ca-scan-card').length===3);
-   await page.locator('#caScanTf').selectOption('D');await page.locator('#caScanStart').click();await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'));assert.equal(await page.locator('.ca-scan-card button:enabled').count(),0);assert.match(await page.locator('.ca-scan-card').first().textContent(),/Недостаточно истории контракта/);await page.locator('#caScanTf').selectOption('240');assert.match(await page.locator('#caScanStatus').textContent(),/Таймфрейм изменён/);
+   // All catalogue rows open immediately, with no B1/B2 scan prerequisite.
+   assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);
+   await page.locator('.ca-scan-card[data-symbol="SOLUSDT"] button').click();await graphSelected('SOLUSDT','240');
+   assert.ok(await page.locator('#chartCanvas').isVisible());
+   await page.locator('[data-ca-nav="scanner"]').click();
+   await page.locator('#caScanTf').selectOption('D');await page.locator('#caScanStart').click();await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'));assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);assert.match(await page.locator('.ca-scan-card').first().textContent(),/Недостаточно истории контракта/);await page.locator('#caScanTf').selectOption('240');assert.match(await page.locator('#caScanStatus').textContent(),/Таймфрейм изменён/);
    await page.locator('#caScanStart').click();
    await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.')&&!document.getElementById('caScanStart').disabled,null,{timeout:30000});
    assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);
@@ -109,7 +125,7 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h.state.symbol==='SOLUSDT'&&h.state.snapshotsByKey.get('okx:SOLUSDT:240')?.dataset.qualityReport.status==='VALID'},null,{timeout:20000});
    assert.equal(await page.locator('#caSymbol').inputValue(),'SOLUSDT');
    assert.ok(await page.locator('#chartCanvas').isVisible());assert.deepEqual(faults,[]);
-   console.log('PASS scanner UI: catalog, scan, filter, SOL chart selection');
+   console.log('PASS direct chart selector, SOL distinct candles and WS, unscanned row navigation, daily block, scan and filters');
   }
 
  }finally{await browser.close();await new Promise(r=>server.close(r));}
