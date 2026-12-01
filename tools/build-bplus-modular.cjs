@@ -15,6 +15,28 @@ function modularRender(rootDir=root){
   validateRepository(rootDir);
   const used=new Set();
   const result=render(rootDir,{transformPart(part,text){
+    if(part.path==='src/app/legacy/fragment-021.jsfrag'){
+      const adapterPath='src/app/runtime/market-adapter-selection.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,adapterPath),'utf8');
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(footer.test(code),'missing market adapter selection export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const from="    const OKX_PREVIEW = new URLSearchParams(window.location.search).get('venue') === 'okx';";
+      const to="\n    // BEGIN EMBEDDED OKX LIVE TICKER";
+      const start=text.indexOf(from),end=text.indexOf(to,start);
+      assert.ok(start>=0&&end>start,'market adapter source boundary changed');
+      const originalBody=text.slice(start,end);
+      const compat=code.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
+      assert.ok(compat,'missing market adapter compatibility body');
+      assert.equal(originalBody.trim(),compat[1].trim(),'market adapter body drifted from legacy source');
+      const binding=[
+        'const marketAdapterSelection=createMarketAdapterSelection({window,URLSearchParams,OkxRestAdapter,B1DataContract,BybitAdapter});',
+        'const {OKX_PREVIEW,OkxPreviewAdapter,selectedMarketAdapter}=marketAdapterSelection;'
+      ].join(String.fromCharCode(10));
+      const output=text.slice(0,start)+factory+'\n'+binding+text.slice(end);
+      used.add(adapterPath);
+      return output;
+    }
     if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
       const lifecyclePath='src/app/runtime/live-data-lifecycle.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,lifecyclePath),'utf8');
@@ -90,7 +112,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+3,'missing runtime factory');
+  assert.equal(used.size,Object.keys(bindings).length+4,'missing runtime factory');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],

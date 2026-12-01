@@ -455,6 +455,18 @@
       ]
     },
     {
+      "id": "application.market-adapter-selection",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/market-adapter-selection.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "legacy.inline-runtime"
+      ]
+    },
+    {
       "id": "application.market-presentation",
       "layer": "application",
       "files": [

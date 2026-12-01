@@ -6,6 +6,7 @@ on:
       - architecture/modular-core-2026-12-01
       - architecture/modular-runtime-lifecycle-2026-12-01
       - architecture/modular-chart-ui-2026-12-01
+      - architecture/modular-provider-selection-2026-12-01
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +26,7 @@ jobs:
       - run: node tests/bplus-application-runtime.test.cjs
       - run: node tests/bplus-live-data-lifecycle.test.cjs
       - run: node tests/bplus-chart-controls.test.cjs
+      - run: node tests/bplus-market-adapter-selection.test.cjs
       - run: node tests/bplus-journal-service.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
       - run: node tests/bplus-market-presentation.test.cjs
