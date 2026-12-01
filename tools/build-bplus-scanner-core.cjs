@@ -11,7 +11,7 @@ function renderScannerCandidate(rootDir=root){
  assert.ok(!/<\/script/i.test(code));let html=renderVisual(rootDir);
  assert.equal(html.split('</body>').length,2);
  const replaceOnce=(a,b)=>{assert.equal(html.split(a).length,2,'scanner candidate boundary');html=html.replace(a,()=>b)};
- replaceOnce("const OKX_PREVIEW = new URLSearchParams(window.location.search).get('venue') === 'okx';","const OKX_PREVIEW = true; // B+ scanner build uses OKX by default, including downloaded HTML.");
+ replaceOnce("const marketDataRuntime=createMarketDataRuntime({window,BybitAdapter,OkxRestAdapter,B1DataContract});","const marketDataRuntime=createMarketDataRuntime({window:{location:{search:'?venue=okx'}},BybitAdapter,OkxRestAdapter,B1DataContract});");
  replaceOnce("        setStaleBanner(null);\n        resetMetricsUi();","        setStaleBanner('Нет данных для '+symbol+' ('+tfText+'): '+errorMsg+(/OKX_ROWS|OKX_STALE_OR_SHORT/.test(errorMsg)?'. Попробуйте меньший таймфрейм; анализ не допущен.':' . Проверьте соединение и источник данных.'));\n        resetMetricsUi();");
  replaceOnce("const transport=request||async function(path,signal){",'const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){');
  assert.ok(html.includes('window.__BplusSelectChartMarket=selectChartMarket;'),'market selection controller must be composed before scanner UI');
