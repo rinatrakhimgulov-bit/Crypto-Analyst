@@ -10,7 +10,7 @@ function isolatePhonePreview(html,sourceBuild='bplus-approved-visual-candidate',
   }
   for(const tag of ['<script src="https://apis.google.com/js/api.js"></script>','<script src="https://accounts.google.com/gsi/client"></script>','<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>'])once(tag,'');
   once('    driveInitialize();','    document.getElementById("driveChooseFolderBtn").disabled=true;\n    driveSetStatus("Тестовая версия: Google Drive отключён.");');
-  once('    journalAuthController.initialize();','    journalAuthController.setStatus("Тестовая версия: Supabase и облачная отправка отключены.");');
+  once('initializeAuth:()=>journalAuthController.initialize()','initializeAuth:()=>journalAuthController.setStatus("Тестовая версия: Supabase и облачная отправка отключены.")');
   once('</body>', '<script>(function(){const b=document.querySelector(".ca-brandbar .badge");if(b)b.textContent="ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ";const s=document.createElement("p");s.className="note-box";s.textContent="Тестовый журнал хранится отдельно. Облачная синхронизация отключена. Не используйте эту версию для основного журнала.";document.getElementById("journalCard").prepend(s);})();</script></body>');
   return html;
 }
