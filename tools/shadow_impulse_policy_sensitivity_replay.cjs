@@ -93,6 +93,7 @@ const STRUCTURE_EVENTS=new Set(['BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEA
 const IMPULSE_EVENTS=new Set(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF']);
 const {createLedger,observe:observeLedger,finishLedger}=require('./stage_b_evidence_ledger.cjs');
 const {createLifecycle,observeLifecycle,finishLifecycle}=require('./stage_b_scenario_lifecycle.cjs');
+const {VARIANTS:ABLATION_VARIANTS,ablate}=require('./stage_b_filter_ablation.cjs');
 function createSequenceAudit(){
   return {lastIndex:null,recent:[],active:[],seen:new Set(),events:0,landmarks:{},outcomes:{}};
 }
@@ -255,6 +256,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
   const ledger=createLedger(symbol,timeframe,'binance',LAG);
   const lifecycle=createLifecycle(ledger.step,LAG);
   const lifecycleOutcomes={}, lifecycleLandmarks=new Set();
+  const ablations=Object.fromEntries(ABLATION_VARIANTS.map(id=>[id,{vision:createVisionAudit(),promoted:0}]));
   for(const endIndex of indices){
     const slice=rows.slice(endIndex-WINDOW_BARS+1,endIndex+1);
     const end=slice[slice.length-1],asOf=end.close_time_ms+LAG;
@@ -304,6 +306,13 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       byPolicy[policy.id]={result,impulse,vision};
       if(policy.id==='baseline_3bar')for(const d of result.decisions)baselineStates.set(d.setup_id,d.shadow_state);
     }
+    const control=byPolicy.baseline_3bar;
+    const ablationInput={...inputBase,structure:structure.c,impulse:control.impulse,shadow_decision:control.result};
+    for(const id of ABLATION_VARIANTS){
+      const a=ablations[id],probe=ablate(ablationInput,control.vision,id,analyzeVision);
+      a.promoted+=probe.promoted;
+      recordVision(a.vision,probe.vision,probe.shadow,control.vision,rows,endIndex,context.zoneContext.atr);
+    }
     for(const policy of POLICIES){
       const {result,impulse,vision}=byPolicy[policy.id];
       const targets=[local[policy.id],globalAcc[policy.id]];
@@ -335,6 +344,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
     sequence:finishSequenceAudit(sequence),
     evidence_ledger:finishLedger(ledger),
     scenario_lifecycle:{...finishLifecycle(lifecycle),unique_state_landmarks:lifecycleLandmarks.size,outcomes:summarizeOutcomeGroups(lifecycleOutcomes)},
+    filter_ablation:Object.fromEntries(Object.entries(ablations).map(([id,a])=>[id,{promoted_appearances:a.promoted,...finishVisionAudit(a.vision)}])),
     policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
   };
 }
@@ -356,6 +366,7 @@ async function main(){
     series:{},
     sequence_protocol:{ages_bars:SEQUENCE_AGES,prior_window_bars:8,event_types:[...STRUCTURE_EVENTS],impulse_types:[...IMPULSE_EVENTS],observation:'Only structure events available on the current cutoff; no retrospective seeds. Impulse evidence uses baseline policy. AT_EVENT takes precedence, AFTER_EVENT means later impulse already observed at this landmark, BEFORE_ONLY uses preceding eight observed cutoffs, NOT_YET_OBSERVED is not a forecast of future absence. Opposite structural event is a diagnostic flag, not a full lifecycle invalidation. Forward outcomes begin at each landmark; compare within same age and series.'},
     lifecycle_protocol:'Research-only: freeze admitted B2-C protected pivot at observed BOS/CHoCH, expiry at 12 bars, invalidate on closed-price cross or opposite observed CHoCH. Distinct later impulse requires its source window to start after seed candle. No retest persistence, calibrated probability or entry permission. First occurrence of each nonterminal state has descriptive forward returns; cohorts overlap and start at different ages, not controlled performance comparisons.',
+    filter_ablation_protocol:{variants:ABLATION_VARIANTS,control:'baseline_3bar',note:'Single gate at a time; missing impulse distinct from opposing, neutral regime distinct from opposing, near distinct from very near, waiting distinct from failed retest. Global veto removed without changing scores or matched setup eligibility. Synthetic research overlays only, no production authority. Not a sequential hypothesis model and not held-out validation.'},
     limitations:[
       'The replay uses Binance USD-M futures archives, not the live provider currently configured in the app.',
       'B1 is a synthetic VALID wrapper after CSV integrity checks; live provider timestamp quality is not replayed.',
@@ -383,6 +394,7 @@ async function main(){
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
   process.stdout.write('EVIDENCE_LEDGER_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.evidence_ledger]))))+'\n');
   process.stdout.write('SCENARIO_LIFECYCLE_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.scenario_lifecycle]))))+'\n');
+  process.stdout.write('FILTER_ABLATION_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.filter_ablation]))))+'\n');
   process.stdout.write('SEQUENCE_SUMMARY '+JSON.stringify(output.summary.sequence_by_series)+'\n');
   process.stdout.write(JSON.stringify(Object.fromEntries(POLICIES.map(p=>{
     const x=output.summary.policy_comparison[p.id];

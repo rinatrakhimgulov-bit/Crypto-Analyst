@@ -1,0 +1,28 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {VARIANTS,eligibleOverlay,ablate}=require('../tools/stage_b_filter_ablation.cjs');
+const base={setup_id:'x',direction:'LONG',setup_status:'CONFIRMED',available_at_ms:100,shadow_state:'WATCH',
+  regime_alignment:'ALIGNED',impulse_alignment:'NO_CONFIRMATION',zone_context:{state:'CLEAR'},breakout_context:{retest_assessment:'SUPPORTS'}};
+assert.equal(eligibleOverlay(base,'MISSING_IMPULSE_OPTIONAL'),true);
+for(const v of VARIANTS.filter(v=>v!=='MISSING_IMPULSE_OPTIONAL'))assert.equal(eligibleOverlay(base,v),false);
+assert.equal(eligibleOverlay({...base,zone_context:{state:'NEAR'}},'MISSING_IMPULSE_OPTIONAL'),false);
+assert.equal(eligibleOverlay({...base,impulse_alignment:'CONFLICTS'},'MISSING_IMPULSE_OPTIONAL'),false);
+assert.equal(eligibleOverlay({...base,shadow_state:'CONFLICT'},'MISSING_IMPULSE_OPTIONAL'),false);
+assert.equal(eligibleOverlay({...base,setup_status:'PENDING'},'MISSING_IMPULSE_OPTIONAL'),false);
+assert.equal(eligibleOverlay({...base,regime_alignment:'NEUTRAL',impulse_alignment:'SUPPORTS',shadow_state:'UNCONFIRMED'},'NEUTRAL_REGIME_OPTIONAL'),true);
+assert.equal(eligibleOverlay({...base,impulse_alignment:'SUPPORTS',zone_context:{state:'NEAR'}},'NEAR_ZONE_OPTIONAL'),true);
+assert.equal(eligibleOverlay({...base,impulse_alignment:'SUPPORTS',breakout_context:{retest_assessment:'WAITING'}},'WAITING_RETEST_OPTIONAL'),true);
+assert.equal(eligibleOverlay({...base,impulse_alignment:'SUPPORTS',zone_context:{state:'VERY_NEAR'}},'NEAR_ZONE_OPTIONAL'),false);
+const input={snapshot_id:'s',shadow_decision:{status:'VALID',snapshot_id:'s',decisions:[base]},setups:{setup_candidates:[{setup_id:'x',direction:'LONG',status:'CONFIRMED',available_at_ms:100,invalidation_level:90}]}};
+const baseline={status:'VALID',snapshot_id:'s',vision_decision:'WAIT',decision_reason:'CONFLICTING_EVIDENCE',scores:{long:5,short:2,min_score_for_direction:4}};
+let x=ablate(input,baseline,'MISSING_IMPULSE_OPTIONAL',p=>{assert.equal(p.shadow_decision.decisions[0].shadow_state,'ALIGNED');return {...baseline};});
+assert.equal(x.promoted,1);
+assert.equal(base.shadow_state,'WATCH');
+assert.equal(ablate(input,baseline,'GLOBAL_CONFLICT_VETO_OFF').vision.vision_decision,'WAIT');
+const aligned={...input,shadow_decision:{...input.shadow_decision,decisions:[{...base,shadow_state:'ALIGNED'}]}};
+x=ablate(aligned,baseline,'GLOBAL_CONFLICT_VETO_OFF');
+assert.equal(x.vision.vision_decision,'LONG');
+assert.deepEqual(x.vision.invalidation,{source:'B7_SETUP',level:90,setup_id:'x'});
+assert.equal(ablate(aligned,{...baseline,scores:{long:5,short:4,min_score_for_direction:4}},'GLOBAL_CONFLICT_VETO_OFF').vision.vision_decision,'WAIT');
+assert.equal(ablate(aligned,{...baseline,scores:{long:3,short:0,min_score_for_direction:4}},'GLOBAL_CONFLICT_VETO_OFF').vision.vision_decision,'WAIT');
+console.log('PASS single-filter ablation preserves other gates and matched invalidation');

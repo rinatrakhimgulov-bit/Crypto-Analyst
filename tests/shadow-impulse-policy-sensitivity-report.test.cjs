@@ -52,6 +52,15 @@ for(const symbol of ['BTCUSDT','ETHUSDT']){
     assert.equal(life.created,life.active+life.invalidated+life.expired);
     assert.equal(Object.values(life.terminal_reasons).reduce((n,v)=>n+v,0),life.invalidated+life.expired);
     assert.ok(life.unique_state_landmarks>=life.created);
+    assert.equal(Object.keys(series.filter_ablation).length,5);
+    for(const [id,v] of Object.entries(series.filter_ablation)){
+      assert.equal(Object.values(v.decisions).reduce((a,b)=>a+b,0),series.method.sampled_snapshots);
+      assert.equal(Object.values(v.baseline_transitions).reduce((a,b)=>a+b,0),series.method.sampled_snapshots);
+      assert.equal(v.missing_invalidation,0);
+      assert.ok(v.unique_setups<=(v.decisions.LONG||0)+(v.decisions.SHORT||0));
+      assert.ok(v.first_new_vs_baseline_wait<=v.unique_setups);
+      if(id==='GLOBAL_CONFLICT_VETO_OFF')assert.equal(v.promoted_appearances,0);
+    }
     const seq=series.sequence;
     assert.ok(Number.isInteger(seq.events)&&seq.events>=0);
     const zero=Object.entries(seq.landmarks).filter(([k])=>k.includes('|AGE_0|')).reduce((n,[,v])=>n+v,0);

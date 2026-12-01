@@ -11,6 +11,8 @@ on:
       - 'tests/stage-b-evidence-ledger.test.cjs'
       - 'tools/stage_b_scenario_lifecycle.cjs'
       - 'tests/stage-b-scenario-lifecycle.test.cjs'
+      - 'tools/stage_b_filter_ablation.cjs'
+      - 'tests/stage-b-filter-ablation.test.cjs'
       - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-impulse-policy-sensitivity.test.cjs'
       - 'tests/shadow-impulse-policy-sensitivity-report.test.cjs'
@@ -41,6 +43,8 @@ jobs:
         run: node tests/stage-b-evidence-ledger.test.cjs
       - name: Test structural scenario lifecycle
         run: node tests/stage-b-scenario-lifecycle.test.cjs
+      - name: Test single-filter ablation
+        run: node tests/stage-b-filter-ablation.test.cjs
       - name: Test Shadow Decision Engine regression
         run: node tests/shadow-decision-engine.test.cjs
       - name: Fetch and SHA-256 verify recent USD-M futures archive candles
