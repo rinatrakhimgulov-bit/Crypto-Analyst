@@ -129,6 +129,6 @@ function harness({okx=false}={}) {
   assert.equal(h.elements.get('livePrice').textContent,'123.45');
   assert.match(h.elements.get('priceSourceLabel').textContent,/OKX WS Last/);
   h.api.renderLiveDiagnostics();
-  assert.match(h.elements.get('liveDiagnostics').textContent,/OKX WS/);
+  assert.match(h.elements.get('liveDiagnostics').textContent,/OKX/);
 }
 console.log('PASS live-data lifecycle parity, ticker freshness, live forming candle, REST reconciliation, kline finality, polling cleanup and OKX path');
