@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { evaluateCandidate } = require('../src/research/b8-outcome-evaluator.js');
+const RR = require('../src/research/b8-risk-reward-study.js');
 const { summarize, summarizeOutcomes, summarizeBarrierOutcomes, summarizeClusteredOutcomes } = require('../src/research/b8-statistics.js');
 const { deduplicateCandidates, chronologicalSplit, isEligibleNoSetupWindow } = require('../src/research/b8-candidate-collection.js');
 const { buildEmaSeries, directionAtAvailability, ema200TrendDirectionAtAvailability } = require('../src/research/b8-ema-baseline.js');
@@ -108,6 +109,7 @@ async function main() {
   const results = [];
   const baselineResults = [];
   const seriesSummary = [];
+  const rrSeries = [];
 
   for (const symbol of Object.keys(TIMEFRAMES)) {
     datasets[symbol] = {};
@@ -115,6 +117,10 @@ async function main() {
       const [file, step] = TIMEFRAMES[symbol][timeframe];
       const rows = await loadSeries(symbol, timeframe, file, step);
       const emaSeries = buildEmaSeries(rows, [20, 50, 200]);
+      const rrWindows = replay.symbols[symbol]?.history?.[timeframe]?.b7_dense_scan?.windows;
+      if (!Array.isArray(rrWindows) || !rrWindows.length) throw Error('B8_RR_REQUIRES_DENSE_WINDOWS');
+      const rr = RR.evaluateSeries(rrWindows, rows, step);
+      rrSeries.push({symbol,timeframe,...rr,metrics:RR.summarizeSeries(rr.records,step)});
       datasets[symbol][timeframe] = rows;
       const startMs = rows[0].open_time_ms;
       const endMs = rows[rows.length - 1].close_time_ms;
@@ -381,6 +387,7 @@ async function main() {
     evaluations: results,
     baseline_evaluations: baselineResults
   };
+  fs.writeFileSync('b8_risk_reward_2r_report.json', JSON.stringify({policy:RR.POLICY,dataset_source:DATASET_SOURCE,dataset_commit:LOCAL_DATA_DIR?null:DATASET_COMMIT,limitations:['First observed confirmed B7 candidate in sampled admitted window; next close proxy, not actual execution','Fixed 20-bar horizon and structural stop; 2R target; conservative stop first for ambiguous bars','0/16/30 bps illustrative round-trip reference costs, exit notional adjusted; funding unknown','Sampled historical archive, not untouched holdout; no portfolio simulation or proof of edge','Nonoverlap sample reserves entire horizon before outcomes; correlation remains'],series:rrSeries},null,2)+'\n');
   fs.writeFileSync('b8_historical_validation_report.json', JSON.stringify(report, null, 2) + '\n');
   const lines = [
     '# B8 Historical Outcome Exploration',
