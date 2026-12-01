@@ -30,4 +30,13 @@ for (const sourcePath of ['src/data/bybit-websocket-client.cjs','src/app/runtime
 assert.ok(registry.modules.some(m=>m.id==='ui.future-workspace-controller'&&m.dependsOn.includes('ui.application-bootstrap')));
 const workspaceControllerSource=fs.readFileSync(path.join(__dirname,'..','src/app/ui/future-workspace-controller.cjs'),'utf8');
 assert.equal(workspaceControllerSource.includes('globalThis'),false,'future workspace controller must use injected browser dependencies');
+const scannerUiCompat=registry.modules.find(m=>m.id==='ui.scanner');
+assert.equal(scannerUiCompat.migrationState,'build-only','scanner UI browser scripts are retained only as parity sources');
+assert.ok(scannerUiCompat.dependsOn.includes('ui.scanner-controller'));
+const scannerUiModule=registry.modules.find(m=>m.id==='ui.scanner-controller');
+assert.ok(scannerUiModule&&scannerUiModule.migrationState==='isolated-factory');
+assert.ok(scannerUiModule.dependsOn.includes('scanner.runtime'));
+const scannerUiControllerSource=fs.readFileSync(path.join(__dirname,'..','src/app/scanner/scanner-ui-controller.cjs'),'utf8');
+assert.equal(scannerUiControllerSource.includes('globalThis'),false,'scanner UI controller must use injected browser dependencies');
+assert.ok(scannerUiControllerSource.includes('function unmount()'),'scanner UI controller must expose lifecycle cleanup');
 console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG, safe paths and explicit dependency injection');

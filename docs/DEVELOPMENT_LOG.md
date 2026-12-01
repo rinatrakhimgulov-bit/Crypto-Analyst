@@ -1555,3 +1555,13 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Kept the scanner-core candidate's dynamic OKX catalogue workspace override intact.
 - Registry: 94 modules, 27 isolated factories; base modular core 25 runtime factories; visual browser release 26.
 - B+ compatibility/browser suite passed on `8fbff3e` with all 22 functional browser steps. R2 mobile integration and live OKX scanner admission were still in progress at the time of this entry.
+
+## 2026-12-01 — M3 scanner UI lifecycle controller
+
+- Added isolated `ui.scanner-controller` and moved the scanner UI into a dependency-injected factory.
+- Kept `scanner-ui.js` and `scanner-ui-bootstrap.js` unchanged as build-only parity sources; the scanner-core builder checks both Git blob fingerprints and exact extracted-body parity.
+- Added explicit injection for DOM, window, AbortController, MutationObserver, CustomEvent, Date and interval functions.
+- Added idempotent mount/unmount; unmount cancels the active scan, aborts pending requests, disconnects observers, clears the 15-second refresh interval, removes event listeners and restores the host's original child nodes.
+- Added isolated dependency/fail-closed tests and a real-browser lifecycle regression that verifies all tracked resources return to zero after unmount.
+- No scanner scheduling, OKX pacing, B1/B2/Squeeze logic, market universe, B7 interpretation, chart decisions, journal schema or Stage B compatibility baseline changed.
+- Scanner-core candidate runtime composition increases from 26 to 27 factories. Exact-head CI is pending.

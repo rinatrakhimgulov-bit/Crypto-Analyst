@@ -1,6 +1,6 @@
 # Modular Architecture V1 — Crypto Analyst
 Date: 2026-12-01
-Status: M1 inventory/enforcement and M2 application composition accepted; M3 browser-global/legacy migration is in progress with the first workspace UI controller extracted.
+Status: M1 inventory/enforcement and M2 application composition accepted; M3 browser-global/legacy migration is in progress with workspace and scanner UI lifecycle controllers extracted.
 Working branch: `architecture/modular-core-2026-12-01`, based on `architecture/crypto-analyst-v2` at `09e537712015c101ad99dbfcd7c871880adba395`.
 
 ## Decision
@@ -9,7 +9,7 @@ Use a **modular monolith**: one application, one explicit composition root, stab
 ## What the repository actually contains
 The current source tree is not a single 18k-line HTML source. It already contains 34 analysis engines, three OKX data modules, three journal modules, eight research modules, isolated CommonJS application factories, a scanner, a source build manifest and a deterministic compatibility builder. It also still contains 31 `.jsfrag` legacy runtime fragments plus one build-only compatibility fragment, browser-global/UMD modules, CommonJS factories and transitional UI bindings. The delivered HTML is a generated compatibility artifact.
 
-The existing modular build extracts and invokes twenty-five core runtime factories plus one visual workspace factory across application, chart, data, journal and UI boundaries: B2 coordination, basic analytics, chart rendering, application state, journal persistence, journal presentation, journal operations, journal UI, journal cloud receipts, cloud-sync and authentication, market presentation, load orchestration, market-data runtime, market selection, venue lifecycle, OKX live-tick handling, Bybit WebSocket transport, Bybit live-hook bindings, Bybit live-data lifecycle, Stage B MTF diagnostic controller, application startup orchestration, Google Drive backup, chart controls and the application composition root. Each boundary is dependency-injected and covered by isolated tests; the generated browser build is checked against the frozen compatibility build and the browser integration suite. The registry makes every source file and its current migration state explicit.
+The base modular build invokes twenty-five core runtime factories; the visual release adds one workspace factory; the scanner-core candidate adds one scanner UI lifecycle factory. The extracted boundaries cover application, chart, data, journal and UI responsibilities: B2 coordination, basic analytics, chart rendering, application state, journal persistence, journal presentation, journal operations, journal UI, journal cloud receipts, cloud-sync and authentication, market presentation, load orchestration, market-data runtime, market selection, venue lifecycle, OKX live-tick handling, Bybit WebSocket transport, Bybit live-hook bindings, Bybit live-data lifecycle, Stage B MTF diagnostic controller, application startup orchestration, Google Drive backup, chart controls and the application composition root. Each boundary is dependency-injected and covered by isolated tests; the generated browser build is checked against the frozen compatibility build and the browser integration suite. The registry makes every source file and its current migration state explicit.
 
 ## Toolchain decision
 The earlier idea of adding Vite immediately is deferred after inspecting the actual source. The application currently relies on a deterministic manifest builder, UMD/global scripts, CommonJS factories and 32 ordered legacy fragments. Introducing Vite now would create a second build pipeline before there is a clean ESM application entry point; it would not remove the legacy global coupling by itself.
@@ -44,7 +44,7 @@ Allowed dependency direction is encoded in `src/core/module-contract.cjs`. The r
 ## Phases
 - **M1 — inventory and enforcement (this commit):** module registry, dependency policy, source coverage, npm scripts and CI gate.
 - **M2 — application composition and boundaries (accepted):** provider selection, OKX live-tick handling, venue lifecycle, market selection, chart controls, MTF diagnostic execution, journal cloud receipts, journal cloud-sync orchestration, journal operations, journal presentation, startup sequencing and the top-level market-workspace composition root are isolated. Scanner analysis is composed separately from its UI. Supabase authentication, journal UI bindings, Google Drive backup and the Bybit WebSocket transport/hooks are isolated. Exact B+ browser, R2 browser/mobile, analytical regression and live scanner admission passed on code head `29bc0c25`.
-- **M3 — migrate browser globals/legacy fragments (next):** 45 global-compat modules and 31 ordered fragments remain transitional. The first M3 extraction is `ui.future-workspace-controller`. Move to explicit ES modules in small batches with exact output parity. Keep CommonJS for Node tooling and dependency-injected factories where useful.
+- **M3 — migrate browser globals/legacy fragments (in progress):** 44 global-compat modules and 31 ordered fragments remain transitional. The first extractions are `ui.future-workspace-controller` and `ui.scanner-controller`; each generated candidate verifies source fingerprints and exact extracted-body parity. Continue with analysis/data modules in small batches. Keep CommonJS for Node tooling and dependency-injected factories where useful.
 - **M4 — single ESM build pipeline:** select/pin Vite only after an ESM entrypoint exists; commit lockfile and build ID; no parallel source-of-truth.
 - **M5 — UI and platform shells:** preserve one domain/application core and create browser, iOS, Android and desktop shells only after browser parity.
 - **M6 — production acceptance:** golden datasets, journal migration/export/import, scanner regression, Safari and rollback.
@@ -130,3 +130,14 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - The scanner-core candidate keeps its specialized workspace host override for the dynamic OKX market catalogue.
 - Registry now contains 94 modules and 27 isolated factories. The base modular core has 25 runtime factories; the visual browser release has 26.
 - Exact B+ compatibility/browser run on `8fbff3ebe71b896060ab248313ad5f9e7124d957` passed verification and all 22 functional browser steps. R2 mobile integration and live scanner admission were still running at this documentation update.
+
+## M3 checkpoint — scanner UI lifecycle controller
+
+- Added `ui.scanner-controller` as an isolated factory for the scanner UI; the original `scanner-ui.js` and `scanner-ui-bootstrap.js` remain build-only compatibility/parity sources.
+- The scanner-core builder verifies Git blob fingerprints for both legacy sources and exact extracted-body parity before injecting the controller into the generated candidate.
+- Injected `document`, `window`, `AbortController`, `MutationObserver`, `CustomEvent`, `Date`, `setInterval` and `clearInterval`; no hidden `globalThis` access.
+- The controller owns mount/unmount, active scan cancellation, pending request abort, observer disconnection, interval cleanup, event-listener removal and restoration of the host's original children.
+- A read-only lifecycle snapshot lets the browser regression assert that listeners, observers, abort controllers and intervals are all released after unmount.
+- No scanner scheduling, OKX pacing, B1/B2 analysis, market universe, B7 interpretation, LONG/SHORT/WAIT authority or journal behavior changed.
+- Registry: 95 modules, 28 isolated factories and 44 global-compat modules. Runtime factories: 25 base core, 26 visual release, 27 scanner-core candidate.
+- Exact-head CI is pending for this extraction.

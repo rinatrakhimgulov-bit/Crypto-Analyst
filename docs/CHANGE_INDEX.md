@@ -719,3 +719,11 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 - Kept the frozen compatibility UI source unchanged; build enforces Git blob and extracted-body parity.
 - Preserved the scanner-specific workspace host override.
 - B+ compatibility/browser suite passed on code head `8fbff3e`; R2 and live scanner workflows were pending.
+
+## 2026-12-01 — M3 scanner UI lifecycle controller
+
+- Added `ui.scanner-controller` as a dependency-injected scanner UI factory.
+- Retained the original scanner UI and bootstrap files as build-only parity sources with Git blob and exact body checks.
+- Added deterministic unmount cleanup for listeners, observers, abort controllers, intervals and host content.
+- Added isolated and real-browser lifecycle regression coverage.
+- No scanner analytics or trading-decision logic changed; exact-head CI pending.

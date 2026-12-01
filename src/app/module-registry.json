@@ -806,7 +806,7 @@
         "application.market-presentation",
         "chart.candle-chart",
         "scanner.runtime",
-        "ui.scanner",
+        "ui.scanner-controller",
         "ui.future-workspace-controller"
       ]
     },
@@ -828,9 +828,9 @@
         "src/app/scanner/scanner-ui-bootstrap.js"
       ],
       "format": "browser-script",
-      "migrationState": "global-compat",
+      "migrationState": "build-only",
       "dependsOn": [
-        "scanner.runtime"
+        "ui.scanner-controller"
       ]
     },
     {
@@ -1139,8 +1139,20 @@
         "application.market-presentation",
         "chart.candle-chart",
         "scanner.runtime",
-        "ui.scanner",
+        "ui.scanner-controller",
         "ui.application-bootstrap"
+      ]
+    },
+    {
+      "id": "ui.scanner-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/scanner/scanner-ui-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "scanner.runtime"
       ]
     }
   ]

@@ -125,7 +125,16 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h.state.symbol==='SOLUSDT'&&h.state.snapshotsByKey.get('okx:SOLUSDT:240')?.dataset.qualityReport.status==='VALID'},null,{timeout:20000});
    assert.equal(await page.locator('#caSymbol').inputValue(),'SOLUSDT');
    assert.ok(await page.locator('#chartCanvas').isVisible());assert.deepEqual(faults,[]);
-   console.log('PASS direct chart selector, SOL distinct candles and WS, unscanned row navigation, daily block, scan and filters');
+   const lifecycleBefore=await page.evaluate(()=>window.__BplusScannerUiController?.getLifecycleState());
+   assert.ok(lifecycleBefore&&lifecycleBefore.mounted,'scanner UI controller must be mounted');
+   assert.ok(lifecycleBefore.listeners>0,'scanner UI listeners must be tracked');
+   assert.ok(lifecycleBefore.observers>0,'scanner UI observers must be tracked');
+   assert.equal(lifecycleBefore.intervals,1,'scanner UI refresh interval must be tracked');
+   assert.equal(await page.evaluate(()=>window.__BplusScannerUiController.unmount()),true);
+   const lifecycleAfter=await page.evaluate(()=>window.__BplusScannerUiController.getLifecycleState());
+   assert.deepEqual(lifecycleAfter,{mounted:false,listeners:0,observers:0,abortControllers:0,intervals:0});
+   assert.equal(await page.evaluate(()=>window.__BplusScannerUiController.unmount()),false,'unmount must be idempotent');
+   console.log('PASS direct chart selector, SOL distinct candles and WS, unscanned row navigation, daily block, scan filters and scanner UI lifecycle cleanup');
   }
 
  }finally{await browser.close();await new Promise(r=>server.close(r));}

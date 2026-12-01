@@ -12,12 +12,12 @@ Draft PR: #122 (base: architecture/crypto-analyst-v2; не объединён)
 ## Текущий статус модульной архитектуры — 01.12.2026
 
 - Архитектура: modular monolith, один application composition root, один generated browser release.
-- Реестр: 94 модуля; 27 isolated factories; 25 runtime factories в базовом модульном core и 26 в визуальном browser release; 45 global-compat modules; 31 legacy fragment.
+- Реестр: 95 модулей; 28 isolated factories; 25 runtime factories в базовом модульном core, 26 в визуальном browser release и 27 в scanner-core candidate; 44 global-compat modules; 4 build-only entries; 31 legacy fragment.
 - M2 application composition прошёл B+ compatibility/browser, R2 browser/mobile, analytical regression и live OKX scanner admission на code head 29bc0c25.
 - Live scanner: 169 запросов без transport/browser errors; 25/25 допущены на 4H, 3/3 на 1H, 3/4 на 1D; ZEC 1D корректно заблокирован из-за недостаточной истории.
-- Hardening f9f49d4 удалил скрытые globalThis fallback из новых Bybit/MTF factories. M3: `future-workspace.js` вынесен в `createFutureWorkspaceController`; исходный legacy source проверяется Git blob fingerprint и body parity. B+ compatibility/browser run на `8fbff3e` прошёл, все 22 функциональных шага успешны; R2 mobile и live scanner admission ещё выполняются.
+- Hardening `f9f49d4` удалил скрытые `globalThis` fallback из новых Bybit/MTF factories. Exact-head CI на `8fbff3e` завершился 5/5 SUCCESS, включая R2 browser/mobile и live OKX scanner admission. M3 продолжен выделением `createScannerUiController`; текущий extraction ожидает отдельной exact-head проверки.
 - Stage B compatibility baseline не изменён. PR #122 остаётся Draft; main не трогали.
-- M3 уже начат: следующий модуль — scanner UI lifecycle, затем analysis/data modules. Не вводить Vite до чистой ESM entrypoint.
+- M3: `ui.scanner-controller` изолирует Scanner UI lifecycle; legacy browser scripts сохранены как build-only parity sources. Контроллер управляет listener/observer/abort/timer cleanup. Далее — analysis/data modules и legacy fragments. Vite не вводить до чистой ESM entrypoint.
 - Нельзя трактовать архитектурные или scanner admission тесты как доказательство точности торговых прогнозов или прибыльности.
 
 

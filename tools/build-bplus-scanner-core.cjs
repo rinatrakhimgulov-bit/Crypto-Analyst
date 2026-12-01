@@ -7,7 +7,48 @@ function renderScannerCandidate(rootDir=root){
  const binding=read('tools/build-bplus-modular.cjs').match(/const runB2Analysis=createB2AnalysisCoordinator\(\{([^\n]+?)\}\);/);
  assert.ok(binding&&binding[1].endsWith('avwapChartSession'),'B2 binding boundary');
  const deps=binding[1].replace(/avwapChartSession$/,'avwapChartSession:{update:()=>({status:"BLOCKED",reason:"SCAN_SESSION_NOT_USED"})}');
- const code=[read('src/data/okx-market-universe.js'),read('src/app/scanner/scan-scheduler.cjs'),read('src/app/scanner/scan-analyzer.cjs'),read('src/app/scanner/scanner-runtime-factory.cjs'),read('src/app/scanner/scanner-runtime.js').replace('@@SCAN_B2_DEPENDENCIES@@',()=>deps),read('src/app/scanner/scanner-ui.js'),read('src/app/scanner/scanner-ui-bootstrap.js')].join('\n');
+ const scannerUiSource=read('src/app/scanner/scanner-ui.js');
+ const scannerUiBootstrap=read('src/app/scanner/scanner-ui-bootstrap.js');
+ const scannerUiControllerSource=read('src/app/scanner/scanner-ui-controller.cjs');
+ const {gitBlob}=require('./build-stage-b-compat.cjs');
+ const uiSignature=scannerUiControllerSource.match(/const SCANNER_UI_COMPAT_BLOB = '([0-9a-f]{40})';/);
+ const bootstrapSignature=scannerUiControllerSource.match(/const SCANNER_UI_BOOTSTRAP_COMPAT_BLOB = '([0-9a-f]{40})';/);
+ assert.ok(uiSignature&&bootstrapSignature,'scanner UI compatibility fingerprints missing');
+ assert.equal(gitBlob(scannerUiSource),uiSignature[1],'scanner UI source drifted from extracted controller');
+ assert.equal(gitBlob(scannerUiBootstrap),bootstrapSignature[1],'scanner UI bootstrap source drifted from extracted controller');
+ assert.ok(scannerUiBootstrap.includes('mountScannerUI('),'scanner UI compatibility bootstrap boundary changed');
+ const uiFunction=scannerUiSource.match(/^function mountScannerUI\\(\\{[^}]+\\}\\)\\{/);
+ assert.ok(uiFunction,'scanner UI function boundary changed');
+ const legacyBody=scannerUiSource.slice(uiFunction[0].length,scannerUiSource.lastIndexOf('}'));
+ const bodyStart='      // @scanner-ui-body:start';
+ const bodyEnd='      // @scanner-ui-body:end';
+ const markerStart=scannerUiControllerSource.indexOf(bodyStart);
+ const markerEnd=scannerUiControllerSource.indexOf(bodyEnd,markerStart);
+ assert.ok(markerStart>=0&&markerEnd>markerStart,'scanner UI extracted body markers missing');
+ const bodyContent=scannerUiControllerSource.slice(scannerUiControllerSource.indexOf('\\n',markerStart)+1,markerEnd);
+ assert.equal(bodyContent.trim(),legacyBody.trim(),'scanner UI controller must preserve the frozen UI body');
+ const exportFooter='module.exports = { createScannerUiController };';
+ assert.ok(scannerUiControllerSource.includes(exportFooter),'scanner UI controller export missing');
+ const fingerprintBlock=scannerUiControllerSource.match(/^const SCANNER_UI_COMPAT_BLOB = '[0-9a-f]{40}';\\nconst SCANNER_UI_BOOTSTRAP_COMPAT_BLOB = '[0-9a-f]{40}';\\n/m);
+ assert.ok(fingerprintBlock,'scanner UI fingerprint block missing');
+ const scannerUiFactory=scannerUiControllerSource
+  .replace("'use strict';\\n",'')
+  .replace(fingerprintBlock[0],'')
+  .replace('\\n'+exportFooter+'\\n','')
+  .replace(bodyStart+'\\n','')
+  .replace('\\n'+bodyEnd,'');
+ const scannerUiRuntime=[
+  scannerUiFactory,
+  '(function initScannerUi(){',
+  "  'use strict';",
+  '  const runtime=window.__BplusScannerRuntime;',
+  '  if(!runtime||runtime.uiEnabled!==true)return;',
+  '  const scannerUiController=createScannerUiController({document,window,AbortController:window.AbortController,MutationObserver:window.MutationObserver,CustomEvent:window.CustomEvent,Date:window.Date,setInterval:window.setInterval.bind(window),clearInterval:window.clearInterval.bind(window)});',
+  '  window.__BplusScannerUiController=scannerUiController;',
+  '  scannerUiController.mount({scanner:runtime.scanner,gate:runtime.gate,fetchUniverse:runtime.fetchUniverse,isImpulseWatch:runtime.isImpulseWatch});',
+  '})();'
+ ].join('\\n');
+ const code=[read('src/data/okx-market-universe.js'),read('src/app/scanner/scan-scheduler.cjs'),read('src/app/scanner/scan-analyzer.cjs'),read('src/app/scanner/scanner-runtime-factory.cjs'),read('src/app/scanner/scanner-runtime.js').replace('@@SCAN_B2_DEPENDENCIES@@',()=>deps),scannerUiRuntime].join('\\n');
  assert.ok(!/<\/script/i.test(code));let html=renderVisual(rootDir);
  assert.equal(html.split('</body>').length,2);
  const replaceOnce=(a,b)=>{assert.equal(html.split(a).length,2,'scanner candidate boundary');html=html.replace(a,()=>b)};

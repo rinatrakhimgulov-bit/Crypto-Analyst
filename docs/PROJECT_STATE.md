@@ -12,15 +12,15 @@
 - Архитектурное решение: **modular monolith**, один продукт, один composition root, один генерируемый браузерный релиз. Микросервисы и второй build pipeline не вводятся.
 - Рабочая ветка: `architecture/modular-core-2026-12-01`.
 - Draft PR: [#122](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/122), base `architecture/crypto-analyst-v2`. Не объединён.
-- Реестр: 94 модуля; 27 isolated factories; 25 runtime factories в базовой модульной сборке и 26 в визуальном browser release; 45 global-compat модулей; 31 упорядоченный legacy fragment. M1 завершён; M2 application composition принят; M3 начат с выделения workspace UI в отдельный контроллер.
+- Реестр: 95 модулей; 28 isolated factories; 25 runtime factories в базовом модульном core, 26 в визуальном browser release и 27 в scanner-core candidate; 44 global-compat модуля; 4 build-only entries; 31 упорядоченный legacy fragment. M1 завершён; M2 application composition принят; M3 начат с выделения workspace UI в отдельный контроллер.
 - M2 exact-head evidence на `29bc0c25`:
   - B+ compatibility build: SUCCESS, 26/26 browser steps.
   - R2 browser/mobile integration: SUCCESS.
   - Analytical Engine Integration Candidate: SUCCESS.
   - Live OKX scanner admission: SUCCESS, 169 запросов; 25/25 на 4H, 3/3 на 1H, 3/4 на 1D. ZEC на 1D заблокирован по недостаточной истории листинга.
-- Последний hardening-коммит `f9f49d4` убрал скрытые `globalThis` fallback из новых Bybit/MTF factories и уточнил подпись источника. Architecture/unit/build verification прошла; полный browser rerun выполняется.
+- Hardening `f9f49d4` убрал скрытые `globalThis` fallback из новых Bybit/MTF factories. Exact-head CI на `8fbff3e` завершился 5/5 SUCCESS, включая R2 browser/mobile и live OKX scanner admission. M3 продолжен выделением `createScannerUiController`; новый extraction ожидает отдельной exact-head проверки.
 - M2 не доказывает точность прогнозов или прибыльность. Сканер и MTF probe остаются диагностическими; LONG/SHORT/WAIT и торговая авторизация не менялись.
-- M3 в работе: первый UI shell controller выделен; далее — scanner UI lifecycle и небольшие analysis/data modules, затем оставшиеся global-compat/legacy fragments. Vite рассматривается только после появления чистой ESM entrypoint.
+- M3: `ui.scanner-controller` владеет жизненным циклом Scanner UI; исходные `scanner-ui.js` и `scanner-ui-bootstrap.js` сохранены как build-only parity sources. Контроллер получает DOM/window/AbortController/MutationObserver/CustomEvent/Date/timers через явные зависимости и при unmount снимает listeners, observers, abort controllers и intervals. Следующая очередь — analysis/data modules и оставшиеся legacy fragments. Vite не вводить до чистой ESM entrypoint.
 - Native iOS/Android packaging не входит в M2; это отдельный platform-shell этап после стабилизации модульного ядра.
 
 ---
