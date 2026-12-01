@@ -42,7 +42,7 @@
     if(now>state.now+step||state.rows.length>=2000){bootstrap=true;reason=now>state.now+step?'GAP_REBOOTSTRAP':'BOUNDED_HISTORY_REBOOTSTRAP';}
    }
    const prior=bootstrap?null:state, repeated=prior&&now===prior.now;
-   const r=O.collect({...input,bootstrapStructure:bootstrap,priorZoneRecords:prior?.records||[]});
+   const r=O.collect({...input,bootstrapStructure:bootstrap,captureCurrentBar:!repeated,priorZoneRecords:prior?.records||[]});
    if(r.status!=='VALID')return fail(r.reason||'COLLECT_BLOCKED');
    if(repeated)return {...prior.result,snapshot_id:s.snapshot_id,context:r.context};
    const retained=prior?prior.rows.concat(rows.filter(c=>c.close_time_ms+lag>prior.now)):rows.slice();

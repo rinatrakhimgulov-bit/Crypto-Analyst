@@ -2,6 +2,7 @@
 const R=require('./b2_historical_replay.cjs'),O=require('../src/analysis/anchored-vwap-orchestrator.js'),E=require('../src/analysis/anchored-vwap-engine.js');
 function study(rows,symbol,tf,R,O,E){
  const step=R.STEP[tf],lag=R.LAG,start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1),anchors=[],records=[],collected=new Set(),stats={symbol,tf,cutoffs:0,types:{},excluded:{},replayChecks:0,referenceChecks:0,prefixChecks:0,displayMax:0,activeMax:0,terminal:{},futurePointErrors:0,contextChecks:0,breakVolumeChecks:0,retestVolumeChecks:0};
+ const compared=new Set(),changed=new Set();stats.retestConsistency={cutoffs:0,observedAppearances:0,matchedAppearances:0,changedAppearances:0,absentAppearances:0,reconstructedOnlyAppearances:0,byComparison:{}};
  let first=-1,last=-1,previous=null;
  const check=(v,m)=>{if(!v)throw Error(m)};
  const c=(row)=>({...row,canonical_symbol:symbol,timeframe:tf,market_type:'linear_perpetual',closed_state:'TIME_DERIVED'});
@@ -14,6 +15,10 @@ function study(rows,symbol,tf,R,O,E){
   check(ctx.volume.status==='VALID'&&ctx.volume.direction===null&&ctx.volume.available_at===t+lag,'volume context');
   check(ctx.profile.status==='VALID'&&ctx.profile.method==='UNIFORM_OHLC_RANGE_ESTIMATE_NOT_TRADE_PROFILE','profile disclosure');
   stats.contextChecks++;
+  const audit=ctx.retest_consistency,a=stats.retestConsistency;
+  check(audit&&audit.scope==='OBSERVED_IN_ACTIVE_FROZEN_WINDOW'&&audit.observed===audit.matched+audit.changed+audit.absent,'retest audit accounting');
+  a.cutoffs++;a.observedAppearances+=audit.observed;a.matchedAppearances+=audit.matched;a.changedAppearances+=audit.changed;a.absentAppearances+=audit.absent;a.reconstructedOnlyAppearances+=audit.reconstructedOnly;
+  for(const entry of audit.entries){check(entry.frozenAvailableAt==null||entry.frozenAvailableAt<=t+lag,'future frozen retest');compared.add(entry.lifecycleId);if(!['MATCH','NOT_IN_ROLLING_WINDOW'].includes(entry.comparison))changed.add(entry.lifecycleId);a.byComparison[entry.comparison]=(a.byComparison[entry.comparison]||0)+1;}
   if(ctx.latest_break_volume?.metrics){
    const b=ctx.latest_break_volume.metrics,j=rows.findIndex(x=>x.close_time_ms+lag===b.at);
    const med=key=>{const a=rows.slice(j-20,j).map(x=>x[key]).sort((a,b)=>a-b);return(a[9]+a[10])/2;};
@@ -40,6 +45,7 @@ function study(rows,symbol,tf,R,O,E){
   previous=w;
  }
  if(previous){for(const k of previous.history)stats.terminal[k.status]=(stats.terminal[k.status]||0)+1;stats.finalActive=previous.active.length;stats.finalHistory=previous.history.length;}
+ stats.retestConsistency.uniqueObservedLifecycles=compared.size;stats.retestConsistency.uniqueChangedLifecycles=changed.size;
  return stats;
 }
 const fs=require('node:fs'),path=require('node:path');

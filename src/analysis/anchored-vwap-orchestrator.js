@@ -43,7 +43,7 @@
   if(z!==undefined){
    if(z.status!=='VALID'||z.engine_version!=='2.0.0-b2e'||z.policy_version!=='b2e-retest-engine-v1'||z.snapshot_id!==s.snapshot_id||z.symbol!==s.canonical_symbol||z.timeframe!==tf||z.analysis_as_of_ms!==t||z.admission?.snapshot_id!==s.snapshot_id||!Array.isArray(z.lifecycles))return fail('ZONE_SCOPE');
    for(const l of z.lifecycles){
-    if(l.breakout_available_at_ms!==now)continue;
+    if(input.captureCurrentBar===false||l.breakout_available_at_ms!==now)continue;
     const e=byId.get(l.breakout_event_id),h=l.historical_zone;
     if(!e||!h||l.direction!==e.direction||l.breakout_available_at_ms!==e.available_at_ms||l.breakout_candle_close_time_ms!==e.breaking_candle_close_time_ms||!Number.isFinite(h.lower_bound)||!Number.isFinite(h.upper_bound)||h.lower_bound>h.upper_bound||!h.pivot_ids?.includes(e.source_pivot_id)||l.lifecycle_id!==['B2E',e.event_id,h.historical_zone_id].join(':'))return fail('ZONE_EVENT_PROVENANCE');
     const bull=e.direction==='BULLISH',boundary=bull?h.upper_bound:h.lower_bound;
