@@ -23,8 +23,8 @@ function createApplicationBootstrap({
   createChartControlsController
 } = {}) {
   if (!document || typeof document.getElementById !== 'function' ||
-      typeof document.querySelectorAll !== 'function' ||
-      !window || !state || !chart || typeof makeKey !== 'function' ||
+      typeof document.querySelectorAll !== 'function' || typeof document.createElement !== 'function' ||
+      !window || typeof window.addEventListener !== 'function' || typeof window.removeEventListener !== 'function' || !state || !chart || typeof makeKey !== 'function' ||
       typeof okxPreview !== 'boolean' ||
       typeof resetStageBMtf !== 'function' || typeof loadAndAnalyze !== 'function' ||
       typeof freshLiveTicker !== 'function' || typeof renderLivePrice !== 'function' ||
@@ -39,7 +39,8 @@ function createApplicationBootstrap({
   const symbolSegment = document.getElementById('symbolSeg');
   const timeframeSegment = document.getElementById('tfSeg');
   if (!symbolSegment || typeof symbolSegment.addEventListener !== 'function' ||
-      typeof symbolSegment.removeEventListener !== 'function' ||
+      typeof symbolSegment.removeEventListener !== 'function' || typeof symbolSegment.appendChild !== 'function' ||
+      typeof symbolSegment.removeChild !== 'function' ||
       !timeframeSegment || typeof timeframeSegment.addEventListener !== 'function' ||
       typeof timeframeSegment.removeEventListener !== 'function') {
     throw new TypeError('APPLICATION_BOOTSTRAP_MARKET_CONTROLS');
@@ -71,14 +72,30 @@ function createApplicationBootstrap({
     });
   }
 
+  let dynamicSymbolButton = null;
   function selectChartMarket(nextSymbol, nextTimeframe) {
-    const symbolButtons = [...document.querySelectorAll('#symbolSeg button')];
+    if (typeof nextSymbol !== 'string' || !/^[A-Z0-9]+USDT$/.test(nextSymbol) ||
+        !['60', '240', 'D'].includes(nextTimeframe)) return false;
     const timeframeButtons = [...document.querySelectorAll('#tfSeg button')];
-    const symbolButton = symbolButtons.find(button => button.dataset.symbol === nextSymbol);
     const timeframeButton = timeframeButtons.find(button => button.dataset.tf === nextTimeframe);
-    if (!symbolButton || !timeframeButton) return false;
-    const changed = marketSelectionController.select(nextSymbol, nextTimeframe);
-    if (!changed) return false;
+    if (!timeframeButton) return false;
+    let symbolButtons = [...document.querySelectorAll('#symbolSeg button')];
+    let symbolButton = symbolButtons.find(button => button.dataset.symbol === nextSymbol);
+    if (!symbolButton) {
+      if (dynamicSymbolButton && dynamicSymbolButton.parentNode === symbolSegment) {
+        symbolSegment.removeChild(dynamicSymbolButton);
+      }
+      symbolButton = document.createElement('button');
+      symbolButton.type = 'button';
+      symbolButton.dataset.symbol = nextSymbol;
+      symbolButton.textContent = nextSymbol;
+      symbolSegment.appendChild(symbolButton);
+      dynamicSymbolButton = symbolButton;
+      symbolButtons = [...document.querySelectorAll('#symbolSeg button')];
+    }
+    const unchanged = state.symbol === nextSymbol && state.interval === nextTimeframe;
+    const changed = unchanged ? false : marketSelectionController.select(nextSymbol, nextTimeframe);
+    if (!changed && !unchanged) return false;
     symbolButtons.forEach(button => button.classList.toggle('active', button === symbolButton));
     timeframeButtons.forEach(button => button.classList.toggle('active', button === timeframeButton));
     return true;
@@ -94,6 +111,11 @@ function createApplicationBootstrap({
       ? event.target.closest('button[data-tf]') : null;
     if (button) selectChartMarket(state.symbol, button.dataset.tf);
   }
+  function onScannerOpen(event) {
+    const detail = event && event.detail;
+    if (!detail || typeof detail.symbol !== 'string' || typeof detail.interval !== 'string') return false;
+    return selectChartMarket(detail.symbol, detail.interval);
+  }
 
   let attached = false;
   function attach() {
@@ -101,6 +123,7 @@ function createApplicationBootstrap({
     chartControlsController.attach();
     symbolSegment.addEventListener('click', onSymbolClick);
     timeframeSegment.addEventListener('click', onTimeframeClick);
+    window.addEventListener('ca-scan-open', onScannerOpen);
     if (okxPreview) marketLifecycleController.attach();
     else bybitWsClient.attachLifecycle();
     window.__BplusSelectChartMarket=selectChartMarket;
@@ -113,6 +136,7 @@ function createApplicationBootstrap({
     chartControlsController.detach();
     symbolSegment.removeEventListener('click', onSymbolClick);
     timeframeSegment.removeEventListener('click', onTimeframeClick);
+    window.removeEventListener('ca-scan-open', onScannerOpen);
     if (okxPreview) marketLifecycleController.detach();
     else if (typeof bybitWsClient.detachLifecycle === 'function') bybitWsClient.detachLifecycle();
     if (window.__BplusSelectChartMarket === selectChartMarket) delete window.__BplusSelectChartMarket;

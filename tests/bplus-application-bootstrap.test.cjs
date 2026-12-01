@@ -5,6 +5,10 @@ const { createApplicationBootstrap } = require('../src/app/bootstrap/application
 class FakeElement {
   constructor(dataset = {}) {
     this.dataset = dataset;
+    this.children = [];
+    this.parentNode = null;
+    this.textContent = '';
+    this.type = '';
     this.classes = new Set();
     this.handlers = new Map();
     this.classList = {
@@ -27,6 +31,8 @@ class FakeElement {
     return null;
   }
   click(target = this) { for (const handler of this.handlers.get('click') || []) handler({ target }); }
+  appendChild(node) { node.parentNode = this; this.children.push(node); return node; }
+  removeChild(node) { const i = this.children.indexOf(node); if (i >= 0) this.children.splice(i, 1); node.parentNode = null; return node; }
   listenerCount() { return [...this.handlers.values()].reduce((n, set) => n + set.size, 0); }
 }
 
@@ -36,15 +42,22 @@ function fixture({ okxPreview = true } = {}) {
   const symbolSegment = new FakeElement();
   const timeframeSegment = new FakeElement();
   const document = {
+    createElement: () => new FakeElement(),
     getElementById(id) {
       return id === 'symbolSeg' ? symbolSegment : id === 'tfSeg' ? timeframeSegment : null;
     },
     querySelectorAll(selector) {
-      return selector === '#symbolSeg button' ? symbolButtons :
+      return selector === '#symbolSeg button' ? [...symbolButtons, ...symbolSegment.children] :
         selector === '#tfSeg button' ? timeframeButtons : [];
     }
   };
-  const window = {};
+  const windowListeners = new Map();
+  const window = {
+    addEventListener(type, handler) { if (!windowListeners.has(type)) windowListeners.set(type, new Set()); windowListeners.get(type).add(handler); },
+    removeEventListener(type, handler) { windowListeners.get(type)?.delete(handler); },
+    dispatchEvent(event) { for (const handler of windowListeners.get(event.type) || []) handler(event); return true; },
+    listenerCount(type) { return windowListeners.get(type)?.size || 0; }
+  };
   const state = { symbol: 'BTCUSDT', interval: '240' };
   const events = [];
   const chartControlsController = {
@@ -112,6 +125,19 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.state.symbol, 'BTCUSDT', 'symbol segment event delegates through the composition root');
   f.timeframeSegment.click(f.timeframeButtons[2]);
   assert.equal(f.state.interval, 'D', 'timeframe segment event delegates through the composition root');
+  f.window.dispatchEvent({ type: 'ca-scan-open', detail: { symbol: 'SOLUSDT', interval: '60' } });
+  assert.equal(f.state.symbol, 'SOLUSDT', 'scanner open event selects an instrument outside the starter buttons');
+  assert.equal(f.state.interval, '60');
+  assert.equal(f.symbolSegment.children.length, 1);
+  assert.equal(f.symbolSegment.children[0].dataset.symbol, 'SOLUSDT');
+  assert.equal(f.symbolSegment.children[0].classList.contains('active'), true);
+  f.window.dispatchEvent({ type: 'ca-scan-open', detail: { symbol: 'BNBUSDT', interval: '240' } });
+  assert.equal(f.state.symbol, 'BNBUSDT');
+  assert.equal(f.symbolSegment.children.length, 1, 'only one dynamic scanner symbol button is retained');
+  assert.equal(f.symbolSegment.children[0].dataset.symbol, 'BNBUSDT');
+  f.window.dispatchEvent({ type: 'ca-scan-open', detail: { symbol: 'NOT-A-MARKET', interval: '240' } });
+  assert.equal(f.state.symbol, 'BNBUSDT', 'invalid scanner event is ignored');
+  assert.equal(f.window.listenerCount('ca-scan-open'), 1);
 
   assert.equal(f.bootstrap.detach(), true);
   assert.equal(f.bootstrap.detach(), false, 'detach is idempotent');
@@ -119,6 +145,9 @@ function fixture({ okxPreview = true } = {}) {
   assert.equal(f.symbolSegment.listenerCount(), 0);
   assert.equal(f.timeframeSegment.listenerCount(), 0);
   assert.equal(f.window.__BplusSelectChartMarket, undefined);
+  assert.equal(f.window.listenerCount('ca-scan-open'), 0, 'scanner event listener is removed on detach');
+  f.window.dispatchEvent({ type: 'ca-scan-open', detail: { symbol: 'ADAUSDT', interval: '60' } });
+  assert.equal(f.state.symbol, 'BNBUSDT', 'detached workspace ignores scanner events');
 }
 
 {

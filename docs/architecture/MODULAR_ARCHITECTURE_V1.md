@@ -79,3 +79,7 @@ Supabase authentication UI and session lifecycle now run through `createJournalA
 
 ### M2 checkpoint — journal UI bindings
 The new `createJournalUiController` owns the existing save, JSON export/import, follow-up and actual-trade form listeners. It delegates all record operations and status reporting to injected functions, preserves the original field mapping and clear-on-success behavior, and supports idempotent attach/detach. It does not change journal schemas, validation, capture policy or persistence. Tests use synthetic DOM elements and operations only.
+
+
+### M2 checkpoint — scanner-to-chart navigation
+The chart workspace now listens for the scanner's `ca-scan-open` event and routes valid USDT symbols/timeframes through the same market-selection controller used by the chart controls. If a scanned instrument is not one of the two starter buttons, the workspace creates one temporary symbol button and replaces it when another scanner-only instrument is selected. The event listener is removed on detach. This closes the previously unhandled scanner button path without mixing scanner classifications into chart decision logic.
