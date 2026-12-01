@@ -187,7 +187,6 @@ function modularRender(rootDir=root){
       assert.equal(compat[1].trim(),text.slice(lifecycleI,lifecycleJ).trim(),'live data lifecycle must remain byte-equivalent to legacy body');
       const lifecycleBinding=[
         lifecycleFactory,
-        "    const POLL_INTERVAL_MS = 30000;",
         "    const liveDataLifecycle=createLiveDataLifecycle({",
         "      state,makeKey,document,OKX_PREVIEW,okxTicker,BybitWsClient,fmtPrice,",
         "      B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,",
