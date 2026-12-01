@@ -21,6 +21,7 @@ jobs:
       - run: node tests/bplus-journal-service.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
       - run: node tests/bplus-market-presentation.test.cjs
+      - run: node tests/bplus-market-universe.test.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
       - run: node tools/build-bplus-visual.cjs
