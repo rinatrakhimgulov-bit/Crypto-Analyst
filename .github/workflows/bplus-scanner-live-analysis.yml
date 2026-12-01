@@ -7,6 +7,10 @@ on:
     paths:
       - 'tests/bplus-scanner-live-analysis.cjs'
       - 'src/app/scanner/**'
+      - 'src/app/runtime/**'
+      - 'src/app/module-registry.json'
+      - 'tools/build-bplus-modular.cjs'
+      - 'tools/build-bplus-visual.cjs'
       - 'src/data/okx-market-universe.js'
       - 'tools/build-bplus-scanner-core.cjs'
       - 'tools/build-bplus-scanner-phone.cjs'
