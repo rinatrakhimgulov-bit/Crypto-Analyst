@@ -27,4 +27,7 @@ for (const sourcePath of ['src/data/bybit-websocket-client.cjs','src/app/runtime
   const source = fs.readFileSync(path.join(__dirname, '..', sourcePath), 'utf8');
   assert.equal(source.includes('globalThis'), false, sourcePath + ' must use explicit injected browser/clock dependencies');
 }
+assert.ok(registry.modules.some(m=>m.id==='ui.future-workspace-controller'&&m.dependsOn.includes('ui.application-bootstrap')));
+const workspaceControllerSource=fs.readFileSync(path.join(__dirname,'..','src/app/ui/future-workspace-controller.cjs'),'utf8');
+assert.equal(workspaceControllerSource.includes('globalThis'),false,'future workspace controller must use injected browser dependencies');
 console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG, safe paths and explicit dependency injection');

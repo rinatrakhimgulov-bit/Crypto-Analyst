@@ -806,7 +806,8 @@
         "application.market-presentation",
         "chart.candle-chart",
         "scanner.runtime",
-        "ui.scanner"
+        "ui.scanner",
+        "ui.future-workspace-controller"
       ]
     },
     {
@@ -1122,6 +1123,24 @@
         "analysis.b2f-mtf-structure-confluence-engine",
         "application.market-data-runtime",
         "legacy.inline-runtime"
+      ]
+    },
+    {
+      "id": "ui.future-workspace-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/future-workspace-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service",
+        "application.load-and-analyze",
+        "application.market-presentation",
+        "chart.candle-chart",
+        "scanner.runtime",
+        "ui.scanner",
+        "ui.application-bootstrap"
       ]
     }
   ]

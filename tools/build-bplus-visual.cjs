@@ -6,7 +6,22 @@ function renderVisual(rootDir=root){
   const original=modularRender(rootDir).html;
   const read=p=>fs.readFileSync(path.resolve(rootDir,p),'utf8');
   const css=read('src/app/ui/future-workspace.css');
-  const js=read('src/app/ui/future-workspace.js');
+  const legacyJs=read('src/app/ui/future-workspace.js');
+  const controllerSource=read('src/app/ui/future-workspace-controller.cjs');
+  const {gitBlob}=require('./build-stage-b-compat.cjs');
+  const signature=controllerSource.match(/const FUTURE_WORKSPACE_COMPAT_BLOB = '([0-9a-f]{40})';/);
+  assert.ok(signature,'future workspace compatibility fingerprint missing');
+  assert.equal(gitBlob(legacyJs),signature[1],'future workspace source drifted from extracted controller');
+  const exportFooter=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+  assert.ok(exportFooter.test(controllerSource),'future workspace controller export missing');
+  const factory=controllerSource.replace(exportFooter,'').replace(/^'use strict';\s*/,'').replace(/^const FUTURE_WORKSPACE_COMPAT_BLOB = '[0-9a-f]{40}';\s*/m,'');
+  const js=[factory,
+    '(function bootFutureWorkspace(){',
+    '  const controller=createFutureWorkspaceController({window,document,journalState,Event:window.Event,MutationObserver:window.MutationObserver,Date:window.Date,requestAnimationFrame:window.requestAnimationFrame.bind(window)});',
+    '  controller.mount();',
+    '  window.__BplusFutureWorkspaceController=controller;',
+    '})();'
+  ].join('\n');
   assert.equal(original.split('</body>').length,2);
   assert.ok(!/<\/script/i.test(js));assert.ok(!/<\/style/i.test(css));
   // Style-only replacement inside the generated CandleChart factory. Frozen source remains unchanged.
