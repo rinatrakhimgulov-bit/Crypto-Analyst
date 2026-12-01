@@ -16,6 +16,7 @@ assert.ok(html.includes('okxLiveTickController=applicationBootstrap.okxLiveTickC
 assert.ok(html.includes('function createApplicationBootstrap('));
 assert.ok(html.includes('applicationBootstrap=createApplicationBootstrap('));
 assert.ok(html.includes('applicationBootstrap.attach();'));
+assert.ok(html.includes('window.__BplusSelectChartMarket=selectChartMarket;'));
 assert.ok(html.includes('function createChartControlsController('));
 assert.ok(html.includes('const chartControlsController=createChartControlsController('));
 assert.ok(html.includes('function createJournalCloudReceiptStore('));

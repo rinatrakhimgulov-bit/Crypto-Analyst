@@ -103,7 +103,7 @@ function createApplicationBootstrap({
     timeframeSegment.addEventListener('click', onTimeframeClick);
     if (okxPreview) marketLifecycleController.attach();
     else bybitWsClient.attachLifecycle();
-    window.__BplusSelectChartMarket = selectChartMarket;
+    window.__BplusSelectChartMarket=selectChartMarket;
     attached = true;
     return true;
   }
