@@ -1,0 +1,31 @@
+name: B+ scanner live analytical admission
+on:
+  push:
+    branches:
+      - architecture/crypto-analyst-v2
+    paths:
+      - 'tests/bplus-scanner-live-analysis.cjs'
+      - '.github/workflows/bplus-scanner-live-analysis.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/build-bplus-scanner-phone.cjs
+      - name: Real OKX data through B1 B2 scanner, 25 markets 4H plus 3 each 1H and 1D
+        run: node tests/bplus-scanner-live-analysis.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bplus-scanner-live-analysis-evidence
+          path: dist/bplus-scanner-live-analysis.json
+          if-no-files-found: warn

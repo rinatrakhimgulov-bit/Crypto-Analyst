@@ -1,0 +1,58 @@
+'use strict';
+const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {createOkxRequestGate}=require('../src/app/scanner/okx-request-gate.cjs');
+const html=fs.readFileSync('dist/bplus-scanner-phone.html','utf8');
+const report={source:'OKX real public REST via test transport bridge; browser B1/B2/Squeeze scanner',startedAt:new Date().toISOString(),status:'FAILED',runs:[],transportErrors:[],pageErrors:[]};
+let calls=0,browser,server;
+const gate=createOkxRequestGate();
+(async()=>{
+ try{
+  server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8'});r.end(html)});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  page.on('pageerror',e=>report.pageErrors.push(e.message));
+  await page.routeWebSocket(/.*/,s=>s.close());
+  await page.route('**/*',async r=>{
+   const url=new URL(r.request().url());
+   if(url.hostname==='127.0.0.1')return r.continue();
+   if(url.hostname!=='www.okx.com')return r.abort();
+   try{calls++;const j=await gate.request(url.pathname+url.search);return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(j)})}
+   catch(e){report.transportErrors.push(String(e?.message||e));return r.abort()}
+  });
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?test=1&venue=okx');
+  await page.waitForFunction(()=>window.__BplusScannerTestHooks&&window.__CryptoAnalystTestHooks?.journal.state.ready);
+  const catalog=await page.evaluate(()=>window.__BplusScannerTestHooks.universe());
+  report.eligibleCount=catalog.eligibleCount;report.selected=catalog.markets.map(m=>({symbol:m.symbol,category:m.instCategory,turnover:m.approxTurnoverUSDT,spread:m.spreadBps}));
+  assert.equal(catalog.markets.length,25,'LIVE_UNIVERSE_COUNT');
+  assert.ok(catalog.markets.every(m=>m.instCategory==='1'),'LIVE_CRYPTO_ONLY');
+  // Run 4H on full universe; keep other timeframe checks bounded to three representative liquid contracts.
+  for(const [interval,markets] of [['240',catalog.markets],['60',catalog.markets.slice(0,3)],['D',catalog.markets.slice(0,3)]]){
+   const started=Date.now();
+   const out=await page.evaluate(({markets,interval})=>window.__BplusScannerTestHooks.scan(markets,interval),{markets,interval});
+   const valid=out.rows.filter(r=>r.status==='VALID');
+   const featureCounts={zones:0,events:0,retests:0,impulse:0,squeeze:0,setups:0};
+   for(const r of valid){
+    const f=r.features;
+    assert.ok(f&&r.quality==='VALID'&&r.interval===interval);
+    assert.ok([...f.events,...f.retests,...(f.setups||[])].every(e=>e.availableAtMs<=r.asOfMs),'FUTURE_EVIDENCE');
+    featureCounts.zones+=f.zones.length;featureCounts.events+=f.events.length;featureCounts.retests+=f.retests.length;
+    featureCounts.impulse+=Number(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF','SELL_OFF_PARTIAL_EVIDENCE'].includes(f.impulse?.classification));
+    featureCounts.squeeze+=Number(f.squeeze?.state==='SQUEEZE'||f.squeeze?.event==='RELEASE');featureCounts.setups+=(f.setups||[]).length;
+   }
+   report.runs.push({interval,selected:markets.length,valid:valid.length,status:out.status,durationMs:Date.now()-started,featureCounts,rows:out.rows});
+   console.log(JSON.stringify({interval,selected:markets.length,valid:valid.length,featureCounts,status:out.status,durationMs:Date.now()-started,blocked:out.rows.filter(r=>r.status!=='VALID').map(r=>({symbol:r.symbol,reason:r.reason}))}));
+  }
+  assert.deepEqual(report.pageErrors,[]);
+  assert.equal(report.runs.length,3);
+  assert.ok(report.runs.every(r=>r.status==='COMPLETE'&&r.valid===r.selected),'LIVE_ANALYSIS_PARTIAL');
+  report.status='COMPLETE';
+ }catch(e){report.error=String(e?.message||e);process.exitCode=1;console.error(report.error)}
+ finally{
+  report.requests=calls;report.finishedAt=new Date().toISOString();
+  fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/bplus-scanner-live-analysis.json',JSON.stringify(report,null,2));
+  console.log(JSON.stringify({status:report.status,requests:calls,runs:report.runs.map(r=>({interval:r.interval,selected:r.selected,valid:r.valid})),transportErrors:report.transportErrors,pageErrors:report.pageErrors,error:report.error}));
+  if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));
+ }
+})();
