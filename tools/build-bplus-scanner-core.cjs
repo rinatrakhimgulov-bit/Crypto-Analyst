@@ -17,7 +17,7 @@ function renderScannerCandidate(rootDir=root){
  assert.equal(gitBlob(scannerUiSource),uiSignature[1],'scanner UI source drifted from extracted controller');
  assert.equal(gitBlob(scannerUiBootstrap),bootstrapSignature[1],'scanner UI bootstrap source drifted from extracted controller');
  assert.ok(scannerUiBootstrap.includes('mountScannerUI('),'scanner UI compatibility bootstrap boundary changed');
- const uiFunction=scannerUiSource.match(/^function mountScannerUI\\(\\{[^}]+\\}\\)\\{/);
+ const uiFunction=scannerUiSource.match(/^function mountScannerUI\(\{[^}]+\}\)\{/);
  assert.ok(uiFunction,'scanner UI function boundary changed');
  const legacyBody=scannerUiSource.slice(uiFunction[0].length,scannerUiSource.lastIndexOf('}'));
  const bodyStart='      // @scanner-ui-body:start';
@@ -25,18 +25,18 @@ function renderScannerCandidate(rootDir=root){
  const markerStart=scannerUiControllerSource.indexOf(bodyStart);
  const markerEnd=scannerUiControllerSource.indexOf(bodyEnd,markerStart);
  assert.ok(markerStart>=0&&markerEnd>markerStart,'scanner UI extracted body markers missing');
- const bodyContent=scannerUiControllerSource.slice(scannerUiControllerSource.indexOf('\\n',markerStart)+1,markerEnd);
+ const bodyContent=scannerUiControllerSource.slice(scannerUiControllerSource.indexOf('\n',markerStart)+1,markerEnd);
  assert.equal(bodyContent.trim(),legacyBody.trim(),'scanner UI controller must preserve the frozen UI body');
  const exportFooter='module.exports = { createScannerUiController };';
  assert.ok(scannerUiControllerSource.includes(exportFooter),'scanner UI controller export missing');
- const fingerprintBlock=scannerUiControllerSource.match(/^const SCANNER_UI_COMPAT_BLOB = '[0-9a-f]{40}';\\nconst SCANNER_UI_BOOTSTRAP_COMPAT_BLOB = '[0-9a-f]{40}';\\n/m);
+ const fingerprintBlock=scannerUiControllerSource.match(/^const SCANNER_UI_COMPAT_BLOB = '[0-9a-f]{40}';\nconst SCANNER_UI_BOOTSTRAP_COMPAT_BLOB = '[0-9a-f]{40}';\n/m);
  assert.ok(fingerprintBlock,'scanner UI fingerprint block missing');
  const scannerUiFactory=scannerUiControllerSource
-  .replace("'use strict';\\n",'')
+  .replace("'use strict';\n",'')
   .replace(fingerprintBlock[0],'')
-  .replace('\\n'+exportFooter+'\\n','')
-  .replace(bodyStart+'\\n','')
-  .replace('\\n'+bodyEnd,'');
+  .replace('\n'+exportFooter+'\n','')
+  .replace(bodyStart+'\n','')
+  .replace('\n'+bodyEnd,'');
  const scannerUiRuntime=[
   scannerUiFactory,
   '(function initScannerUi(){',
