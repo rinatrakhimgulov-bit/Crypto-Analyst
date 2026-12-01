@@ -1,6 +1,8 @@
 'use strict';
 // A separate read-only consumer of admitted snapshots; never calls chart rendering or journal.
 const SCAN_STEPS=Object.freeze({'60':3600000,'240':14400000,D:86400000});
+// Exact engine labels; NO_IMPULSE and unconfirmed displacement are not watch events.
+function isImpulseWatch(value){return ['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF','SELL_OFF_PARTIAL_EVIDENCE'].includes(value);}
 function scanFeatures(result,squeeze,asOf,step){
  const recent=t=>Number.isSafeInteger(t)&&t<=asOf&&t>=asOf-3*step;
  const zoneContext=result.zoneContext?.status==='VALID'?result.zoneContext.active_zone_selection:null;
@@ -37,4 +39,4 @@ function createScanAnalyzer({fetchDataset,toSnapshot,validate,analyzeB2,analyzeS
   return {...base,status:'VALID',features:scanFeatures(result,squeeze,asOf,step)};
  };
 }
-if(typeof module==='object'&&module.exports)module.exports={createScanAnalyzer,scanFeatures};
+if(typeof module==='object'&&module.exports)module.exports={createScanAnalyzer,scanFeatures,isImpulseWatch};

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium}=require('playwright');
-const html=fs.readFileSync('dist/bplus-phone-preview.html','utf8');
+const html=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-phone-preview.html','utf8');
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8'});r.end(html)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -24,6 +24,7 @@ const html=fs.readFileSync('dist/bplus-phone-preview.html','utf8');
   const page=await c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/?test=1&venue=okx');
   await page.waitForFunction(()=>window.__CryptoAnalystTestHooks?.journal.state.ready&&document.body.classList.contains('ca-future'));
+  if(process.env.CA_SCANNER_CORE==='1'){await page.locator('[data-ca-nav="scanner"]').click();assert.ok(await page.locator('#caUniverseRefresh').isVisible());assert.ok(await page.locator('#caScanStart').isDisabled());}
   const storage=await page.evaluate(()=>({ops:window.previewStorageOps.slice(),db:window.previewDbOps.slice(),observations:window.__CryptoAnalystTestHooks.journal.state.envelope.observations.length}));
   assert.equal(storage.observations,0);assert.ok(storage.db.includes('bplus-preview:cryptoAnalyst.journalArchive.v1'),JSON.stringify(storage));
   assert.ok(storage.db.every(x=>x.startsWith('bplus-preview:')),JSON.stringify(storage));

@@ -1,0 +1,14 @@
+# Stage C — approved Market Intelligence concept
+Date: 2026-12-01. Owner approved the single-widget concept and requested recording it before continuing B+. Design reference: user-confirmed screenshot IMG_3700.jpeg in conversation; not a claim of implemented functionality. 
+Placement: Analysis → Market Overview (Обзор рынка), never on main chart. Keep chart-first interface and landscape focus. One compact dark widget, two columns of six metric cards, each with label, current value, units, context/change or freshness and optional mini bar. Cards expandable/tappable to history, graph, interpretation, source and timestamps. Beneath cards: Analytical Context (market sentiment, volatility risk, research priority). Values in supplied concept are illustrative only (24/100 fear, 38/100 alt season, 58.4% dominance, +5.2% OI, -185M USD ETF flow, +0.012% funding); never seed production with these numbers or present unverified classifications as facts. Use missing/stale/blocked instead.
+| Metric | Proposed research |
+|---|---|
+| Fear & Greed | CMC methodology, availability, timestamp; sentiment context not a contrarian signal by itself |
+| Altcoin Season Index | relative strength vs BTC; index methodology, historical membership and timing |
+| BTC Dominance | share of market cap; denominator/supply methodology, change in percentage points |
+| Open Interest | distinguish units, instrument/venue/aggregate scope, 24h change baseline |
+| ETF Net Flow | net subscription/redemption in USD, date/session and reporting lag, not live cash flow |
+| Funding Rate | contract/venue, settlement period, observed vs predicted, aggregation and weighting |
+Additional research candidates: CMC20/CMC100, RSI breadth/heatmap, exchange flows, token unlocks, implied volatility, market cycle metrics, sentiment; CoinGlass as candidate for derivatives, OKX as contract source. Verify official docs, API terms/licensing, auth, CORS, actual regional access, costs/limits, historical coverage and event-time publication lag before integration. No API credentials in browser. No assumption of free/unlimited access. Missing providers do not fabricate results. Store provenance, units, instrument/market scope, source time, availability time, retrieval time, freshness, method/version; prevent future leakage in replay. No direction change based on overlapping sentiment/volatility/derivatives inputs without independent validation. 
+Future consumer interfaces: scanner context, Stage D statistical models, Stage E Smart Risk Engine. The smart calculator remains E: balance/risk/entry/stop/target/size, fees/slippage/funding, leverage/margin, liquidation uncertainty, portfolio correlations; analytical invalidation and risk warnings, no auto-orders. 
+Sequence: finish B+5 and B+6 first. Stage C research only when owner starts C. This is a design/roadmap decision, not a commitment to all data sources or features.

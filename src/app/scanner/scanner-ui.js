@@ -24,7 +24,7 @@ function mountScannerUI({scanner,request,gate}){
   for(const z of f.zones||[])out.push(['ZONE',(z.side==='SUPPORT'?'Поддержка':'Сопротивление')+' · '+z.distanceAtr.toFixed(2)+' ATR']);
   for(const e of f.events||[])out.push(['EVENT',e.type+' · '+(e.direction||'')]);
   for(const r of f.retests||[])out.push(['RETEST',r.status==='RETEST_SUCCESSFUL'?'Ретест удержан':'Ретест не удержан']);
-  if(f.impulse&&/IMPULSE|DUMP|PUMP/.test(f.impulse.classification||''))out.push(['IMPULSE',f.impulse.classification+' · '+(f.impulse.direction||'')]);
+  if(f.impulse&&isImpulseWatch(f.impulse.classification))out.push(['IMPULSE',f.impulse.classification+' · '+(f.impulse.direction||'')]);
   if(f.squeeze?.state==='SQUEEZE'||f.squeeze?.event==='RELEASE')out.push(['SQUEEZE',f.squeeze.event==='RELEASE'?'Выход из Squeeze':'Squeeze · '+f.squeeze.bars+' баров']);
   for(const s of f.setups||[])out.push(['SETUP',s.type+' · '+s.status]);
   return out;
@@ -38,12 +38,12 @@ function mountScannerUI({scanner,request,gate}){
    visible++;
    const card=el('article','ca-scan-card');card.dataset.symbol=m.symbol;
    const title=el('div','ca-scan-title');title.append(el('strong','',m.symbol),el('span','',stale?'Устарело':row?.status||'Не проверен'));
-   const stats=el('p','ca-sub','Оборот ≈ '+(m.approxTurnoverUSDT/1e6).toFixed(1)+' млн USDT · Спред '+m.spreadBps.toFixed(1)+' б.п.');
+   const stats=el('p','ca-sub','Оборот (снимок каталога) ≈ '+(m.approxTurnoverUSDT/1e6).toFixed(1)+' млн USDT · Спред '+m.spreadBps.toFixed(1)+' б.п.');
    const context=el('p','ca-sub',row?.status==='VALID'&&!stale?[row.features?.structure,row.features?.regime,row.features?.impulse?.classification].filter(Boolean).join(' · ')||'Контекст не определён':row?.reason||'История ещё не проверена');
    const chipBox=el('div','ca-scan-tags');for(const [,label] of signals)chipBox.append(el('span','',label));
    if(row?.status==='VALID'&&!stale&&!signals.length)chipBox.append(el('span','','Нет событий по фильтрам'));
    const time=el('small','',row?.asOfMs?'Снимок: '+new Date(row.asOfMs).toLocaleTimeString('ru-RU'):'');
-   const open=button('Открыть график',()=>{cancel();window.dispatchEvent(new CustomEvent('ca-scan-open',{detail:{symbol:m.symbol,interval:row?.interval||tf.value}}))});
+   const open=button('Открыть график',()=>{if(row?.status!=='VALID'||Date.now()-row.asOfMs>120000){draw();return}cancel();window.dispatchEvent(new CustomEvent('ca-scan-open',{detail:{symbol:m.symbol,interval:row?.interval||tf.value}}))});
    open.disabled=!row||row.status!=='VALID'||stale;
    card.append(title,stats,context,chipBox,time,open);results.append(card);
   }
