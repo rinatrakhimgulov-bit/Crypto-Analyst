@@ -14860,6 +14860,52 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       return direction + (regimeBias === 'NEUTRAL' ? ' · режим нейтрален' : ' · режим недоступен');
     }
 
+    // Present independent questions, not a new directional or execution policy.
+    function describeTechnicalVisionScenario(result) {
+      const v = result && result.technicalVision;
+      const unknown = { maturity: 'Недоступна', readiness: 'Недоступна', uncertainty: 'Недостаточно данных' };
+      if (!v || v.status !== 'VALID') return unknown;
+      const sameScope = p => p && p.status === 'VALID' &&
+        p.snapshot_id === v.snapshot_id && p.symbol === v.symbol &&
+        p.timeframe === v.timeframe && p.analysis_as_of_ms === v.analysis_as_of_ms &&
+        typeof v.snapshot_id === 'string' && Number.isSafeInteger(v.analysis_as_of_ms);
+      const s = result.shadowDecision;
+      const e = result.entryReadiness;
+      const directional = ['LONG','SHORT'].includes(v.vision_decision);
+      const selected = directional && typeof v.selected_setup_id === 'string' && v.selected_setup_id.length > 0;
+      const candidates = sameScope(s) && Array.isArray(s.decisions) ? s.decisions : null;
+      const selectedRows = selected && candidates ? candidates.filter(x => x && x.setup_id === v.selected_setup_id) : [];
+      const match = selectedRows.length === 1 && selectedRows[0].direction === v.vision_decision &&
+        selectedRows[0].setup_status === 'CONFIRMED' && selectedRows[0].shadow_state === 'ALIGNED' &&
+        Number.isSafeInteger(selectedRows[0].available_at_ms) && selectedRows[0].available_at_ms <= v.analysis_as_of_ms
+        ? selectedRows[0] : null;
+      let maturity = 'Нет выбранного подтверждённого сценария';
+      if (selected) maturity = match ? 'Подтверждён B7 · контекст согласован' : 'Связь сценария с подтверждением недоступна';
+      else if (candidates) {
+        const counts = { PENDING: 0, WATCH: 0, ALIGNED: 0, CONFLICT: 0, UNCONFIRMED: 0 };
+        for (const c of candidates) if (c && Object.hasOwn(counts,c.shadow_state)) counts[c.shadow_state]++;
+        maturity += ' · ожидание: '+counts.PENDING+' · наблюдение: '+counts.WATCH+
+          ' · согласованы: '+counts.ALIGNED+' · конфликт: '+counts.CONFLICT+' · не подтверждены: '+counts.UNCONFIRMED;
+      }
+      let readiness = 'WAIT · нет выбранного сценария';
+      if (selected) {
+        const rows = sameScope(e) && Array.isArray(e.assessments) ? e.assessments.filter(x => x && x.setup_id === v.selected_setup_id) : [];
+        const a = rows.length === 1 ? rows[0] : null;
+        const valid = match && a && a.direction === v.vision_decision && a.setup_status === match.setup_status &&
+          a.shadow_state === match.shadow_state && a.available_at_ms === match.available_at_ms &&
+          v.invalidation && v.invalidation.setup_id === v.selected_setup_id && Number.isFinite(v.invalidation.level) &&
+          v.invalidation.level > 0;
+        if (!valid) readiness = 'Недоступна · нет согласованной оценки выбранного сценария';
+        else if (a.status === 'MANUAL_REVIEW' && a.structural_invalidation_level === v.invalidation.level)
+          readiness = 'MANUAL_REVIEW · только ручная проверка, не сигнал входа';
+        else if (a.status === 'INVALIDATED') readiness = 'INVALIDATED · сценарий отменён';
+        else if (a.status === 'WAIT') readiness = 'WAIT · '+(Array.isArray(a.reason_codes) ? a.reason_codes.join(', ') : 'условия не подтверждены');
+        else readiness = 'Недоступна · оценка не подтверждена';
+      }
+      const flags = Array.isArray(v.uncertainty_factors) ? v.uncertainty_factors.join(', ') : '';
+      return { maturity, readiness, uncertainty: (flags || 'Дополнительные факторы не указаны')+' · вероятность не откалибрована' };
+    }
+
     function renderTechnicalVisionPanel(result) {
       const status = document.getElementById('technicalVisionStatus');
       const list = document.getElementById('technicalVisionList');
@@ -14879,6 +14925,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         ]);
         return;
       }
+      const scenarioView = describeTechnicalVisionScenario(result);
       const selected = vision.selected_setup_id || 'Нет однозначного подтверждённого сценария';
       const shadow = result.shadowDecision && result.shadowDecision.status === 'VALID'
         ? result.shadowDecision.decisions.find(x => x.setup_id === vision.selected_setup_id)
@@ -14893,6 +14940,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         { k: 'Контекст рынка (не вход)', v: describeTechnicalVisionContext(vision) },
         { k: 'Исследовательское решение', v: vision.vision_decision + ' · ' + vision.decision_reason,
           cls: vision.vision_decision === 'WAIT' ? 'status-warn' : 'status-ok' },
+        { k: 'Состояние сценария (B7 / Shadow)', v: scenarioView.maturity },
+        { k: 'Готовность к ручной проверке', v: scenarioView.readiness },
         { k: 'Выбранный B7 setup_id', v: selected },
         { k: 'Shadow', v: shadow ? shadow.shadow_state + ' · ' + shadow.setup_id : 'Нет привязанного подтверждения' },
         { k: 'Оценка факторов', v: score },
@@ -14911,7 +14960,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           : 'Недоступны' },
         { k: 'Оценено пробоев', v: String(vision.active_breakouts_retests ? vision.active_breakouts_retests.count : 0) },
         { k: 'Инвалидация сценария', v: inv },
-        { k: 'Неопределённость', v: (vision.uncertainty_factors || []).join(', ') || 'Не отмечена' },
+        { k: 'Неопределённость', v: scenarioView.uncertainty },
         { k: 'Полномочия', v: 'RESEARCH_ONLY · LONG/SHORT/WAIT основного ядра не изменяется' }
       ];
       status.textContent = 'VALID · сценарий: ' + vision.vision_decision;
