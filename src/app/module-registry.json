@@ -953,6 +953,18 @@
         "ui.chart-controls-controller",
         "legacy.inline-runtime"
       ]
+    },
+    {
+      "id": "ui.journal-view-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/journal/journal-view-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service"
+      ]
     }
   ]
 }

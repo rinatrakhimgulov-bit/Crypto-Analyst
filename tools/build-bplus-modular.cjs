@@ -122,6 +122,34 @@ function modularRender(rootDir=root){
       ].join('\n');
       return text.slice(0,chartI)+replacement+text.slice(chartJ+chartEnd.length);
     }
+    if(part.path==='src/app/legacy/fragment-023-after-journal.jsfrag'){
+      const viewPath='src/app/journal/journal-view-controller.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,viewPath),'utf8');
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(footer.test(code),'missing journal view controller export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const selectorsStart="    function journalRenderSelectors() {";
+      const addFollowupStart="    async function journalAddFollowup(input) {";
+      const selectorsI=text.indexOf(selectorsStart),selectorsJ=text.indexOf(addFollowupStart,selectorsI);
+      assert.ok(selectorsI>=0&&selectorsJ>selectorsI,'journal selector boundary changed');
+      const withoutSelectors=text.slice(0,selectorsI)+text.slice(selectorsJ);
+      const statusStart="    function journalSetStatus(message, kind = '') {";
+      const captureStart="    function journalCanCapture() {";
+      const statusI=withoutSelectors.indexOf(statusStart),captureI=withoutSelectors.indexOf(captureStart,statusI);
+      assert.ok(statusI>=0&&captureI>statusI,'journal view boundary changed');
+      const original=withoutSelectors.slice(statusI,captureI);
+      assert.ok(original.includes('function journalRender() {'),'journal render function missing');
+      const replacement=[
+        factory,
+        'var journalViewController=null;',
+        'function journalSetStatus(message,kind=\\'\\'){if(journalViewController)return journalViewController.setStatus(message,kind);}',
+        'function journalRender(){if(journalViewController)return journalViewController.render();}',
+        'function journalRenderSelectors(){if(journalViewController)return journalViewController.renderSelectors();}',
+        'journalViewController=createJournalViewController({document,journalState,fmtPrice,Date});'
+      ].join('\n')+'\n';
+      used.add(viewPath);
+      return withoutSelectors.slice(0,statusI)+replacement+withoutSelectors.slice(captureI);
+    }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,presentationPath),'utf8');
@@ -143,7 +171,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+8,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+9,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ["},journalDb&&window.crypto?.subtle?cloudReceipts:null);","},journalService.getDatabase()&&window.crypto?.subtle?cloudReceipts:null);"],
