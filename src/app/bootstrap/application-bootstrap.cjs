@@ -19,6 +19,8 @@ function createApplicationBootstrap({
   intervalToMs,
   createMarketSelectionController,
   createMarketLifecycleController,
+  createBybitLiveHooksController,
+  bybitHooks,
   createOkxLiveTickController,
   createChartControlsController
 } = {}) {
@@ -32,7 +34,8 @@ function createApplicationBootstrap({
       [createMarketSelectionController, createMarketLifecycleController,
         createOkxLiveTickController, createChartControlsController].some(fn => typeof fn !== 'function') ||
       (okxPreview && (!okxTicker || typeof okxTicker.start !== 'function' || typeof okxTicker.stop !== 'function')) ||
-      (!okxPreview && (!bybitWsClient || typeof bybitWsClient.attachLifecycle !== 'function'))) {
+      (!okxPreview && (!bybitWsClient || typeof bybitWsClient.attachLifecycle !== 'function' ||
+        typeof createBybitLiveHooksController !== 'function' || !bybitHooks))) {
     throw new TypeError('APPLICATION_BOOTSTRAP_DEPS');
   }
 
@@ -66,10 +69,13 @@ function createApplicationBootstrap({
     bybitWsClient
   });
   let marketLifecycleController = null;
+  let bybitLiveHooksController = null;
   if (okxPreview) {
     marketLifecycleController = createMarketLifecycleController({
       document, window, state, loadAndAnalyze, okxTicker
     });
+  } else {
+    bybitLiveHooksController = createBybitLiveHooksController({ client: bybitWsClient, hooks: bybitHooks });
   }
 
   let dynamicSymbolButton = null;
@@ -125,7 +131,10 @@ function createApplicationBootstrap({
     timeframeSegment.addEventListener('click', onTimeframeClick);
     window.addEventListener('ca-scan-open', onScannerOpen);
     if (okxPreview) marketLifecycleController.attach();
-    else bybitWsClient.attachLifecycle();
+    else {
+      bybitLiveHooksController.attach();
+      bybitWsClient.attachLifecycle();
+    }
     window.__BplusSelectChartMarket=selectChartMarket;
     attached = true;
     return true;
@@ -138,7 +147,10 @@ function createApplicationBootstrap({
     timeframeSegment.removeEventListener('click', onTimeframeClick);
     window.removeEventListener('ca-scan-open', onScannerOpen);
     if (okxPreview) marketLifecycleController.detach();
-    else if (typeof bybitWsClient.detachLifecycle === 'function') bybitWsClient.detachLifecycle();
+    else {
+      if (typeof bybitWsClient.detachLifecycle === 'function') bybitWsClient.detachLifecycle();
+      bybitLiveHooksController.detach();
+    }
     if (window.__BplusSelectChartMarket === selectChartMarket) delete window.__BplusSelectChartMarket;
     attached = false;
     return true;
@@ -152,7 +164,8 @@ function createApplicationBootstrap({
     chartControlsController,
     okxLiveTickController,
     marketSelectionController,
-    marketLifecycleController
+    marketLifecycleController,
+    bybitLiveHooksController
   });
 }
 

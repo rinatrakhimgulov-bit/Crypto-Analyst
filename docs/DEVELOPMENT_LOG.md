@@ -1480,3 +1480,16 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Manual chart annotation agreement and live Safari visual confirmation remain outstanding.
 - Parallel channels, manual drawing tools, geometric formations, expanded candle/volume analysis and hidden-future historical UI are not included in this PR.
 - PR #85 remains Draft and unmerged.
+
+
+## 2026-12-01 — B+ Bybit live-hook ownership extraction
+
+**Branch:** `architecture/modular-core-2026-12-01`  
+**Scope:** modular application composition only; frozen Stage B source remains unchanged.
+
+- Added `createBybitLiveHooksController` as a separate application-layer factory. It owns the four Bybit callback bindings and their attach/detach lifecycle.
+- Moved `onStatus`, `onRecovered`, `onTicker` and `onKline` registration out of the legacy inline host and into the modular composition root.
+- Hook detach restores the previous callback only when the controller still owns the slot; a later owner is not overwritten.
+- Added isolated unit tests and expanded application-bootstrap integration tests.
+- No WebSocket protocol, candle handling, data-quality rules, B1/B2 logic, scenario logic or journal schema changed.
+- Exact-head CI is pending for this checkpoint; the previous checkpoint's browser integration and live OKX scanner replay passed.

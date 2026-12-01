@@ -10,6 +10,7 @@ assert.ok(registry.modules.some(m=>m.id==='application.b2-analysis-coordinator'&
 assert.ok(registry.modules.some(m=>m.id==='scanner.runtime'));
 assert.ok(registry.modules.some(m=>m.id==='application.market-data-runtime'&&m.dependsOn.includes('data.okx-rest-adapter')));
 assert.ok(registry.modules.some(m=>m.id==='build.bybit-compat-fragment'&&m.files.includes('src/app/legacy/fragment-005.jsfrag')));
+assert.ok(registry.modules.some(m=>m.id==='application.bybit-live-hooks-controller'&&m.dependsOn.includes('data.bybit-websocket-client')));
 assert.ok(!registry.modules.find(m=>m.id==='legacy.inline-runtime').files.includes('src/app/legacy/fragment-005.jsfrag'));
 function expectCode(candidate,code){const r=validateModuleRegistry(candidate);assert.equal(r.valid,false,'expected invalid registry: '+code);assert.ok(r.errors.some(x=>x.code===code),JSON.stringify(r.errors));}
 function clone(){return JSON.parse(JSON.stringify(registry));}

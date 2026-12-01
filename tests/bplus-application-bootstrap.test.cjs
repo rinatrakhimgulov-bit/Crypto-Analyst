@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { createApplicationBootstrap } = require('../src/app/bootstrap/application-bootstrap.cjs');
+const { createBybitLiveHooksController } = require('../src/app/runtime/bybit-live-hooks-controller.cjs');
 
 class FakeElement {
   constructor(dataset = {}) {
@@ -78,9 +79,17 @@ function fixture({ okxPreview = true } = {}) {
     attach() { events.push('lifecycle-attach'); return true; },
     detach() { events.push('lifecycle-detach'); return true; }
   };
+  const previousHooks = { onStatus:()=>events.push('old-status'), onRecovered:()=>events.push('old-recovered'), onTicker:()=>events.push('old-ticker'), onKline:()=>events.push('old-kline') };
   const bybitWsClient = {
+    hooks: { ...previousHooks },
     attachLifecycle() { events.push('bybit-lifecycle-attach'); },
     detachLifecycle() { events.push('bybit-lifecycle-detach'); }
+  };
+  const bybitHooks = {
+    onStatus:()=>events.push('status'),
+    onRecovered:()=>events.push('recovered'),
+    onTicker:()=>events.push('ticker'),
+    onKline:()=>events.push('kline')
   };
   const calls = [];
   const bootstrap = createApplicationBootstrap({
@@ -92,6 +101,8 @@ function fixture({ okxPreview = true } = {}) {
     okxPreview,
     okxTicker: { start() {}, stop() {} },
     bybitWsClient,
+    createBybitLiveHooksController,
+    bybitHooks,
     resetStageBMtf: () => {},
     loadAndAnalyze: () => {},
     freshLiveTicker: () => null,
@@ -103,7 +114,7 @@ function fixture({ okxPreview = true } = {}) {
     createMarketSelectionController: deps => { calls.push(['selection', deps]); return marketSelectionController; },
     createMarketLifecycleController: deps => { calls.push(['lifecycle', deps]); return marketLifecycleController; }
   });
-  return { bootstrap, events, calls, state, window, symbolButtons, timeframeButtons, symbolSegment, timeframeSegment };
+  return { bootstrap, events, calls, state, window, bybitWsClient, previousHooks, bybitHooks, symbolButtons, timeframeButtons, symbolSegment, timeframeSegment };
 }
 
 {
@@ -156,9 +167,15 @@ function fixture({ okxPreview = true } = {}) {
   f.bootstrap.attach();
   assert.ok(f.events.includes('bybit-lifecycle-attach'));
   assert.ok(!f.events.includes('lifecycle-attach'));
+  assert.equal(f.bootstrap.bybitLiveHooksController.isAttached(), true);
+  for (const name of Object.keys(f.bybitHooks)) assert.equal(f.bybitWsClient.hooks[name], f.bybitHooks[name]);
+  f.bybitWsClient.hooks.onStatus();
+  assert.ok(f.events.includes('status'));
   f.bootstrap.detach();
   assert.ok(f.events.includes('bybit-lifecycle-detach'));
+  assert.equal(f.bootstrap.bybitLiveHooksController.isAttached(), false);
+  for (const name of Object.keys(f.previousHooks)) assert.equal(f.bybitWsClient.hooks[name], f.previousHooks[name]);
 }
 
 assert.throws(() => createApplicationBootstrap({}), /APPLICATION_BOOTSTRAP_DEPS/);
-console.log('PASS application bootstrap: controller composition, market selection bindings, venue lifecycle and idempotent attach/detach');
+console.log('PASS application bootstrap: controller composition, market selection bindings, Bybit live hooks, venue lifecycle and idempotent attach/detach');

@@ -663,3 +663,11 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 | 2026-11-29 | R2 Causal Evidence Pipeline | `src/analysis/causal-evidence-pipeline.js`, embedded `CryptoAnalyst_StageA_S6_updated.html`, `tests/causal-evidence-pipeline*.test.cjs`, `tests/b2-app-browser-integration.cjs`, `.github/workflows/r2-*.yml`, `docs/specs/R2_CAUSAL_EVIDENCE_PIPELINE_V1_SPEC_2026-11-29.md` | Draft PR #67; code/test head `c053d6e`; R2 21/21 + parity 5/5, analytical regression, Chromium/mobile and dense replay all SUCCESS; artifact `15299757879`; diagnostic-only; no main/deploy changes |
 
 | 2026-11-29 | B2-H causal trendline/ray candidate | `src/analysis/b2h-trendline-engine.js`, `tests/b2h-trendline-engine.test.cjs`, `tools/b2h_historical_replay.cjs`, `.github/workflows/b2h-historical-replay.yml`, `.github/workflows/b2-app-integration.yml`, `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md` | Draft PR #85 stacked on TA-2; 33/33 isolated V8 fixtures PASS; exact source/inline parity; chart layer and Structure panel integrated; exact-head CI and BTC/ETH full replay pending; diagnostic only |
+
+
+## 2026-12-01 — B+ Bybit live-hook ownership
+
+- Added `application.bybit-live-hooks-controller` and wired it into the market-workspace composition root.
+- Removed the four direct Bybit hook assignments from the modular host transform.
+- Added callback ownership, attach/detach and regression tests.
+- Frozen Stage B compatibility output remains the baseline and is not modified.

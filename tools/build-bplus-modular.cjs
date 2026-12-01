@@ -36,6 +36,8 @@ function modularRender(rootDir=root){
       return text.slice(0,clientI)+binding+text.slice(clientJ);
     }
     if(part.path==='src/app/legacy/fragment-034.jsfrag'){
+      assert.ok(transformed.includes("    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };\n    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);\n    BybitWsClient.hooks.onTicker = handleLiveTicker;\n    BybitWsClient.hooks.onKline = handleLiveKline;"),'Bybit live hook binding block changed');
+      transformed=transformed.replace("    BybitWsClient.hooks.onStatus = () => { renderConnStatus(); renderLivePrice(); };\n    BybitWsClient.hooks.onRecovered = (_reason, syncMeta) => loadAndAnalyze(false, syncMeta);\n    BybitWsClient.hooks.onTicker = handleLiveTicker;\n    BybitWsClient.hooks.onKline = handleLiveKline;",'');
       const header="    document.querySelectorAll('#symbolSeg button').forEach(btn => {";
       const end="    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);";
       const start=text.indexOf(header),finish=text.indexOf(end,start);
@@ -152,6 +154,7 @@ function modularRender(rootDir=root){
       const driveBlock=transformed.slice(driveI,driveJ+driveEventEnd.length);
       assert.ok(driveBlock.includes('driveChooseFolder()')&&driveBlock.includes('driveUploadBackup()'),'Google Drive UI handlers changed');
       transformed=transformed.slice(0,driveI)+"    googleDriveBackupController.attach();\n"+transformed.slice(driveJ+driveEventEnd.length);
+      const bybitHooksFactory=readFactory('src/app/runtime/bybit-live-hooks-controller.cjs');
       const selectionFactory=readFactory('src/app/runtime/market-selection-controller.cjs',true);
       const lifecycleFactory=readFactory('src/app/runtime/market-lifecycle-controller.cjs',true);
       const tickFactory=readFactory('src/app/runtime/okx-live-tick-controller.cjs');
@@ -165,11 +168,12 @@ function modularRender(rootDir=root){
       const original=transformed.slice(start,finish);
       assert.ok(original.includes("window.addEventListener('pagehide'")&&original.includes("window.addEventListener('pageshow'"),'page lifecycle boundary changed');
       const compositionBinding=[
+        bybitHooksFactory,
         "applicationBootstrap=createApplicationBootstrap({",
         "  document,window,state,chart,makeKey,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient,",
         "  resetStageBMtf,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,",
         "  intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),",
-        "  createMarketSelectionController,createMarketLifecycleController,createOkxLiveTickController,createChartControlsController",
+        "  createMarketSelectionController,createMarketLifecycleController,createBybitLiveHooksController,bybitHooks:{onStatus:()=>{renderConnStatus();renderLivePrice();},onRecovered:(_reason,syncMeta)=>loadAndAnalyze(false,syncMeta),onTicker:handleLiveTicker,onKline:handleLiveKline},createOkxLiveTickController,createChartControlsController",
         "});",
         "okxLiveTickController=applicationBootstrap.okxLiveTickController;",
         "applicationBootstrap.attach();"
@@ -350,7 +354,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+16,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+17,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

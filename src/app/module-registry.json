@@ -978,7 +978,8 @@
         "chart.candle-chart",
         "ui.chart-controls-controller",
         "legacy.inline-runtime",
-        "application.live-data-lifecycle"
+        "application.live-data-lifecycle",
+        "application.bybit-live-hooks-controller"
       ]
     },
     {
@@ -1073,6 +1074,18 @@
       "format": "legacy-fragments",
       "migrationState": "build-only",
       "dependsOn": []
+    },
+    {
+      "id": "application.bybit-live-hooks-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/bybit-live-hooks-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "data.bybit-websocket-client"
+      ]
     }
   ]
 }

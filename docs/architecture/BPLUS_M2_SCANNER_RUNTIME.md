@@ -19,3 +19,7 @@ A new isolated test checks dependency forwarding, REST request injection, canoni
 
 ## Remaining M2 work
 This is one boundary, not completion of M2. Remaining work includes the main chart's event bindings, timer/visibility/page lifecycle, live ticker orchestration, journal UI/cloud orchestration and a single explicit top-level application composition root. Those boundaries will be migrated individually with browser parity checks.
+
+
+### M2 checkpoint — Bybit live-hook controller
+The four Bybit application callbacks (`onStatus`, `onRecovered`, `onTicker`, `onKline`) are now installed through `createBybitLiveHooksController`, a separate dependency-injected application module. It snapshots prior callbacks, attaches idempotently, restores only callbacks it still owns, and avoids overwriting a later callback owner during detach. The application bootstrap composes it before attaching the Bybit lifecycle. The legacy inline hook assignments are removed from the modular candidate; the frozen Stage B compatibility build remains untouched. Unit tests cover callback dispatch, ownership-safe cleanup, idempotency and invalid dependencies.
