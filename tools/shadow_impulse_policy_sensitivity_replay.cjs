@@ -91,6 +91,7 @@ function summarizeOutcomeGroups(groups){
 const SEQUENCE_AGES=[0,1,3,5,8,12];
 const STRUCTURE_EVENTS=new Set(['BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
 const IMPULSE_EVENTS=new Set(['BULLISH_IMPULSE','BEARISH_IMPULSE','STRONG_SELL_OFF']);
+const {createLedger,observe:observeLedger,finishLedger}=require('./stage_b_evidence_ledger.cjs');
 function createSequenceAudit(){
   return {lastIndex:null,recent:[],active:[],seen:new Set(),events:0,landmarks:{},outcomes:{}};
 }
@@ -250,6 +251,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
   const indices=sampleEndIndices(rows.length);
   const local=Object.fromEntries(POLICIES.map(p=>[p.id,createAccumulator(p)]));
   const sequence=createSequenceAudit();
+  const ledger=createLedger(symbol,timeframe,'binance',LAG);
   for(const endIndex of indices){
     const slice=rows.slice(endIndex-WINDOW_BARS+1,endIndex+1);
     const end=slice[slice.length-1],asOf=end.close_time_ms+LAG;
@@ -272,6 +274,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       zone_context:context.zoneContext
     };
     // The tracker receives only admitted current/past packets; outcome labels are computed separately.
+    observeLedger(ledger,structure.c,context.impulse);
     const landmarks=observeSequence(sequence,endIndex,asOf,structure.c.events,context.impulse.event,end.close,context.zoneContext.atr);
     recordSequenceOutcomes(sequence,landmarks,rows,endIndex);
     const future={};
@@ -318,6 +321,7 @@ async function replaySeries(symbol,timeframe,file,globalAcc){
       sampled_snapshots:indices.length,cutoff_rule:'same closed-candle cutoff across all impulse policy variants',
       outcome_rule:'future close at 5/10/20 bars only labels direction-adjusted return in pre-cutoff ATR units'},
     sequence:finishSequenceAudit(sequence),
+    evidence_ledger:finishLedger(ledger),
     policies:Object.fromEntries(POLICIES.map(p=>[p.id,finishAccumulator(local[p.id])]))
   };
 }
@@ -363,6 +367,7 @@ async function main(){
     sequence_by_series:Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.sequence])))
   };
   fs.writeFileSync(REPORT_PATH,JSON.stringify(output,null,2)+'\n');
+  process.stdout.write('EVIDENCE_LEDGER_SUMMARY '+JSON.stringify(Object.fromEntries(Object.entries(output.series).flatMap(([s,t])=>Object.entries(t).map(([tf,v])=>[s+'|'+tf,v.evidence_ledger]))))+'\n');
   process.stdout.write('SEQUENCE_SUMMARY '+JSON.stringify(output.summary.sequence_by_series)+'\n');
   process.stdout.write(JSON.stringify(Object.fromEntries(POLICIES.map(p=>{
     const x=output.summary.policy_comparison[p.id];

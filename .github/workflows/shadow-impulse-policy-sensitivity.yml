@@ -7,6 +7,8 @@ on:
       - 'tools/shadow_context_replay_base.cjs'
       - 'tools/fetch_binance_um_recent_history.cjs'
       - 'tools/shadow_impulse_policy_sensitivity_replay.cjs'
+      - 'tools/stage_b_evidence_ledger.cjs'
+      - 'tests/stage-b-evidence-ledger.test.cjs'
       - 'tests/fetch-binance-um-recent-history.test.cjs'
       - 'tests/shadow-impulse-policy-sensitivity.test.cjs'
       - 'tests/shadow-impulse-policy-sensitivity-report.test.cjs'
@@ -33,6 +35,8 @@ jobs:
         run: node tests/fetch-binance-um-recent-history.test.cjs
       - name: Test impulse sensitivity helpers
         run: node tests/shadow-impulse-policy-sensitivity.test.cjs
+      - name: Test causal evidence ledger
+        run: node tests/stage-b-evidence-ledger.test.cjs
       - name: Test Shadow Decision Engine regression
         run: node tests/shadow-decision-engine.test.cjs
       - name: Fetch and SHA-256 verify recent USD-M futures archive candles
