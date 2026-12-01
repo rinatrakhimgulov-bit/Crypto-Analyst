@@ -14842,6 +14842,24 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     }
 
 
+    // Context is a description of admitted B2-C and regime packets, not an entry rule.
+    function describeTechnicalVisionContext(vision) {
+      if (!vision || vision.status !== 'VALID' || !vision.structure || !vision.structure.available) {
+        return 'Недоступен';
+      }
+      const state = vision.structure.state;
+      const structureBias = state === 'UP' ? 'BULLISH' : state === 'DOWN' ? 'BEARISH' : null;
+      const regimeBias = vision.market_regime && vision.market_regime.directional_bias;
+      const regimeDirectional = regimeBias === 'BULLISH' || regimeBias === 'BEARISH';
+      if (!structureBias) return regimeDirectional
+        ? 'Структура не установлена · режим направленный'
+        : 'Структурное направление не установлено';
+      const direction = structureBias === 'BULLISH' ? 'Восходящая структура' : 'Нисходящая структура';
+      if (regimeDirectional) return direction + (regimeBias === structureBias
+        ? ' · режим согласован' : ' · режим противоречит');
+      return direction + (regimeBias === 'NEUTRAL' ? ' · режим нейтрален' : ' · режим недоступен');
+    }
+
     function renderTechnicalVisionPanel(result) {
       const status = document.getElementById('technicalVisionStatus');
       const list = document.getElementById('technicalVisionList');
@@ -14872,6 +14890,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         ? 'LONG ' + vision.scores.long + ' / SHORT ' + vision.scores.short
         : 'Недоступно';
       const rows = [
+        { k: 'Контекст рынка (не вход)', v: describeTechnicalVisionContext(vision) },
         { k: 'Исследовательское решение', v: vision.vision_decision + ' · ' + vision.decision_reason,
           cls: vision.vision_decision === 'WAIT' ? 'status-warn' : 'status-ok' },
         { k: 'Выбранный B7 setup_id', v: selected },
@@ -14895,7 +14914,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         { k: 'Неопределённость', v: (vision.uncertainty_factors || []).join(', ') || 'Не отмечена' },
         { k: 'Полномочия', v: 'RESEARCH_ONLY · LONG/SHORT/WAIT основного ядра не изменяется' }
       ];
-      status.textContent = 'VALID · ' + vision.vision_decision;
+      status.textContent = 'VALID · сценарий: ' + vision.vision_decision;
       status.className = 'meta status-warn';
       renderKvRows(list, rows);
     }
