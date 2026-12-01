@@ -107,6 +107,38 @@
   const scenarioLink=btn('Подробнее о решении',()=>open('decision'));scenarioLink.classList.add('ca-scenario-link');
   scenario.append(scenarioIcon,scenarioText,scenarioBadge,scenarioMeta,scenarioLink);
   analysisOverview.append(scenario);
+  // Secondary pages share the original live DOM nodes and handlers.
+  const sections=[['analysis','structureTabContent','Структура'],['scenarios','scenarioTabContent','Сценарии'],['data','dataTabContent','Данные'],['decision','decisionTabContent','Решение']];
+  for(const [key,id,label] of sections){
+    const target=by(id),heading=el('header','ca-page-heading'),headingText=el('div'),detail=el('p');
+    headingText.append(el('h1','','Анализ рынка'),detail);
+    const syncHeading=()=>detail.textContent=label+' · '+symbol.value+' · '+timeframe.selectedOptions[0]?.textContent;
+    syncHeading();symbol.addEventListener('change',syncHeading);timeframe.addEventListener('change',syncHeading);
+    const sectionNav=el('nav','ca-analysis-nav');sectionNav.setAttribute('aria-label','Разделы анализа');
+    for(const [dest,unused,name] of sections){const b=btn(name,()=>open(dest),'ca-section-button');b.dataset.caAnalysis=dest;if(dest===key)b.setAttribute('aria-current','page');sectionNav.append(b)}
+    heading.append(headingText,sectionNav);target.prepend(heading);
+  }
+  const backup=el('details','ca-journal-group');backup.id='caJournalBackup';backup.append(el('summary','','Хранение и резервные копии'));
+  const toolbar=journalCard.querySelector('.journal-toolbar'),saveArea=el('div','ca-journal-primary');
+  saveArea.append(by('journalSaveBtn'));journalCard.insertBefore(saveArea,toolbar);
+  journalCard.insertBefore(backup,toolbar);backup.append(toolbar,by('cloudAuthPanel'),by('driveBackupPanel'));
+  const subtitles=[...journalCard.querySelectorAll(':scope > .journal-subtitle')];
+  const followup=el('details','ca-journal-group');followup.id='caJournalFollowup';followup.append(el('summary','','Добавить отметку'));
+  const followupTitle=subtitles.find(n=>n.textContent.includes('Отметка по'));
+  if(followupTitle){const form=followupTitle.nextElementSibling;journalCard.insertBefore(followup,followupTitle);followup.append(form);followupTitle.remove();}
+  const list=by('journalList'),listTitle=subtitles.find(n=>n.textContent.includes('Последние наблюдения'));
+  if(listTitle&&list){journalCard.insertBefore(listTitle,backup);journalCard.insertBefore(list,backup);}
+  menu.prepend(el('h2','ca-menu-title','Рабочее пространство'));
+  scanner.querySelector('p').classList.add('ca-sub');
+  scanner.append(el('h3','','Доступные рынки'));
+  const scannerMarkets=el('div','ca-market-list');
+  for(const option of symbol.options){
+    const name=option.value;const b=btn('',()=>{symbol.value=name;symbol.dispatchEvent(new Event('change'));open('chart');},'ca-market-row');
+    const logo=el('span','ca-coin'+(name==='ETHUSDT'?' eth':''),name==='ETHUSDT'?'Ξ':'₿');
+    const caption=el('div');caption.append(el('strong','',name),el('small','',name==='ETHUSDT'?'Ethereum / Tether':'Bitcoin / Tether'));b.append(logo,caption,el('span','ca-market-arrow','›'));scannerMarkets.append(b);
+  }
+  scanner.append(scannerMarkets);
+
   menu.append(by('analysisDisclaimer'));
   // Keep the existing zoom/reset/cursor handlers; replace only the layer shortcut.
   const rail=chartStage.querySelector('.ca-chart-tools');rail.classList.add('ca-tool-rail');

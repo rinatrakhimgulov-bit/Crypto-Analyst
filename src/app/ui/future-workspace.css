@@ -252,3 +252,53 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
  .ca-future.ca-landscape-focus #analysisTabContent .ca-landscape-quote.status-warn{color:#e3aa5b}
  .ca-future.ca-landscape-focus #analysisTabContent .ca-chart-key{top:23px}
 }
+
+/* Secondary screens — same restrained palette, no duplicated live controls. */
+.ca-future .ca-page-heading{grid-column:1/-1;min-width:0;display:grid;gap:12px;padding:12px 3px 4px}
+.ca-future .ca-page-heading h1,.ca-future .ca-scanner h2{margin:0;font-size:23px;letter-spacing:-.4px;font-weight:720}
+.ca-future .ca-page-heading p{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.ca-future .ca-analysis-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;border:1px solid #344151;border-radius:12px;background:#111923;padding:4px}
+.ca-future .ca-section-button{min-width:0;min-height:42px;font:inherit;font-weight:650;font-size:12px;color:#b5c3d3;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer;padding:6px 2px}
+.ca-future .ca-section-button[aria-current=page]{background:linear-gradient(135deg,#2c527c,#20354f);border-color:#496b94;color:#eff6ff}
+.ca-future .tab-card-grid{gap:12px}
+.ca-future .tab-card-grid>.card,.ca-future #journalCard{padding:14px;min-width:0}
+.ca-future .tab-card-grid .card-header,.ca-future #journalCard>.card-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding-bottom:9px;border-bottom:1px solid #344151}
+.ca-future .tab-card-grid .card-title,.ca-future #journalCard>.card-header .card-title{font-size:15px;line-height:1.4;color:#edf2f8}
+.ca-future .tab-card-grid .kv-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #293542;overflow-wrap:anywhere}
+.ca-future .tab-card-grid .kv-k,.ca-future .tab-card-grid .kv-v{min-width:0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.ca-future .tab-card-grid .kv-v{max-width:100%;text-align:left}
+.ca-future .tab-card-grid .note-box{background:#121c27;border:1px solid #2b3c4e;border-radius:8px;color:#aab8ca;font-size:11px;line-height:1.55}
+.ca-future .ca-analysis-overview .ca-summary,.ca-future .ca-analysis-overview .ca-scenario{padding:12px}
+.ca-future .ca-analysis-overview .ca-summary-row strong{font-size:13px}
+.ca-future .ca-analysis-overview .ca-summary-row span{font-size:12px;line-height:1.5}
+.ca-future .ca-analysis-overview .ca-scenario strong{font-size:14px}
+.ca-future .ca-analysis-overview .ca-scenario p{font-size:12px;line-height:1.45;-webkit-line-clamp:unset;overflow:visible}
+.ca-future .ca-analysis-overview .ca-scenario-meta{font-size:11px}
+.ca-future .ca-analysis-overview .ca-scenario-link,.ca-future .ca-analysis-overview .ca-summary>.ca-link-button{min-height:40px;font-size:12px}
+.ca-future .ca-journal-overview{padding:12px;gap:6px}
+.ca-future .ca-journal-overview h2{font-size:18px}
+.ca-future .ca-journal-overview .ca-sub{font-size:11px}
+.ca-future .ca-journal-overview .ca-timeline-entry,.ca-future .ca-journal-overview .ca-timeline-entry strong{font-size:12px;line-height:1.5}
+.ca-future .ca-journal-overview .ca-count-chip{padding:6px 8px;font-size:11px}
+.ca-future .ca-journal-overview .ca-count-chip strong{font-size:13px}
+.ca-future .ca-journal-primary{margin:10px 0}
+.ca-future .ca-journal-primary .btn{width:100%;min-height:44px;background:linear-gradient(135deg,#2c527c,#20354f);border-color:#496b94;font-weight:650}
+.ca-future .ca-journal-primary .btn:disabled{opacity:.55}
+.ca-future .ca-journal-group,.ca-future .journal-trade-details{margin:10px 0;padding:10px;border:1px solid #344151;border-radius:10px;background:#131d28}
+.ca-future .ca-journal-group>summary,.ca-future .journal-trade-details>summary{cursor:pointer;font-size:13px;font-weight:650;min-height:28px;line-height:1.6}
+.ca-future .ca-journal-group[open]>summary{margin-bottom:10px}
+.ca-future #journalCard .journal-form{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px}
+.ca-future #journalCard .journal-form input,.ca-future #journalCard .journal-form select{min-width:0;max-width:100%;min-height:42px;background:#0d1620;color:var(--text);border-color:#344151;font-size:13px}
+.ca-future #journalCard .journal-form button,.ca-future #journalCard .cloud-auth-actions button,.ca-future #journalCard .journal-toolbar button{min-height:40px;white-space:normal}
+.ca-future #journalCard .cloud-auth-panel,.ca-future #journalCard .journal-item{background:#131d28;border-color:#344151;overflow-wrap:anywhere}
+.ca-future .ca-menu-title{font-size:15px;margin:4px 4px 10px}
+.ca-future .ca-menu button{background:#1b2938;border-color:#344151;font-size:12px}
+.ca-future .ca-scanner{background:linear-gradient(140deg,#1b2532,#101720);padding:16px}
+.ca-future .ca-scanner h3{margin:18px 0 8px;font-size:13px}
+.ca-future .ca-market-list{display:grid;gap:8px}
+.ca-future .ca-market-row{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px;border-color:#344151;background:#15202c}
+.ca-future .ca-market-row div{display:grid;gap:3px;flex:1}
+.ca-future .ca-market-row strong{font-size:14px}
+.ca-future .ca-market-row small{color:var(--muted);font-size:11px}
+.ca-future .ca-market-arrow{font-size:22px;color:#83b9fc}
+@media(max-width:600px){.ca-future .ca-page-heading h1,.ca-future .ca-scanner h2{font-size:20px}.ca-future .ca-section-button{font-size:11px}.ca-future .tab-card-grid>.card,.ca-future #journalCard{padding:11px}.ca-future .ca-analysis-overview .ca-scenario{grid-template-columns:24px minmax(0,1fr) auto}.ca-future .ca-analysis-overview .ca-scenario-meta{grid-column:2/-1;border-left:0;padding:0}.ca-future .ca-analysis-overview .ca-scenario-link{grid-column:1/-1}}
