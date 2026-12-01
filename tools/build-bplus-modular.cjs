@@ -15,6 +15,26 @@ function modularRender(rootDir=root){
   validateRepository(rootDir);
   const used=new Set();
   const result=render(rootDir,{transformPart(part,text){
+    if(part.path==='src/app/legacy/fragment-005.jsfrag'){
+      const clientPath='src/data/bybit-websocket-client.cjs';
+      const clientCode=fs.readFileSync(path.resolve(rootDir,clientPath),'utf8');
+      const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
+      assert.ok(footer.test(clientCode),'missing Bybit WebSocket client export');
+      const clientFactory=clientCode.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const clientStart="    const BybitWsClient = {";
+      const clientEnd="\n\n\n    // B2-A..B2-G research engines are inlined for the single-file iPhone prototype.";
+      const clientI=text.indexOf(clientStart),clientJ=text.indexOf(clientEnd,clientI);
+      assert.ok(clientI>=0&&clientJ>clientI,'Bybit WebSocket client boundary changed');
+      const compat=clientCode.match(/\/\/ @ca-compat-body:start\n([\s\S]*?)\n\s*\/\/ @ca-compat-body:end/);
+      assert.ok(compat,'missing Bybit WebSocket client parity markers');
+      assert.equal(compat[1].trim(),text.slice(clientI,clientJ).trim(),'Bybit WebSocket client must remain byte-equivalent to legacy body');
+      const binding=[
+        clientFactory,
+        "const BybitWsClient=createBybitWebSocketClient({window,document,navigator,WebSocket,Date,console,setTimeout,clearTimeout,setInterval,clearInterval});"
+      ].join('\n')+'\n';
+      used.add(clientPath);
+      return text.slice(0,clientI)+binding+text.slice(clientJ);
+    }
     if(part.path==='src/app/legacy/fragment-034.jsfrag'){
       const header="    document.querySelectorAll('#symbolSeg button').forEach(btn => {";
       const end="    document.getElementById('stageBMtfBtn').addEventListener('click',runStageBMtf);";
@@ -330,7 +350,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+15,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+16,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

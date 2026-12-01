@@ -451,7 +451,8 @@
         "application.load-and-analyze",
         "chart.candle-chart",
         "data.okx-live-ticker",
-        "legacy.inline-runtime"
+        "legacy.inline-runtime",
+        "data.bybit-websocket-client"
       ]
     },
     {
@@ -537,6 +538,16 @@
       "dependsOn": []
     },
     {
+      "id": "data.bybit-websocket-client",
+      "layer": "data",
+      "files": [
+        "src/data/bybit-websocket-client.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": []
+    },
+    {
       "id": "data.okx-market-universe",
       "layer": "data",
       "files": [
@@ -604,7 +615,6 @@
         "src/app/legacy/fragment-002.jsfrag",
         "src/app/legacy/fragment-003.jsfrag",
         "src/app/legacy/fragment-004.jsfrag",
-        "src/app/legacy/fragment-005.jsfrag",
         "src/app/legacy/fragment-007.jsfrag",
         "src/app/legacy/fragment-008-residual-1.jsfrag",
         "src/app/legacy/fragment-009.jsfrag",
