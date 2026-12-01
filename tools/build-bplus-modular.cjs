@@ -50,6 +50,24 @@ function modularRender(rootDir=root){
       used.add(selectionPath);
       return text.slice(0,start)+replacement+text.slice(finish);
     }
+    if(part.path==='src/app/legacy/fragment-035.jsfrag'){
+      const lifecyclePath='src/app/runtime/market-lifecycle-controller.cjs';
+      const code=fs.readFileSync(path.resolve(rootDir,lifecyclePath),'utf8');
+      const footer=/\nif\(typeof module==='object'&&module\.exports\)module\.exports=\{[^}]+\};\s*$/;
+      assert.ok(footer.test(code),'missing market lifecycle export');
+      const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
+      const header="    else {\n      document.addEventListener('visibilitychange',()=>{";
+      const start=text.indexOf(header);
+      const endMarker="    }\n\n    loadAndAnalyze(true);";
+      const finish=text.indexOf(endMarker,start);
+      assert.ok(start>=0&&finish>start,'OKX lifecycle listener boundary changed');
+      const original=text.slice(start,finish);
+      assert.ok(original.includes("window.addEventListener('pagehide'")&&original.includes("window.addEventListener('pageshow'"),'page lifecycle boundary changed');
+      const replacement='\\n    else {\\n'+factory+'\\n      const marketLifecycleController=createMarketLifecycleController({document,window,state,loadAndAnalyze,okxTicker});\\n      marketLifecycleController.attach();\\n    }\\n\\n';
+      used.add(lifecyclePath);
+      const keepStart=finish+"    }\n\n".length;
+      return text.slice(0,start)+replacement+text.slice(keepStart);
+    }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
       const code=fs.readFileSync(path.resolve(rootDir,presentationPath),'utf8');
@@ -71,7 +89,7 @@ function modularRender(rootDir=root){
     assert.ok(footer.test(text),'unexpected export '+part.path);
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
-  assert.equal(used.size,Object.keys(bindings).length+2,'missing runtime factories');
+  assert.equal(used.size,Object.keys(bindings).length+3,'missing runtime factories');
   let html=result.html;
   for(const [from,to] of [
     ["const tx=journalDb.transaction('journal','readonly')","const tx=journalService.getDatabase().transaction('journal','readonly')"],
