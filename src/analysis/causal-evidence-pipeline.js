@@ -57,6 +57,8 @@
 
   function canonicalizeProviderSymbol(value) {
     const symbol = String(value || '').toUpperCase();
+    const swap = symbol.match(/^([A-Z0-9]+)-USDT-SWAP$/);
+    if (swap) return swap[1] + '/USDT';
     const match = symbol.match(/^([A-Z0-9]+)(USDT|USDC)$/);
     return match ? match[1] + '/' + match[2] : symbol;
   }
@@ -86,6 +88,8 @@
         typeof snapshot.canonical_symbol !== 'string' || !snapshot.canonical_symbol ||
         snapshot.market_type !== 'linear_perpetual') return 'CANONICAL_SNAPSHOT_SCHEMA_INVALID';
     const provider = snapshot.provider_metadata;
+    const okx = provider && (provider.provider_id === 'okx-v5-rest' || provider.venue === 'okx');
+    if (okx && (provider.provider_id !== 'okx-v5-rest' || provider.venue !== 'okx' || !/^[A-Z0-9]+-USDT-SWAP$/.test(provider.provider_symbol) || provider.host !== 'www.okx.com')) return 'PROVIDER_PROVENANCE_INVALID';
     if (!isObject(provider) || provider.time_source !== 'provider' ||
         typeof provider.provider_id !== 'string' || !provider.provider_id ||
         typeof provider.venue !== 'string' || !provider.venue ||
@@ -129,9 +133,10 @@
           candle.timeframe !== timeframe ||
           candle.provider_event_time_ms !== asOf ||
           candle.received_at_ms !== snapshot.received_at_ms ||
-          candle.normalizer_version !== 'bybit-rest-v1' ||
+          candle.normalizer_version !== (okx ? 'okx-rest-v1' : 'bybit-rest-v1') ||
+          (okx && (candle.closed_state !== 'CONFIRMED' || candle.source_reference?.provider_confirmed !== true)) ||
           !isObject(candle.source_reference) ||
-          candle.source_reference.endpoint !== '/v5/market/kline' ||
+          candle.source_reference.endpoint !== (okx ? '/api/v5/market/candles' : '/v5/market/kline') ||
           candle.source_reference.host !== provider.host ||
           !['open', 'high', 'low', 'close', 'volume_base'].every(k => Number.isFinite(candle[k])) ||
           !(candle.volume_quote == null || Number.isFinite(candle.volume_quote)) ||

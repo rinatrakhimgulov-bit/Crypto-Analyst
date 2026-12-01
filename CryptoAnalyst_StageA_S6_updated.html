@@ -1613,6 +1613,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
 
       function canonicalSymbol(providerSymbol) {
         const value = String(providerSymbol || '').toUpperCase();
+        const swap = value.match(/^([A-Z0-9]+)-USDT-SWAP$/);
+        if (swap) return swap[1] + '/USDT';
         const match = value.match(/^([A-Z0-9]+)(USDT|USDC)$/);
         return match ? `${match[1]}/${match[2]}` : value;
       }
@@ -1643,7 +1645,40 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         };
       }
 
+      function providerSpec(meta) {
+        const isOkx = meta && (meta.provider_id === 'okx-v5-rest' || meta.venue === 'okx');
+        if (isOkx) return meta.provider_id === 'okx-v5-rest' && meta.venue === 'okx' &&
+          /^[A-Z0-9]+-USDT-SWAP$/.test(meta.provider_symbol) && meta.host === 'www.okx.com'
+          ? {normalizer:'okx-rest-v1',endpoint:'/api/v5/market/candles',explicit:true} : null;
+        return {normalizer:NORMALIZER_VERSION,endpoint:'/v5/market/kline',explicit:false};
+      }
+
+      // Isolated mapping. Do not select OKX in the running app until its transport, cache and journal are scoped.
+      function fromOkxSnapshot(raw) {
+        const interval = Object.keys(TIMEFRAME_MAP).find(k => TIMEFRAME_MAP[k] === raw?.timeframe);
+        const symbol = raw?.canonical_symbol?.replace('/','');
+        if (!interval || !raw || raw.provider_id !== 'okx-v5-rest' || raw.venue !== 'okx' ||
+            raw.market_type !== 'linear_perpetual' || raw.normalizer_version !== 'okx-rest-v1' ||
+            typeof symbol !== 'string' || raw.provider_symbol !== symbol.slice(0,-4)+'-USDT-SWAP' ||
+            canonicalSymbol(raw.provider_symbol) !== raw.canonical_symbol ||
+            raw.analysis_as_of_ms !== raw.provider_server_time_ms ||
+            !Number.isSafeInteger(raw.closed_cutoff_ms) || raw.closed_cutoff_ms > raw.analysis_as_of_ms ||
+            !Array.isArray(raw.closed) || raw.closed.some(c=>c.confirmed!==true) ||
+            (raw.forming && raw.forming.confirmed!==false)) throw Error('OKX_DATASET_SCOPE_OR_FINALITY');
+        const all = [...raw.closed,...(raw.forming?[raw.forming]:[])];
+        if (raw.raw_row_count !== all.length || raw.requested_count !== raw.raw_row_count) throw Error('OKX_UNACCOUNTED_ROWS');
+        const provider = {provider_id:raw.provider_id,venue:raw.venue,provider_symbol:raw.provider_symbol,host:'www.okx.com',time_source:'provider'};
+        return {symbol,interval,source:'OKX',marketType:'Linear Perpetual',hostUsed:provider.host,provider,
+          fetchedAtLocalMs:raw.received_at_ms,serverTimeMs:raw.provider_server_time_ms,providerServerTimeMs:raw.provider_server_time_ms,timeSource:'provider',
+          allCandles:all,closedCandles:raw.closed,formingCandle:raw.forming,
+          tickerStatus:{available:true,price:raw.ticker.price,timeMs:raw.ticker.provider_event_time_ms,hostUsed:provider.host},
+          quality:{requestedCount:raw.requested_count,totalFetched:raw.raw_row_count,responseShortfall:0,invalidRows:0,duplicates:0,identicalDuplicateCount:0,conflictingDuplicateCount:0,conflictingDuplicateTimestamps:[],rawOutOfOrderCount:0,rawOrderExpected:'descending',gaps:0}};
+      }
+
       function toCanonicalCandle(candle, dataset, timeframe) {
+        const provider = dataset.provider || {provider_id:'bybit-v5-rest',venue:'bybit',provider_symbol:dataset.symbol,host:dataset.hostUsed};
+        const spec = providerSpec(provider);
+        if (!spec) throw Error('PROVIDER_SPEC_INVALID');
         let closedState = 'UNKNOWN';
         const providerTime = dataset.providerServerTimeMs;
         const closeBoundary = candle.closeTs;
@@ -1654,14 +1689,14 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           closeBoundary > candle.ts
         ) {
           if (providerTime < closeBoundary) closedState = 'OPEN';
-          else if (providerTime >= closeBoundary + B1_FINALITY_SAFETY_LAG_MS) closedState = 'TIME_DERIVED';
+          else if (providerTime >= closeBoundary + B1_FINALITY_SAFETY_LAG_MS) closedState = spec.explicit ? (candle.confirmed === true ? 'CONFIRMED' : 'UNKNOWN') : 'TIME_DERIVED';
         }
         return {
-          provider_id: 'bybit-v5-rest',
-          venue: 'bybit',
+          provider_id: provider.provider_id,
+          venue: provider.venue,
           market_type: 'linear_perpetual',
           canonical_symbol: canonicalSymbol(dataset.symbol),
-          provider_symbol: dataset.symbol,
+          provider_symbol: provider.provider_symbol,
           timeframe,
           open_time_ms: candle.ts,
           close_time_ms: candle.closeTs,
@@ -1677,11 +1712,12 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           provider_event_time_ms: Number.isFinite(dataset.providerServerTimeMs) ? dataset.providerServerTimeMs : null,
           received_at_ms: dataset.fetchedAtLocalMs,
           source_reference: {
-            endpoint: '/v5/market/kline',
+            endpoint: spec.endpoint,
+            ...(spec.explicit ? {provider_confirmed:candle.confirmed} : {}),
             host: dataset.hostUsed,
             raw_index: Number.isInteger(candle.rawIndex) ? candle.rawIndex : null
           },
-          normalizer_version: NORMALIZER_VERSION
+          normalizer_version: spec.normalizer
         };
       }
 
@@ -1692,6 +1728,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         const timeframe = TIMEFRAME_MAP[dataset.interval];
         if (!timeframe) throw new RangeError(`Unsupported Bybit interval: ${dataset.interval}`);
 
+        const provider = dataset.provider || {provider_id:'bybit-v5-rest',venue:'bybit',provider_symbol:dataset.symbol,host:dataset.hostUsed,time_source:dataset.timeSource||'unknown'};
+        if (!providerSpec(provider)) throw Error('PROVIDER_SPEC_INVALID');
         const all = dataset.allCandles.map(c => toCanonicalCandle(c, dataset, timeframe));
         const closed = all.filter(c => c.closed_state === 'CONFIRMED' || c.closed_state === 'TIME_DERIVED');
         const openCandles = all.filter(c => c.closed_state === 'OPEN');
@@ -1706,17 +1744,11 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
 
         return {
           contract_version: VERSION,
-          snapshot_id: `bybit-v5-rest:${dataset.symbol}:${timeframe}:${dataset.fetchedAtLocalMs}`,
+          snapshot_id: `${provider.provider_id}:${dataset.symbol}:${timeframe}:${dataset.fetchedAtLocalMs}`,
           canonical_symbol: canonicalSymbol(dataset.symbol),
           market_type: 'linear_perpetual',
           analysis_as_of_ms: Number.isFinite(dataset.providerServerTimeMs) ? dataset.providerServerTimeMs : null,
-          provider_metadata: {
-            provider_id: 'bybit-v5-rest',
-            venue: 'bybit',
-            provider_symbol: dataset.symbol,
-            host: dataset.hostUsed,
-            time_source: dataset.timeSource || 'unknown'
-          },
+          provider_metadata: {...provider},
           provider_server_time_ms: Number.isFinite(dataset.providerServerTimeMs) ? dataset.providerServerTimeMs : null,
           received_at_ms: dataset.fetchedAtLocalMs,
           candles_by_timeframe: { [timeframe]: closed },
@@ -1742,8 +1774,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           },
           quote: {
             available: quoteAvailable,
-            provider_id: quoteAvailable ? 'bybit-v5-rest' : null,
-            provider_symbol: dataset.symbol,
+            provider_id: quoteAvailable ? provider.provider_id : null,
+            provider_symbol: provider.provider_symbol,
             market_type: 'linear_perpetual',
             price: quoteAvailable ? ticker.price : null,
             provider_event_time_ms: Number.isFinite(ticker.timeMs) ? ticker.timeMs : null,
@@ -1754,7 +1786,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         };
       }
 
-      return { VERSION, NORMALIZER_VERSION, canonicalSymbol, toSnapshot };
+      return { VERSION, NORMALIZER_VERSION, canonicalSymbol, providerSpec, fromOkxSnapshot, toSnapshot };
     })();
 
     // =========================================================================
@@ -1788,7 +1820,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           typeof snapshot.canonical_symbol === 'string' && snapshot.canonical_symbol.trim().length > 0 &&
           typeof snapshot.market_type === 'string' && snapshot.market_type.trim().length > 0);
         const providerMetadata = snapshot && snapshot.provider_metadata;
-        const providerMetadataValid = Boolean(providerMetadata && typeof providerMetadata === 'object' && !Array.isArray(providerMetadata) &&
+        const providerSpec = B1DataContract.providerSpec(providerMetadata);
+        const providerMetadataValid = Boolean(providerSpec && providerMetadata && typeof providerMetadata === 'object' && !Array.isArray(providerMetadata) &&
           typeof providerMetadata.provider_id === 'string' && providerMetadata.provider_id.trim().length > 0 &&
           typeof providerMetadata.venue === 'string' && providerMetadata.venue.trim().length > 0 &&
           typeof providerMetadata.provider_symbol === 'string' && providerMetadata.provider_symbol.trim().length > 0 &&
@@ -2009,9 +2042,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if (c.provider_id !== snapshot.provider_metadata.provider_id) identityMismatch.push('provider_id');
           if (c.venue !== snapshot.provider_metadata.venue) identityMismatch.push('venue');
           if (c.provider_symbol !== snapshot.provider_metadata.provider_symbol) identityMismatch.push('provider_symbol');
-          if (c.normalizer_version !== B1DataContract.NORMALIZER_VERSION) identityMismatch.push('normalizer_version');
+          if (c.normalizer_version !== providerSpec.normalizer) identityMismatch.push('normalizer_version');
           if (!c.source_reference || typeof c.source_reference !== 'object' ||
-              c.source_reference.endpoint !== '/v5/market/kline' ||
+              c.source_reference.endpoint !== providerSpec.endpoint ||
               c.source_reference.host !== snapshot.provider_metadata.host) identityMismatch.push('source_reference');
           if (providerTimeValid && c.provider_event_time_ms !== providerTime) identityMismatch.push('provider_event_time_ms');
           if (c.received_at_ms !== receivedAt) identityMismatch.push('received_at_ms');
@@ -2033,9 +2066,13 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             seen.add(openTime);
             if (providerTimeValid) {
               const expectedState = providerTime < closeTime ? 'OPEN' :
-                (providerTime >= closeTime + policy.finality_safety_lag_ms ? 'TIME_DERIVED' : 'UNKNOWN');
+                (providerTime >= closeTime + policy.finality_safety_lag_ms ? (providerSpec.explicit ? 'CONFIRMED' : 'TIME_DERIVED') : 'UNKNOWN');
+              if (providerSpec.explicit && (typeof c.source_reference?.provider_confirmed !== 'boolean' ||
+                  c.source_reference.provider_confirmed !== (expectedState === 'CONFIRMED'))) {
+                candleValid=false;add('PROVIDER_CONFIRMATION_MISMATCH','CRITICAL',timeframe,{open_time_ms:openTime});
+              }
               if (c.closed_state !== expectedState) { candleValid = false; add('CANDLE_FINALITY_MISMATCH','CRITICAL',timeframe,{open_time_ms:openTime,expected:expectedState,actual:c.closed_state,group:entry.group}); }
-              const expectedGroup = expectedState === 'TIME_DERIVED' ? 'closed' :
+              const expectedGroup = ['TIME_DERIVED','CONFIRMED'].includes(expectedState) ? 'closed' :
                 (expectedState === 'OPEN' ? 'forming' : 'unknown');
               if (entry.group !== expectedGroup) {
                 candleValid = false;
@@ -9833,6 +9870,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     
       function canonicalizeProviderSymbol(value) {
         const symbol = String(value || '').toUpperCase();
+        const swap = symbol.match(/^([A-Z0-9]+)-USDT-SWAP$/);
+        if (swap) return swap[1] + '/USDT';
         const match = symbol.match(/^([A-Z0-9]+)(USDT|USDC)$/);
         return match ? match[1] + '/' + match[2] : symbol;
       }
@@ -9862,6 +9901,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             typeof snapshot.canonical_symbol !== 'string' || !snapshot.canonical_symbol ||
             snapshot.market_type !== 'linear_perpetual') return 'CANONICAL_SNAPSHOT_SCHEMA_INVALID';
         const provider = snapshot.provider_metadata;
+        const okx = provider && (provider.provider_id === 'okx-v5-rest' || provider.venue === 'okx');
+        if (okx && (provider.provider_id !== 'okx-v5-rest' || provider.venue !== 'okx' || !/^[A-Z0-9]+-USDT-SWAP$/.test(provider.provider_symbol) || provider.host !== 'www.okx.com')) return 'PROVIDER_PROVENANCE_INVALID';
         if (!isObject(provider) || provider.time_source !== 'provider' ||
             typeof provider.provider_id !== 'string' || !provider.provider_id ||
             typeof provider.venue !== 'string' || !provider.venue ||
@@ -9905,9 +9946,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               candle.timeframe !== timeframe ||
               candle.provider_event_time_ms !== asOf ||
               candle.received_at_ms !== snapshot.received_at_ms ||
-              candle.normalizer_version !== 'bybit-rest-v1' ||
+              candle.normalizer_version !== (okx ? 'okx-rest-v1' : 'bybit-rest-v1') ||
+              (okx && (candle.closed_state !== 'CONFIRMED' || candle.source_reference?.provider_confirmed !== true)) ||
               !isObject(candle.source_reference) ||
-              candle.source_reference.endpoint !== '/v5/market/kline' ||
+              candle.source_reference.endpoint !== (okx ? '/api/v5/market/candles' : '/v5/market/kline') ||
               candle.source_reference.host !== provider.host ||
               !['open', 'high', 'low', 'close', 'volume_base'].every(k => Number.isFinite(candle[k])) ||
               !(candle.volume_quote == null || Number.isFinite(candle.volume_quote)) ||

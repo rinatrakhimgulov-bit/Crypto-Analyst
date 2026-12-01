@@ -47,7 +47,7 @@ async function fetchSnapshot(symbol,interval,{limit=400,request,now=Date.now,sig
  check(closed.length===limit&&lastConfirmed.closeTs===Math.floor((before-LAG)/step)*step,'OKX_STALE_OR_SHORT');
  const forming=all.filter(c=>!c.confirmed&&c.ts<=after&&c.closeTs>after);
  check(forming.length<=1,'OKX_MULTIPLE_FORMING');
- return {provider_id:PROVIDER,venue:'okx',market_type:'linear_perpetual',provider_symbol:inst,canonical_symbol:symbol.slice(0,-4)+'/USDT',timeframe:TF[interval],analysis_as_of_ms:before,provider_server_time_ms:after,received_at_ms:now(),closed,forming:forming[0]||null,ticker:{price:Number(t.last),provider_event_time_ms:Number(t.ts)},volume_units:{volume:'BASE_CURRENCY',turnover:'QUOTE_CURRENCY',contracts:'CONTRACTS'},normalizer_version:'okx-rest-v1'};
+ return {provider_id:PROVIDER,venue:'okx',market_type:'linear_perpetual',provider_symbol:inst,canonical_symbol:symbol.slice(0,-4)+'/USDT',timeframe:TF[interval],analysis_as_of_ms:after,closed_cutoff_ms:before,provider_server_time_ms:after,received_at_ms:now(),raw_row_count:rows.length,requested_count:limit+1,closed,forming:forming[0]||null,ticker:{price:Number(t.last),provider_event_time_ms:Number(t.ts)},volume_units:{volume:'BASE_CURRENCY',turnover:'QUOTE_CURRENCY',contracts:'CONTRACTS'},normalizer_version:'okx-rest-v1'};
 }
 return Object.freeze({fetchSnapshot,decode,PROVIDER});
 });
