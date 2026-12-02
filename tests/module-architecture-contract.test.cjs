@@ -43,4 +43,26 @@ assert.equal(scannerUiControllerSource.includes('globalThis'),false,'scanner UI 
 assert.ok(scannerUiControllerSource.includes('function unmount()'),'scanner UI controller must expose lifecycle cleanup');
 assert.equal(registry.modules.filter(m=>m.migrationState==='global-compat').length,0,'standalone UMD/browser-script entries migrated');
 assert.equal(registry.modules.find(m=>m.id==='ui.future-workspace').migrationState,'build-only');
+// Validate a separate checkout: inventory paths must be relative to the selected root.
+{
+  const os=require('node:os');
+  const {validateRepository}=require('../tools/validate-module-architecture.cjs');
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ca-architecture-'));
+  const put=(name,body)=>{const file=path.join(tmp,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);};
+  const fixture={schemaVersion:1,architecture:'modular-monolith',modules:[
+    {id:'core.fixture',layer:'core',files:['src/core/fixture.mjs'],format:'esm',migrationState:'esm-module',dependsOn:[]},
+    {id:'build.fixture',layer:'build',files:['src/app/module-registry.json','src/app/build-manifest.json'],format:'json',migrationState:'build-only',dependsOn:[]}
+  ]};
+  try {
+    put('src/app/module-registry.json',JSON.stringify(fixture));
+    put('src/app/build-manifest.json',JSON.stringify({slots:{}}));
+    put('src/core/fixture.mjs','export const fixture=1;');
+    assert.equal(validateRepository(tmp).valid,true,'independent checkout source inventory');
+    put('src/core/unregistered.mjs','export const extra=1;');
+    assert.throws(()=>validateRepository(tmp),err=>err.validation.errors.some(e=>e.code==='SOURCE_FILE_UNREGISTERED'&&e.detail==='src/core/unregistered.mjs'));
+    fs.unlinkSync(path.join(tmp,'src/core/unregistered.mjs'));
+    fs.unlinkSync(path.join(tmp,'src/core/fixture.mjs'));
+    assert.throws(()=>validateRepository(tmp),err=>err.validation.errors.some(e=>e.code==='SOURCE_FILE_MISSING'&&e.detail==='core.fixture:src/core/fixture.mjs'));
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+}
 console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG, safe paths and explicit dependency injection');
