@@ -23,16 +23,18 @@
       ],
       "format": "umd-global",
       "migrationState": "global-compat",
-      "dependsOn": []
+      "dependsOn": [
+        "analysis.anchored-vwap-session"
+      ]
     },
     {
       "id": "analysis.anchored-vwap-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-engine.js"
+        "src/analysis/anchored-vwap-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -43,7 +45,11 @@
       ],
       "format": "umd-global",
       "migrationState": "global-compat",
-      "dependsOn": []
+      "dependsOn": [
+        "analysis.anchored-vwap-engine",
+        "analysis.stage-b-context-adapter",
+        "analysis.frozen-zone-retest-engine"
+      ]
     },
     {
       "id": "analysis.anchored-vwap-session",
@@ -53,7 +59,10 @@
       ],
       "format": "umd-global",
       "migrationState": "global-compat",
-      "dependsOn": []
+      "dependsOn": [
+        "analysis.anchored-vwap-orchestrator",
+        "analysis.anchored-vwap-engine"
+      ]
     },
     {
       "id": "analysis.b2-causal-swing-engine",
@@ -203,26 +212,28 @@
       ],
       "format": "umd-global",
       "migrationState": "global-compat",
-      "dependsOn": []
+      "dependsOn": [
+        "analysis.expanded-context-engine"
+      ]
     },
     {
       "id": "analysis.expanded-context-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/expanded-context-engine.js"
+        "src/analysis/expanded-context-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.frozen-zone-retest-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/frozen-zone-retest-engine.js"
+        "src/analysis/frozen-zone-retest-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -320,20 +331,20 @@
       "id": "analysis.stage-b-mtf-probe",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-mtf-probe.js"
+        "src/analysis/stage-b-mtf-probe.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.stage-b-multiscale-swings",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-multiscale-swings.js"
+        "src/analysis/stage-b-multiscale-swings.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -1192,7 +1203,12 @@
         "src/analysis/stage-b-anchored-vwap.js",
         "src/analysis/stage-b-level-heatmap.js",
         "src/analysis/stage-b-zone-relevance.js",
-        "src/analysis/volume-context-engine.js"
+        "src/analysis/volume-context-engine.js",
+        "src/analysis/stage-b-multiscale-swings.js",
+        "src/analysis/stage-b-mtf-probe.js",
+        "src/analysis/expanded-context-engine.js",
+        "src/analysis/anchored-vwap-engine.js",
+        "src/analysis/frozen-zone-retest-engine.js"
       ],
       "format": "umd-global",
       "migrationState": "build-only",
@@ -1219,7 +1235,12 @@
         "analysis.stage-b-anchored-vwap",
         "analysis.stage-b-level-heatmap",
         "analysis.stage-b-zone-relevance",
-        "analysis.volume-context-engine"
+        "analysis.volume-context-engine",
+        "analysis.stage-b-multiscale-swings",
+        "analysis.stage-b-mtf-probe",
+        "analysis.expanded-context-engine",
+        "analysis.anchored-vwap-engine",
+        "analysis.frozen-zone-retest-engine"
       ]
     }
   ]

@@ -17,10 +17,10 @@ for(const entry of ENGINES){
   const context=vm.createContext({});
   new vm.Script(emitted).runInContext(context);
   assert.equal(Object.hasOwn(context,entry.name),false);
-  assert.equal(vm.runInContext('typeof '+entry.name+'.analyze',context),'function');
+  for(const method of entry.methods||['analyze'])assert.equal(vm.runInContext('typeof '+entry.name+'.'+method,context),'function');
   assert.throws(()=>renderAnalysisModule(root,part,source+' '),/fingerprint/);
 }
-assert.ok(html.includes('factory(root.ExpandedContextEngine,SqueezeEngine,VolumeContextEngine,TechnicalVisionEngine)'));
+assert.ok(html.includes('factory(ExpandedContextEngine,SqueezeEngine,VolumeContextEngine,TechnicalVisionEngine)'));
 assert.ok(html.includes('factory(B2CausalSwingEngine,B2BSwingSequenceEngine,B2CSwingStructureEngine,B2FMtfStructureConfluenceEngine,root.EventAnchoredProfileEngine)'));
 assert.ok(factories.includes('src/data/bybit-websocket-client.cjs'));
 assert.ok(factories.includes('src/app/runtime/bybit-live-hooks-controller.cjs'));

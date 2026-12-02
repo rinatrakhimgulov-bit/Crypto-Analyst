@@ -1,7 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const {analyze}=require('../src/analysis/stage-b-multiscale-swings.js');
-const {analyze:analyzeA}=require('../src/analysis/b2-causal-swing-engine.js');
+const current=require('../src/analysis/stage-b-multiscale-swings.mjs').default;
+assert.equal(Object.hasOwn(globalThis,'StageBMultiScaleSwings'),false);
+const legacy=require('../src/analysis/stage-b-multiscale-swings.js');
+const analyze=(input,callback)=>{const copy=structuredClone(input),result=current.analyze(input,callback);assert.deepEqual(result,legacy.analyze(copy,callback));return result;};
+const {analyze:analyzeA}=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2-causal-swing-engine.mjs','../src/analysis/b2-causal-swing-engine.js','B2CausalSwingEngine');
 assert.ok(fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8').includes(fs.readFileSync('src/analysis/stage-b-multiscale-swings.js','utf8').trim()));
 const step=3600000,lag=500,base=Math.floor(1700000000000/step)*step;
 const policy={version:'b2a-causal-swing-v1',b1_contract_version:'1.1.0',b1_validator_version:'1.1.0',b1_quality_policy_version:'b1-quality-policy-2026-11-27-v1',finality_safety_lag_ms:lag,price_equality_policy:'EXACT_PRICE_V1'};

@@ -162,6 +162,62 @@ const ENGINES=[
     "name": "VolumeContextEngine",
     "factory": "createVolumeContext",
     "blob": "c8192c9d646ea77a9ade0781f409d500858dbc23"
+  },
+  {
+    "old": "src/analysis/stage-b-multiscale-swings.js",
+    "next": "src/analysis/stage-b-multiscale-swings.mjs",
+    "name": "StageBMultiScaleSwings",
+    "factory": "",
+    "blob": "1c66e53d2c495df079374e047568dd1f605bd217",
+    "methods": [
+      "analyze"
+    ]
+  },
+  {
+    "old": "src/analysis/stage-b-mtf-probe.js",
+    "next": "src/analysis/stage-b-mtf-probe.mjs",
+    "name": "StageBMtfProbe",
+    "factory": "",
+    "blob": "8c9aab180be22c93cc862cc13c77d3174b033471",
+    "methods": [
+      "run"
+    ]
+  },
+  {
+    "old": "src/analysis/expanded-context-engine.js",
+    "next": "src/analysis/expanded-context-engine.mjs",
+    "name": "ExpandedContextEngine",
+    "factory": "createExpandedContext",
+    "blob": "9139f1d08e322201139d150fc48055aa475e5c65",
+    "methods": [
+      "anchoredVWAP",
+      "volumeProfile",
+      "relativeStrength",
+      "fibonacci",
+      "raindrop",
+      "scan",
+      "structuralRetest"
+    ]
+  },
+  {
+    "old": "src/analysis/anchored-vwap-engine.js",
+    "next": "src/analysis/anchored-vwap-engine.mjs",
+    "name": "AnchoredVwapEngine",
+    "factory": "createEngine",
+    "blob": "7e4ce80785130912c4583a7bf317a836df0257a8",
+    "methods": [
+      "analyze"
+    ]
+  },
+  {
+    "old": "src/analysis/frozen-zone-retest-engine.js",
+    "next": "src/analysis/frozen-zone-retest-engine.mjs",
+    "name": "FrozenZoneRetest",
+    "factory": "createFrozenRetest",
+    "blob": "d96152523b70e889d7e1b89eb119cdcd0e7a913e",
+    "methods": [
+      "evaluate"
+    ]
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));
@@ -179,7 +235,10 @@ function renderAnalysisModule(root,part,source){
   return expected;
 }
 const ADAPTER_DEPENDENCIES={
-  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine','TechnicalVisionEngine','VolumeContextEngine'],
+  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine','TechnicalVisionEngine','VolumeContextEngine','ExpandedContextEngine'],
+  'src/analysis/event-anchored-profile-engine.js':['ExpandedContextEngine'],
+  'src/analysis/anchored-vwap-orchestrator.js':['AnchoredVwapEngine','FrozenZoneRetest'],
+  'src/analysis/anchored-vwap-session.js':['AnchoredVwapEngine'],
   'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine','B2FMtfStructureConfluenceEngine']
 };
 function renderContextAdapter(part,source){
