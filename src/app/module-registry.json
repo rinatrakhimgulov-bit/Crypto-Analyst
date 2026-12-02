@@ -169,30 +169,30 @@
       "id": "analysis.b7-explainable-setup-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b7-explainable-setup-engine.js"
+        "src/analysis/b7-explainable-setup-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.causal-evidence-pipeline",
       "layer": "analysis",
       "files": [
-        "src/analysis/causal-evidence-pipeline.js"
+        "src/analysis/causal-evidence-pipeline.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.entry-readiness-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/entry-readiness-engine.js"
+        "src/analysis/entry-readiness-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -265,10 +265,10 @@
       "id": "analysis.shadow-decision-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/shadow-decision-engine.js"
+        "src/analysis/shadow-decision-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -350,10 +350,10 @@
       "id": "analysis.technical-vision-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/technical-vision-engine.js"
+        "src/analysis/technical-vision-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -1182,7 +1182,12 @@
         "src/analysis/b2e-breakout-quality-engine.js",
         "src/analysis/b2f-mtf-structure-confluence-engine.js",
         "src/analysis/b2g-chart-projection-engine.js",
-        "src/analysis/b2h-trendline-engine.js"
+        "src/analysis/b2h-trendline-engine.js",
+        "src/analysis/b7-explainable-setup-engine.js",
+        "src/analysis/shadow-decision-engine.js",
+        "src/analysis/entry-readiness-engine.js",
+        "src/analysis/technical-vision-engine.js",
+        "src/analysis/causal-evidence-pipeline.js"
       ],
       "format": "umd-global",
       "migrationState": "build-only",
@@ -1199,7 +1204,12 @@
         "analysis.b2e-breakout-quality-engine",
         "analysis.b2f-mtf-structure-confluence-engine",
         "analysis.b2g-chart-projection-engine",
-        "analysis.b2h-trendline-engine"
+        "analysis.b2h-trendline-engine",
+        "analysis.b7-explainable-setup-engine",
+        "analysis.shadow-decision-engine",
+        "analysis.entry-readiness-engine",
+        "analysis.technical-vision-engine",
+        "analysis.causal-evidence-pipeline"
       ]
     }
   ]

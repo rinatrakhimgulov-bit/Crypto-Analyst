@@ -165,3 +165,11 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - Registry: 96 entries, 13 ESM engines, 28 isolated factories, 31 global-compat modules. Original Stage B and UMD sources unchanged; legacy Node replay consumers remain transitional.
 - Previous exact head 4333f05: verification, analytical regression, R2 browser integration, full browser suite, live OKX admission, impulse deterministic tests and Squeeze replay SUCCESS (7/8); dense replay still running at inspection.
 - New head CI pending. No new analysis, journal, scenario policy or main changes. B7 and remaining research-context engines next; F after modular migration.
+
+## M3 checkpoint — scenario and evidence ESM group (2026-12-02)
+
+- Five additional native ESM engines: B7 explainable setups, Shadow Decision, Entry Readiness, Technical Vision and Causal Evidence Pipeline. All five retain the exact frozen factory bodies, policy versions, output contracts and existing decision authority. No promotion of a research-only signal.
+- Stage B context adapter receives Technical Vision through its lexical binding. Existing targeted tests compare native ESM analyze outputs against frozen UMD results. Technical Vision's old global-only test entry is replaced by the same parity helper. Full browser regression remains required.
+- Registry: 96 entries, 18 ESM engines, 28 isolated factories, 26 global-compat modules. Original Stage B and UMD sources unchanged; legacy Node replay consumers remain transitional.
+- Previous exact head 9843ec4: verify, analytical regression, R2 integration, Squeeze replay and three deterministic jobs SUCCESS (7/10); full browser, live OKX and dense replay were still running at inspection.
+- New head CI pending. No new analysis, journal, scenario policy or main changes. Remaining context and research engines next; F after modular migration.

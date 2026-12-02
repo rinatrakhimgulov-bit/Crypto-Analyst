@@ -92,6 +92,41 @@ const ENGINES=[
     "name": "B2HTrendlineEngine",
     "factory": "createB2HTrendlineEngine",
     "blob": "6c1da21676680d636965d7ee900275dce4ea7fc4"
+  },
+  {
+    "old": "src/analysis/b7-explainable-setup-engine.js",
+    "next": "src/analysis/b7-explainable-setup-engine.mjs",
+    "name": "B7ExplainableSetupEngine",
+    "factory": "createB7ExplainableSetupEngine",
+    "blob": "91939b71602745d228dc4ea041d6ef0f6b528435"
+  },
+  {
+    "old": "src/analysis/shadow-decision-engine.js",
+    "next": "src/analysis/shadow-decision-engine.mjs",
+    "name": "ShadowDecisionEngine",
+    "factory": "createShadowDecisionEngine",
+    "blob": "e899ac7c9ccad4438d52dde36f7efe9e02100a25"
+  },
+  {
+    "old": "src/analysis/entry-readiness-engine.js",
+    "next": "src/analysis/entry-readiness-engine.mjs",
+    "name": "EntryReadinessEngine",
+    "factory": "createEntryReadinessEngine",
+    "blob": "55065bcec31d5fb56d23a001a335ed2964264f2b"
+  },
+  {
+    "old": "src/analysis/technical-vision-engine.js",
+    "next": "src/analysis/technical-vision-engine.mjs",
+    "name": "TechnicalVisionEngine",
+    "factory": "createTechnicalVisionEngine",
+    "blob": "c9811c52ffe7542511bf70d6ab5c8111812eac4c"
+  },
+  {
+    "old": "src/analysis/causal-evidence-pipeline.js",
+    "next": "src/analysis/causal-evidence-pipeline.mjs",
+    "name": "CausalEvidencePipeline",
+    "factory": "createCausalEvidencePipeline",
+    "blob": "0de40dee1afe153dcc03e832baee34d96607b0c0"
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));
@@ -109,7 +144,7 @@ function renderAnalysisModule(root,part,source){
   return expected;
 }
 const ADAPTER_DEPENDENCIES={
-  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine'],
+  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine','TechnicalVisionEngine'],
   'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine','B2FMtfStructureConfluenceEngine']
 };
 function renderContextAdapter(part,source){
