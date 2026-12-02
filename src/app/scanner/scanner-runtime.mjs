@@ -1,5 +1,6 @@
-export function initScannerRuntime({window,location,URLSearchParams,createScannerRuntime,createB2AnalysisCoordinator,b2Dependencies,createScanAnalyzer,OkxRestAdapter,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,SqueezeEngine,createScanner,OkxMarketUniverse,isImpulseWatch,OKX_PREVIEW}){
+export function initScannerRuntime(deps){
  'use strict';
+ const {window,location,URLSearchParams,createScannerRuntime,createB2AnalysisCoordinator,b2Dependencies,createScanAnalyzer,OkxRestAdapter,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,SqueezeEngine,createScanner,OkxMarketUniverse,isImpulseWatch,OKX_PREVIEW}=deps;
  // The scanner shares the Stage B coordinator but owns no chart or journal state.
  const runtime=createScannerRuntime({
   createB2AnalysisCoordinator,

@@ -58,8 +58,6 @@ function renderScannerCandidate(rootDir=root){
  assert.ok(!/<\/script/i.test(code));let html=renderVisual(rootDir,{scannerWorkspace:true});
  assert.equal(html.split('</body>').length,2);
  const replaceOnce=(a,b)=>{assert.equal(html.split(a).length,2,'scanner candidate boundary');html=html.replace(a,()=>b)};
- replaceOnce(html.slice(start,end+endMarker.length),replacement);
- };
  replaceOnce("const marketDataRuntime=createMarketDataRuntime({window,BybitAdapter,OkxRestAdapter,B1DataContract});","const marketDataRuntime=createMarketDataRuntime({window:{location:{search:'?venue=okx'}},BybitAdapter,OkxRestAdapter,B1DataContract});");
  replaceOnce("        setStaleBanner(null);\n        resetMetricsUi();","        setStaleBanner('Нет данных для '+symbol+' ('+tfText+'): '+errorMsg+(/OKX_ROWS|OKX_STALE_OR_SHORT/.test(errorMsg)?'. Попробуйте меньший таймфрейм; анализ не допущен.':' . Проверьте соединение и источник данных.'));\n        resetMetricsUi();");
  replaceOnce("const transport=request||async function(path,signal){",'const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){');

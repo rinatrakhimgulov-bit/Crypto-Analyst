@@ -34,7 +34,9 @@ function renderUiBoundary(root,part,source,scannerDeps){
  const old=source.trim(),start=old.indexOf('{'),end=old.lastIndexOf('})();');
  assert.ok(start>=0&&end>start,'bootstrap wrapper');
  const body=old.slice(start+1,end).replace('b2Dependencies:{@@SCAN_B2_DEPENDENCIES@@}','b2Dependencies');
- const expected='export function '+d.name+'({'+d.params+'}){'+body+'}\n';
+ const expected=d.name==='initScannerRuntime'
+  ?'export function '+d.name+'(deps){\n \'use strict\';\n const {'+d.params+'}=deps;'+body.slice("\n 'use strict';".length)+'}\n'
+  :'export function '+d.name+'({'+d.params+'}){'+body+'}\n';
  const moduleSource=fs.readFileSync(path.resolve(root,d.next),'utf8');
  assert.equal(moduleSource,expected,'bootstrap boundary drift: '+d.next);
  let call=d.call;
