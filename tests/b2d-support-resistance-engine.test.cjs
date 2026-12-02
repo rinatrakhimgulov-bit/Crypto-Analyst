@@ -1,10 +1,10 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/b2d-support-resistance-engine.js');
-const { analyze: analyzeB2A } = require('../src/analysis/b2-causal-swing-engine.js');
-const { analyze: analyzeB2B } = require('../src/analysis/b2b-swing-sequence-engine.js');
-const { analyze: analyzeB2C } = require('../src/analysis/b2c-swing-structure-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2d-support-resistance-engine.mjs', '../src/analysis/b2d-support-resistance-engine.js', 'B2DSupportResistanceEngine');
+const { analyze: analyzeB2A } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2-causal-swing-engine.mjs', '../src/analysis/b2-causal-swing-engine.js', 'B2CausalSwingEngine');
+const { analyze: analyzeB2B } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2b-swing-sequence-engine.mjs', '../src/analysis/b2b-swing-sequence-engine.js', 'B2BSwingSequenceEngine');
+const { analyze: analyzeB2C } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2c-swing-structure-engine.mjs', '../src/analysis/b2c-swing-structure-engine.js', 'B2CSwingStructureEngine');
 
 const STEP = 3600000;
 const LAG = 500;

@@ -1,8 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/b2b-swing-sequence-engine.js');
-const { analyze: analyzeB2A } = require('../src/analysis/b2-causal-swing-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2b-swing-sequence-engine.mjs', '../src/analysis/b2b-swing-sequence-engine.js', 'B2BSwingSequenceEngine');
+const { analyze: analyzeB2A } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2-causal-swing-engine.mjs', '../src/analysis/b2-causal-swing-engine.js', 'B2CausalSwingEngine');
 
 const POLICY = Object.freeze({
   version: 'b2b-swing-sequence-v3',

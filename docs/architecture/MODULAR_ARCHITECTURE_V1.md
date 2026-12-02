@@ -149,3 +149,11 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - The builder verifies pinned old Git blob identities and byte-identical analytical bodies before emitting the candidate. Existing engine tests exercise native ESM and compare each tested output with its frozen predecessor; modular build tests check lexical isolation and syntax. Future Node replay consumers must migrate to the ESM source before legacy UMD files can be treated as archival only. This is a staged transition, not the final ESM build.
 - Registry adds an ESM format/state and separates frozen UMD parity sources from the candidate engines. The three engine formulas and decision authority remain unchanged. Current-head CI pending.
 - No new engines, decision rules, journal schema or public release changes. Continue in the same branch.
+
+## M3 checkpoint — B2-A through B2-E core ESM group (2026-12-02)
+
+- Five native ESM engines: causal swing, swing sequence, swing structure, support/resistance, breakout/retest. No changes to B2 policies or decision authority.
+- The renderer checks frozen Git blob identity and exact factory body, then emits lexical bindings. MTF read-only adapter receives B2-A/B/C explicitly through those bindings; the registry records its five actual dependencies.
+- All existing targeted B2 tests now compare invoked migrated engines against legacy output, including integrated upstream B2 calls. Browser full-output regression remains required.
+- Frozen Stage B and original UMD compatibility files remain unchanged; some old Node historical tools still require them. Registry: 96 entries, 8 ESM engines, 28 isolated factories, 36 global-compat modules. No main changes. New exact-head CI pending.
+- Next: zone context and breakout quality, then further analytical engines. F remains next milestone after modular migration.

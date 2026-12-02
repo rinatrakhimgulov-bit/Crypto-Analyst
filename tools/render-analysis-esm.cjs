@@ -22,6 +22,41 @@ const ENGINES=[
     "name": "SqueezeEngine",
     "factory": "createSqueezeEngine",
     "blob": "dcb577d2836e6e4feca17753be6392a79f9a0201"
+  },
+  {
+    "old": "src/analysis/b2-causal-swing-engine.js",
+    "next": "src/analysis/b2-causal-swing-engine.mjs",
+    "name": "B2CausalSwingEngine",
+    "factory": "createB2CausalSwingEngine",
+    "blob": "2a6134f481ed7037831b6877c9acd21a757f124f"
+  },
+  {
+    "old": "src/analysis/b2b-swing-sequence-engine.js",
+    "next": "src/analysis/b2b-swing-sequence-engine.mjs",
+    "name": "B2BSwingSequenceEngine",
+    "factory": "createB2BSwingSequenceEngine",
+    "blob": "185693b4e86f7d6a7b6eab2e2e4699383fbf6486"
+  },
+  {
+    "old": "src/analysis/b2c-swing-structure-engine.js",
+    "next": "src/analysis/b2c-swing-structure-engine.mjs",
+    "name": "B2CSwingStructureEngine",
+    "factory": "createB2CSwingStructureEngine",
+    "blob": "6731ac177157863e443e7847368e09ad89229995"
+  },
+  {
+    "old": "src/analysis/b2d-support-resistance-engine.js",
+    "next": "src/analysis/b2d-support-resistance-engine.mjs",
+    "name": "B2DSupportResistanceEngine",
+    "factory": "createB2DSupportResistanceEngine",
+    "blob": "50f13a4f8c70abf84cc735d075c3b621415e3b9e"
+  },
+  {
+    "old": "src/analysis/b2e-breakout-retest-engine.js",
+    "next": "src/analysis/b2e-breakout-retest-engine.mjs",
+    "name": "B2EBreakoutRetestEngine",
+    "factory": "createB2EBreakoutRetestEngine",
+    "blob": "ebddd9a1ecc217280fef3428be0e74cf3c42b296"
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));
@@ -38,11 +73,20 @@ function renderAnalysisModule(root,part,source){
   assert.equal(moduleSource,expected+'export default '+entry.name+';\n','analysis implementation drift: '+entry.next);
   return expected;
 }
+const ADAPTER_DEPENDENCIES={
+  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine'],
+  'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine']
+};
 function renderContextAdapter(part,source){
-  if(part.path!=='src/analysis/stage-b-context-adapter.js')return undefined;
-  assert.equal(gitBlob(source),part.baseline_blob,'context adapter fingerprint');
-  assert.equal(source.split('root.SqueezeEngine').length,2,'Squeeze dependency boundary');
-  // The legacy adapter still publishes its own API; its Squeeze input is now lexical.
-  return source.trim().replace('root.SqueezeEngine','SqueezeEngine');
+  const names=ADAPTER_DEPENDENCIES[part.path];
+  if(!names)return undefined;
+  assert.equal(gitBlob(source),part.baseline_blob,'adapter fingerprint: '+part.path);
+  let emitted=source.trim();
+  for(const name of names){
+    assert.ok(ENGINES.some(e=>e.name===name),'unknown lexical dependency: '+name);
+    assert.equal(emitted.split('root.'+name).length,2,'adapter dependency boundary: '+name);
+    emitted=emitted.replace('root.'+name,name);
+  }
+  return emitted;
 }
 module.exports={ENGINES,renderAnalysisModule,renderContextAdapter};

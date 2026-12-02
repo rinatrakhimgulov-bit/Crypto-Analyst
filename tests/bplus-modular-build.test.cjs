@@ -21,6 +21,7 @@ for(const entry of ENGINES){
   assert.throws(()=>renderAnalysisModule(root,part,source+' '),/fingerprint/);
 }
 assert.ok(html.includes('factory(root.ExpandedContextEngine,SqueezeEngine,root.VolumeContextEngine,root.TechnicalVisionEngine)'));
+assert.ok(html.includes('factory(B2CausalSwingEngine,B2BSwingSequenceEngine,B2CSwingStructureEngine,root.B2FMtfStructureConfluenceEngine,root.EventAnchoredProfileEngine)'));
 assert.ok(factories.includes('src/data/bybit-websocket-client.cjs'));
 assert.ok(factories.includes('src/app/runtime/bybit-live-hooks-controller.cjs'));
 assert.ok(factories.includes('src/app/runtime/application-startup-controller.cjs'));

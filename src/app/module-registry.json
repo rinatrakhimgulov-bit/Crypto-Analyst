@@ -59,40 +59,40 @@
       "id": "analysis.b2-causal-swing-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2-causal-swing-engine.js"
+        "src/analysis/b2-causal-swing-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2b-swing-sequence-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2b-swing-sequence-engine.js"
+        "src/analysis/b2b-swing-sequence-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2c-swing-structure-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2c-swing-structure-engine.js"
+        "src/analysis/b2c-swing-structure-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2d-support-resistance-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2d-support-resistance-engine.js"
+        "src/analysis/b2d-support-resistance-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -119,10 +119,10 @@
       "id": "analysis.b2e-breakout-retest-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2e-breakout-retest-engine.js"
+        "src/analysis/b2e-breakout-retest-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -253,7 +253,13 @@
       ],
       "format": "umd-global",
       "migrationState": "global-compat",
-      "dependsOn": []
+      "dependsOn": [
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "analysis.event-anchored-profile-engine"
+      ]
     },
     {
       "id": "analysis.shadow-decision-engine",
@@ -1166,14 +1172,24 @@
       "files": [
         "src/analysis/market-regime-engine.js",
         "src/analysis/market-impulse-event-engine.js",
-        "src/analysis/squeeze-engine.js"
+        "src/analysis/squeeze-engine.js",
+        "src/analysis/b2-causal-swing-engine.js",
+        "src/analysis/b2b-swing-sequence-engine.js",
+        "src/analysis/b2c-swing-structure-engine.js",
+        "src/analysis/b2d-support-resistance-engine.js",
+        "src/analysis/b2e-breakout-retest-engine.js"
       ],
       "format": "umd-global",
       "migrationState": "build-only",
       "dependsOn": [
         "analysis.market-regime-engine",
         "analysis.market-impulse-event-engine",
-        "analysis.squeeze-engine"
+        "analysis.squeeze-engine",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine"
       ]
     }
   ]
