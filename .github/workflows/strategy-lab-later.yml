@@ -1,0 +1,64 @@
+name: Strategy Lab frozen S03 S08 later-period validation
+on:
+  push:
+    branches:
+      - research/strategy-lab-2026-12-02
+    paths:
+      - 'research/strategy-lab/later*.cjs'
+      - '.github/workflows/strategy-lab-later.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STAGE_F_DIR: stage_f_later
+      STAGE_F_PERIOD: 2026-jan-oct
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node research/strategy-lab/later.cjs selftest
+      - run: node tools/stage_f_pilot.cjs fetch ${{ matrix.shard }}
+      - run: node research/strategy-lab/later.cjs predict
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-later-sealed-${{ matrix.shard }}
+          path: |
+            stage_f_later/manifest.json
+            stage_f_later/later-predictions.json
+            stage_f_later/later-predictions.sha256
+          if-no-files-found: error
+      - run: node research/strategy-lab/later.cjs evaluate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-later-${{ matrix.shard }}
+          path: stage_f_later/later-report.json
+          if-no-files-found: error
+  aggregate:
+    needs: historical
+    runs-on: ubuntu-latest
+    env:
+      STAGE_F_PERIOD: 2026-jan-oct
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: strategy-lab-later-[0-4]
+          path: later_shards
+      - run: node research/strategy-lab/later-aggregate.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-later-summary
+          path: strategy-lab-later-summary.json
+          if-no-files-found: error

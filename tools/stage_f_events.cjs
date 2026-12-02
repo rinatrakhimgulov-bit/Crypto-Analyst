@@ -35,22 +35,22 @@ function zoneQuality(candidate,c,atr){
  const number=x=>Number.isFinite(x)?x:null;
  return {freshness:z?.freshness_status||'UNKNOWN',distance_atr:number(z?.distance_atr),touch_count:number(z?.evidence?.touch_count),body_atr:Math.abs(c.close-c.open)/atr,atr_fraction:atr/c.close,age_bars:Number.isSafeInteger(z?.age_bars)?z.age_bars:null};
 }
-function scoreTrade(rows,i,dir,atr,h=H){
+function scoreTrade(rows,i,dir,atr,h=H,details=false){
  assert.ok(dir===1||dir===-1);assert.ok(Number.isFinite(atr)&&atr>0);assert.ok(i>=0&&i+h<=rows.length);
  const entry=rows[i].open,sl=entry-dir*atr,tp=entry+dir*2*atr;
  if(sl<=0||tp<=0)return {status:'INVALID_BARRIER'};
- let exit=rows[i+h-1].close,status='TIMEOUT',ambiguous=false;
+ let exit=rows[i+h-1].close,status='TIMEOUT',ambiguous=false,exitUpperMs=rows[i+h-1].close_time_ms;
  for(let j=i;j<i+h;j++){
   const c=rows[j];assert.equal(c.open_time_ms,rows[i].open_time_ms+(j-i)*HOUR,'outcome gap');
   // A gap through stop incurs actual next open; a favorable gap gets only target.
-  if(dir*(c.open-sl)<=0){exit=c.open;status='SL';break}
-  if(dir*(c.open-tp)>=0){exit=tp;status='TP';break}
+  if(dir*(c.open-sl)<=0){exit=c.open;status='SL';exitUpperMs=c.open_time_ms;break}
+  if(dir*(c.open-tp)>=0){exit=tp;status='TP';exitUpperMs=c.open_time_ms;break}
   const hitSL=dir===1?c.low<=sl:c.high>=sl,hitTP=dir===1?c.high>=tp:c.low<=tp;
-  if(hitSL){exit=sl;status='SL';ambiguous=hitTP;break}
-  if(hitTP){exit=tp;status='TP';break}
+  if(hitSL){exit=sl;status='SL';ambiguous=hitTP;exitUpperMs=c.open_time_ms+HOUR;break}
+  if(hitTP){exit=tp;status='TP';exitUpperMs=c.open_time_ms+HOUR;break}
  }
  const grossR=dir*(exit-entry)/atr;
- return {status,ambiguous,grossR,netR:COST_BPS.map(b=>grossR-(entry+exit)*b/20000/atr)};
+ return {status,ambiguous,grossR,netR:COST_BPS.map(b=>grossR-(entry+exit)*b/20000/atr),...(details?{entry,exit,exitUpperMs}:{})};
 }
 function stats(trades){
  const valid=trades.filter(x=>['TP','SL','TIMEOUT'].includes(x.status)),n=valid.length;
@@ -158,4 +158,4 @@ function selftest(){
 }
 if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='verify-baseline')return verifyBaseline();if(mode==='selftest')return selftest();throw Error('predict|evaluate|selftest');}).catch(e=>{console.error(e);process.exitCode=1;});
 
-module.exports={stats,zoneQuality,scoreTrade};
+module.exports={stats,zoneQuality,scoreTrade,priorSelection,reaction};

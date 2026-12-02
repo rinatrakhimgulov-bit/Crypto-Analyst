@@ -3,7 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const DIR=process.env.STAGE_F_DIR||'stage_f_data';
 process.env.SHADOW_REPLAY_DATA_DIR=DIR;
 const F=require('./fetch_binance_um_recent_history.cjs');
-const START=Date.UTC(2024,0,1),EVAL=Date.UTC(2025,0,1),END=Date.UTC(2026,0,1);
+const later=process.env.STAGE_F_PERIOD==='2026-jan-oct';
+assert.ok(!process.env.STAGE_F_PERIOD||later,'unknown historical period');
+const START=later?Date.UTC(2025,9,1):Date.UTC(2024,0,1),EVAL=later?Date.UTC(2026,0,1):Date.UTC(2025,0,1),END=later?Date.UTC(2026,10,1):Date.UTC(2026,0,1);
 const STEP={'1h':3600000,'4h':14400000,'1d':86400000},INTERVAL={'1h':'60','4h':'240','1d':'D'};
 const WARM=400,STRIDE=13,HORIZON=10,LAG=500;
 const SYMBOLS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','ADAUSDT','TRXUSDT','AVAXUSDT','DOTUSDT','ATOMUSDT','NEARUSDT','SUIUSDT','APTUSDT','LINKUSDT','UNIUSDT','AAVEUSDT','TONUSDT','FILUSDT','DOGEUSDT','1000SHIBUSDT','1000PEPEUSDT','WIFUSDT','LTCUSDT','BCHUSDT','ETCUSDT'];
@@ -36,11 +38,11 @@ function aggregate(rows,tf){
  }
  checkRows(out,step);return out;
 }
-function months(){return Array.from({length:24},(_,i)=>Date.UTC(2024,i,1))}
+function months(){const a=[];for(let t=START;t<END;){a.push(t);const d=new Date(t);t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)}return a}
 async function fetchAll(shard){
  fs.mkdirSync(DIR,{recursive:true});
  const symbols=SYMBOLS.slice(shard*5,shard*5+5);assert.equal(symbols.length,5,'shard');
- const manifest={schema:1,source:'Binance USD-M official monthly 1h klines, SHA-256 verified ZIPs',venue:'binance',market:'linear_perpetual',evaluation:'exploratory; not untouched holdout',start:stamp(START),end_exclusive:stamp(END),shard,symbols,series:[]};
+ const manifest={schema:1,source:'Binance USD-M official monthly 1h klines, SHA-256 verified ZIPs',venue:'binance',market:'linear_perpetual',evaluation:later?'later-period replication; prior exposure not fully audited':'exploratory; not untouched holdout',start:stamp(START),end_exclusive:stamp(END),shard,symbols,series:[]};
  for(const symbol of symbols){
   const rows=[],archives=[],missing=[];
   const periods=months();

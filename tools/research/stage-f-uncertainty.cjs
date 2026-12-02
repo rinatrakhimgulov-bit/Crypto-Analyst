@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const START=Date.UTC(2025,0,1),END=Date.UTC(2026,0,1),DAY=86400000;
+const later=process.env.STAGE_F_PERIOD==='2026-jan-oct';
+const START=later?Date.UTC(2026,0,1):Date.UTC(2025,0,1),END=later?Date.UTC(2026,10,1):Date.UTC(2026,0,1),DAY=86400000;
 function mean(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:null}
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 function quantile(a,p){const i=(a.length-1)*p,j=Math.floor(i);return a[j]+(a[Math.min(j+1,a.length-1)]-a[j])*(i-j)}
