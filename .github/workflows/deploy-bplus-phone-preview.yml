@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 91297a13f54f44372d917e3ef4824a4686a46415
+          ref: 485ea7a4997d1fcd2c48d1fd3152d1c78f7c1172
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -26,15 +26,15 @@ jobs:
       - name: Download exact previously verified build
         uses: actions/download-artifact@v4
         with:
-          name: crypto-analyst-bplus-compat
-          run-id: 46617228519
+          name: crypto-analyst-browser-verified-phone
+          run-id: 46883459566
           github-token: ${{ github.token }}
           path: verified
-      - name: Verify identical isolated preview bytes
+      - run: npm ci --no-audit --no-fund
+      - name: Verify accepted isolated preview and provenance
         run: |
-          node tools/build-bplus-phone-preview.cjs
-          cmp dist/bplus-phone-preview.html verified/bplus-phone-preview.html
-          grep -q 'bplus-phone-preview-isolated-v1' verified/bplus-phone-preview.html
+          node -e "const assert=require('node:assert/strict');const fs=require('node:fs');const m=require('./tools/build-bplus-esm.cjs').verifyEsmArtifact('verified/bplus-esm-phone.html',['src/app/browser-entry.mjs','src/app/scanner/scanner-ui-controller.cjs']);const a=JSON.parse(fs.readFileSync('verified/bplus-browser-acceptance.json'));assert.equal(a.commit,'485ea7a4997d1fcd2c48d1fd3152d1c78f7c1172');assert.equal(a.workflowRun,'46883459566');assert.equal(a.htmlSha256,m.htmlSha256);assert.equal(m.profile,'phone');for(const key of ['architecture','chromium','webkit'])assert.equal(a[key],'passed');"
+          grep -q 'bplus-esm-phone-candidate' verified/bplus-esm-phone.html
       - name: Preserve existing Pages routes and add phone preview
         run: |
           set -euo pipefail
@@ -45,9 +45,9 @@ jobs:
           test "$(git hash-object site/preview/stage-b/index.html)" = 85d99a1733c85129e054a103638981e7ce1aeb67
           cp site/preview/stage-b/index.html site/preview/pr-111/index.html
           cp site/preview/stage-b/index.html site/preview/pr-115/index.html
-          cp verified/bplus-phone-preview.html site/preview/bplus/index.html
+          cp verified/bplus-esm-phone.html site/preview/bplus/index.html
           sha256sum site/preview/bplus/index.html
-          printf '%s\n' '91297a13f54f44372d917e3ef4824a4686a46415' > site/preview/bplus/build.txt
+          printf '%s\n' '485ea7a4997d1fcd2c48d1fd3152d1c78f7c1172' > site/preview/bplus/build.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
