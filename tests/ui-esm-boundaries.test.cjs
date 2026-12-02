@@ -12,7 +12,9 @@ for(const d of BOOTSTRAPS){
 require('../src/app/bootstrap/dashboard-bootstrap.mjs').rebuildDashboardShell({document:{querySelector:()=>null},window:{},Event:function(){},setTimeout(){}});
 const scanner=require('../src/app/scanner/scanner-runtime.mjs').initScannerRuntime;
 const runtime={scanner:{run(){},cancel(){}},fetchUniverse(){}},window={__BplusOkxRequestGate:{},__CryptoAnalystTestHooks:{}};
-scanner({window,location:{search:'?test=1'},URLSearchParams,createScannerRuntime:deps=>{assert.equal(deps.gate,window.__BplusOkxRequestGate);assert.deepEqual(deps.b2Dependencies,{test:true});return runtime},b2Dependencies:{test:true},OKX_PREVIEW:true});
+const gate=Object.freeze({explicit:true});
+const composed=scanner({window,location:{search:'?test=1'},URLSearchParams,gate,createScannerRuntime:deps=>{assert.equal(deps.gate,gate);assert.notEqual(deps.gate,window.__BplusOkxRequestGate);assert.deepEqual(deps.b2Dependencies,{test:true});return runtime},b2Dependencies:{test:true},OKX_PREVIEW:true});
+assert.equal(composed,window.__BplusScannerRuntime);
 assert.equal(window.__BplusScannerRuntime.uiEnabled,true);assert.equal(typeof window.__BplusScannerTestHooks.scan,'function');
 assert.equal(window.__BplusScannerRuntime.scanner,runtime.scanner);
 console.log('PASS UI bootstrap ESM source parity and scanner host composition');
