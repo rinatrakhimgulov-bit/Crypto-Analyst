@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const B2I = require('../src/analysis/b2i-chart-pattern-engine.js');
+const B2I = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2i-chart-pattern-engine.mjs', '../src/analysis/b2i-chart-pattern-engine.js', 'B2IChartPatternEngine');
 const HOUR = 3600000;
 let passed = 0;
 function run(name, fn) {

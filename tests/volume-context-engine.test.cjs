@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const engine=require('../src/analysis/volume-context-engine.js');
+const engine=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/volume-context-engine.mjs', '../src/analysis/volume-context-engine.js', 'VolumeContextEngine');
 function runTests(engine,assert){
  const tests=[];const test=(n,f)=>{f();tests.push(n)};const step=3600000;
  const make=(n=25)=>Array.from({length:n},(_,i)=>({open:100,high:102,low:98,close:101,volume_base:10,volume_quote:1000,closed:true,closeTime:(i+1)*step}));

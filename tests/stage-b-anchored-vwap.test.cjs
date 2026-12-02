@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),{analyze}=require('../src/analysis/stage-b-anchored-vwap.js');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{analyze}=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/stage-b-anchored-vwap.mjs', '../src/analysis/stage-b-anchored-vwap.js', 'StageBAnchoredVwap');
 assert.ok(fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8').includes(fs.readFileSync('src/analysis/stage-b-anchored-vwap.js','utf8').trim()));
 const step=3600000,lag=500,base=Math.floor(1700000000000/step)*step,n=40,asOf=base+n*step+lag;
 const candles=Array.from({length:n},(_,i)=>({open_time_ms:base+i*step,close_time_ms:base+(i+1)*step,open:100+i,high:102+i,low:98+i,close:101+i,volume_base:i===30?3:1,volume_quote:(100+i)*(i===30?3:1),closed_state:'CONFIRMED',canonical_symbol:'BTC/USDT',market_type:'linear_perpetual',timeframe:'1h'}));

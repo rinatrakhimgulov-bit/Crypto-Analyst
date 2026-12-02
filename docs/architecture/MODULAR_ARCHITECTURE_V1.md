@@ -173,3 +173,11 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - Registry: 96 entries, 18 ESM engines, 28 isolated factories, 26 global-compat modules. Original Stage B and UMD sources unchanged; legacy Node replay consumers remain transitional.
 - Previous exact head 9843ec4: verify, analytical regression, R2 integration, Squeeze replay and three deterministic jobs SUCCESS (7/10); full browser, live OKX and dense replay were still running at inspection.
 - New head CI pending. No new analysis, journal, scenario policy or main changes. Remaining context and research engines next; F after modular migration.
+
+## M3 checkpoint — display and volume ESM group (2026-12-02)
+
+- Five additional native ESM engines: B2-I geometric patterns, Stage B anchored VWAP display, pivot-density heatmap, zone relevance and volume context. Exact frozen factory bodies, policy versions, output contracts and existing decision authority retained.
+- Stage B context adapter receives volume context through its lexical binding. The renderer supports anonymous legacy factories as well as named factories. Existing targeted tests compare native ESM analyze outputs against frozen UMD results.
+- Registry: 96 entries, 23 ESM engines, 28 isolated factories, 21 global-compat modules. Original Stage B and UMD sources unchanged; legacy Node replay consumers remain transitional.
+- Previous exact head f522ae7: verify, analytical regression, R2 integration, Squeeze replay, causal evidence, Technical Vision and three deterministic jobs SUCCESS (9/12); full browser, live OKX and dense replay were still running at initial inspection.
+- New head CI pending. No new analysis, journal, scenario policy or main changes. The distinct lifecycle AVWAP implementation and its adapters remain to be migrated as a dependency group; Stage B display AVWAP is not that lifecycle implementation. F after modular migration.

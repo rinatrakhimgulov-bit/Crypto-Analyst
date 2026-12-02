@@ -159,10 +159,10 @@
       "id": "analysis.b2i-chart-pattern-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2i-chart-pattern-engine.js"
+        "src/analysis/b2i-chart-pattern-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -285,10 +285,10 @@
       "id": "analysis.stage-b-anchored-vwap",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-anchored-vwap.js"
+        "src/analysis/stage-b-anchored-vwap.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -310,10 +310,10 @@
       "id": "analysis.stage-b-level-heatmap",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-level-heatmap.js"
+        "src/analysis/stage-b-level-heatmap.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -340,10 +340,10 @@
       "id": "analysis.stage-b-zone-relevance",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-zone-relevance.js"
+        "src/analysis/stage-b-zone-relevance.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -360,10 +360,10 @@
       "id": "analysis.volume-context-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/volume-context-engine.js"
+        "src/analysis/volume-context-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -1187,7 +1187,12 @@
         "src/analysis/shadow-decision-engine.js",
         "src/analysis/entry-readiness-engine.js",
         "src/analysis/technical-vision-engine.js",
-        "src/analysis/causal-evidence-pipeline.js"
+        "src/analysis/causal-evidence-pipeline.js",
+        "src/analysis/b2i-chart-pattern-engine.js",
+        "src/analysis/stage-b-anchored-vwap.js",
+        "src/analysis/stage-b-level-heatmap.js",
+        "src/analysis/stage-b-zone-relevance.js",
+        "src/analysis/volume-context-engine.js"
       ],
       "format": "umd-global",
       "migrationState": "build-only",
@@ -1209,7 +1214,12 @@
         "analysis.shadow-decision-engine",
         "analysis.entry-readiness-engine",
         "analysis.technical-vision-engine",
-        "analysis.causal-evidence-pipeline"
+        "analysis.causal-evidence-pipeline",
+        "analysis.b2i-chart-pattern-engine",
+        "analysis.stage-b-anchored-vwap",
+        "analysis.stage-b-level-heatmap",
+        "analysis.stage-b-zone-relevance",
+        "analysis.volume-context-engine"
       ]
     }
   ]

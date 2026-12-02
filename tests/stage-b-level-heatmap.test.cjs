@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),{analyze}=require('../src/analysis/stage-b-level-heatmap.js');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{analyze}=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/stage-b-level-heatmap.mjs', '../src/analysis/stage-b-level-heatmap.js', 'StageBLevelHeatmap');
 assert.ok(fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8').includes(fs.readFileSync('src/analysis/stage-b-level-heatmap.js','utf8').trim()));
 const step=3600000,base=1700000000000,lag=500,asOf=base+20*step+lag;
 const candles=Array.from({length:20},(_,i)=>({open_time_ms:base+i*step,close_time_ms:base+(i+1)*step,close:100,high:101,low:97.8,closed_state:'CONFIRMED',canonical_symbol:'BTC/USDT',timeframe:'1h'}));

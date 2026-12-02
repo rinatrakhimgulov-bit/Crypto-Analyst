@@ -127,6 +127,41 @@ const ENGINES=[
     "name": "CausalEvidencePipeline",
     "factory": "createCausalEvidencePipeline",
     "blob": "0de40dee1afe153dcc03e832baee34d96607b0c0"
+  },
+  {
+    "old": "src/analysis/b2i-chart-pattern-engine.js",
+    "next": "src/analysis/b2i-chart-pattern-engine.mjs",
+    "name": "B2IChartPatternEngine",
+    "factory": "createB2IChartPatternEngine",
+    "blob": "97e90ab7b50e481e4c7b4f5862f9b53c3166a92c"
+  },
+  {
+    "old": "src/analysis/stage-b-anchored-vwap.js",
+    "next": "src/analysis/stage-b-anchored-vwap.mjs",
+    "name": "StageBAnchoredVwap",
+    "factory": "",
+    "blob": "f72dfaa02c5ca889faf8938a4fa72ea7910ff385"
+  },
+  {
+    "old": "src/analysis/stage-b-level-heatmap.js",
+    "next": "src/analysis/stage-b-level-heatmap.mjs",
+    "name": "StageBLevelHeatmap",
+    "factory": "",
+    "blob": "409f8d45f67a6091609bf9c976220c7bcea0b20e"
+  },
+  {
+    "old": "src/analysis/stage-b-zone-relevance.js",
+    "next": "src/analysis/stage-b-zone-relevance.mjs",
+    "name": "StageBZoneRelevance",
+    "factory": "",
+    "blob": "7a851ce17348e9fa5f8f4f75ecfbdd2ad4e456de"
+  },
+  {
+    "old": "src/analysis/volume-context-engine.js",
+    "next": "src/analysis/volume-context-engine.mjs",
+    "name": "VolumeContextEngine",
+    "factory": "createVolumeContext",
+    "blob": "c8192c9d646ea77a9ade0781f409d500858dbc23"
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));
@@ -136,7 +171,7 @@ function renderAnalysisModule(root,part,source){
   assert.equal(gitBlob(source),entry.blob,'frozen UMD fingerprint: '+entry.old);
   assert.equal(part.baseline_blob,entry.blob,'manifest fingerprint: '+entry.old);
   const old=source.trimEnd();
-  const start=old.indexOf('function '+entry.factory+'(');
+  const start=old.indexOf(entry.factory?'function '+entry.factory+'(':'function(){');
   assert.ok(start>=0&&old.endsWith('});'),'unexpected UMD shape: '+entry.old);
   const expected='const '+entry.name+' = ('+old.slice(start,-2)+')();\n';
   const moduleSource=fs.readFileSync(path.resolve(root,entry.next),'utf8');
@@ -144,7 +179,7 @@ function renderAnalysisModule(root,part,source){
   return expected;
 }
 const ADAPTER_DEPENDENCIES={
-  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine','TechnicalVisionEngine'],
+  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine','TechnicalVisionEngine','VolumeContextEngine'],
   'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine','B2FMtfStructureConfluenceEngine']
 };
 function renderContextAdapter(part,source){
