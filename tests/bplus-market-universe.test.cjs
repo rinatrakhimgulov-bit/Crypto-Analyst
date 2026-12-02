@@ -1,6 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
-const U=require('../src/data/okx-market-universe.js'),{createScanner,historyPreflight}=require('../src/app/scanner/scan-scheduler.cjs');
+const U=require('../src/data/okx-market-universe.mjs').default,{createScanner,historyPreflight}=require('../src/app/scanner/scan-scheduler.cjs');
+assert.equal(Object.hasOwn(globalThis,'OkxMarketUniverse'),false);
+const legacy=require('../src/data/okx-market-universe.js');
 const now=1800000000000;
 const ins=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ctType:'linear',settleCcy:'USDT',state:'live',instCategory:'1',listTime:String(now-100*86400000),...more});
 const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(now-1000),last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',...more});
@@ -8,6 +10,7 @@ const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(
  const instruments=[ins('BTC'),ins('ETH'),ins('SOL'),ins('OLD',{state:'suspend'}),ins('NEW',{listTime:String(now-86400000)}),ins('WIDE'),ins('LOW'),ins('STALE'),ins('BAD'),ins('DUP'),ins('DUP'),ins('MISSING'),ins('INVERSE',{ctType:'inverse'}),ins('FUTURE'),ins('NVDA',{instCategory:'3'}),ins('XAU',{instCategory:'4'}),ins('MYSTERY',{instCategory:''}),ins('NOCLASS',{instCategory:undefined})];
  const tickers=[tick('BTC',{last:'100000',open24h:'99000',high24h:'101000',low24h:'98000',bidPx:'99999',askPx:'100001',volCcy24h:'5000'}),tick('ETH'),tick('SOL',{volCcy24h:'1500000'}),tick('WIDE',{askPx:'101'}),tick('LOW',{volCcy24h:'10'}),tick('STALE',{ts:String(now-61000)}),tick('BAD',{last:'NaN'}),tick('DUP'),tick('FUTURE',{ts:String(now+3000)}),tick('NVDA'),tick('XAU'),tick('MYSTERY'),tick('NOCLASS')];
  const result=U.select(instruments,tickers,now);
+ assert.deepEqual(result,legacy.select(instruments,tickers,now));
  assert.deepEqual(result.markets.map(x=>x.symbol),['BTCUSDT','SOLUSDT','ETHUSDT']);
  assert.equal(result.markets[0].approxTurnoverUSDT,500000000);
  assert.ok(result.markets.every(x=>x.historyStatus==='UNVERIFIED'&&x.instCategory==='1'));assert.equal(result.excluded.filter(x=>x.reason==='NON_CRYPTO_CATEGORY').length,2);assert.equal(result.excluded.filter(x=>x.reason==='UNKNOWN_ASSET_CATEGORY').length,2);
@@ -22,6 +25,7 @@ const tick=(base,more={})=>({instId:base+'-USDT-SWAP',instType:'SWAP',ts:String(
  let preCalls=0;const preScanner=createScanner({now:()=>now,analyze:async()=>{preCalls++;throw Error('must not fetch')}});const pre=await preScanner.run([young],'D');assert.equal(pre.rows[0].reason,'INSUFFICIENT_LISTING_HISTORY');assert.equal(pre.rows[0].features,null);assert.equal(preCalls,0);
  const calls=[];const fetched=await U.fetchUniverse({now:()=>now,request:async p=>{calls.push(p);return {code:'0',data:p.includes('instruments')?instruments:tickers}}});
  assert.deepEqual(fetched,result);assert.equal(calls.length,2);
+ assert.deepEqual(fetched,await legacy.fetchUniverse({now:()=>now,request:async p=>({code:'0',data:p.includes('instruments')?instruments:tickers})}));
  await assert.rejects(U.fetchUniverse({now:()=>now,request:async()=>({code:'50011',data:[]})}),/50011/);
  const abort=new AbortController();abort.abort();await assert.rejects(U.fetchUniverse({signal:abort.signal,request:()=>{throw Error('must not fetch')}}));
  let clock=now,starts=[],concurrent=0,maxConcurrent=0;const scanner=createScanner({now:()=>clock,sleep:async ms=>{clock+=ms},analyze:async(symbol,interval)=>{starts.push(clock);maxConcurrent=Math.max(maxConcurrent,++concurrent);await Promise.resolve();concurrent--;if(symbol==='SOLUSDT')throw Error('NETWORK_FAILURE');return {symbol,interval,asOfMs:clock,quality:symbol==='ETHUSDT'?'STALE':'VALID',status:'VALID',features:{event:'test'}}}});

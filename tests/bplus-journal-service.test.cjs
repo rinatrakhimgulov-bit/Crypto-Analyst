@@ -4,7 +4,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const {createJournalService}=require('../src/app/journal/journal-service.cjs');
-const archive=require('../src/journal/journal-local-archive.js');
+const archive=require('../src/journal/journal-local-archive.mjs').default;
+assert.equal(Object.hasOwn(globalThis,'JournalLocalArchive'),false);
+const legacyArchive=require('../src/journal/journal-local-archive.js');
 const html=fs.readFileSync(path.join(__dirname,'..','CryptoAnalyst_StageA_S6_updated.html'),'utf8');
 const i=html.indexOf("    const JOURNAL_STORAGE_KEY ="),j=html.indexOf("    function journalSetStatus",i);
 assert.ok(i>=0&&j>i);
@@ -16,7 +18,7 @@ const envelope=observations=>({format:'crypto-analyst-journal',formatVersion:1,e
 function harness(legacy,{raw=JSON.stringify(envelope([fixture('legacy-record')])),initial=null,failOpen=false,failWrite=false}={}){
  const events=[];let stored=initial?structuredClone(initial):null;
  const window={localStorage:{getItem:key=>{events.push(['read',key]);return raw;},setItem(){throw Error('legacy source must not be overwritten');}},indexedDB:{},crypto:{randomUUID:()=> 'fixture-uuid-123'}};
- const JournalLocalArchive={async open(){events.push(['open']);if(failOpen)throw Error('fixture open failure');return {};},async persist(db,incoming,validate,same){events.push(['persist',incoming.observations.map(x=>x.id)]);if(failWrite)throw Error('fixture write failure');if(stored)validate(stored);validate(incoming);const merged=archive.merge(stored,incoming,same);validate(merged);stored=structuredClone(merged);return structuredClone(stored);}};
+ const JournalLocalArchive={async open(){events.push(['open']);if(failOpen)throw Error('fixture open failure');return {};},async persist(db,incoming,validate,same){events.push(['persist',incoming.observations.map(x=>x.id)]);if(failWrite)throw Error('fixture write failure');if(stored)validate(stored);validate(incoming);const merged=(legacy?legacyArchive:archive).merge(stored,incoming,same);validate(merged);stored=structuredClone(merged);return structuredClone(stored);}};
  const deps={window,JournalLocalArchive,journalUpdateCaptureAvailability:()=>events.push(['availability']),journalRender:()=>events.push(['render']),cloudPushSchedule:()=>events.push(['cloud-scheduled']),Date,Math};
  const service=legacy?vm.runInNewContext(original+'\n'+api,deps):createJournalService(deps);
  return {service,events,stored:()=>structuredClone(stored)};

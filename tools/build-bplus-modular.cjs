@@ -395,7 +395,7 @@ function modularRender(rootDir=root){
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
   assert.equal(used.size,Object.keys(bindings).length+19,'missing runtime factories');
-  assert.equal(analysisModules.size,ENGINES.length,'missing analytical ESM module');
+  assert.equal(analysisModules.size,ENGINES.filter(e=>!e.standalone).length,'missing manifest ESM module');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

@@ -309,6 +309,76 @@ const ENGINES=[
       "B2FMtfStructureConfluenceEngine",
       "EventAnchoredProfileEngine"
     ]
+  },
+  {
+    "old": "src/data/okx-rest-adapter.js",
+    "next": "src/data/okx-rest-adapter.mjs",
+    "name": "OkxRestAdapter",
+    "factory": "",
+    "blob": "16b3dd20f72d51afe58b30cdae01cf679d457e22",
+    "methods": [
+      "fetchSnapshot",
+      "decode"
+    ]
+  },
+  {
+    "old": "src/data/okx-live-ticker.js",
+    "next": "src/data/okx-live-ticker.mjs",
+    "name": "OkxLiveTicker",
+    "factory": "",
+    "blob": "9dbe1cc6c2b78130021ab1b3c57ade1192262940",
+    "methods": [
+      "create"
+    ]
+  },
+  {
+    "old": "src/data/okx-market-universe.js",
+    "next": "src/data/okx-market-universe.mjs",
+    "name": "OkxMarketUniverse",
+    "factory": "",
+    "blob": "a87efafb66abf4d6100e1b74cf75d8ca8464d733",
+    "methods": [
+      "select",
+      "fetchUniverse"
+    ],
+    "standalone": true
+  },
+  {
+    "old": "src/journal/journal-capture-policy.js",
+    "next": "src/journal/journal-capture-policy.mjs",
+    "name": "JournalCapturePolicy",
+    "factory": "",
+    "blob": "b18ab2364196282731d18adf036f0cca1fdbe45c",
+    "methods": [
+      "decide",
+      "compact",
+      "signature",
+      "lastClosed"
+    ]
+  },
+  {
+    "old": "src/journal/journal-cloud-push.js",
+    "next": "src/journal/journal-cloud-push.mjs",
+    "name": "JournalCloudPush",
+    "factory": "",
+    "blob": "9889825e86b0045432f1571a2e3ab0c2dd35e1e2",
+    "methods": [
+      "records",
+      "push",
+      "same"
+    ]
+  },
+  {
+    "old": "src/journal/journal-local-archive.js",
+    "next": "src/journal/journal-local-archive.mjs",
+    "name": "JournalLocalArchive",
+    "factory": "",
+    "blob": "3366618bc39f2ee3868bac4f272a6185aee340b2",
+    "methods": [
+      "open",
+      "merge",
+      "persist"
+    ]
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));

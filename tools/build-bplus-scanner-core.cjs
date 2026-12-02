@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {renderVisual}=require('./build-bplus-visual.cjs');
+const {ENGINES,renderAnalysisModule}=require('./render-analysis-esm.cjs');
 const root=path.resolve(__dirname,'..');
 function renderScannerCandidate(rootDir=root){
  const read=p=>fs.readFileSync(path.resolve(rootDir,p),'utf8');
@@ -48,7 +49,11 @@ function renderScannerCandidate(rootDir=root){
   '  scannerUiController.mount({scanner:runtime.scanner,gate:runtime.gate,fetchUniverse:runtime.fetchUniverse,isImpulseWatch:runtime.isImpulseWatch});',
   '})();'
  ].join('\n');
- const code=[read('src/data/okx-market-universe.js'),read('src/app/scanner/scan-scheduler.cjs'),read('src/app/scanner/scan-analyzer.cjs'),read('src/app/scanner/scanner-runtime-factory.cjs'),read('src/app/scanner/scanner-runtime.js').replace('@@SCAN_B2_DEPENDENCIES@@',()=>deps),scannerUiRuntime].join('\n');
+ const universe=ENGINES.find(e=>e.name==='OkxMarketUniverse'&&e.standalone);
+ assert.ok(universe,'market universe module descriptor missing');
+ const universeCode=renderAnalysisModule(rootDir,{path:universe.old,baseline_blob:universe.blob},read(universe.old));
+ assert.ok(universeCode&&!universeCode.includes('root.OkxMarketUniverse'),'market universe lexical binding required');
+ const code=[universeCode,read('src/app/scanner/scan-scheduler.cjs'),read('src/app/scanner/scan-analyzer.cjs'),read('src/app/scanner/scanner-runtime-factory.cjs'),read('src/app/scanner/scanner-runtime.js').replace('@@SCAN_B2_DEPENDENCIES@@',()=>deps),scannerUiRuntime].join('\n');
  assert.ok(!/<\/script/i.test(code));let html=renderVisual(rootDir);
  assert.equal(html.split('</body>').length,2);
  const replaceOnce=(a,b)=>{assert.equal(html.split(a).length,2,'scanner candidate boundary');html=html.replace(a,()=>b)};
