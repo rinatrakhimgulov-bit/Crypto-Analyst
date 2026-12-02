@@ -1,4 +1,4 @@
-name: Stage F1-F2 multi-asset historical pilot
+name: Stage F dense event outcome pilot
 on:
   push:
     branches:
@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tools/stage_f_pilot.cjs selftest
+      - run: node tools/stage_f_events.cjs selftest
       - name: Fetch and verify official archives
         run: node tools/stage_f_pilot.cjs fetch ${{ matrix.shard }}
       - name: Archive source manifest
@@ -33,22 +34,22 @@ jobs:
         with:
           name: stage-f-source-${{ matrix.shard }}
           path: stage_f_data/manifest.json
-      - name: Execute causal production coordinator pilot
-        run: node tools/stage_f_pilot.cjs predict
+      - name: Execute dense 4H causal event pilot
+        run: node tools/stage_f_events.cjs predict
       - name: Seal predictions before outcomes
         uses: actions/upload-artifact@v4
         with:
-          name: stage-f-predictions-${{ matrix.shard }}
+          name: stage-f-event-predictions-${{ matrix.shard }}
           path: |
-            stage_f_data/predictions.json
-            stage_f_data/predictions.sha256
+            stage_f_data/event-predictions.json
+            stage_f_data/event-predictions.sha256
             stage_f_data/manifest.json
           if-no-files-found: error
-      - name: Evaluate directional outcomes
-        run: node tools/stage_f_pilot.cjs evaluate
+      - name: Evaluate sealed event outcomes
+        run: node tools/stage_f_events.cjs evaluate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-f-report-${{ matrix.shard }}
-          path: stage_f_data/report.json
+          name: stage-f-event-report-${{ matrix.shard }}
+          path: stage_f_data/event-report.json
           if-no-files-found: warn

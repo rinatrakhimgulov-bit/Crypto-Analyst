@@ -157,3 +157,4 @@ function selftest(){
  assert.equal(SYMBOLS.length,25);assert.equal(new Set(SYMBOLS).size,25);console.log('PASS F1-F2: aggregation, gaps, duplicate rejection, outcome arithmetic, universe');
 }
 if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='fetch')return fetchAll(Number(process.argv[3]));if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='selftest')return selftest();throw Error('fetch|predict|evaluate|selftest');}).catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={DIR,STEP,END,EVAL,WARM,LAG,hash,write,bytes,read,load,aggregate,segments,input};
