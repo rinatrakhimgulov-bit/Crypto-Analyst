@@ -14,9 +14,14 @@ function reaction(prior,c){
  const s=prior.nearest_support,r=prior.nearest_resistance;
  const touches=z=>z&&Number.isFinite(z.lower_bound)&&Number.isFinite(z.upper_bound)&&z.lower_bound<=z.upper_bound&&c.low<=z.upper_bound&&c.high>=z.lower_bound;
  const out=[];
- if(touches(s)&&c.close>s.upper_bound&&c.close>c.open)out.push({direction:'LONG',id:s.zone_id});
- if(touches(r)&&c.close<r.lower_bound&&c.close<c.open)out.push({direction:'SHORT',id:r.zone_id});
+ if(touches(s)&&c.close>s.upper_bound&&c.close>c.open)out.push({direction:'LONG',id:s.zone_id,zone:s});
+ if(touches(r)&&c.close<r.lower_bound&&c.close<c.open)out.push({direction:'SHORT',id:r.zone_id,zone:r});
  return out;
+}
+function zoneQuality(candidate,c,atr){
+ const z=candidate.zone;
+ const number=x=>Number.isFinite(x)?x:null;
+ return {freshness:z?.freshness_status||'UNKNOWN',distance_atr:number(z?.distance_atr),touch_count:number(z?.evidence?.touch_count),body_atr:Math.abs(c.close-c.open)/atr,atr_fraction:atr/c.close};
 }
 function scoreTrade(rows,i,dir,atr,h=H){
  assert.ok(dir===1||dir===-1);assert.ok(Number.isFinite(atr)&&atr>0);assert.ok(i>=0&&i+h<=rows.length);
@@ -72,13 +77,25 @@ async function predict(){
      if(expiry>END||idx===undefined||hourly[idx+H-1]?.close_time_ms!==expiry){counts.gap_or_end++;continue}
      const atr=atr14(window);if(!(atr>0)){counts.nonpositive_atr++;continue}
      occupied[kind]=expiry;
-     records.push({kind,t,asOf,entryTime,expiry,dir:candidates[0].direction==='LONG'?1:-1,atr,ids:candidates.map(x=>x.id),regime:r.regime?.regime||null});
+     records.push({kind,t,asOf,entryTime,expiry,dir:candidates[0].direction==='LONG'?1:-1,atr,ids:candidates.map(x=>x.id),regime:r.regime?.regime||null,...(kind==='ZONE_REACTION'?{zoneQuality:zoneQuality(candidates[0],window.at(-1),atr)}:{})});
     }
    }
   }
   p.series.push({symbol,counts,records});console.log(JSON.stringify({symbol,counts,accepted:records.length}));
  }
  write('event-predictions.json',p);fs.writeFileSync(path.join(DIR,'event-predictions.sha256'),hash(bytes('event-predictions.json'))+'\n');
+}
+function verifyBaseline(){
+ const oldDir=process.env.STAGE_F_BASELINE_DIR||'stage_f_baseline';
+ const old=fs.readFileSync(path.join(oldDir,'event-predictions.json'));
+ const seal=fs.readFileSync(path.join(oldDir,'event-predictions.sha256'),'utf8').trim();
+ assert.equal(hash(old),seal,'original prediction seal');
+ assert.equal(hash(fs.readFileSync(path.join(oldDir,'manifest.json'))),hash(bytes('manifest.json')),'source manifest parity');
+ const actual=read('event-predictions.json');
+ assert.equal(hash(bytes('event-predictions.json')),bytes('event-predictions.sha256').toString().trim(),'enriched prediction seal');
+ for(const s of actual.series)for(const r of s.records){if(r.kind==='ZONE_REACTION')assert.ok(r.zoneQuality,'zone metadata missing');delete r.zoneQuality;}
+ assert.deepEqual(actual,JSON.parse(old),'frozen predictions must match exactly apart from zone metadata');
+ console.log('PASS original sealed trade predictions, counts and source manifest unchanged');
 }
 function evaluate(){
  assert.equal(hash(bytes('event-predictions.json')),bytes('event-predictions.sha256').toString().trim());
@@ -107,6 +124,10 @@ function selftest(){
  assert.equal(reaction({nearest_support:{zone_id:'z',lower_bound:98,upper_bound:99}},c(0,99,101,98,100))[0].direction,'LONG');
  assert.equal(reaction({nearest_support:{zone_id:'z',lower_bound:98,upper_bound:99}},c(0,100,101,99.5,101)).length,0);
  assert.ok(both.netR[1]<both.grossR);assert.equal(stats([]).grossR,null);
- console.log('PASS event outcome tests: long/short, same-bar ambiguity, gap, timeout, prior zone and costs');
+ const q=zoneQuality({zone:{freshness_status:'RECENT',distance_atr:0.25,evidence:{touch_count:2}}},c(0,100,103,99,102),2);
+ assert.deepEqual(q,{freshness:'RECENT',distance_atr:0.25,touch_count:2,body_atr:1,atr_fraction:2/102});
+ console.log('PASS event outcome and causal zone metadata tests');
 }
-if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='selftest')return selftest();throw Error('predict|evaluate|selftest');}).catch(e=>{console.error(e);process.exitCode=1;});
+if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='verify-baseline')return verifyBaseline();if(mode==='selftest')return selftest();throw Error('predict|evaluate|selftest');}).catch(e=>{console.error(e);process.exitCode=1;});
+
+module.exports={stats,zoneQuality};

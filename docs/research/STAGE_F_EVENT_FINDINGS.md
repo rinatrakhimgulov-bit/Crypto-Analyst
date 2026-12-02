@@ -1,0 +1,10 @@
+# F dense event pilot: final disposition and frozen-sample audit
+Source run https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46889320490, head b8ec39dd56261559677b45d456f18107941145a2, 5/5 successful jobs. 25 instruments, 54775 analyzed 4H snapshots, zero coordinator blocks/exceptions, 204 raw BOS and 1283 raw zone candidates, 785 overlap and 55 incomplete horizon skips. 647 modeled trades; no same-hour ambiguity recorded. Synthetic B1 over verified Binance archives; 2025 descriptive research, not a blind holdout. Fixed 1:2 ATR barriers, 192 hourly bars, first hourly open after availability. No funding, actual fills, leverage or portfolio risk.
+
+|Event|n|TP|SL|timeout|gross R|net R at 16bps|net R at 32bps|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|BOS retest|180|62|118|0|0.033333|-0.051500|-0.136334|
+|Zone reaction|467|163|302|2|0.056686|-0.026732|-0.110150|
+
+Zone half-year net R 0.006024 (240), -0.061364 (227). 14/25 coins positive at 16bps. Excluding top 3 by mean net R (APT, 1000PEPE, LINK): -0.093782 R (428). Excluding top 5 (also XRP and DOGE): -0.144003 R (393). BOS 12/25 positive, both halves negative (-0.063401 and -0.041542). Neither event admitted as profitable. Do not select coins retrospectively as a strategy.
+Next audit: same exact source manifests, predictions, candidate identities and counts; enrich zone candidates from previous closed 4H snapshot (freshness, prior distance ATR, touch count) and confirmation candle (body/ATR, ATR/close). Freeze descriptive single-feature bins: RECENT/AGING/UNKNOWN; distance <=0.3 ATR vs >0.3; body >=0.5 ATR vs <0.5; touch count >=3 vs <3; ATR/close <=2%, 2–5%, >5%; quarters and existing regime. No change to trade selection; compare original sealed predictions after removing only added metadata. Report pooled and per-coin results, top3/top5 deletion stress. Results exploratory after observing baseline, no combined filter mining or deployment. Any candidate rule requires a separately frozen, later cross-venue validation. Preserve earlier source.

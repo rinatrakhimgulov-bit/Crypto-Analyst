@@ -1,4 +1,4 @@
-name: Stage F dense event outcome pilot
+name: Stage F frozen-event quality and robustness audit
 on:
   push:
     branches:
@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   historical:
     strategy:
@@ -36,6 +37,15 @@ jobs:
           path: stage_f_data/manifest.json
       - name: Execute dense 4H causal event pilot
         run: node tools/stage_f_events.cjs predict
+      - name: Retrieve original sealed predictions
+        uses: actions/download-artifact@v4
+        with:
+          name: stage-f-event-predictions-${{ matrix.shard }}
+          run-id: 46889320490
+          github-token: ${{ github.token }}
+          path: stage_f_baseline
+      - name: Assert original trade identities and archive parity
+        run: node tools/stage_f_events.cjs verify-baseline
       - name: Seal predictions before outcomes
         uses: actions/upload-artifact@v4
         with:
@@ -50,6 +60,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-f-event-report-${{ matrix.shard }}
+          name: stage-f-quality-report-${{ matrix.shard }}
           path: stage_f_data/event-report.json
           if-no-files-found: warn
+  aggregate:
+    needs: historical
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: stage-f-quality-report-*
+          path: stage_f_reports
+      - name: Aggregate only complete 25-symbol reports
+        run: node tools/stage_f_quality_summary.cjs stage_f_reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-f-quality-summary
+          path: stage-f-quality-summary.json
+          if-no-files-found: error
