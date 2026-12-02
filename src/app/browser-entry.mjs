@@ -193,6 +193,17 @@ export function startBrowserApp(window, options){
     const badge=document.querySelector('.ca-brandbar .badge');if(badge)badge.textContent='ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ';
     const note=document.createElement('p');note.className='note-box';note.textContent='Тестовый журнал хранится отдельно. Облачная синхронизация отключена. Не используйте эту версию для основного журнала.';
     document.getElementById('journalCard').prepend(note);
+    // Isolated preview must not advertise cloud actions that cannot execute.
+    for(const id of ['cloudAuthPanel','driveBackupPanel']){
+      const panel=document.getElementById(id);
+      if(!panel)continue;
+      panel.style.display='none';
+      panel.setAttribute('aria-hidden','true');
+    }
+    const localHint=document.createElement('p');
+    localHint.id='previewJournalLocalHint';localHint.className='note-box';
+    localHint.textContent='Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Supabase и Google Drive в этой тестовой версии не подключены.';
+    note.after(localHint);
   }
   return Object.freeze({applicationBootstrap,chart,state,journalState});
 }

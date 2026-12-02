@@ -33,6 +33,11 @@ const html=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-phone-preview.h
   assert.equal(await page.locator('#cloudSignInBtn').isDisabled(),true);
   assert.equal(await page.locator('#driveChooseFolderBtn').isDisabled(),true);
   assert.equal(await page.locator('#cloudPushBtn').isDisabled(),true);
+  if(html.includes('bplus-esm-phone-candidate')){
+    assert.equal(await page.locator('#cloudAuthPanel').isVisible(),false);
+    assert.equal(await page.locator('#driveBackupPanel').isVisible(),false);
+    assert.match(await page.locator('#previewJournalLocalHint').textContent(),/Экспорт JSON/);
+  }
   assert.ok(requests.every(x=>!/supabase|googleapis|accounts.google.com|gstatic/i.test(x)),JSON.stringify(requests));
   assert.deepEqual(errors,[]);
   console.log('PASS isolated phone preview: no stable journal/checkpoint access, separate IndexedDB, cloud disabled');
