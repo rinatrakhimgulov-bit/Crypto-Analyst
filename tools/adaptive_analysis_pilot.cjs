@@ -48,7 +48,7 @@ function step(s,st,c,hourCheck){
  function decide(m,route){if(st.decisions[m])return;const entry=Math.ceil(t/Q)*Q;assert.ok(entry>t);st.decisions[m]={asOf:t,entry,route};st.trace.push({t,event:'CONFIRM',mode:m,route});}
  if(q&&h)decide('A_BOTH','1H+15M');
  if(h)decide('B_FIXED_1H','1H');
- if(st.deep?h:q)decide('C_ADAPTIVE',st.deep?'1H':'15M');
+ if(st.deep?(st.last1h===t&&favorable(s,c)):q)decide('C_ADAPTIVE',st.deep?'1H':'15M');
  if(MODES.every(m=>st.decisions[m]))st.done=true;
 }
 async function predict(){
@@ -82,7 +82,7 @@ async function predict(){
    }
   }prior=r;
  }
- write('adaptive-predictions.json',{protocol:'AAC-CONTINUATION-v1',symbol:m.symbol,manifest:hash(bytes('manifest.json')),counts,records});
+ write('adaptive-predictions.json',{protocol:'AAC-CONTINUATION-v1.1',symbol:m.symbol,manifest:hash(bytes('manifest.json')),counts,records});
  fs.writeFileSync(path.join(DIR,'adaptive-predictions.sha256'),hash(bytes('adaptive-predictions.json'))+'\n');
  console.log(JSON.stringify({symbol:m.symbol,counts,seeds:records.length,accepted:Object.fromEntries(MODES.map(x=>[x,records.filter(r=>r.decisions[x]).length]))}));
 }
@@ -110,7 +110,7 @@ function report(dir){
  const reports=SYMBOLS.map(s=>JSON.parse(fs.readFileSync(path.join(dir,'adaptive-report-'+s,'adaptive-report.json'))));
  assert.deepEqual(reports.map(r=>r.symbol),SYMBOLS);
  const rows=reports.flatMap(r=>r.records.map(s=>({...s,symbol:r.symbol})));
- const summary={protocol:'AAC-CONTINUATION-v1',counts:reports.map(r=>({symbol:r.symbol,...r.counts})),models:Object.fromEntries(MODES.map(mode=>[mode,{
+ const summary={protocol:'AAC-CONTINUATION-v1.1',counts:reports.map(r=>({symbol:r.symbol,...r.counts})),models:Object.fromEntries(MODES.map(mode=>[mode,{
  overall:summarize(rows,mode),bySymbol:Object.fromEntries(SYMBOLS.map(s=>[s,summarize(rows.filter(r=>r.symbol===s),mode)])),
  byMonth:Object.fromEntries(Array.from({length:12},(_,i)=>stamp(Date.UTC(2025,i,1)).slice(0,7)).map(m=>[m,summarize(rows.filter(r=>stamp(r.t).slice(0,7)===m),mode)]))
  }]))};fs.writeFileSync('adaptive-summary.json',JSON.stringify(summary,null,2)+'\n');
@@ -124,6 +124,12 @@ function selftest(){
  st=state(s);step(s,st,c(1,100,98),()=>false);assert.equal(st.deep,true);
  step(s,st,c(2,100,102),()=>false);assert.ok(!st.decisions.C_ADAPTIVE);
  step(s,st,c(4,101,103),()=>true);assert.equal(st.decisions.C_ADAPTIVE.route,'1H');
+ // A prior positive 1h close cannot confirm recovery after a new loss.
+ st=state(s);step(s,st,c(4,104,103),()=>true);
+ assert.ok(st.decisions.B_FIXED_1H&&!st.decisions.C_ADAPTIVE);
+ step(s,st,c(5,100,98),()=>false);assert.ok(st.deep&&!st.decisions.C_ADAPTIVE);
+ step(s,st,c(6,100,102),()=>false);assert.ok(!st.decisions.C_ADAPTIVE);
+ step(s,st,c(8,101,103),()=>true);assert.equal(st.decisions.C_ADAPTIVE.asOf,8*Q+LAG);
  st=state(s);step(s,st,c(1,100,96),()=>false);assert.ok(st.done&&!Object.keys(st.decisions).length);
  const short={...s,dir:-1};st=state(short);step(short,st,c(1,100,98),()=>false);assert.equal(st.decisions.C_ADAPTIVE.route,'15M');
  assert.throws(()=>step(s,state(s),c(0,100,102),()=>false));
