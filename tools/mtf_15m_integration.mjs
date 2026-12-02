@@ -9,14 +9,38 @@ import B from '../src/analysis/b2b-swing-sequence-engine.mjs';
 import C from '../src/analysis/b2c-swing-structure-engine.mjs';
 import runtime from '../src/app/data/market-data-runtime.cjs';
 import { BybitAdapter } from '../src/data/bybit-rest-adapter.mjs';
+import { createReplayCoordinator } from './mtf_15m_coordinator.mjs';
 const TFS=['1d','4h','1h','15m'],STEP={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000};
 const options={maxProviderTimeSpreadMs:2000,closedCandleCount:260,include15m:true};
 const lag=B1_QUALITY_POLICY.finality_safety_lag_ms;
+// A projection is a current-cutoff observation, never evidence on earlier 15M bars.
+function projectZones(m,results){
+ const at=m.analysis_as_of_ms,target=m.timeframes['15m'],last=target.analysis_candles.at(-1),price=last.close;
+ const levels=[];
+ for(const tf of ['1d','4h','1h']){
+  const entry=m.timeframes[tf],r=results[tf],p=r?.projection;
+  assert.equal(p?.status,'VALID',tf+' projection');
+  assert.equal(p.timeframe,tf);assert.equal(p.snapshot_id,entry.snapshot.snapshot_id);assert.equal(p.symbol,target.snapshot.canonical_symbol);assert.equal(p.analysis_as_of_ms,at);
+  const original=new Map(r.b2d.zones.map(z=>[z.zone_id,z]));
+  assert.equal(p.zones.length,original.size);
+  for(const z of p.zones){
+   const src=original.get(z.id);assert.ok(src);
+   assert.equal(z.role,src.role);assert.equal(z.lower_bound,src.lower_bound);assert.equal(z.upper_bound,src.upper_bound);
+   assert.ok(Number.isFinite(z.lower_bound)&&z.lower_bound>0&&z.upper_bound>=z.lower_bound);
+   assert.ok(z.evidence_available_at_ms<=at&&z.membership_first_observed_at_ms<=at);
+   assert.equal(z.visible_from_ms,at);assert.equal(z.visible_at_ms,at);
+   const relation=price<z.lower_bound?'BELOW':price>z.upper_bound?'ABOVE':'INSIDE';
+   levels.push({id:tf+':'+z.id,source_timeframe:tf,source_snapshot_id:p.snapshot_id,target_timeframe:'15m',target_snapshot_id:target.snapshot.snapshot_id,role:z.role,lower:z.lower_bound,upper:z.upper_bound,touch_count:z.touch_count,visible_from_ms:at,relation,last15mClose:price,distancePct:100*(relation==='BELOW'?z.lower_bound-price:relation==='ABOVE'?price-z.upper_bound:0)/price,decision_authority:'NONE'});
+  }
+ }
+ assert.equal(new Set(levels.map(z=>z.id)).size,levels.length);
+ return levels;
+}
 function describe(m){
  if(m.status!=='VALID'||m.directional_allowed!==true)return {status:'BLOCKED',reason:'B1_MTF',reasons:m.reasons.map(x=>x.code),decision_authority:'NONE'};
  assert.deepEqual(m.required_timeframes,TFS);
  assert.equal(Object.keys(m.timeframes).length,4);
- const at=m.analysis_as_of_ms,structure={},ids=new Set(),scope=new Set();
+ const at=m.analysis_as_of_ms,structure={},results={},ids=new Set(),scope=new Set();
  for(const tf of TFS){
   const e=m.timeframes[tf],s=e.snapshot,q=e.quality_report,step=STEP[tf];
   assert.equal(e.status,'VALID');assert.equal(q.status,'VALID');assert.equal(s.analysis_as_of_ms,at);assert.equal(q.analysis_as_of_ms,at);
@@ -34,17 +58,25 @@ function describe(m){
   const c=C.analyze({snapshot:s,quality_report:q,timeframe:tf,analysis_as_of_ms:at,b2a_result:a,b2b_result:b,policy:B2_POLICY_C});
   assert.equal(c.status,'VALID',tf+' B2C '+JSON.stringify(c.admission));
   assert.ok(c.events.every(e=>e.available_at_ms<=at));
-  structure[tf]={state:c.structure_state,lastEvent:c.events.at(-1)?.event_type??null,lastClose:e.analysis_candles.at(-1).close_time_ms};
+  const full=createReplayCoordinator().analyze({interval:({'1d':'D','4h':'240','1h':'60','15m':'15'})[tf],canonicalSnapshot:s,qualityReport:q});
+  assert.equal(full.status,'VALID',tf+' coordinator '+JSON.stringify({stage:full.stage,reasons:full.reasons}));
+  assert.deepEqual(full.b2c,c,tf+' independent structure parity');
+  assert.equal(full.b2d.status,'VALID');assert.equal(full.b2e.status,'VALID');assert.equal(full.projection.status,'VALID');
+  assert.equal(full.setups.status,'VALID',tf+' B7 '+JSON.stringify(full.setups.admission));
+  assert.equal(full.causalEvidence.status,'VALID',tf+' causal evidence');
+  results[tf]=full;
+  structure[tf]={state:c.structure_state,lastEvent:c.events.at(-1)?.event_type??null,lastClose:e.analysis_candles.at(-1).close_time_ms,zones:full.b2d.zones.length,engines:Object.fromEntries(['b2a','b2b','b2c','b2d','b2e','trendlines','projection','setups','zoneContext','breakoutQuality','regime','impulse','causalEvidence','technicalVision','avwap','anchoredVwap','multiScaleSwings','levelHeatmap','entryReadiness','shadowDecision'].map(k=>[k,full[k]?.status??'UNAVAILABLE']))};
  }
  assert.equal(scope.size,1);
  const hourly=structure['1h'].state,local=structure['15m'].state;
  const relation=hourly==='UNESTABLISHED'||local==='UNESTABLISHED'?'UNESTABLISHED':hourly===local?'ALIGNED_WITH_1H':'COUNTER_TO_1H';
- return {status:'VALID',symbol:m.symbol,cutoff:at,spreadMs:m.provider_time_spread_ms,structure,localRelation:relation,decision_authority:'NONE'};
+ const projected=projectZones(m,results);
+ return {status:'VALID',symbol:m.symbol,cutoff:at,spreadMs:m.provider_time_spread_ms,structure,localRelation:relation,projected,projectionCounts:Object.fromEntries(['1d','4h','1h'].map(tf=>[tf,projected.filter(z=>z.source_timeframe===tf).length])),decision_authority:'NONE'};
 }
-function dataset(tf,t,symbol='BTC'){
+function dataset(tf,t,symbol='BTC',repeat=false){
  const step=STEP[tf],boundary=Math.floor((t-lag)/step)*step;
  assert.ok(t>=boundary+lag&&t<boundary+step);
- const rows=Array.from({length:264},(_,i)=>{const ts=boundary-(264-i)*step,close=100+Math.sin(i/6)*3+i*.02;return {ts,closeTs:ts+step,open:close-.1,high:close+.5,low:close-.5,close,volume:2,turnover:2*close,contracts:10,confirmed:true,rawIndex:264-i}});
+ const rows=Array.from({length:264},(_,i)=>{const ts=boundary-(264-i)*step,close=repeat?100+Math.sin((i%24)*Math.PI/12)*3:100+Math.sin(i/6)*3+i*.02;return {ts,closeTs:ts+step,open:close-.1,high:close+.5,low:close-.5,close,volume:2,turnover:2*close,contracts:10,confirmed:true,rawIndex:264-i}});
  const forming={...rows.at(-1),ts:boundary,closeTs:boundary+step,confirmed:false,rawIndex:0};
  return B1DataContract.fromOkxSnapshot({provider_id:'okx-v5-rest',venue:'okx',market_type:'linear_perpetual',provider_symbol:symbol+'-USDT-SWAP',canonical_symbol:symbol+'/USDT',timeframe:tf,analysis_as_of_ms:t,closed_cutoff_ms:t,provider_server_time_ms:t,received_at_ms:t+100,raw_row_count:265,requested_count:265,closed:rows,forming,ticker:{price:forming.close,provider_event_time_ms:t},normalizer_version:'okx-rest-v1'});
 }
@@ -56,6 +88,13 @@ function selftest(){
  const all=B1MtfEngine.assemble(source,now,options);
  const result=describe(all);assert.equal(result.status,'VALID',JSON.stringify(result));assert.equal(result.cutoff,at);assert.equal(result.spreadMs,300);
  for(const tf of TFS.slice(0,3))assert.deepEqual(all.timeframes[tf],legacy.timeframes[tf],'legacy timeframe parity '+tf);
+ // A periodic fixture guarantees repeatable touches, independent of price drift.
+ const repeated=Object.fromEntries(TFS.map((tf,i)=>[tf,dataset(tf,at+i*100,'BTC',true)]));
+ const projected=describe(B1MtfEngine.assemble(repeated,now,options));
+ assert.equal(projected.status,'VALID');assert.ok(projected.projected.length>=6,'non-vacuous projected zones');
+ for(const tf of TFS.slice(0,3))assert.ok(projected.projectionCounts[tf]>=2,tf+' non-vacuous support/resistance');
+ for(const z of projected.projected){assert.equal(z.visible_from_ms,at);assert.equal(z.target_timeframe,'15m');assert.equal(z.decision_authority,'NONE');assert.ok(z.distancePct>=0);assert.ok(z.visible_from_ms>projected.structure['15m'].lastClose);}
+ console.log('PASS actual B2 coordinator on all four timeframes and higher-timeframe level projection',JSON.stringify({structure:projected.structure,projectionCounts:projected.projectionCounts,projected:projected.projected.length}));
  const missing={...source};delete missing['15m'];
  assert.equal(B1MtfEngine.assemble(missing,now,options).status,'INVALID');
  assert.equal(B1MtfEngine.assemble(missing,now,{...options,include15m:false}).status,'VALID');
@@ -69,7 +108,7 @@ function selftest(){
  cross['15m']=dataset('15m',edge+1100);
  const boundary=B1MtfEngine.assemble(cross,edge+1500,options);
  assert.notEqual(boundary.status,'VALID','provider confirmation after cutoff must fail closed');
- console.log('PASS four-timeframe fixture, common cutoff, B2A/B/C, old three-frame parity, missing/cross-symbol/spread/finality rejections',JSON.stringify(result));
+ console.log('PASS four-timeframe fixture, common cutoff, old three-frame parity, missing/cross-symbol/spread/finality rejections',JSON.stringify({status:result.status,cutoff:result.cutoff,spreadMs:result.spreadMs,structure:result.structure,projectionCounts:result.projectionCounts}));
 }
 async function live(){
  const adapter=runtime.createMarketDataRuntime({window:{location:{search:'?venue=okx'}},BybitAdapter,OkxRestAdapter,B1DataContract}).selectedMarketAdapter;
