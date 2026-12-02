@@ -1,5 +1,5 @@
 'use strict';
-const R=require('./b2_historical_replay.cjs'),A=require('../src/analysis/stage-b-context-adapter.js'),T=require('../src/analysis/technical-vision-engine.js');
+const R=require('./b2_historical_replay.cjs'),A=require('../src/analysis/stage-b-context-adapter.mjs').default,T=require('../src/analysis/technical-vision-engine.mjs').default;
 function study(rows,other,symbol,tf,R,A,T){
  const stats={symbol,tf,cutoffs:0,valid:0,parity:0,eventProjections:0,negativeChecks:0,eventTamperChecks:0,pivotTamperChecks:0,benchmarkChecks:0,benchmarkTamperChecks:0,modules:{}};const step=R.STEP[tf],lag=R.LAG,byTime=new Map(other.map((c,i)=>[c.close_time_ms,i]));
  const check=(v,m)=>{if(!v)throw Error(m)};

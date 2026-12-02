@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {loadRows,runStructure,runZones,runZoneContextWithPolicy,FILES,LAG}=require('./shadow_context_replay_base.cjs');
-const {analyze,VERSION,POLICY}=require('../src/analysis/stage-b-level-heatmap.js');
+const {analyze,VERSION,POLICY}=require('../src/analysis/stage-b-level-heatmap.mjs').default;
 const WINDOW=400,STRIDE=40,HORIZON=20;
 function score(z,rows,end){
  if(end+HORIZON>=rows.length)return 'CENSORED';

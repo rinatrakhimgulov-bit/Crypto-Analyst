@@ -36,7 +36,7 @@ function load(manifest,s,tf){
  const m=manifest.series.find(x=>x.symbol===s&&x.tf===tf);check(m&&m.file===name(s,tf),'manifest series');const b=read(m.file);check(hash(b)===m.sha256,'input hash');const a=JSON.parse(b);validate(a,STEP[tf]);return a;
 }
 function makePredictions(){
- const R=require('./b2_historical_replay.cjs'),A=require('../src/analysis/stage-b-context-adapter.js'),S=require('../src/analysis/squeeze-engine.js');
+ const R=require('./b2_historical_replay.cjs'),A=require('../src/analysis/stage-b-context-adapter.mjs').default,S=require('../src/analysis/squeeze-engine.mjs').default;
  const manifest=JSON.parse(read('metadata.json'));check(manifest.series.length===6,'six series');
  const predictions={protocol:'STAGE_B_2026_VALIDATION_PROTOCOL',manifest_sha256:hash(read('metadata.json')),series:[]};
  for(const tf of TFS)for(const s of SYMBOLS){

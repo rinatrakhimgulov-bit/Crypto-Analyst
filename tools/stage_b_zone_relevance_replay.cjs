@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 const {loadRows,runStructure,runZones,runZoneContextWithPolicy,FILES,LAG}=require('./shadow_context_replay_base.cjs');
-const {analyze,VERSION,POLICY}=require('../src/analysis/stage-b-zone-relevance.js');
+const {analyze,VERSION,POLICY}=require('../src/analysis/stage-b-zone-relevance.mjs').default;
 const WINDOW=400,STRIDE=20,HORIZON=20;
 function score(z,rows,end){
  if(!z)return 'NO_ZONE';

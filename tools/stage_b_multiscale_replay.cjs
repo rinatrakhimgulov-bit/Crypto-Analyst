@@ -1,8 +1,8 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {loadRows,runStructure,FILES,LAG,STEP,QUALITY}=require('./shadow_context_replay_base.cjs');
-const {analyze:multi,VERSION}=require('../src/analysis/stage-b-multiscale-swings.js');
-const {analyze:analyzeA}=require('../src/analysis/b2-causal-swing-engine.js');
+const {analyze:multi,VERSION}=require('../src/analysis/stage-b-multiscale-swings.mjs').default;
+const {analyze:analyzeA}=require('../src/analysis/b2-causal-swing-engine.mjs').default;
 const policy={version:'b2a-causal-swing-v1',b1_contract_version:'1.1.0',b1_validator_version:'1.1.0',b1_quality_policy_version:QUALITY,finality_safety_lag_ms:LAG,price_equality_policy:'EXACT_PRICE_V1'};
 const WINDOW=400,STRIDE=40;
 function run(rows,symbol,tf,id){

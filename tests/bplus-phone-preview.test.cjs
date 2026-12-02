@@ -1,11 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
+const browserType=process.env.CA_BROWSER==='webkit'?webkit:chromium;
 const html=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-phone-preview.html','utf8');
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8'});r.end(html)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await browserType.launch({headless:true,...(browserType===chromium?{args:['--no-sandbox']}:{})});
  try{
   const c=await browser.newContext({viewport:{width:390,height:844}});
   const requests=[];

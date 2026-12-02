@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22.16.0'
       - name: Check replay syntax
         run: |
           node --check tools/fetch_binance_um_recent_history.cjs

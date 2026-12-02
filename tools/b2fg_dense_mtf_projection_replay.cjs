@@ -4,8 +4,8 @@
 // Provider timestamp spread is explicitly synthetic (zero) in both archive harnesses.
 const fs = require('node:fs');
 const path = require('node:path');
-const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.js');
-const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.js');
+const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.mjs').default;
+const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.mjs').default;
 const {
   loadRows, runStructure, runZones, FILES, STEP, LAG, QUALITY
 } = require('./shadow_context_replay_base.cjs');

@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
+const browserType=process.env.CA_BROWSER==='webkit'?webkit:chromium;
 const html=fs.readFileSync(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html','utf8');
 if(html.includes('bplus-esm-')&&html.includes('-candidate')){
  require('../tools/build-bplus-esm.cjs').verifyEsmArtifact(process.env.CA_TEST_HTML,['src/data/okx-rest-adapter.mjs']);
@@ -17,7 +18,7 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await browserType.launch({headless:true,...(browserType===chromium?{args:['--no-sandbox']}:{})});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const faults=[],bybit=[];page.on('pageerror',e=>faults.push(e.message));page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});

@@ -1,13 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
+const browserType=process.env.CA_BROWSER==='webkit'?webkit:chromium;
 const baseline=fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8'),candidate=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-modular.html','utf8');
 const now=Date.UTC(2026,10,30,12,30,0);
 const norm=x=>JSON.parse(JSON.stringify(x));
 (async()=>{
  const server=http.createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'});res.end(req.url.startsWith('/candidate')?candidate:baseline)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await browserType.launch({headless:true,...(browserType===chromium?{args:['--no-sandbox']}:{})});
  try{
   async function evaluate(which){
    const context=await browser.newContext({viewport:{width:390,height:844}});

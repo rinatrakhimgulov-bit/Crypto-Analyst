@@ -2,7 +2,9 @@
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {createOkxRequestGate}=require('../src/app/scanner/okx-request-gate.cjs');
-const html=fs.readFileSync('dist/bplus-scanner-phone.html','utf8');
+const htmlPath=process.env.CA_TEST_HTML||'dist/bplus-scanner-phone.html';
+const html=fs.readFileSync(htmlPath,'utf8');
+if(htmlPath.includes('bplus-esm-'))require('../tools/build-bplus-esm.cjs').verifyEsmArtifact(htmlPath,['src/app/browser-entry.mjs','src/data/okx-rest-adapter.mjs']);
 const report={source:'OKX real public REST via test transport bridge; browser B1/B2/Squeeze scanner',startedAt:new Date().toISOString(),status:'FAILED',runs:[],transportErrors:[],pageErrors:[]};
 let calls=0,browser,server;
 const gate=createOkxRequestGate();

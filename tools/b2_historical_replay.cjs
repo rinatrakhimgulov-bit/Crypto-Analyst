@@ -4,14 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Research-only historical replay. The archive is fetched at runtime and is not committed.
-const { analyze: analyzeA } = require('../src/analysis/b2-causal-swing-engine.js');
-const { analyze: analyzeB } = require('../src/analysis/b2b-swing-sequence-engine.js');
-const { analyze: analyzeC } = require('../src/analysis/b2c-swing-structure-engine.js');
-const { analyze: analyzeD } = require('../src/analysis/b2d-support-resistance-engine.js');
-const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engine.js');
-const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.js');
-const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.js');
-const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.js');
+const { analyze: analyzeA } = require('../src/analysis/b2-causal-swing-engine.mjs').default;
+const { analyze: analyzeB } = require('../src/analysis/b2b-swing-sequence-engine.mjs').default;
+const { analyze: analyzeC } = require('../src/analysis/b2c-swing-structure-engine.mjs').default;
+const { analyze: analyzeD } = require('../src/analysis/b2d-support-resistance-engine.mjs').default;
+const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engine.mjs').default;
+const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.mjs').default;
+const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.mjs').default;
+const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.mjs').default;
 
 const LAG = 500;
 const QUALITY = 'b1-quality-policy-2026-11-27-v1';

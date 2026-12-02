@@ -160,3 +160,32 @@ jobs:
           name: crypto-analyst-visual-review
           path: dist/bplus-*.png
           if-no-files-found: warn
+
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - run: npm run build:esm
+      - name: WebKit analytical parity
+        env:
+          CA_BROWSER: webkit
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/bplus-browser-analytics-parity.test.cjs
+      - name: WebKit isolated journal and cloud safety
+        env:
+          CA_BROWSER: webkit
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/bplus-phone-preview.test.cjs
+      - name: WebKit scanner, price and navigation regression
+        env:
+          CA_BROWSER: webkit
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs

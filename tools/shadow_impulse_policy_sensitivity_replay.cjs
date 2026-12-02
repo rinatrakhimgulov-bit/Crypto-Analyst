@@ -2,8 +2,8 @@
 
 const fs=require('node:fs');
 const path=require('node:path');
-const {analyze:analyzeShadow}=require('../src/analysis/shadow-decision-engine.js');
-const {analyze:analyzeVision,ENGINE_VERSION:VISION_VERSION}=require('../src/analysis/technical-vision-engine.js');
+const {analyze:analyzeShadow}=require('../src/analysis/shadow-decision-engine.mjs').default;
+const {analyze:analyzeVision,ENGINE_VERSION:VISION_VERSION}=require('../src/analysis/technical-vision-engine.mjs').default;
 const {
   loadRows,runStructure,runZones,runSetups,runAnalyticalContext,runImpulseWithPolicy,
   FILES,STEP,LAG,IMPULSE_POLICY

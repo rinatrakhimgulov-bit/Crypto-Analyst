@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
+const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.mjs').default;
 const {
   loadRows, runStructure, runZones, runSetups, runAnalyticalContext,
   FILES, STEP, LAG

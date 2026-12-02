@@ -1,5 +1,5 @@
 'use strict';
-const A=require('../src/data/okx-rest-adapter.js');
+const A=require('../src/data/okx-rest-adapter.mjs').default;
 (async()=>{
  const results=[];
  for(const symbol of ['BTCUSDT','ETHUSDT'])for(const interval of ['60','240','D']){
