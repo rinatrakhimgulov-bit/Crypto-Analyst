@@ -182,8 +182,7 @@ export function startBrowserApp(window, options){
     window.__BplusFutureWorkspaceController=controller;
   }
   if(options.scanner){
-    initScannerRuntime({window,location,URLSearchParams,createScannerRuntime,createB2AnalysisCoordinator,b2Dependencies:{...b2Dependencies,avwapChartSession:{update:()=>({status:'BLOCKED',reason:'SCAN_SESSION_NOT_USED'})}},createScanAnalyzer,OkxRestAdapter,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,SqueezeEngine,createScanner,OkxMarketUniverse,isImpulseWatch,OKX_PREVIEW});
-    const runtime=window.__BplusScannerRuntime;
+    const runtime=initScannerRuntime({window,location,URLSearchParams,gate,createScannerRuntime,createB2AnalysisCoordinator,b2Dependencies:{...b2Dependencies,avwapChartSession:{update:()=>({status:'BLOCKED',reason:'SCAN_SESSION_NOT_USED'})}},createScanAnalyzer,OkxRestAdapter,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,SqueezeEngine,createScanner,OkxMarketUniverse,isImpulseWatch,OKX_PREVIEW});
     if(runtime?.uiEnabled===true){
       const scannerUiController=createScannerUiController({document,window,AbortController,MutationObserver:window.MutationObserver,CustomEvent:window.CustomEvent,Date,setInterval:window.setInterval.bind(window),clearInterval:window.clearInterval.bind(window)});
       window.__BplusScannerUiController=scannerUiController;
