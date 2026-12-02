@@ -636,15 +636,6 @@
       "id": "legacy.inline-runtime",
       "layer": "legacy",
       "files": [
-        "src/app/legacy/fragment-025.jsfrag",
-        "src/app/legacy/fragment-026.jsfrag",
-        "src/app/legacy/fragment-027.jsfrag",
-        "src/app/legacy/fragment-028.jsfrag",
-        "src/app/legacy/fragment-029.jsfrag",
-        "src/app/legacy/fragment-030.jsfrag",
-        "src/app/legacy/fragment-031.jsfrag",
-        "src/app/legacy/fragment-032.jsfrag",
-        "src/app/legacy/fragment-033.jsfrag",
         "src/app/legacy/fragment-034.jsfrag",
         "src/app/legacy/fragment-035.jsfrag"
       ],
@@ -1500,6 +1491,55 @@
         "ui.journal-view-controller",
         "application.journal-operations-controller",
         "application.stage-b-mtf-controller"
+      ]
+    },
+    {
+      "id": "application.stage-a-self-test",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/stage-a-self-test.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.bybit-websocket-client",
+        "data.bybit-rest-adapter",
+        "application.application-state",
+        "application.load-and-analyze",
+        "application.live-data-lifecycle",
+        "chart.candle-chart",
+        "application.market-data-runtime",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "application.browser-transport-host",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/browser-transport-host.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "build.stage-a-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-025.jsfrag",
+        "src/app/legacy/fragment-026.jsfrag",
+        "src/app/legacy/fragment-027.jsfrag",
+        "src/app/legacy/fragment-028.jsfrag",
+        "src/app/legacy/fragment-029.jsfrag",
+        "src/app/legacy/fragment-030.jsfrag",
+        "src/app/legacy/fragment-031.jsfrag",
+        "src/app/legacy/fragment-032.jsfrag",
+        "src/app/legacy/fragment-033.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "application.stage-a-self-test"
       ]
     }
   ]

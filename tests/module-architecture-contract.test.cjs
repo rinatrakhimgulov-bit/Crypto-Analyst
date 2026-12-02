@@ -5,7 +5,7 @@ const registry=JSON.parse(fs.readFileSync(path.join(__dirname,'../src/app/module
 const baseline=validateModuleRegistry(registry);
 assert.equal(baseline.valid,true,JSON.stringify(baseline.errors));
 assert.equal(baseline.topologicalOrder.length,registry.modules.length);
-assert.ok(registry.modules.some(m=>m.id==='legacy.inline-runtime'&&m.files.length===11));
+assert.ok(registry.modules.some(m=>m.id==='legacy.inline-runtime'&&m.files.length===2));
 assert.ok(registry.modules.some(m=>m.id==='build.b1-policy-compat-fragments'&&m.files.length===7));
 assert.ok(registry.modules.some(m=>m.id==='application.b2-analysis-coordinator'&&m.dependsOn.length>=15));
 assert.ok(registry.modules.some(m=>m.id==='scanner.runtime'));

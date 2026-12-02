@@ -8,6 +8,7 @@ const {createLegacyBoundaryRenderer}=require('./render-legacy-boundaries.cjs');
 const {renderUiBoundary}=require('./render-ui-boundaries.cjs');
 const {createRuntimeBoundaryRenderer}=require('./render-runtime-boundaries.cjs');
 const {createPresentationBoundaryRenderer}=require('./render-presentation-boundaries.cjs');
+const {createStageABoundary}=require('./render-stage-a-boundary.cjs');
 const bindings={
   "src/app/analysis/b2-analysis-coordinator.cjs": "const runB2Analysis=createB2AnalysisCoordinator({B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession});",
   "src/app/analysis/basic-analytics-engine.cjs": "const BasicAnalyticsEngine=createBasicAnalyticsEngine({B1QualityValidator,B1_QUALITY_POLICY,fmtPrice});",
@@ -22,9 +23,12 @@ function modularRender(rootDir=root){
   const renderLegacyBoundary=createLegacyBoundaryRenderer(rootDir);
   const runtimeBoundaries=createRuntimeBoundaryRenderer(rootDir);
   const presentationBoundaries=createPresentationBoundaryRenderer(rootDir);
+  const stageA=createStageABoundary(rootDir);
   const result=render(rootDir,{transformPart(part,text){
     runtimeBoundaries.verify(part,text);
     presentationBoundaries.verify(part,text);
+    const stageAPart=stageA.part(part,text);
+    if(stageAPart!==undefined){if(part.path==='src/app/legacy/fragment-034.jsfrag')text=stageAPart;else return stageAPart;}
     const comment=runtimeBoundaries.comment(part,text);
     if(comment!==undefined)return comment;
     const analysis=renderAnalysisModule(rootDir,part,text);
@@ -47,8 +51,9 @@ function modularRender(rootDir=root){
       assert.ok(compat,'missing Bybit WebSocket client parity markers');
       assert.equal(compat[1].trim(),text.slice(clientI,clientJ).trim(),'Bybit WebSocket client must remain byte-equivalent to legacy body');
       const binding=[
+        stageA.host,
         clientFactory,
-        "const BybitWsClient=createBybitWebSocketClient({window,document,navigator,WebSocket,Date,console,setTimeout,clearTimeout,setInterval,clearInterval});"
+        "const BybitWsClient=createBybitWebSocketClient({window,document,navigator,Date,console,...browserTransportHost});"
       ].join('\n')+'\n';
       used.add(clientPath);
       return text.slice(0,clientI)+binding+text.slice(clientJ);
@@ -273,7 +278,7 @@ function modularRender(rootDir=root){
         lifecycleFactory,
         "    const liveDataLifecycle=createLiveDataLifecycle({",
         "      state,makeKey,document,OKX_PREVIEW,okxTicker,BybitWsClient,fmtPrice,",
-        "      B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,",
+        "      B1_FINALITY_SAFETY_LAG_MS,POLL_INTERVAL_MS,Date,console,...browserTransportHost,",
         "      loadAndAnalyze:(...args)=>loadAndAnalyze(...args),BybitAdapter",
         "    });",
         "    const {LIVE_TICKER_STALE_MS,LIVE_KLINE_STALE_MS,LIVE_CONFIRM_RECONCILE_DELAY_MS,",
