@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const {createAnalysisPanels}=require('../src/app/ui/analysis-panels.mjs');
 const {createMarketView}=require('../src/app/ui/market-view.mjs');
 const a=fs.readFileSync('src/app/legacy/fragment-023-after-journal.jsfrag','utf8'),b=fs.readFileSync('src/app/legacy/fragment-024-before-load.jsfrag','utf8');
-function dom(){const nodes=new Map();const make=()=>({textContent:'',className:'',style:{},rows:[],children:[],append(...items){this.children.push(...items);},classList:{add(){},remove(){}}});return {nodes,getElementById(id){if(!nodes.has(id))nodes.set(id,make());return nodes.get(id);},createElement:make};}
+function dom(){const nodes=new Map();const make=()=>({textContent:'',className:'',style:{},rows:[],children:[],append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},classList:{add(){},remove(){}}});return {nodes,getElementById(id){if(!nodes.has(id))nodes.set(id,make());return nodes.get(id);},createElement:make};}
 function snapshot(nodes){return [...nodes].map(([id,node])=>[id,node.textContent,node.className,JSON.stringify(node.rows)]);}
 function panels(legacy){
  const document=dom(),deps={document,fmtPrice:String,fmtUtc:String,Date,renderKvRows:(node,rows)=>{node.rows=rows;}};
