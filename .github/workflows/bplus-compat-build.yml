@@ -40,6 +40,11 @@ jobs:
       - run: node tools/build-bplus-scanner-phone.cjs
       - name: Install pinned ESM build tool and create initial lock
         run: npm install --no-audit --no-fund
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-analyst-build-lock
+          path: package-lock.json
+          if-no-files-found: error
       - run: npm run build:esm
       - uses: actions/upload-artifact@v4
         with:

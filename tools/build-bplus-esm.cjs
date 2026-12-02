@@ -53,7 +53,7 @@ async function renderEsm(profile,rootDir=root){
  validateRepository(rootDir);
  const read=p=>fs.readFileSync(path.join(rootDir,p),'utf8');
  const transforms=buildTransforms(options),applied=new Set();
- const result=await esbuild.build({absWorkingDir:rootDir,entryPoints:['src/app/browser-entry.mjs'],bundle:true,format:'iife',platform:'browser',target:['safari16','chrome110','firefox115'],charset:'utf8',write:false,metafile:true,minify:false,legalComments:'inline',define:{__CA_BUILD_OPTIONS__:JSON.stringify(options)},plugins:[{name:'approved-profile-overrides',setup(build){build.onLoad({filter:/\.(?:mjs|cjs)$/},args=>{
+ const result=await esbuild.build({absWorkingDir:rootDir,entryPoints:['src/app/browser-entry.mjs'],bundle:true,format:'iife',platform:'browser',target:['safari16','chrome110','firefox115'],charset:'utf8',write:false,metafile:true,minify:false,legalComments:'inline',define:{__CA_VISUAL__:String(options.visual),__CA_SCANNER__:String(options.scanner),__CA_ISOLATED__:String(options.isolated)},plugins:[{name:'approved-profile-overrides',setup(build){build.onLoad({filter:/\.(?:mjs|cjs)$/},args=>{
    const relative=normalize(path.relative(rootDir,args.path)),rules=transforms.get(relative);if(!rules)return;
    let source=read(relative);for(const [from,to] of rules){assert.equal(source.split(from).length,2,'profile boundary '+relative);source=source.replace(from,()=>to);}
    applied.add(relative);return {contents:source,loader:'js',resolveDir:path.dirname(args.path)};

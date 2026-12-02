@@ -197,4 +197,4 @@ export function startBrowserApp(window, options){
   }
   return Object.freeze({applicationBootstrap,chart,state,journalState});
 }
-startBrowserApp(window,__CA_BUILD_OPTIONS__);
+startBrowserApp(window,{visual:__CA_VISUAL__,scanner:__CA_SCANNER__,isolated:__CA_ISOLATED__});
