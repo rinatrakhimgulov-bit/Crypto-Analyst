@@ -415,7 +415,8 @@
         "analysis.shadow-decision-engine",
         "analysis.entry-readiness-engine",
         "analysis.causal-evidence-pipeline",
-        "analysis.technical-vision-engine"
+        "analysis.technical-vision-engine",
+        "application.b2-policies"
       ]
     },
     {
@@ -427,7 +428,9 @@
       "format": "commonjs",
       "migrationState": "isolated-factory",
       "dependsOn": [
-        "legacy.inline-runtime"
+        "legacy.inline-runtime",
+        "data.b1-quality-validator",
+        "core.market-format"
       ]
     },
     {
@@ -633,12 +636,6 @@
       "id": "legacy.inline-runtime",
       "layer": "legacy",
       "files": [
-        "src/app/legacy/fragment-001.jsfrag",
-        "src/app/legacy/fragment-002.jsfrag",
-        "src/app/legacy/fragment-003.jsfrag",
-        "src/app/legacy/fragment-004.jsfrag",
-        "src/app/legacy/fragment-007.jsfrag",
-        "src/app/legacy/fragment-008-residual-1.jsfrag",
         "src/app/legacy/fragment-009.jsfrag",
         "src/app/legacy/fragment-010.jsfrag",
         "src/app/legacy/fragment-011.jsfrag",
@@ -647,7 +644,6 @@
         "src/app/legacy/fragment-014.jsfrag",
         "src/app/legacy/fragment-015.jsfrag",
         "src/app/legacy/fragment-016.jsfrag",
-        "src/app/legacy/fragment-020.jsfrag",
         "src/app/legacy/fragment-021.jsfrag",
         "src/app/legacy/fragment-022-after-state.jsfrag",
         "src/app/legacy/fragment-022-before-state.jsfrag",
@@ -941,7 +937,10 @@
       "migrationState": "isolated-factory",
       "dependsOn": [
         "data.okx-rest-adapter",
-        "legacy.inline-runtime"
+        "legacy.inline-runtime",
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator"
       ]
     },
     {
@@ -1275,6 +1274,120 @@
         "journal.journal-capture-policy",
         "journal.journal-cloud-push",
         "journal.journal-local-archive"
+      ]
+    },
+    {
+      "id": "data.bybit-rest-adapter",
+      "layer": "data",
+      "files": [
+        "src/data/bybit-rest-adapter.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "data.b1-data-contract",
+      "layer": "data",
+      "files": [
+        "src/data/b1-data-contract.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.bybit-rest-adapter"
+      ]
+    },
+    {
+      "id": "data.b1-quality-validator",
+      "layer": "data",
+      "files": [
+        "src/data/b1-quality-validator.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-data-contract"
+      ]
+    },
+    {
+      "id": "data.b1-mtf-engine",
+      "layer": "data",
+      "files": [
+        "src/data/b1-mtf-engine.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-data-contract",
+        "data.b1-quality-validator"
+      ]
+    },
+    {
+      "id": "research.b1-self-tests",
+      "layer": "research",
+      "files": [
+        "src/research/b1-self-tests.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.b1-mtf-engine"
+      ]
+    },
+    {
+      "id": "application.b2-policies",
+      "layer": "application",
+      "files": [
+        "src/app/analysis/b2-policies.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine"
+      ]
+    },
+    {
+      "id": "core.market-format",
+      "layer": "core",
+      "files": [
+        "src/core/market-format.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "build.b1-policy-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-001.jsfrag",
+        "src/app/legacy/fragment-002.jsfrag",
+        "src/app/legacy/fragment-003.jsfrag",
+        "src/app/legacy/fragment-004.jsfrag",
+        "src/app/legacy/fragment-007.jsfrag",
+        "src/app/legacy/fragment-008-residual-1.jsfrag",
+        "src/app/legacy/fragment-020.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.b1-mtf-engine",
+        "research.b1-self-tests",
+        "application.b2-policies",
+        "core.market-format"
       ]
     }
   ]
