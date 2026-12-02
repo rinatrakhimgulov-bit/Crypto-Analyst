@@ -145,3 +145,5 @@ function selftest(){
  console.log('PASS trajectory ordering, excursion, conservative stop and aggregate arithmetic');
 }
 if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='fetch')return fetchData(process.argv[3]);if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='report')return report(process.argv[3]);if(mode==='selftest')return selftest();throw Error('unknown mode')}).catch(e=>{console.error(e);process.exitCode=1;});
+
+module.exports={fetchData,load,aggregate,atr,zones,outcome,Q,H1,H4,D,START,EVAL,END,H,SYMBOLS};
