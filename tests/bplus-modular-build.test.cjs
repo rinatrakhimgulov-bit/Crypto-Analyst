@@ -8,20 +8,20 @@ const {html,factories}=modularRender();
 assert.equal(factories.length, 25);
 const root=path.resolve(__dirname,'..');
 const manifest=verifyBaseline().manifest;
-for(const entry of ENGINES){
-  const part=manifest.slots.application.find(p=>p.path===entry.old);
+const context=vm.createContext({});
+for(const part of manifest.slots.application.filter(p=>ENGINES.some(e=>e.old===p.path))){
+  const entry=ENGINES.find(e=>e.old===part.path);
   const source=fs.readFileSync(path.join(root,entry.old),'utf8');
   const emitted=renderAnalysisModule(root,part,source);
   assert.ok(html.includes(emitted),entry.name+' must be used by generated browser candidate');
   assert.ok(!html.includes('root.'+entry.name),entry.name+' must not use a window property');
-  const context=vm.createContext({});
   new vm.Script(emitted).runInContext(context);
   assert.equal(Object.hasOwn(context,entry.name),false);
   for(const method of entry.methods||['analyze'])assert.equal(vm.runInContext('typeof '+entry.name+'.'+method,context),'function');
   assert.throws(()=>renderAnalysisModule(root,part,source+' '),/fingerprint/);
 }
-assert.ok(html.includes('factory(ExpandedContextEngine,SqueezeEngine,VolumeContextEngine,TechnicalVisionEngine)'));
-assert.ok(html.includes('factory(B2CausalSwingEngine,B2BSwingSequenceEngine,B2CSwingStructureEngine,B2FMtfStructureConfluenceEngine,root.EventAnchoredProfileEngine)'));
+assert.ok(html.includes('})(ExpandedContextEngine,SqueezeEngine,VolumeContextEngine,TechnicalVisionEngine);'));
+assert.ok(html.includes('})(B2CausalSwingEngine,B2BSwingSequenceEngine,B2CSwingStructureEngine,B2FMtfStructureConfluenceEngine,EventAnchoredProfileEngine);'));
 assert.ok(factories.includes('src/data/bybit-websocket-client.cjs'));
 assert.ok(factories.includes('src/app/runtime/bybit-live-hooks-controller.cjs'));
 assert.ok(factories.includes('src/app/runtime/application-startup-controller.cjs'));

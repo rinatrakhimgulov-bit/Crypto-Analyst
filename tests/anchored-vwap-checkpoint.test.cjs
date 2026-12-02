@@ -25,4 +25,6 @@ function testAll(S,E,A){
  return n;
 }
 const marker=src.indexOf('function createSession(O,E)');const body=src.slice(marker,src.lastIndexOf('});')+1);const S=new Function('return ('+body+');')();
-console.log(testAll(S,E,A)+' checkpoint checks PASS');
+const legacyCount=testAll(S,E,A),esmCount=testAll(require('../src/analysis/anchored-vwap-session.mjs').createSession,require('../src/analysis/anchored-vwap-engine.mjs').default,A);
+A.equal(esmCount,legacyCount);
+console.log(esmCount+' anchored-vwap-checkpoint checks PASS in both implementations');

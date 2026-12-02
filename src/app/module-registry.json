@@ -19,10 +19,10 @@
       "id": "analysis.anchored-vwap-checkpoint-store",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-checkpoint-store.js"
+        "src/analysis/anchored-vwap-checkpoint-store.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "analysis.anchored-vwap-session"
       ]
@@ -41,10 +41,10 @@
       "id": "analysis.anchored-vwap-orchestrator",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-orchestrator.js"
+        "src/analysis/anchored-vwap-orchestrator.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "analysis.anchored-vwap-engine",
         "analysis.stage-b-context-adapter",
@@ -55,10 +55,10 @@
       "id": "analysis.anchored-vwap-session",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-session.js"
+        "src/analysis/anchored-vwap-session.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "analysis.anchored-vwap-orchestrator",
         "analysis.anchored-vwap-engine"
@@ -208,10 +208,10 @@
       "id": "analysis.event-anchored-profile-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/event-anchored-profile-engine.js"
+        "src/analysis/event-anchored-profile-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "analysis.expanded-context-engine"
       ]
@@ -260,10 +260,10 @@
       "id": "analysis.mtf-read-only-context",
       "layer": "analysis",
       "files": [
-        "src/analysis/mtf-read-only-context.js"
+        "src/analysis/mtf-read-only-context.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "analysis.b2-causal-swing-engine",
         "analysis.b2b-swing-sequence-engine",
@@ -306,10 +306,10 @@
       "id": "analysis.stage-b-context-adapter",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-context-adapter.js"
+        "src/analysis/stage-b-context-adapter.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "analysis.expanded-context-engine",
         "analysis.squeeze-engine",
@@ -1208,7 +1208,13 @@
         "src/analysis/stage-b-mtf-probe.js",
         "src/analysis/expanded-context-engine.js",
         "src/analysis/anchored-vwap-engine.js",
-        "src/analysis/frozen-zone-retest-engine.js"
+        "src/analysis/frozen-zone-retest-engine.js",
+        "src/analysis/stage-b-context-adapter.js",
+        "src/analysis/event-anchored-profile-engine.js",
+        "src/analysis/anchored-vwap-orchestrator.js",
+        "src/analysis/anchored-vwap-session.js",
+        "src/analysis/anchored-vwap-checkpoint-store.js",
+        "src/analysis/mtf-read-only-context.js"
       ],
       "format": "umd-global",
       "migrationState": "build-only",
@@ -1240,7 +1246,13 @@
         "analysis.stage-b-mtf-probe",
         "analysis.expanded-context-engine",
         "analysis.anchored-vwap-engine",
-        "analysis.frozen-zone-retest-engine"
+        "analysis.frozen-zone-retest-engine",
+        "analysis.stage-b-context-adapter",
+        "analysis.event-anchored-profile-engine",
+        "analysis.anchored-vwap-orchestrator",
+        "analysis.anchored-vwap-session",
+        "analysis.anchored-vwap-checkpoint-store",
+        "analysis.mtf-read-only-context"
       ]
     }
   ]

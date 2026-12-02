@@ -218,6 +218,97 @@ const ENGINES=[
     "methods": [
       "evaluate"
     ]
+  },
+  {
+    "old": "src/analysis/stage-b-context-adapter.js",
+    "next": "src/analysis/stage-b-context-adapter.mjs",
+    "name": "StageBContextAdapter",
+    "factory": "createAdapter",
+    "blob": "d859358168f3f4c8dba5c2acf23a167d2c75473d",
+    "methods": [
+      "analyze"
+    ],
+    "deps": [
+      "ExpandedContextEngine",
+      "SqueezeEngine",
+      "VolumeContextEngine",
+      "TechnicalVisionEngine"
+    ]
+  },
+  {
+    "old": "src/analysis/event-anchored-profile-engine.js",
+    "next": "src/analysis/event-anchored-profile-engine.mjs",
+    "name": "EventAnchoredProfileEngine",
+    "factory": "createProfile",
+    "blob": "f03a7ecf5858848805a1aa1954250b107298ae8d",
+    "methods": [
+      "analyze"
+    ],
+    "deps": [
+      "ExpandedContextEngine"
+    ]
+  },
+  {
+    "old": "src/analysis/anchored-vwap-orchestrator.js",
+    "next": "src/analysis/anchored-vwap-orchestrator.mjs",
+    "name": "AnchoredVwapOrchestrator",
+    "factory": "createOrchestrator",
+    "blob": "6b53f516e9612d1033fcfd71afaf9d514180ef38",
+    "methods": [
+      "collect",
+      "replay",
+      "validateCheckpointLedger",
+      "compareRetests"
+    ],
+    "deps": [
+      "AnchoredVwapEngine",
+      "StageBContextAdapter",
+      "FrozenZoneRetest"
+    ]
+  },
+  {
+    "old": "src/analysis/anchored-vwap-session.js",
+    "next": "src/analysis/anchored-vwap-session.mjs",
+    "name": "AnchoredVwapSession",
+    "factory": "createSession",
+    "blob": "d9fb0272886d5e9305f115cfaf4ca0221fb054bc",
+    "methods": [
+      "create"
+    ],
+    "deps": [
+      "AnchoredVwapOrchestrator",
+      "AnchoredVwapEngine"
+    ]
+  },
+  {
+    "old": "src/analysis/anchored-vwap-checkpoint-store.js",
+    "next": "src/analysis/anchored-vwap-checkpoint-store.mjs",
+    "name": "AnchoredVwapCheckpointStore",
+    "factory": "createCheckpointStore",
+    "blob": "928426cedd3628a5c05a7db4a9940ec5f8926b9b",
+    "methods": [
+      "create"
+    ],
+    "deps": [
+      "AnchoredVwapSession"
+    ]
+  },
+  {
+    "old": "src/analysis/mtf-read-only-context.js",
+    "next": "src/analysis/mtf-read-only-context.mjs",
+    "name": "MtfReadOnlyContext",
+    "factory": "createContext",
+    "blob": "51cce6ab9abdbe7a39dfed62b873fb578be5c3e7",
+    "methods": [
+      "analyze"
+    ],
+    "deps": [
+      "B2CausalSwingEngine",
+      "B2BSwingSequenceEngine",
+      "B2CSwingStructureEngine",
+      "B2FMtfStructureConfluenceEngine",
+      "EventAnchoredProfileEngine"
+    ]
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));
@@ -229,28 +320,23 @@ function renderAnalysisModule(root,part,source){
   const old=source.trimEnd();
   const start=old.indexOf(entry.factory?'function '+entry.factory+'(':'function(){');
   assert.ok(start>=0&&old.endsWith('});'),'unexpected UMD shape: '+entry.old);
-  const expected='const '+entry.name+' = ('+old.slice(start,-2)+')();\n';
+  const body=old.slice(start,-2);
   const moduleSource=fs.readFileSync(path.resolve(root,entry.next),'utf8');
+  if(entry.deps){
+    const imports=entry.deps.map(name=>{
+      const dep=ENGINES.find(e=>e.name===name);
+      assert.ok(dep,'missing dependency '+name);
+      return "import "+name+" from './"+path.basename(dep.next)+"';\n";
+    }).join('');
+    assert.ok(old.slice(0,start).includes('factory('+entry.deps.map(n=>'root.'+n).join(',')+')'),'legacy dependencies drift: '+entry.old);
+    const binding='const '+entry.name+' = '+entry.factory+'('+entry.deps.join(',')+');\n';
+    assert.equal(moduleSource,imports+body+'\n'+binding+'export { '+entry.factory+' };\nexport default '+entry.name+';\n','analysis implementation drift: '+entry.next);
+    return 'const '+entry.name+' = ('+body+')('+entry.deps.join(',')+');\n';
+  }
+  const expected='const '+entry.name+' = ('+body+')();\n';
   assert.equal(moduleSource,expected+'export default '+entry.name+';\n','analysis implementation drift: '+entry.next);
   return expected;
 }
-const ADAPTER_DEPENDENCIES={
-  'src/analysis/stage-b-context-adapter.js':['SqueezeEngine','TechnicalVisionEngine','VolumeContextEngine','ExpandedContextEngine'],
-  'src/analysis/event-anchored-profile-engine.js':['ExpandedContextEngine'],
-  'src/analysis/anchored-vwap-orchestrator.js':['AnchoredVwapEngine','FrozenZoneRetest'],
-  'src/analysis/anchored-vwap-session.js':['AnchoredVwapEngine'],
-  'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine','B2FMtfStructureConfluenceEngine']
-};
-function renderContextAdapter(part,source){
-  const names=ADAPTER_DEPENDENCIES[part.path];
-  if(!names)return undefined;
-  assert.equal(gitBlob(source),part.baseline_blob,'adapter fingerprint: '+part.path);
-  let emitted=source.trim();
-  for(const name of names){
-    assert.ok(ENGINES.some(e=>e.name===name),'unknown lexical dependency: '+name);
-    assert.equal(emitted.split('root.'+name).length,2,'adapter dependency boundary: '+name);
-    emitted=emitted.replace('root.'+name,name);
-  }
-  return emitted;
-}
+// Transitional hook retained until the common builder is simplified.
+function renderContextAdapter(){return undefined;}
 module.exports={ENGINES,renderAnalysisModule,renderContextAdapter};

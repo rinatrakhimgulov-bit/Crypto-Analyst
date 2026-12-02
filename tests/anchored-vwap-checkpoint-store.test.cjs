@@ -22,4 +22,6 @@ function testAll(F,S,A){
  t(()=>{const s=store(),x=F.create(()=>s);x.update(input());const p=first(s);p.pad='x'.repeat(F.MAX_CHARS-1000);s.setItem(F.KEY,JSON.stringify(p));x.update(input('ETH/USDT'));A.ok(s.getItem(F.KEY).length<=F.MAX_CHARS);A.equal(first(s).key.includes('ETH/USDT'),true);});
  return n;
 }
-console.log(testAll(factory(stub),stub,A)+' storage checks PASS');
+const legacyCount=testAll(factory(stub),stub,A),esmCount=testAll(require('../src/analysis/anchored-vwap-checkpoint-store.mjs').createCheckpointStore(stub),stub,A);
+A.equal(esmCount,legacyCount);
+console.log(esmCount+' anchored-vwap-checkpoint-store checks PASS in both implementations');

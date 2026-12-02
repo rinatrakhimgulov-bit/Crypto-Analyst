@@ -1,5 +1,5 @@
 'use strict';
-const A=require('node:assert/strict'),P=require('../src/analysis/event-anchored-profile-engine.js');
+const A=require('node:assert/strict'),P=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/event-anchored-profile-engine.mjs','../src/analysis/event-anchored-profile-engine.js','EventAnchoredProfileEngine');
 function testAll(P,A){
  const h=3600000,d=4*h,lag=500,ts=Date.UTC(2024,0,1),base={qualityStatus:'VALID',symbol:'BTCUSDT',providerId:'bybit-v5',venue:'bybit',marketType:'linear_perpetual',cutoff:ts+8*h+lag};
  const lower=Array.from({length:8},(_,i)=>({open:100+i%4,high:101+i%4,low:99+i%4,close:100+i%4,volume_base:10,volume_quote:10*(100+i%4),closed:true,closeTime:ts+(i+1)*h+lag}));
