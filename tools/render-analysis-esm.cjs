@@ -57,6 +57,41 @@ const ENGINES=[
     "name": "B2EBreakoutRetestEngine",
     "factory": "createB2EBreakoutRetestEngine",
     "blob": "ebddd9a1ecc217280fef3428be0e74cf3c42b296"
+  },
+  {
+    "old": "src/analysis/b2d-zone-context-engine.js",
+    "next": "src/analysis/b2d-zone-context-engine.mjs",
+    "name": "B2DZoneContextEngine",
+    "factory": "createB2DZoneContextEngine",
+    "blob": "b9e8911bb53f225980b4bfca0a185af0d6e20407"
+  },
+  {
+    "old": "src/analysis/b2e-breakout-quality-engine.js",
+    "next": "src/analysis/b2e-breakout-quality-engine.mjs",
+    "name": "B2EBreakoutQualityEngine",
+    "factory": "createB2EBreakoutQualityEngine",
+    "blob": "ae558972b39907ca416b0baf67d80ee717447401"
+  },
+  {
+    "old": "src/analysis/b2f-mtf-structure-confluence-engine.js",
+    "next": "src/analysis/b2f-mtf-structure-confluence-engine.mjs",
+    "name": "B2FMtfStructureConfluenceEngine",
+    "factory": "createB2FMtfStructureConfluenceEngine",
+    "blob": "5cab36d2e4410efb18417e62b51581c34e86bb57"
+  },
+  {
+    "old": "src/analysis/b2g-chart-projection-engine.js",
+    "next": "src/analysis/b2g-chart-projection-engine.mjs",
+    "name": "B2GChartProjectionEngine",
+    "factory": "createB2GChartProjectionEngine",
+    "blob": "a4df826e4eef7f8532e279e689a5c5431328041b"
+  },
+  {
+    "old": "src/analysis/b2h-trendline-engine.js",
+    "next": "src/analysis/b2h-trendline-engine.mjs",
+    "name": "B2HTrendlineEngine",
+    "factory": "createB2HTrendlineEngine",
+    "blob": "6c1da21676680d636965d7ee900275dce4ea7fc4"
   }
 ];
 const byPath=new Map(ENGINES.map(e=>[e.old,e]));
@@ -75,7 +110,7 @@ function renderAnalysisModule(root,part,source){
 }
 const ADAPTER_DEPENDENCIES={
   'src/analysis/stage-b-context-adapter.js':['SqueezeEngine'],
-  'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine']
+  'src/analysis/mtf-read-only-context.js':['B2CausalSwingEngine','B2BSwingSequenceEngine','B2CSwingStructureEngine','B2FMtfStructureConfluenceEngine']
 };
 function renderContextAdapter(part,source){
   const names=ADAPTER_DEPENDENCIES[part.path];

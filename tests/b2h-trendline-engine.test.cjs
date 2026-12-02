@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const B2H = require('../src/analysis/b2h-trendline-engine.js');
+const B2H = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2h-trendline-engine.mjs', '../src/analysis/b2h-trendline-engine.js', 'B2HTrendlineEngine');
 
 const HOUR = 3600000;
 const policy = {

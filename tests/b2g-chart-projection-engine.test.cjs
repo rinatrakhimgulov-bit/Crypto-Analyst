@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/b2g-chart-projection-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2g-chart-projection-engine.mjs', '../src/analysis/b2g-chart-projection-engine.js', 'B2GChartProjectionEngine');
 
 const STEP = 3600000;
 const LAG = 500;

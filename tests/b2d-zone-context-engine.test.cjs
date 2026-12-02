@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze, ENGINE_VERSION } = require('../src/analysis/b2d-zone-context-engine.js');
+const { analyze, ENGINE_VERSION } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2d-zone-context-engine.mjs', '../src/analysis/b2d-zone-context-engine.js', 'B2DZoneContextEngine');
 
 const STEP = 3600000;
 const LAG = 500;

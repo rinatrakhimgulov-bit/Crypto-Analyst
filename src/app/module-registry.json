@@ -99,20 +99,20 @@
       "id": "analysis.b2d-zone-context-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2d-zone-context-engine.js"
+        "src/analysis/b2d-zone-context-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2e-breakout-quality-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2e-breakout-quality-engine.js"
+        "src/analysis/b2e-breakout-quality-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -129,30 +129,30 @@
       "id": "analysis.b2f-mtf-structure-confluence-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2f-mtf-structure-confluence-engine.js"
+        "src/analysis/b2f-mtf-structure-confluence-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2g-chart-projection-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2g-chart-projection-engine.js"
+        "src/analysis/b2g-chart-projection-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2h-trendline-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2h-trendline-engine.js"
+        "src/analysis/b2h-trendline-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -1177,7 +1177,12 @@
         "src/analysis/b2b-swing-sequence-engine.js",
         "src/analysis/b2c-swing-structure-engine.js",
         "src/analysis/b2d-support-resistance-engine.js",
-        "src/analysis/b2e-breakout-retest-engine.js"
+        "src/analysis/b2e-breakout-retest-engine.js",
+        "src/analysis/b2d-zone-context-engine.js",
+        "src/analysis/b2e-breakout-quality-engine.js",
+        "src/analysis/b2f-mtf-structure-confluence-engine.js",
+        "src/analysis/b2g-chart-projection-engine.js",
+        "src/analysis/b2h-trendline-engine.js"
       ],
       "format": "umd-global",
       "migrationState": "build-only",
@@ -1189,7 +1194,12 @@
         "analysis.b2b-swing-sequence-engine",
         "analysis.b2c-swing-structure-engine",
         "analysis.b2d-support-resistance-engine",
-        "analysis.b2e-breakout-retest-engine"
+        "analysis.b2e-breakout-retest-engine",
+        "analysis.b2d-zone-context-engine",
+        "analysis.b2e-breakout-quality-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "analysis.b2g-chart-projection-engine",
+        "analysis.b2h-trendline-engine"
       ]
     }
   ]

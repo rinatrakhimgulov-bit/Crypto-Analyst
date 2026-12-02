@@ -157,3 +157,11 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - All existing targeted B2 tests now compare invoked migrated engines against legacy output, including integrated upstream B2 calls. Browser full-output regression remains required.
 - Frozen Stage B and original UMD compatibility files remain unchanged; some old Node historical tools still require them. Registry: 96 entries, 8 ESM engines, 28 isolated factories, 36 global-compat modules. No main changes. New exact-head CI pending.
 - Next: zone context and breakout quality, then further analytical engines. F remains next milestone after modular migration.
+
+## M3 checkpoint — B2 supplementary analytical ESM group (2026-12-02)
+
+- Five additional native ESM engines: zone context, breakout quality, multi-timeframe confluence, chart projection and trendline geometry (B2-H). All five retain the exact frozen factory bodies, policies, output contracts and decision authority.
+- MTF read-only adapter receives B2-F through its lexical binding as well as B2-A/B/C. All five targeted test suites use the ESM parity helper; the MTF suite also compares upstream migrated B2 outputs.
+- Registry: 96 entries, 13 ESM engines, 28 isolated factories, 31 global-compat modules. Original Stage B and UMD sources unchanged; legacy Node replay consumers remain transitional.
+- Previous exact head 4333f05: verification, analytical regression, R2 browser integration, full browser suite, live OKX admission, impulse deterministic tests and Squeeze replay SUCCESS (7/8); dense replay still running at inspection.
+- New head CI pending. No new analysis, journal, scenario policy or main changes. B7 and remaining research-context engines next; F after modular migration.
