@@ -177,7 +177,7 @@ export function startBrowserApp(window, options){
   applicationBootstrap.start();
   rebuildDashboardShell({document,window,Event,setTimeout});
   if(options.visual){
-    const controller=createFutureWorkspaceController({window,document,journalState,Event:window.Event,MutationObserver:window.MutationObserver,Date,requestAnimationFrame:window.requestAnimationFrame.bind(window),scannerConfig:options.scanner?{okxPreview:OKX_PREVIEW,starterMarkets,getSymbol:()=>state.symbol,selectMarket:(name,interval)=>window.__BplusSelectChartMarket?.(name,interval)}:null});
+    const controller=createFutureWorkspaceController({window,document,journalState,Event:window.Event,MutationObserver:window.MutationObserver,Date,requestAnimationFrame:window.requestAnimationFrame.bind(window),scannerConfig:options.scanner?{okxPreview:OKX_PREVIEW,starterMarkets,getSymbol:()=>state.symbol,selectMarket:applicationBootstrap.selectChartMarket}:null});
     controller.mount();
     window.__BplusFutureWorkspaceController=controller;
   }
