@@ -5,6 +5,7 @@ on:
       - feature/timeframe-15m-2026-12-02
     paths:
       - 'tools/mtf_15m_integration.mjs'
+      - 'tools/mtf_15m_zone_sequence.cjs'
       - 'src/data/b1-mtf-engine.mjs'
       - '.github/workflows/mtf-15m-integration.yml'
   workflow_dispatch:
@@ -19,6 +20,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node tools/mtf_15m_integration.mjs
+      - run: node tools/mtf_15m_zone_sequence.cjs
   live:
     needs: fixture
     runs-on: ubuntu-latest
