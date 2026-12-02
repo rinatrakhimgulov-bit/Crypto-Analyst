@@ -100,7 +100,7 @@ function createApplicationBootstrap({
   let dynamicSymbolButton = null;
   function selectChartMarket(nextSymbol, nextTimeframe) {
     if (typeof nextSymbol !== 'string' || !/^[A-Z0-9]+USDT$/.test(nextSymbol) ||
-        !['60', '240', 'D'].includes(nextTimeframe)) return false;
+        !['15', '60', '240', 'D'].includes(nextTimeframe)) return false;
     const timeframeButtons = [...document.querySelectorAll('#tfSeg button')];
     const timeframeButton = timeframeButtons.find(button => button.dataset.tf === nextTimeframe);
     if (!timeframeButton) return false;

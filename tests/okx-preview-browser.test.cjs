@@ -22,7 +22,7 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const faults=[],bybit=[];page.on('pageerror',e=>faults.push(e.message));page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});
-  const now=Date.now()-2000;const scannerMode=process.env.CA_SCANNER_CORE==='1';
+  let now=Date.now()-2000;const scannerMode=process.env.CA_SCANNER_CORE==='1';
   let socket,subscription;await page.routeWebSocket('wss://ws.okx.com:8443/ws/v5/public',ws=>{socket=ws;ws.onMessage(msg=>{if(msg==='ping'){ws.send('pong');return;}const m=JSON.parse(msg);subscription=m.args[0];ws.send(JSON.stringify({event:'subscribe',arg:subscription}));});});
   await page.route('**/*',async r=>{
    const url=new URL(r.request().url());
@@ -35,7 +35,7 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
    else if(url.pathname.endsWith('/tickers'))data=['BTC','ETH','SOL'].map(x=>({instId:x+'-USDT-SWAP',instType:'SWAP',last:'100',bidPx:'99.99',askPx:'100.01',volCcy24h:'1000000',open24h:'90',high24h:'110',low24h:'80',ts:String(Date.now())}));
    else if(url.pathname.endsWith('/ticker'))data=[{instId:url.searchParams.get('instId'),instType:'SWAP',last:scannerMode&&url.searchParams.get('instId')==='SOL-USDT-SWAP'?'150':'60000',ts:String(now)}];
    else if(url.pathname.endsWith('/candles')){
-    const step={'1H':3600000,'4H':14400000,'1Dutc':86400000}[url.searchParams.get('bar')],boundary=Math.floor(now/step)*step;
+    const step={'15m':900000,'1H':3600000,'4H':14400000,'1Dutc':86400000}[url.searchParams.get('bar')],boundary=Math.floor(now/step)*step;
     const after=url.searchParams.get('after'),n=Number(url.searchParams.get('limit')),first=after?Number(after)-step:boundary;
     data=Array.from({length:n},(_,i)=>{const t=first-i*step,base=scannerMode&&url.searchParams.get('instId')==='SOL-USDT-SWAP'?150:60000,k=base/60000,c=base+k*(Math.sin(t/step/4)*100+Math.cos(t/step/9)*50);
       if(process.env.CA_VISUAL_REVIEW==='1'){
@@ -174,5 +174,26 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
    console.log('PASS direct chart selector, SOL distinct candles and WS, event-only results, daily block, scan filters and scanner UI lifecycle cleanup');
   }
 
+  // Native 15M extension: verify the actual market switch, provider, quality and local structure.
+  if(html.includes('data-tf="15"')){
+   now=Date.now()-2000;
+   const sym=await page.evaluate(()=>window.__CryptoAnalystTestHooks.state.symbol);
+   if(await page.locator('#caInterval').count())await page.locator('#caInterval').selectOption('15');
+   else await page.locator('#tfSeg button[data-tf="15"]').click();
+   await page.waitForFunction(sym=>{const h=window.__CryptoAnalystTestHooks;return h.state.interval==='15'&&h.state.snapshotsByKey.get('okx:'+sym+':15')?.dataset.qualityReport.status==='VALID'&&document.getElementById('chartTitle').textContent.includes('15M')},sym,{timeout:20000});
+   const local=await page.evaluate(sym=>{const h=window.__CryptoAnalystTestHooks,{dataset:d,analysis}=h.state.snapshotsByKey.get('okx:'+sym+':15'),b=h.runB2Analysis(d),c=d.canonicalSnapshot.candles_by_timeframe['15m'];return {n:c.length,step:c[1].open_time_ms-c[0].open_time_ms,final:c.every(x=>x.closed_state==='CONFIRMED'&&x.close_time_ms<=d.canonicalSnapshot.analysis_as_of_ms-500),quality:d.qualityReport.status,decision:analysis.decision,badge:document.getElementById('decisionBadge').textContent,b2:b.status,stage:b.stage,reasons:b.reasons,causal:b.causalEvidence?.status,projection:b.projection?.status,b7:b.setups?.status,forming:h.chart.candles.length}},sym);
+   assert.equal(local.n,400);assert.equal(local.step,900000);assert.equal(local.final,true);assert.equal(local.quality,'VALID');assert.equal(local.decision,'WAIT');assert.equal(local.badge,'WAIT');assert.equal(local.b2,'VALID',JSON.stringify(local));assert.equal(local.causal,'VALID',JSON.stringify(local));assert.equal(local.projection,'VALID',JSON.stringify(local));assert.equal(local.b7,'VALID',JSON.stringify(local));assert.equal(local.forming,401);
+   await page.waitForFunction(()=>document.getElementById('connStatus').textContent.includes('WAIT_TICK'),null,{timeout:10000});
+   assert.equal(subscription.instId,sym.slice(0,-4)+'-USDT-SWAP');
+   if(Math.floor(Date.now()/900000)===Math.floor(now/900000)){
+    const closed=await page.evaluate(sym=>JSON.stringify(window.__CryptoAnalystTestHooks.state.snapshotsByKey.get('okx:'+sym+':15').dataset.closedCandles),sym);
+    tick(12345,Date.now());await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.chart.candles.at(-1).close===12345);
+    assert.equal(await page.evaluate(sym=>JSON.stringify(window.__CryptoAnalystTestHooks.state.snapshotsByKey.get('okx:'+sym+':15').dataset.closedCandles),sym),closed);
+   }
+   now=Date.now()-2000;
+   if(await page.locator('#caInterval').count())await page.locator('#caInterval').selectOption('240');else await page.locator('#tfSeg button[data-tf="240"]').click();
+   await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h.state.interval==='240'&&document.getElementById('chartTitle').textContent.includes('4H')&&h.chart.candles.length===401});
+   assert.deepEqual(faults,[]);assert.deepEqual(bybit,[]);console.log('PASS 15M native OKX chart, B1/B2/B7, WAIT, closed-candle isolation and return to 4H',local);
+  }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

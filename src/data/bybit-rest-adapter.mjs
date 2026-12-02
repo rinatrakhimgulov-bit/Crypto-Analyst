@@ -13,6 +13,7 @@
       ],
 
       intervalToMs(interval) {
+        if (interval === '15') return 15 * 60 * 1000;
         if (interval === '60') return 60 * 60 * 1000;
         if (interval === '240') return 4 * 60 * 60 * 1000;
         if (interval === 'D') return 24 * 60 * 60 * 1000;

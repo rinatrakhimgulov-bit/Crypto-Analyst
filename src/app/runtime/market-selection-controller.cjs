@@ -9,7 +9,7 @@ function createMarketSelectionController({state,chart,resetStageBMtf,loadAndAnal
   throw new TypeError('MARKET_SELECTION_DEPS');
  }
  function select(symbol,interval){
-  if(typeof symbol!=='string'||!/^[A-Z0-9]+USDT$/.test(symbol)||!['60','240','D'].includes(interval))return false;
+  if(typeof symbol!=='string'||!/^[A-Z0-9]+USDT$/.test(symbol)||!['15','60','240','D'].includes(interval)||(!okxPreview&&interval==='15'))return false;
   if(state.symbol===symbol&&state.interval===interval)return false;
   const symbolChanged=state.symbol!==symbol;
   state.symbol=symbol;state.interval=interval;

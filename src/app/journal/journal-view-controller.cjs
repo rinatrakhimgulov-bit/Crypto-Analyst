@@ -31,7 +31,7 @@ function createJournalViewController({ document, journalState, fmtPrice, Date = 
         const option = document.createElement('option');
         option.value = record.id;
         option.textContent = record.market.symbol + ' · ' +
-          (record.market.interval === '60' ? '1H' : record.market.interval === '240' ? '4H' : record.market.interval === 'D' ? '1D' : record.market.interval) +
+          (record.market.interval === '15' ? '15M' : record.market.interval === '60' ? '1H' : record.market.interval === '240' ? '4H' : record.market.interval === 'D' ? '1D' : record.market.interval) +
           ' · ' + record.decision + ' · ' + new Date(record.capturedAtMs).toLocaleString('ru-RU');
         select.appendChild(option);
       });
@@ -72,7 +72,7 @@ function createJournalViewController({ document, journalState, fmtPrice, Date = 
       head.className = 'journal-item-head';
       const title = document.createElement('span');
       title.className = 'journal-item-title';
-      title.textContent = (record.market.source ? record.market.source + ' · ' : '') + record.market.symbol + ' · ' + (record.market.interval === '60' ? '1H' : record.market.interval === '240' ? '4H' : record.market.interval === 'D' ? '1D' : record.market.interval);
+      title.textContent = (record.market.source ? record.market.source + ' · ' : '') + record.market.symbol + ' · ' + (record.market.interval === '15' ? '15M' : record.market.interval === '60' ? '1H' : record.market.interval === '240' ? '4H' : record.market.interval === 'D' ? '1D' : record.market.interval);
       const decision = document.createElement('span');
       decision.className = 'journal-decision ' + record.decision;
       decision.textContent = record.decision;

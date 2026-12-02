@@ -2,7 +2,7 @@ import AnchoredVwapOrchestrator from './anchored-vwap-orchestrator.mjs';
 import AnchoredVwapEngine from './anchored-vwap-engine.mjs';
 function createSession(O,E){
  'use strict';
- const VERSION='0.2.0-avwap-chart-session',steps={'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
+ const VERSION='0.2.0-avwap-chart-session',steps={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
  function create(){
   let state=null;
   const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION});

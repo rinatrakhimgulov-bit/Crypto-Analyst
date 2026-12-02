@@ -7,7 +7,7 @@ const B7ExplainableSetupEngine = (function createB7ExplainableSetupEngine() {
     b2d: '2.1.0-b2d', b2e: '2.0.0-b2e'
   });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
-  const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const TIMEFRAME_MS = Object.freeze({ '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const FOLLOWUP_STATUSES = new Set(['RETEST_SUCCESSFUL', 'RETEST_FAILED', 'WAITING_RETEST',
     'RETEST_PENDING_CONFIRMATION', 'RETEST_EXPIRED', 'RETEST_UNRESOLVED']);
 

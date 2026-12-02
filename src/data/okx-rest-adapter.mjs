@@ -1,6 +1,6 @@
 const OkxRestAdapter = (function(){
 'use strict';
-const HOST='https://www.okx.com',PROVIDER='okx-v5-rest',STEP={'60':3600000,'240':14400000,D:86400000},BAR={'60':'1H','240':'4H',D:'1Dutc'},TF={'60':'1h','240':'4h',D:'1d'};
+const HOST='https://www.okx.com',PROVIDER='okx-v5-rest',STEP={'15':900000,'60':3600000,'240':14400000,D:86400000},BAR={'15':'15m','60':'1H','240':'4H',D:'1Dutc'},TF={'15':'15m','60':'1h','240':'4h',D:'1d'};
 const LAG=500;
 function check(condition,reason){if(!condition)throw Error(reason);}
 const digits=x=>typeof x==='string'&&/^\d+$/.test(x)&&Number.isSafeInteger(Number(x));

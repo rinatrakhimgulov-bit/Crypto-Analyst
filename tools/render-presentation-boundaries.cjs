@@ -31,7 +31,7 @@ function createPresentationBoundaryRenderer(root){
   const index=(s,m)=>{const i=s.indexOf(m);assert.ok(i>=0,'presentation boundary '+m);return i;};
   const once=(s,x,y)=>{assert.equal(s.split(x).length,2,'presentation replacement '+x);return s.replace(x,()=>y);};
   const panelBody=a.slice(index(a,C.reset),index(a,C.mtf))+a.slice(index(a,C.panel))+b.slice(0,index(b,C.market));
-  const viewBody=a.slice(index(a,C.tf),index(a,C.reset))+once(once(b.slice(index(b,C.market)),'function renderSuccess(dataset, analysis) {','function renderMarketView({dataset,analysis,b2Result}) {'),C.block,'');
+  const viewBody=a.slice(index(a,C.tf),index(a,C.reset))+once(once(b.slice(index(b,C.market)),'function renderSuccess(dataset, analysis) {','function renderMarketView({dataset,analysis,b2Result}) {'),C.block,'').replace("      if (interval === '60') return '1H';","      if (interval === '15') return '15M';\n      if (interval === '60') return '1H';");
   function emit(file,name,deps,methods,body){
     const src=read(file);
     assert.equal(src,'export function '+name+'({'+deps+'}){\n'+body+'\n    return Object.freeze({'+methods+'});\n}\n','presentation body parity '+file);

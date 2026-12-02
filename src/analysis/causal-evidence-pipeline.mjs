@@ -6,7 +6,7 @@ const CausalEvidencePipeline = (function createCausalEvidencePipeline() {
   const QUALITY_VALIDATOR_VERSION = '1.1.0';
   const QUALITY_POLICY_VERSION = 'b1-quality-policy-2026-11-27-v1';
   const FINALITY_SAFETY_LAG_MS = 500;
-  const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const TIMEFRAME_MS = Object.freeze({ '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
   const MODULE_KEYS = Object.freeze([
     'structure', 'zones', 'breakout_quality', 'regime',

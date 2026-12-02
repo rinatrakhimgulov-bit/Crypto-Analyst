@@ -33,7 +33,18 @@ function render(rootDir=root,options={}) {
         const start='// @ca-compat-body:start\n', end='// @ca-compat-body:end\n';
         const i=text.indexOf(start), j=text.indexOf(end);
         assert.ok(i>=0 && j>i && text.indexOf(start,i+start.length)===-1 && text.indexOf(end,j+end.length)===-1, 'invalid compatibility body markers '+part.path);
-        return text.slice(i+start.length,j);
+        let body=text.slice(i+start.length,j);
+        // Preserve the frozen pre-15M compatibility snapshot; native modules own the extension.
+        if(['src/app/analysis/basic-analytics-engine.cjs','src/app/analysis/b2-analysis-coordinator.cjs'].includes(part.path)){
+          const map="({ '15': '15m', '60': '1h', '240': '4h', D: '1d' })";
+          assert.equal(body.split(map).length,2,'15M compatibility map '+part.path);
+          body=body.replace(map,"({ '60': '1h', '240': '4h', D: '1d' })");
+          if(part.path.endsWith('basic-analytics-engine.cjs')){
+            const guard="        if (timeframe === '15m') { decision = 'WAIT'; reasons.unshift('15M: исследовательский контекст, самостоятельный вход не разрешён.'); }\n";
+            assert.equal(body.split(guard).length,2,'15M compatibility guard');body=body.replace(guard,'');
+          }
+        }
+        return body;
       }
       if(part.mode==='trim-indent4')return text.trim().split('\n').map((line,i)=>i?'    '+line:line).join('\n');
       return part.mode==='trim'?text.trim():text;

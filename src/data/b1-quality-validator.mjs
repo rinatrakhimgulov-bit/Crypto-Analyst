@@ -3,7 +3,7 @@ import { B1DataContract } from './b1-data-contract.mjs';
     // =========================================================================
     const B1QualityValidator = (() => {
       const VERSION = '1.1.0';
-      const TF_MS = { '1h': 3600000, '4h': 14400000, '1d': 86400000 };
+      const TF_MS = { '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 };
 
       function validate(snapshot, policy, validationNowMs) {
         const reasons = [];
@@ -387,8 +387,8 @@ import { B1DataContract } from './b1-data-contract.mjs';
       finality_safety_lag_ms: 500,
       future_tolerance_ms: 30000,
       max_transport_age_ms: 120000,
-      max_market_series_lag_ms_by_timeframe: Object.freeze({ '1h': 7200000, '4h': 28800000, '1d': 172800000 }),
-      minimum_required_count_by_timeframe: Object.freeze({ '1h': 100, '4h': 100, '1d': 100 }),
+      max_market_series_lag_ms_by_timeframe: Object.freeze({ '15m': 1800000, '1h': 7200000, '4h': 28800000, '1d': 172800000 }),
+      minimum_required_count_by_timeframe: Object.freeze({ '15m': 100, '1h': 100, '4h': 100, '1d': 100 }),
       allow_identical_duplicates: true
     });
 

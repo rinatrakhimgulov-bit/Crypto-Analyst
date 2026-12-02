@@ -77,7 +77,7 @@ function createBasicAnalyticsEngine({B1QualityValidator, B1_QUALITY_POLICY, fmtP
       analyze(dataset) {
         const qualityReport = dataset && dataset.qualityReport;
         const canonicalSnapshot = dataset && dataset.canonicalSnapshot;
-        const timeframe = dataset && ({ '60': '1h', '240': '4h', D: '1d' })[dataset.interval];
+        const timeframe = dataset && ({ '15': '15m', '60': '1h', '240': '4h', D: '1d' })[dataset.interval];
         const canonicalCandles = canonicalSnapshot && canonicalSnapshot.candles_by_timeframe &&
           canonicalSnapshot.candles_by_timeframe[timeframe];
         const analyticsCandles = dataset && dataset.closedCandles;
@@ -267,6 +267,7 @@ function createBasicAnalyticsEngine({B1QualityValidator, B1_QUALITY_POLICY, fmtP
           }
         }
 
+        if (timeframe === '15m') { decision = 'WAIT'; reasons.unshift('15M: исследовательский контекст, самостоятельный вход не разрешён.'); }
         const distEma20Pct = Number.isFinite(lastEma20) ? ((lastClosedPrice - lastEma20) / lastEma20) * 100 : null;
 
         return {

@@ -92,7 +92,7 @@ const ShadowDecisionEngine = (function createShadowDecisionEngine() {
 
     if (typeof meta.snapshot_id !== 'string' || !meta.snapshot_id ||
         typeof meta.symbol !== 'string' || !meta.symbol ||
-        !['1h', '4h', '1d'].includes(meta.timeframe) ||
+        !['15m', '1h', '4h', '1d'].includes(meta.timeframe) ||
         !Number.isSafeInteger(meta.analysis_as_of_ms) || meta.analysis_as_of_ms <= 0) {
       return blocked('SHADOW_SCOPE_INVALID', meta);
     }

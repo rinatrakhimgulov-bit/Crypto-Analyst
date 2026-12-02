@@ -1,6 +1,6 @@
 const StageBLevelHeatmap = (function(){
   'use strict';
-  const VERSION='stage-b-pivot-density-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const VERSION='stage-b-pivot-density-v1',STEP={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000};
   const POLICY=Object.freeze({width_atr:0.5,bins_per_side:12,lookback_bars:120,min_episode_gap_bars:3,min_episodes:2});
   function episodes(times,step){
     let n=0,last=-Infinity;

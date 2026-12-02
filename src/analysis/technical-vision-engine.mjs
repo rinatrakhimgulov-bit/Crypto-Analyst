@@ -3,7 +3,7 @@ const TechnicalVisionEngine = (function createTechnicalVisionEngine() {
 
   const ENGINE_VERSION = '1.0.3-technical-vision';
   const POLICY_VERSION = 'technical-vision-policy-v3';
-  const TIMEFRAMES = new Set(['1h', '4h', '1d']);
+  const TIMEFRAMES = new Set(['15m', '1h', '4h', '1d']);
 
   function freezeDeep(value) {
     if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;

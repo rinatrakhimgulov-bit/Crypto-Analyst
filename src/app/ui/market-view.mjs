@@ -1,5 +1,6 @@
 export function createMarketView({document,Date,fmtPrice,fmtUtc,clearLiveDataState,avwapChartSession,resetMtfReadOnly,resetMetricsUi,resetB2Panel,resetB7Panel,setRestStatus,renderReasonList,chart,journalUpdateCaptureAvailability,renderKvRows,freshLiveTicker,renderB2Panel,renderAvwapPanel,renderB7Panel,renderTechnicalVisionPanel,renderAdvancedAnalyticsPanel,reapplyLiveKlineAfterRest,OKX_PREVIEW,okxApplyFormingTicker,state,renderLivePrice,renderLiveDiagnostics,makeKey,B1QualityValidator,B1_QUALITY_POLICY,BasicAnalyticsEngine,renderSuccess,selectedMarketAdapter}){
     function tfLabel(interval) {
+      if (interval === '15') return '15M';
       if (interval === '60') return '1H';
       if (interval === '240') return '4H';
       if (interval === 'D') return '1D';

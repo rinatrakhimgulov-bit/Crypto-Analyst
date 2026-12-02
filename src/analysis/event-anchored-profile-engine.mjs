@@ -1,7 +1,7 @@
 import ExpandedContextEngine from './expanded-context-engine.mjs';
 function createProfile(E){
  'use strict';
- const VERSION='0.1.0-event-anchored-profile-research',steps={'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
+ const VERSION='0.1.0-event-anchored-profile-research',steps={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
  const fail=reason=>({status:'INVALID',reason,engine_version:VERSION,research_only:true});
  const near=(a,b,tol)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol*Math.max(1,Math.abs(a),Math.abs(b));
  function analyze(input){

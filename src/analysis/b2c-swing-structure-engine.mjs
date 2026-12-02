@@ -6,7 +6,7 @@ const B2CSwingStructureEngine = (function createB2CSwingStructureEngine() {
   const REQUIRED_B2B_POLICY_VERSION = 'b2b-swing-sequence-v3';
   const REQUIRED_POLICY_VERSION = 'b2c-state-v2';
   const REQUIRED_B2A_ENGINE_VERSION = '2.0.0-b2a';
-  const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const TIMEFRAME_MS = Object.freeze({ '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
 
   function freezeDeep(value) {

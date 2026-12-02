@@ -1,6 +1,6 @@
 const StageBZoneRelevance = (function(){
   'use strict';
-  const VERSION='stage-b-zone-relevance-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const VERSION='stage-b-zone-relevance-v1',STEP={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000};
   const POLICY=Object.freeze({min_touch_separation_bars:3,max_distance_atr:5,max_age_bars:20,top_per_role:2,dedup_gap_atr:0.15});
   const roles=['SUPPORT','RESISTANCE'];
   function analyze(context,snapshot,lag=500){

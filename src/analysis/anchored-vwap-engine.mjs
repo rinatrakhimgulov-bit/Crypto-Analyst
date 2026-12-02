@@ -1,8 +1,8 @@
 const AnchoredVwapEngine = (function createEngine(){
  'use strict';
  const VERSION='2.0.0-research',POLICY_VERSION='avwap-lifecycle-v1';
- const defaults=Object.freeze({'1h':Object.freeze({displayLimit:5,minSupersedeBars:6,softAgeBars:100}),'4h':Object.freeze({displayLimit:4,minSupersedeBars:10,softAgeBars:50}),'1d':Object.freeze({displayLimit:3,minSupersedeBars:6,softAgeBars:40})});
- const steps={'1h':3600000,'4h':14400000,'1d':86400000},priorities={STRUCTURAL_BREAK:1,ZONE_BREAK:2,ZONE_RETEST:2,SIGNIFICANT_SWING:3,VOLUME_IMPULSE:4,MANUAL:5,SESSION:5},sources={STRUCTURAL_BREAK:['B2C'],ZONE_BREAK:['B2E'],ZONE_RETEST:['B2E'],SIGNIFICANT_SWING:['B2A','B2B'],VOLUME_IMPULSE:['B2E'],MANUAL:['UI'],SESSION:['POLICY']};
+ const defaults=Object.freeze({'15m':Object.freeze({displayLimit:5,minSupersedeBars:6,softAgeBars:100}),'1h':Object.freeze({displayLimit:5,minSupersedeBars:6,softAgeBars:100}),'4h':Object.freeze({displayLimit:4,minSupersedeBars:10,softAgeBars:50}),'1d':Object.freeze({displayLimit:3,minSupersedeBars:6,softAgeBars:40})});
+ const steps={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000},priorities={STRUCTURAL_BREAK:1,ZONE_BREAK:2,ZONE_RETEST:2,SIGNIFICANT_SWING:3,VOLUME_IMPULSE:4,MANUAL:5,SESSION:5},sources={STRUCTURAL_BREAK:['B2C'],ZONE_BREAK:['B2E'],ZONE_RETEST:['B2E'],SIGNIFICANT_SWING:['B2A','B2B'],VOLUME_IMPULSE:['B2E'],MANUAL:['UI'],SESSION:['POLICY']};
  const invalid=reason=>({status:'INVALID',reason,engine_version:VERSION,policy_version:POLICY_VERSION,active:[],history:[],display:[],research_only:true});
  const finite=Number.isFinite,integer=Number.isSafeInteger;
  function analyze(input){

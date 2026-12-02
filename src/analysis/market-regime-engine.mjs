@@ -2,7 +2,7 @@ const MarketRegimeEngine = (function createMarketRegimeEngine() {
   'use strict';
 
   const ENGINE_VERSION = '1.0.0-market-regime';
-  const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const TIMEFRAME_MS = Object.freeze({ '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
   const REGIMES = Object.freeze(['UPTREND', 'DOWNTREND', 'RANGE', 'IMPULSE', 'TRANSITION', 'UNKNOWN']);
   const REQUIRED_STRUCTURE_ENGINE_VERSION = '2.1.0-b2c';

@@ -2,7 +2,7 @@ const B2GChartProjectionEngine = (function createB2GChartProjectionEngine() {
   'use strict';
 
   const ENGINE_VERSION = '2.0.0-b2g';
-  const STEP = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const STEP = Object.freeze({ '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 });
 
   function freezeDeep(value) {
     if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
@@ -98,7 +98,7 @@ const B2GChartProjectionEngine = (function createB2GChartProjectionEngine() {
       snapshotId: snapshot && snapshot.snapshot_id,
       analysisAsOfMs: snapshot && snapshot.analysis_as_of_ms
     };
-    if (!['1h', '4h', '1d'].includes(timeframe) || !isObject(snapshot) || !isObject(report) ||
+    if (!['15m', '1h', '4h', '1d'].includes(timeframe) || !isObject(snapshot) || !isObject(report) ||
         !isObject(b2a) || !isObject(b2c) || !isObject(b2d) || !isObject(b2e)) {
       return blocked('B2G_INPUT_MISSING_OR_INVALID', meta);
     }

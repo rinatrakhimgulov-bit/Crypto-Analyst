@@ -4,7 +4,7 @@ import VolumeContextEngine from './volume-context-engine.mjs';
 import TechnicalVisionEngine from './technical-vision-engine.mjs';
 function createAdapter(E,S,V,T){
  'use strict';
- const VERSION='0.1.0-stage-b-context-adapter',steps={'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
+ const VERSION='0.1.0-stage-b-context-adapter',steps={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000},lag=500;
  const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION,research_only:true});
  const freeze=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);for(const v of Object.values(o))freeze(v);}return o;};
  function packet(input){

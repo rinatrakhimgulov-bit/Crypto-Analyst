@@ -4,7 +4,7 @@ const EntryReadinessEngine = (function createEntryReadinessEngine() {
   // Research gate only: MANUAL_REVIEW is not an executable trade instruction; MTF zones and rolling extremes remain diagnostic only.
   const ENGINE_VERSION = '1.0.0-entry-readiness';
   const POLICY_VERSION = 'entry-readiness-policy-v1';
-  const TIMEFRAME_MS = Object.freeze({ '1h': 3600000, '4h': 14400000, '1d': 86400000 });
+  const TIMEFRAME_MS = Object.freeze({ '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 });
   const CLOSED_STATES = new Set(['CONFIRMED', 'TIME_DERIVED']);
   const FINALITY_SAFETY_LAG_MS = 500;
 
@@ -86,7 +86,7 @@ const EntryReadinessEngine = (function createEntryReadinessEngine() {
         snapshot.market_type !== 'linear_perpetual' ||
         !Number.isSafeInteger(asOf) || asOf <= 0 || snapshot.analysis_as_of_ms !== asOf ||
         snapshot.provider_server_time_ms !== asOf ||
-        !['1h', '4h', '1d'].includes(timeframe) || !TIMEFRAME_MS[timeframe]) {
+        !['15m', '1h', '4h', '1d'].includes(timeframe) || !TIMEFRAME_MS[timeframe]) {
       return blocked('ENTRY_READINESS_SCOPE_INVALID', meta);
     }
     if (!sameScope(setups, meta) || !Array.isArray(setups.setup_candidates)) {

@@ -15,7 +15,7 @@ function createB2AnalysisCoordinator(deps) {
     function runB2Analysis(dataset) {
       const snapshot = dataset && dataset.canonicalSnapshot;
       const quality = dataset && dataset.qualityReport;
-      const timeframe = dataset && ({ '60': '1h', '240': '4h', D: '1d' })[dataset.interval];
+      const timeframe = dataset && ({ '15': '15m', '60': '1h', '240': '4h', D: '1d' })[dataset.interval];
       const asOf = snapshot && snapshot.analysis_as_of_ms;
       const blocked = (stage, result) => ({
         status: 'BLOCKED',

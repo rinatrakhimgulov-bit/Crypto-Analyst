@@ -1,6 +1,6 @@
 const StageBAnchoredVwap = (function(){
   'use strict';
-  const VERSION='stage-b-anchored-vwap-v1',STEP={'1h':3600000,'4h':14400000,'1d':86400000};
+  const VERSION='stage-b-anchored-vwap-v1',STEP={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000};
   const POLICY=Object.freeze({volume_lookback:20,volume_spike_ratio:2,max_anchor_age_bars:160,quote_ratio_tolerance:0.000001});
   const breaks=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
   function analyze(snapshot,quality,multi,structure,lag=500){

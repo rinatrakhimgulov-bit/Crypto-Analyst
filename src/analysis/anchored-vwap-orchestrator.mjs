@@ -3,7 +3,7 @@ import StageBContextAdapter from './stage-b-context-adapter.mjs';
 import FrozenZoneRetest from './frozen-zone-retest-engine.mjs';
 function createOrchestrator(E,A,F){
  'use strict';
- const VERSION='0.2.0-vwap-orchestrator',lag=500,steps={'1h':3600000,'4h':14400000,'1d':86400000};
+ const VERSION='0.2.0-vwap-orchestrator',lag=500,steps={'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000};
  const fail=reason=>({status:'BLOCKED',reason,engine_version:VERSION});
  const types=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
  // Compare only observed, still in-window frozen records against the rolling reconstruction.

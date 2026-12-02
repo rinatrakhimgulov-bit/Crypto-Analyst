@@ -4,7 +4,7 @@ import { B1_FINALITY_SAFETY_LAG_MS } from './bybit-rest-adapter.mjs';
     const B1DataContract = (() => {
       const VERSION = '1.1.0';
       const NORMALIZER_VERSION = 'bybit-rest-v1';
-      const TIMEFRAME_MAP = { '60': '1h', '240': '4h', D: '1d' };
+      const TIMEFRAME_MAP = { '15': '15m', '60': '1h', '240': '4h', D: '1d' };
 
       function canonicalSymbol(providerSymbol) {
         const value = String(providerSymbol || '').toUpperCase();

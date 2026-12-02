@@ -117,6 +117,7 @@ export function startBrowserApp(window, options){
   const CandleChart=createCandleChartClass({window,ResizeObserver:window.ResizeObserver,fmtPrice});
   const marketDataRuntime=createMarketDataRuntime({window:options.scanner?{location:{search:'?venue=okx'}}:window,BybitAdapter,OkxRestAdapter,B1DataContract});
   const {isOkxPreview:OKX_PREVIEW,selectedMarketAdapter,makeKey}=marketDataRuntime;
+  if(!OKX_PREVIEW)document.querySelector('#tfSeg button[data-tf="15"]')?.remove();
   let okxLiveTickController=null,applicationBootstrap=null;
   const okxTicker=OKX_PREVIEW?OkxLiveTicker.create({onTick:handleOkxTick,onStatus:()=>{renderConnStatus();renderLivePrice();renderLiveDiagnostics();}}):null;
   function handleOkxTick(tick){if(okxLiveTickController)okxLiveTickController.handleTick(tick);}
