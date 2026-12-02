@@ -2,7 +2,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html','utf8');
-const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();assert.ok(html.includes(process.env.CA_SCANNER_CORE==='1'?adapter.replace('const transport=request||async function(path,signal){','const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){'):adapter));
+const {ENGINES,renderAnalysisModule}=require('../tools/render-analysis-esm.cjs');
+const path=require('node:path');
+const descriptor=ENGINES.find(e=>e.name==='OkxRestAdapter');
+const adapterSource=fs.readFileSync(descriptor.old,'utf8');
+const candidate=html.includes('bplus-modular-runtime-candidate')||html.includes('bplus-approved-visual-candidate')||html.includes('bplus-scanner-core-candidate')||html.includes('bplus-phone-preview-isolated-v1')||html.includes('bplus-scanner-phone-isolated-v1');
+const adapter=candidate?renderAnalysisModule(path.resolve(__dirname,'..'),{path:descriptor.old,baseline_blob:descriptor.blob},adapterSource):adapterSource.trim();
+assert.ok(html.includes(process.env.CA_SCANNER_CORE==='1'?adapter.replace('const transport=request||async function(path,signal){','const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){'):adapter),'OKX adapter source parity');
+if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter must not publish a global property');
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));

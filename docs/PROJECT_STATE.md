@@ -1355,3 +1355,7 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 ## 2026-12-02 — M3 analytical migration checkpoint
 
 Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI jobs SUCCESS, including browser, verify, browser-integration, analytical-regression and live-analysis. First ESM group (Market Regime, Market Impulse Event, Squeeze) enters the candidate build through lexical bindings with exact frozen-source parity; new head CI pending. No changes to formulas, journal, scenario authority or main. Continue M3, then M4–M6. Owner-approved next product milestone after modular migration is comprehensive validation (F), before further feature expansion. See MODULAR_ARCHITECTURE_V1.md.
+
+
+## 2026-12-02 — analytical and data/journal ESM checkpoint
+34/34 analytical modules and 6 data/journal modules now have native ESM sources, emitted through the transitional parity-checked browser builder. Frozen UMD/Stage B untouched. Registry: 40 ESM, 28 isolated factories, 4 global-compat, 31 legacy fragments. Head 37b472a passed verify and REST parity; browser failed a stale UMD-presence test. Browser source checks updated; exact-head CI pending. Remaining: real legacy boundaries, UI/scanner composition, single production build, full parity and acceptance. F precedes feature expansion. See MODULAR_ARCHITECTURE_V1.md.
