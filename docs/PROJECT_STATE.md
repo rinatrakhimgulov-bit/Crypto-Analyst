@@ -1,27 +1,20 @@
 
 # Crypto Analyst — Project State
 
-**Дата актуализации:** 2026-12-01  
+**Дата актуализации:** 2026-12-02  
 **Основная ветка:** `main`  
-**Основной исходный файл:** `CryptoAnalyst_StageA_S6_updated.html`  
-**Текущее состояние:** B2-A–B2-G и B3 остаются в `main`. TA-2 и B2-H развиваются в отдельных Draft PR #84/#85. Модульная архитектура развивается отдельно в Draft PR #122 на ветке `architecture/modular-core-2026-12-01` (base: `architecture/crypto-analyst-v2`); PR не объединён, `main` не изменён. На проверенном кодовом head `29bc0c2` прошли B+ compatibility/browser build, R2 browser/mobile integration, analytical regression и live OKX scanner admission. Последний hardening-коммит `f9f49d4` прошёл architecture/unit/build verification; его полный браузерный повтор ещё выполняется. Замороженная совместимая сборка Stage B и её аналитические формулы не изменялись.
+**Текущий этап:** B+ (модульная архитектура); следующий этап F после приёмки.  
+**Рабочая ветка:** `architecture/modular-core-2026-12-01`, [Draft PR #122](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/122), base `architecture/crypto-analyst-v2`. Main и стабильный пользовательский релиз не изменены.
 
+## 0. Текущий статус модульной архитектуры (2026-12-02)
 
-## 0. Текущий статус модульной архитектуры (2026-12-01)
-
-- Архитектурное решение: **modular monolith**, один продукт, один composition root, один генерируемый браузерный релиз. Микросервисы и второй build pipeline не вводятся.
-- Рабочая ветка: `architecture/modular-core-2026-12-01`.
-- Draft PR: [#122](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/122), base `architecture/crypto-analyst-v2`. Не объединён.
-- Реестр: 95 модулей; 28 isolated factories; 25 runtime factories в базовом модульном core, 26 в визуальном browser release и 27 в scanner-core candidate; 44 global-compat модуля; 4 build-only entries; 31 упорядоченный legacy fragment. M1 завершён; M2 application composition принят; M3 начат с выделения workspace UI в отдельный контроллер.
-- M2 exact-head evidence на `29bc0c25`:
-  - B+ compatibility build: SUCCESS, 26/26 browser steps.
-  - R2 browser/mobile integration: SUCCESS.
-  - Analytical Engine Integration Candidate: SUCCESS.
-  - Live OKX scanner admission: SUCCESS, 169 запросов; 25/25 на 4H, 3/3 на 1H, 3/4 на 1D. ZEC на 1D заблокирован по недостаточной истории листинга.
-- Hardening `f9f49d4` убрал скрытые `globalThis` fallback из новых Bybit/MTF factories. Exact-head CI на `8fbff3e` завершился 5/5 SUCCESS, включая R2 browser/mobile и live OKX scanner admission. M3 продолжен выделением `createScannerUiController`; новый extraction ожидает отдельной exact-head проверки.
-- M2 не доказывает точность прогнозов или прибыльность. Сканер и MTF probe остаются диагностическими; LONG/SHORT/WAIT и торговая авторизация не менялись.
-- M3: `ui.scanner-controller` владеет жизненным циклом Scanner UI; исходные `scanner-ui.js` и `scanner-ui-bootstrap.js` сохранены как build-only parity sources. Контроллер получает DOM/window/AbortController/MutationObserver/CustomEvent/Date/timers через явные зависимости и при unmount снимает listeners, observers, abort controllers и intervals. Следующая очередь — analysis/data modules и оставшиеся legacy fragments. Vite не вводить до чистой ESM entrypoint.
-- Native iOS/Android packaging не входит в M2; это отдельный platform-shell этап после стабилизации модульного ядра.
+- Modular monolith, один исходный граф и composition root `src/app/browser-entry.mjs`, автоматическая сборка `npm run build` через esbuild, закреплённый lockfile. HTML — артефакт, не источник редактирования.
+- 118 записей реестра: 59 ESM, 28 isolated factories, 12 CommonJS, 14 build-only, 5 assets; активных global-compat/legacy нет. Замороженные файлы и старые сборщики остаются для регрессии и отката.
+- M1–M3: физическое выделение и контроль слоёв реализованы; M4: единый исходный граф и три профиля сборки реализованы; M5: платформенные оболочки отложены до финального этапа; M6: приёмка B+ в процессе.
+- Head `92b1510`: 17/18 workflows успешно, включая [архитектуру, Chromium и WebKit](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46812479272) и [живой OKX](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46812479283). Отдельная реальная проверка Bybit не прошла; OKX основной рабочий путь.
+- Head `698153d`: проверка артефактов schema 2, модульные тесты и WebKit прошли на [run 46830151995](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46830151995); полный Chromium и live OKX ещё выполнялись при проверке.
+- Новый CI gate: браузеры тестируют один и тот же артефакт verify; отдельная выдача browser-verified phone возможна только после успешных verify, Chromium и WebKit. Live OKX — отдельный обязательный для приёмки результат; физический iPhone требует ручной проверки владельцем. Новый gate пока не подтверждён запуском.
+- Следующий этап F: независимая комплексная валидация аналитики, не автоматический переход по результатам архитектурных тестов. Торговая политика, журнал, формулы, стабильный релиз и main не изменены.
 
 ---
 

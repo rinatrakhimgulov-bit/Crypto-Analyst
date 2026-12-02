@@ -44,11 +44,10 @@ jobs:
       - run: npm run test:esm-artifact
       - uses: actions/upload-artifact@v4
         with:
-          name: crypto-analyst-native-esm-candidate
+          name: crypto-analyst-native-esm-unverified
           path: |
             dist/bplus-esm-*.html
             dist/bplus-esm-*.html.json
-            package-lock.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -62,6 +61,7 @@ jobs:
           if-no-files-found: error
 
   browser:
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -127,8 +127,12 @@ jobs:
           CA_TEST_HTML: dist/bplus-scanner-phone.html
           CA_SCANNER_CORE: '1'
         run: node tests/okx-preview-browser.test.cjs
-      - name: Build native ESM candidate profiles
-        run: npm run build:esm
+      - name: Download exact native ESM artifacts from verification
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: dist
+      - run: npm run test:esm-artifact
       - name: Native ESM analytical result parity
         env:
           CA_TEST_HTML: dist/bplus-esm-core.html
@@ -145,6 +149,11 @@ jobs:
         env:
           CA_TEST_HTML: dist/bplus-esm-core.html
         run: node tests/b2-app-browser-integration.cjs
+      - name: Native ESM scanner profile market and navigation regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-scanner.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs
       - name: Native ESM phone storage and cloud isolation
         env:
           CA_TEST_HTML: dist/bplus-esm-phone.html
@@ -163,6 +172,7 @@ jobs:
           if-no-files-found: warn
 
   webkit:
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -172,7 +182,12 @@ jobs:
           node-version: '22.16.0'
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps webkit
-      - run: npm run build:esm
+      - name: Download exact native ESM artifacts from verification
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: dist
+      - run: npm run test:esm-artifact
       - name: WebKit analytical parity
         env:
           CA_BROWSER: webkit
@@ -190,3 +205,33 @@ jobs:
           CA_TEST_HTML: dist/bplus-esm-phone.html
           CA_SCANNER_CORE: '1'
         run: node tests/okx-preview-browser.test.cjs
+
+  browser-acceptance:
+    needs: [verify, browser, webkit]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Download exact native ESM artifacts from verification
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: dist
+      - run: npm run test:esm-artifact
+      - name: Record browser acceptance for exact artifact
+        env:
+          CA_ACCEPTED_SHA: ${{ github.sha }}
+          CA_ACCEPTED_RUN: ${{ github.run_id }}
+        run: |
+          node -e "const fs=require('node:fs');const m=JSON.parse(fs.readFileSync('dist/bplus-esm-phone.html.json'));fs.writeFileSync('dist/bplus-browser-acceptance.json',JSON.stringify({commit:process.env.CA_ACCEPTED_SHA,workflowRun:process.env.CA_ACCEPTED_RUN,profile:m.profile,htmlSha256:m.htmlSha256,architecture:'passed',chromium:'passed',webkit:'passed',liveOKX:'separate workflow',physicalIPhone:'not verified',deployment:'not authorized'},null,2)+'\n')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-analyst-browser-verified-phone
+          path: |
+            dist/bplus-esm-phone.html
+            dist/bplus-esm-phone.html.json
+            dist/bplus-browser-acceptance.json
+          if-no-files-found: error
