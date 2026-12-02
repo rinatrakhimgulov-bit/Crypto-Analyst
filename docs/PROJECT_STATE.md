@@ -1363,3 +1363,7 @@ Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI
 
 ## 2026-12-02 — B1 and shared workspace checkpoint
 34/34 analytic, 6 OKX/journal ESM boundaries, seven B1/policy/format/self-test ESM modules and three UI bootstraps. B1 bb51419 verify passed 32/32 contract, 72/72 quality, 20/20 MTF. Shared workspace controller now composed for both chart and scanner; no full scanner UI duplicate in builder. Registry standalone global-compat zero; remaining 24 legacy fragments and true single ESM build still open. Full exact-head CI pending; earlier 2f7a9ba browser passed, Bybit observation 403. No main changes. F next only after B+ acceptance.
+
+
+## 2026-12-02 — runtime and presentation checkpoint
+2794411 main candidate checks passed. 72bf52a connection/MTF extraction verify passed; this commit extracts panels/market view with parity and an explicit OKX REST replay callback. Active legacy fragment count 11 (Stage A mocks and final host wiring). Single ESM build and final acceptance remain open. Exact-head tests pending; Bybit diagnostic HTTP 403 remains an external blocker. No feature or algorithm changes.

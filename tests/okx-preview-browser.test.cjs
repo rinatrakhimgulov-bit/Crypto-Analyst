@@ -99,6 +99,12 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
   await page.waitForTimeout(100);
   const after=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()][0].dataset;return {closed:JSON.stringify(d.closedCandles),forming:JSON.stringify(d.formingCandle),req:h.state.requestSeq,decision:document.getElementById('decisionBadge').textContent,close:h.chart.candles.at(-1).close};});
   assert.equal(after.close,60300);delete after.close;assert.deepEqual(after,before);
+  // A fresh WS price must be reapplied after a same-market REST refresh.
+  // This reaches the controller binding removed during the earlier extraction.
+  await page.evaluate(()=>document.getElementById('refreshBtn').click());
+  await page.waitForFunction(req=>{const h=window.__CryptoAnalystTestHooks;return h.state.requestSeq>req&&h.state.lastCandleUpdate?.status==='UPDATED_AFTER_REST'&&h.chart.candles.at(-1).close===60300;},before.req,{timeout:8000});
+  assert.equal(await page.evaluate(()=>[...window.__CryptoAnalystTestHooks.state.snapshotsByKey.values()][0].dataset.qualityReport.status),'VALID');
+  console.log('PASS fresh OKX ticker reapplied after REST refresh');
   socket.close();await page.waitForFunction(()=>document.getElementById('priceSourceLabel').textContent.includes('OKX REST'));
   assert.deepEqual(bybit,[]);assert.deepEqual(faults,[]);
   console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');

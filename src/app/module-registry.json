@@ -636,8 +636,6 @@
       "id": "legacy.inline-runtime",
       "layer": "legacy",
       "files": [
-        "src/app/legacy/fragment-023-after-journal.jsfrag",
-        "src/app/legacy/fragment-024-before-load.jsfrag",
         "src/app/legacy/fragment-025.jsfrag",
         "src/app/legacy/fragment-026.jsfrag",
         "src/app/legacy/fragment-027.jsfrag",
@@ -1447,6 +1445,61 @@
         "application.live-data-lifecycle",
         "ui.application-bootstrap",
         "application.okx-live-tick-controller"
+      ]
+    },
+    {
+      "id": "ui.analysis-panels",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/analysis-panels.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "core.market-format",
+        "ui.connection-view"
+      ]
+    },
+    {
+      "id": "ui.market-view",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/market-view.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "ui.analysis-panels",
+        "ui.connection-view",
+        "ui.mtf-read-only-controller",
+        "application.application-state",
+        "application.market-data-runtime",
+        "application.market-presentation",
+        "application.live-data-lifecycle",
+        "application.okx-live-tick-controller",
+        "application.basic-analytics-engine",
+        "application.journal-operations-controller",
+        "data.b1-quality-validator",
+        "chart.candle-chart",
+        "analysis.anchored-vwap-checkpoint-store",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "build.presentation-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-023-after-journal.jsfrag",
+        "src/app/legacy/fragment-024-before-load.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.analysis-panels",
+        "ui.market-view",
+        "ui.journal-view-controller",
+        "application.journal-operations-controller",
+        "application.stage-b-mtf-controller"
       ]
     }
   ]

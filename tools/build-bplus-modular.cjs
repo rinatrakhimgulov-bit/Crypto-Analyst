@@ -7,6 +7,7 @@ const {ENGINES,renderAnalysisModule}=require('./render-analysis-esm.cjs');
 const {createLegacyBoundaryRenderer}=require('./render-legacy-boundaries.cjs');
 const {renderUiBoundary}=require('./render-ui-boundaries.cjs');
 const {createRuntimeBoundaryRenderer}=require('./render-runtime-boundaries.cjs');
+const {createPresentationBoundaryRenderer}=require('./render-presentation-boundaries.cjs');
 const bindings={
   "src/app/analysis/b2-analysis-coordinator.cjs": "const runB2Analysis=createB2AnalysisCoordinator({B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession});",
   "src/app/analysis/basic-analytics-engine.cjs": "const BasicAnalyticsEngine=createBasicAnalyticsEngine({B1QualityValidator,B1_QUALITY_POLICY,fmtPrice});",
@@ -20,8 +21,10 @@ function modularRender(rootDir=root){
   const used=new Set(), analysisModules=new Set();
   const renderLegacyBoundary=createLegacyBoundaryRenderer(rootDir);
   const runtimeBoundaries=createRuntimeBoundaryRenderer(rootDir);
+  const presentationBoundaries=createPresentationBoundaryRenderer(rootDir);
   const result=render(rootDir,{transformPart(part,text){
     runtimeBoundaries.verify(part,text);
+    presentationBoundaries.verify(part,text);
     const comment=runtimeBoundaries.comment(part,text);
     if(comment!==undefined)return comment;
     const analysis=renderAnalysisModule(rootDir,part,text);
@@ -381,7 +384,7 @@ function modularRender(rootDir=root){
         "const stageBMtfController=createStageBMtfController({document,state,AbortController,StageBMtfProbe,B1MtfEngine,selectedMarketAdapter,B2CausalSwingEngine,B2BSwingSequenceEngine,B2CSwingStructureEngine,B2FMtfStructureConfluenceEngine,B2_POLICY_A,B2_POLICY_B,B2_POLICY_C,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,B1_FINALITY_SAFETY_LAG_MS,renderKvRows,Date});"
       ].join('\n')+'\n';
       used.add(mtfPath);
-      return result.slice(0,mtfI)+mtfBinding+result.slice(mtfJ);
+      return withCan.slice(0,operationI)+operationBinding+mtfBinding;
     }
     if(part.path==='src/app/legacy/fragment-024-before-load.jsfrag'){
       const presentationPath='src/app/runtime/market-presentation.cjs';
@@ -389,13 +392,8 @@ function modularRender(rootDir=root){
       const footer=/\nmodule\.exports\s*=\s*\{[^}]+\};\s*$/;
       assert.ok(footer.test(code),'missing presentation export');
       const factory=code.replace(footer,'').replace(/^'use strict';\s*/,'');
-      const header="function renderSuccess(dataset, analysis) {", block="      let b2Result;\n      try {\n        b2Result = runB2Analysis(dataset);\n      } catch (error) {\n        b2Result = { status: 'BLOCKED', stage: 'B2-runtime', reasons: [error && error.message ? error.message : 'B2_RUNTIME_ERROR'] };\n      }\n";
-      assert.equal(text.split(header).length,2,'renderSuccess boundary changed');
-      assert.equal(text.split(block).length,2,'embedded analysis boundary changed');
-      const declaration='\n'+factory+'\nconst renderSuccess=createMarketPresentationCoordinator({runB2Analysis,present:renderMarketView});\nfunction renderMarketView({dataset,analysis,b2Result}) {';
-      const result=text.replace(header,()=>declaration).replace(block,'');
       used.add(presentationPath);
-      return result;
+      return presentationBoundaries.render(factory,text);
     }
     if(part.mode!=='compat-body')return undefined;
     const binding=bindings[part.path];assert.ok(binding,'missing binding '+part.path);
