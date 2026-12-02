@@ -1,0 +1,59 @@
+name: Pattern path pilot 15M
+on:
+  push:
+    branches:
+      - research/pattern-path-2026-12-02
+    paths:
+      - 'tools/pattern_path_pilot.cjs'
+      - '.github/workflows/pattern-path-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical:
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/pattern_path_pilot.cjs selftest
+      - run: node tools/pattern_path_pilot.cjs fetch ${{ matrix.symbol }}
+      - run: node tools/pattern_path_pilot.cjs predict
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pattern-seeds-${{ matrix.symbol }}
+          path: |
+            pattern_data/seeds.json
+            pattern_data/seeds.sha256
+            pattern_data/manifest.json
+          if-no-files-found: error
+      - run: node tools/pattern_path_pilot.cjs evaluate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pattern-report-${{ matrix.symbol }}
+          path: pattern_data/report.json
+          if-no-files-found: error
+  aggregate:
+    needs: historical
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pattern-report-*
+          path: pattern_reports
+      - run: node tools/pattern_path_pilot.cjs report pattern_reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pattern-path-summary
+          path: pattern-summary.json
+          if-no-files-found: error
