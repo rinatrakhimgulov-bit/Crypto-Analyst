@@ -3,7 +3,7 @@
 const FUTURE_WORKSPACE_COMPAT_BLOB = 'f9f5084a61d62724907e7b4e013d0a5605b503d0';
 
 function createFutureWorkspaceController(deps = {}) {
-  const { window, document, journalState, Event, MutationObserver, Date, requestAnimationFrame } = deps;
+  const { window, document, journalState, Event, MutationObserver, Date, requestAnimationFrame, scannerConfig = null } = deps;
   if (!window || typeof window.addEventListener !== 'function' || typeof window.dispatchEvent !== 'function' ||
       !document || typeof document.querySelector !== 'function' || typeof document.getElementById !== 'function' ||
       !journalState || typeof journalState !== 'object' ||
@@ -11,6 +11,7 @@ function createFutureWorkspaceController(deps = {}) {
       typeof Date !== 'function' || typeof requestAnimationFrame !== 'function') {
     throw new TypeError('FUTURE_WORKSPACE_DEPS');
   }
+  if(scannerConfig&&(!Array.isArray(scannerConfig.starterMarkets)||typeof scannerConfig.getSymbol!=='function'||typeof scannerConfig.selectMarket!=='function'))throw new TypeError('FUTURE_WORKSPACE_SCANNER_DEPS');
   let mounted = false;
   function mount() {
     if (mounted) return false;
@@ -36,6 +37,14 @@ const by=id=>document.getElementById(id);
   const iconPaths={trend:'<path d="m3 17 7-7 4 4 7-9m-6 0h6v6"/>',target:'<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4"/><path d="m11 13 9-9m-4 0h4v4"/>',bars:'<path d="M4 20v-6h3v6zM10 20V9h3v11zM16 20V4h3v16z"/>',layers:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',book:'<path d="M12 5c-3-3-7-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2v16"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',candles:'<path d="M6 3v4m0 8v6m6-18v9m0 6v3m6-18v3m0 8v7"/><rect x="4" y="7" width="4" height="8" rx=".5"/><rect x="10" y="12" width="4" height="6" rx=".5"/><rect x="16" y="6" width="4" height="8" rx=".5"/>'};
   function makeSelect(id,sourceId,attr,label,onSync){
     const select=el('select','ca-quote-select');select.id=id;select.setAttribute('aria-label',label);
+    if(scannerConfig){
+    const original=[...by(sourceId).querySelectorAll('button')];
+    for(const button of original){const opt=el('option','',button.textContent.trim());opt.value=button.dataset[attr];select.append(opt)}
+    const sync=()=>{const active=[...by(sourceId).querySelectorAll('button')].find(x=>x.classList.contains('active'));if(active)select.value=active.dataset[attr]};
+    sync();select.addEventListener('change',()=>[...by(sourceId).querySelectorAll('button')].find(x=>x.dataset[attr]===select.value)?.click());
+    const observer=new MutationObserver(sync);observer.observe(by(sourceId),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+      return select;
+    }
     const container=by(sourceId);let original=[];
     const refreshOptions=()=>{
       const next=[...container.querySelectorAll('button')];
@@ -62,9 +71,11 @@ const by=id=>document.getElementById(id);
     coin.classList.toggle('eth',ticker==='ETHUSDT');
     instrumentName.textContent=ticker==='BTCUSDT'?'Bitcoin / Tether':ticker==='ETHUSDT'?'Ethereum / Tether':base+' / Tether';
   };
-  const symbol=makeSelect('caSymbol','symbolSeg','symbol','Торговый инструмент',updateInstrumentLabel);
+  const symbol=makeSelect('caSymbol','symbolSeg','symbol','Торговый инструмент',scannerConfig?undefined:updateInstrumentLabel);
   instrumentText.append(symbol,instrumentName);instrument.append(coin,instrumentText);
-  symbol.addEventListener('change',()=>updateInstrumentLabel(symbol.value));
+  if(scannerConfig){
+  symbol.addEventListener('change',()=>{coin.textContent=symbol.value==='ETHUSDT'?'Ξ':symbol.value==='BTCUSDT'?'₿':symbol.value.slice(0,1);coin.classList.toggle('eth',symbol.value==='ETHUSDT');instrumentName.textContent=symbol.value==='ETHUSDT'?'Ethereum / Tether':symbol.value==='BTCUSDT'?'Bitcoin / Tether':symbol.value.slice(0,-4)+' / Tether'});
+  }else symbol.addEventListener('change',()=>updateInstrumentLabel(symbol.value));
   const timeframe=makeSelect('caInterval','tfSeg','tf','Таймфрейм'),quoteTools=el('div','ca-quote-tools');
   const layers=btn('',()=>{const on=panel.classList.toggle('ca-layers-open');layers.setAttribute('aria-expanded',String(on));const d=panel.querySelector('.chart-layer-details');if(d)d.open=on;window.dispatchEvent(new Event('resize'));},'btn');
   layers.id='caLayerToggle';layers.setAttribute('aria-label','Слои графика');layers.setAttribute('aria-expanded','false');layers.innerHTML=svg(iconPaths.candles);
@@ -172,6 +183,40 @@ const by=id=>document.getElementById(id);
     const caption=el('div');caption.append(el('strong','',name),el('small','',name==='ETHUSDT'?'Ethereum / Tether':'Bitcoin / Tether'));b.append(logo,caption,el('span','ca-market-arrow','›'));scannerMarkets.append(b);
   }
   scanner.append(scannerMarkets);
+  if(scannerConfig){
+  function registerMarket(name){
+    if(!scannerConfig.okxPreview||typeof name!=='string'||!/^[A-Z0-9]+USDT$/.test(name))return;
+    if(!Array.from(symbol.options).some(o=>o.value===name)){
+      const opt=el('option','',name.slice(0,-4)+'/USDT');opt.value=name;symbol.append(opt);
+    }
+    if(!Array.from(by('symbolSeg').querySelectorAll('button')).some(b=>b.dataset.symbol===name)){
+      const b=el('button','',name);b.type='button';b.dataset.symbol=name;by('symbolSeg').append(b);
+    }
+  }
+  // Verified live catalogue from 2026-12-01 is only a starter list, not current liquidity evidence.
+  const starter=scannerConfig.starterMarkets;
+  if(scannerConfig.okxPreview){
+    starter.forEach(registerMarket);
+    symbol.title='Стартовый список проверенных контрактов OKX; каталог обновляется отдельно.';
+  }
+  window.addEventListener('ca-market-catalog',event=>{
+    const names=event.detail?.symbols;
+    if(!scannerConfig.okxPreview||!Array.isArray(names)||names.length>25||!names.length||names.some(n=>typeof n!=='string'||!/^[A-Z0-9]+USDT$/.test(n)))return;
+    const active=scannerConfig.getSymbol(),keep=new Set(['BTCUSDT','ETHUSDT',...names,active]);
+    for(const o of Array.from(symbol.options))if(!keep.has(o.value))o.remove();
+    for(const b of Array.from(by('symbolSeg').querySelectorAll('button')))if(!keep.has(b.dataset.symbol))b.remove();
+    keep.forEach(registerMarket);
+    symbol.value=active;symbol.title='Актуальный отбор OKX · '+new Date(event.detail.asOfMs).toLocaleTimeString('ru-RU');
+  });
+  window.addEventListener('ca-scan-open',event=>{
+    const {symbol:name,interval}=event.detail||{};
+    if(!scannerConfig.okxPreview||typeof name!=='string'||!/^[A-Z0-9]+USDT$/.test(name)||!['60','240','D'].includes(interval))return;
+    registerMarket(name);
+    open('chart');scannerConfig.selectMarket?.(name,interval);
+    symbol.value=name;timeframe.value=interval;
+    symbol.dispatchEvent(new Event('change'));timeframe.dispatchEvent(new Event('change'));
+  });
+  }
 
   menu.append(by('analysisDisclaimer'));
   // Keep the existing zoom/reset/cursor handlers; replace only the layer shortcut.

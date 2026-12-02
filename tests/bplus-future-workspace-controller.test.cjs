@@ -32,6 +32,7 @@ function fixture() {
 }
 
 assert.throws(() => createFutureWorkspaceController({}), /FUTURE_WORKSPACE_DEPS/);
+assert.throws(()=>createFutureWorkspaceController({window:{addEventListener(){},dispatchEvent(){}},document:{querySelector(){},getElementById(){}},journalState:{},Event:FakeEvent,MutationObserver:FakeObserver,Date:FakeDate,requestAnimationFrame(){},scannerConfig:{}}),/FUTURE_WORKSPACE_SCANNER_DEPS/);
 const controller = fixture();
 assert.equal(controller.isMounted(), false);
 assert.equal(controller.mount(), false, 'mount fails closed when the workspace host is absent');

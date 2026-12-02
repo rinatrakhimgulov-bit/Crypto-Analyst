@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {modularRender}=require('./build-bplus-modular.cjs');
 const root=path.resolve(__dirname,'..');
-function renderVisual(rootDir=root){
+function renderVisual(rootDir=root,{scannerWorkspace=false}={}){
   const original=modularRender(rootDir).html;
   const read=p=>fs.readFileSync(path.resolve(rootDir,p),'utf8');
   const css=read('src/app/ui/future-workspace.css');
@@ -21,12 +21,19 @@ function renderVisual(rootDir=root){
   const expectedBody=legacyBody.replace("if(!main||!panel||!brand||document.body.classList.contains('ca-future'))return;","if(!main||!panel||!brand||document.body.classList.contains('ca-future'))return false;");
   const bodyMatch=controllerSource.match(/\/\/ @future-workspace-body:start\n([\s\S]*?)\n\s*\/\/ @future-workspace-body:end/);
   assert.ok(bodyMatch,'future workspace extracted body markers missing');
-  assert.equal(bodyMatch[1].trim(),expectedBody.trim(),'future workspace controller must preserve the frozen legacy UI body');
+  const currentBody=bodyMatch[1];
+  const before='  function makeSelect(';
+  const after='  const timeframe=';
+  const insert='  scanner.append(scannerMarkets);';
+  const next="  menu.append(by('analysisDisclaimer'));";
+  const commonChunks=body=>[body.slice(0,body.indexOf(before)),body.slice(body.indexOf(after),body.indexOf(insert)+insert.length),body.slice(body.indexOf(next))].map(x=>x.trim());
+  assert.deepEqual(commonChunks(currentBody),commonChunks(expectedBody),'shared workspace source drift outside explicit scanner extension');
   const factory=controllerSource.replace(exportFooter,'').replace(/^'use strict';\s*/,'').replace(/^const FUTURE_WORKSPACE_COMPAT_BLOB = '[0-9a-f]{40}';\s*/m,'').replace(/\/\/ @future-workspace-body:start\n|\n\s*\/\/ @future-workspace-body:end/g,'');
+  const scannerOptions=scannerWorkspace?',scannerConfig:{okxPreview:OKX_PREVIEW,starterMarkets:'+JSON.stringify(JSON.parse(read('src/app/scanner/starter-markets.json')))+',getSymbol:()=>state.symbol,selectMarket:(name,interval)=>window.__BplusSelectChartMarket?.(name,interval)}':'';
   const js=[factory,
     '/* @future-workspace-host:start */',
     '(function bootFutureWorkspace(){',
-    '  const controller=createFutureWorkspaceController({window,document,journalState,Event:window.Event,MutationObserver:window.MutationObserver,Date:window.Date,requestAnimationFrame:window.requestAnimationFrame.bind(window)});',
+    '  const controller=createFutureWorkspaceController({window,document,journalState,Event:window.Event,MutationObserver:window.MutationObserver,Date:window.Date,requestAnimationFrame:window.requestAnimationFrame.bind(window)'+scannerOptions+'});',
     '  controller.mount();',
     '  window.__BplusFutureWorkspaceController=controller;',
     '})();',

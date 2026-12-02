@@ -765,10 +765,10 @@
       "id": "scanner.runtime",
       "layer": "scanner",
       "files": [
-        "src/app/scanner/scanner-runtime.js"
+        "src/app/scanner/scanner-runtime.mjs"
       ],
-      "format": "browser-script",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "application.b2-analysis-coordinator",
         "data.okx-market-universe",
@@ -777,7 +777,10 @@
         "scanner.scan-scheduler",
         "analysis.squeeze-engine",
         "data.okx-rest-adapter",
-        "scanner.runtime-factory"
+        "scanner.runtime-factory",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "application.b2-policies"
       ]
     },
     {
@@ -804,10 +807,10 @@
       "id": "ui.dashboard-bootstrap",
       "layer": "ui",
       "files": [
-        "src/app/bootstrap/dashboard-bootstrap.js"
+        "src/app/bootstrap/dashboard-bootstrap.mjs"
       ],
-      "format": "browser-script",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -817,14 +820,8 @@
         "src/app/ui/future-workspace.js"
       ],
       "format": "browser-script",
-      "migrationState": "global-compat",
+      "migrationState": "build-only",
       "dependsOn": [
-        "application.journal-service",
-        "application.load-and-analyze",
-        "application.market-presentation",
-        "chart.candle-chart",
-        "scanner.runtime",
-        "ui.scanner-controller",
         "ui.future-workspace-controller"
       ]
     },
@@ -865,10 +862,10 @@
       "id": "ui.tabs-bootstrap",
       "layer": "ui",
       "files": [
-        "src/app/bootstrap/tabs-bootstrap.js"
+        "src/app/bootstrap/tabs-bootstrap.mjs"
       ],
-      "format": "browser-script",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -1388,6 +1385,22 @@
         "research.b1-self-tests",
         "application.b2-policies",
         "core.market-format"
+      ]
+    },
+    {
+      "id": "build.ui-bootstrap-compat",
+      "layer": "build",
+      "files": [
+        "src/app/bootstrap/dashboard-bootstrap.js",
+        "src/app/bootstrap/tabs-bootstrap.js",
+        "src/app/scanner/scanner-runtime.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.dashboard-bootstrap",
+        "ui.tabs-bootstrap",
+        "scanner.runtime"
       ]
     }
   ]

@@ -5,6 +5,7 @@ const {render,gitBlob}=require('./build-stage-b-compat.cjs');
 const {validateRepository}=require('./validate-module-architecture.cjs');
 const {ENGINES,renderAnalysisModule}=require('./render-analysis-esm.cjs');
 const {createLegacyBoundaryRenderer}=require('./render-legacy-boundaries.cjs');
+const {renderUiBoundary}=require('./render-ui-boundaries.cjs');
 const bindings={
   "src/app/analysis/b2-analysis-coordinator.cjs": "const runB2Analysis=createB2AnalysisCoordinator({B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession});",
   "src/app/analysis/basic-analytics-engine.cjs": "const BasicAnalyticsEngine=createBasicAnalyticsEngine({B1QualityValidator,B1_QUALITY_POLICY,fmtPrice});",
@@ -20,6 +21,8 @@ function modularRender(rootDir=root){
   const result=render(rootDir,{transformPart(part,text){
     const analysis=renderAnalysisModule(rootDir,part,text);
     if(analysis!==undefined){assert.ok(!analysisModules.has(part.path),'duplicate analytical module '+part.path);analysisModules.add(part.path);return analysis;}
+    const uiBoundary=renderUiBoundary(rootDir,part,text);
+    if(uiBoundary!==undefined)return uiBoundary;
     const boundary=renderLegacyBoundary(part,text);
     if(boundary!==undefined)return boundary;
     if(part.path==='src/app/legacy/fragment-005.jsfrag'){

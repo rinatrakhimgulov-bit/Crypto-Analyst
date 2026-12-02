@@ -40,4 +40,6 @@ assert.ok(scannerUiModule.dependsOn.includes('scanner.runtime'));
 const scannerUiControllerSource=fs.readFileSync(path.join(__dirname,'..','src/app/scanner/scanner-ui-controller.cjs'),'utf8');
 assert.equal(scannerUiControllerSource.includes('globalThis'),false,'scanner UI controller must use injected browser dependencies');
 assert.ok(scannerUiControllerSource.includes('function unmount()'),'scanner UI controller must expose lifecycle cleanup');
+assert.equal(registry.modules.filter(m=>m.migrationState==='global-compat').length,0,'standalone UMD/browser-script entries migrated');
+assert.equal(registry.modules.find(m=>m.id==='ui.future-workspace').migrationState,'build-only');
 console.log('PASS module registry schema, uniqueness, dependency existence, layer direction, DAG, safe paths and explicit dependency injection');

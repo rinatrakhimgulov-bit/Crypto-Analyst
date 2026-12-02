@@ -1359,3 +1359,7 @@ Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI
 
 ## 2026-12-02 — analytical and data/journal ESM checkpoint
 34/34 analytical modules and 6 data/journal modules now have native ESM sources, emitted through the transitional parity-checked browser builder. Frozen UMD/Stage B untouched. Registry: 40 ESM, 28 isolated factories, 4 global-compat, 31 legacy fragments. Head 37b472a passed verify and REST parity; browser failed a stale UMD-presence test. Browser source checks updated; exact-head CI pending. Remaining: real legacy boundaries, UI/scanner composition, single production build, full parity and acceptance. F precedes feature expansion. See MODULAR_ARCHITECTURE_V1.md.
+
+
+## 2026-12-02 — B1 and shared workspace checkpoint
+34/34 analytic, 6 OKX/journal ESM boundaries, seven B1/policy/format/self-test ESM modules and three UI bootstraps. B1 bb51419 verify passed 32/32 contract, 72/72 quality, 20/20 MTF. Shared workspace controller now composed for both chart and scanner; no full scanner UI duplicate in builder. Registry standalone global-compat zero; remaining 24 legacy fragments and true single ESM build still open. Full exact-head CI pending; earlier 2f7a9ba browser passed, Bybit observation 403. No main changes. F next only after B+ acceptance.
