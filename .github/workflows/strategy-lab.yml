@@ -1,0 +1,69 @@
+name: Strategy Lab baseline
+on:
+  push:
+    branches:
+      - research/strategy-lab-2026-12-02
+    paths:
+      - 'research/strategy-lab/**'
+      - '.github/workflows/strategy-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  historical:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STAGE_F_DIR: stage_f_data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node research/strategy-lab/run.cjs selftest
+      - run: node tools/stage_f_pilot.cjs fetch ${{ matrix.shard }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-f-source-${{ matrix.shard }}
+          run-id: 46889320490
+          github-token: ${{ github.token }}
+          path: stage_f_lab_baseline
+      - run: node research/strategy-lab/run.cjs verify-source
+      - run: node research/strategy-lab/run.cjs predict
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-sealed-${{ matrix.shard }}
+          path: |
+            stage_f_data/manifest.json
+            stage_f_data/lab-predictions.json
+            stage_f_data/lab-predictions.sha256
+          if-no-files-found: error
+      - run: node research/strategy-lab/run.cjs evaluate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-shard-${{ matrix.shard }}
+          path: stage_f_data/reports/
+          if-no-files-found: error
+  aggregate:
+    needs: historical
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: strategy-lab-shard-*
+          path: lab_shards
+      - run: node research/strategy-lab/aggregate.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-per-strategy-results
+          path: lab_results/
+          if-no-files-found: error

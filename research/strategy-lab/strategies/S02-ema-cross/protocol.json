@@ -1,0 +1,22 @@
+{
+  "id": "S02",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://doi.org/10.1007/s10479-019-03357-1",
+  "rule": "Пересечение EMA20 и EMA50 на закрытии. EMA инициализируется первым close в фиксированном окне 400 свечей.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}

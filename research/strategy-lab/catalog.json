@@ -1,0 +1,106 @@
+[
+  {
+    "id": "S01",
+    "folder": "S01-donchian-breakout",
+    "title": "Donchian breakout",
+    "family": "trend",
+    "source": "https://www.tradingview.com/support/solutions/43000502253-donchian-channels-dc/",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S02",
+    "folder": "S02-ema-cross",
+    "title": "EMA 20/50 crossover",
+    "family": "trend",
+    "source": "https://doi.org/10.1007/s10479-019-03357-1",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S03",
+    "folder": "S03-time-series-momentum",
+    "title": "Time-series momentum",
+    "family": "trend",
+    "source": "https://www.nber.org/papers/w24877",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S04",
+    "folder": "S04-bollinger-reentry",
+    "title": "Bollinger mean reversion",
+    "family": "mean_reversion",
+    "source": "https://www.bollingerbands.com/bollinger-band-rules",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S05",
+    "folder": "S05-volatility-squeeze",
+    "title": "Bollinger squeeze breakout",
+    "family": "volatility",
+    "source": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/bollinger-band-squeeze",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S06",
+    "folder": "S06-rolling-vwap-reversion",
+    "title": "Rolling VWAP reversion",
+    "family": "mean_reversion",
+    "source": "https://www.tradingview.com/support/solutions/43000502018-volume-weighted-average-price-vwap/",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S07",
+    "folder": "S07-rsi-reversal",
+    "title": "RSI 14 reversal",
+    "family": "mean_reversion",
+    "source": "https://ru.tradingview.com/support/solutions/43000645066/",
+    "status": "IMPLEMENTED_UNVALIDATED"
+  },
+  {
+    "id": "S08",
+    "folder": "S08-aging-zone-reaction",
+    "title": "Реакция от стареющей зоны",
+    "family": "structure",
+    "source": "https://arxiv.org/abs/2101.07410",
+    "status": "F_RESEARCH_REFERENCE"
+  },
+  {
+    "id": "S09",
+    "folder": "S09-bos-retest",
+    "title": "BOS + confirmed retest",
+    "family": "structure",
+    "source": "https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46889320490",
+    "status": "F_RESEARCH_REFERENCE"
+  },
+  {
+    "id": "S10",
+    "folder": "S10-cross-sectional-momentum",
+    "title": "Cross-sectional momentum",
+    "family": "relative_value",
+    "source": "https://www.nber.org/papers/w25882",
+    "status": "DATA_OR_SIMULATOR_REQUIRED"
+  },
+  {
+    "id": "S11",
+    "folder": "S11-pairs-trading",
+    "title": "Pairs trading / relative value",
+    "family": "relative_value",
+    "source": "https://www.nber.org/papers/w7032",
+    "status": "DATA_OR_SIMULATOR_REQUIRED"
+  },
+  {
+    "id": "S12",
+    "folder": "S12-funding-basis-carry",
+    "title": "Funding / basis carry",
+    "family": "carry",
+    "source": "https://www.bis.org/publications/working-paper-1087-crypto-carry",
+    "status": "DATA_OR_SIMULATOR_REQUIRED"
+  },
+  {
+    "id": "S13",
+    "folder": "S13-order-flow-imbalance",
+    "title": "Order flow imbalance",
+    "family": "microstructure",
+    "source": "https://doi.org/10.1093/jjfinec/nbt003",
+    "status": "DATA_OR_SIMULATOR_REQUIRED"
+  }
+]

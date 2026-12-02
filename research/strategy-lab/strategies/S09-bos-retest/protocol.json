@@ -1,0 +1,9 @@
+{
+  "id": "S09",
+  "version": 1,
+  "status": "F_RESEARCH_REFERENCE",
+  "source": "https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46889320490",
+  "rule": "Существующий B7 BREAKOUT_RETEST при BULLISH_BOS/BEARISH_BOS с подтверждением на текущем cutoff. Базовый тест 180 сделок, −0,052R при 16 bps. Не оптимизировать задним числом.",
+  "signal": null,
+  "commonExit": null
+}

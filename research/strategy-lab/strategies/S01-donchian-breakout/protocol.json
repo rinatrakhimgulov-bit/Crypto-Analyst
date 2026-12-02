@@ -1,0 +1,22 @@
+{
+  "id": "S01",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://www.tradingview.com/support/solutions/43000502253-donchian-channels-dc/",
+  "rule": "Закрытие выше максимума или ниже минимума предыдущих 20 свечей. Сигнал только при первом переходе за соответствующую границу.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "S06",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://www.tradingview.com/support/solutions/43000502018-volume-weighted-average-price-vwap/",
+  "rule": "Сумма оборота / сумма базового объёма за 42 свечи. Возврат отклонения внутрь ±1 ATR14 после закрытия за границей. Скользящий VWAP, не сессионный и не AVWAP.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}

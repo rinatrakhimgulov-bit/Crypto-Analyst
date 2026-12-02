@@ -1,0 +1,22 @@
+{
+  "id": "S05",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/bollinger-band-squeeze",
+  "rule": "Предыдущая ширина полос SMA20±2σ не выше 20-го процентиля 120 предшествующих ширин; текущая свеча закрывается вне текущих полос при расширении ширины. Порог зафиксирован до теста.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}

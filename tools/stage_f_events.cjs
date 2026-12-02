@@ -158,4 +158,4 @@ function selftest(){
 }
 if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='verify-baseline')return verifyBaseline();if(mode==='selftest')return selftest();throw Error('predict|evaluate|selftest');}).catch(e=>{console.error(e);process.exitCode=1;});
 
-module.exports={stats,zoneQuality};
+module.exports={stats,zoneQuality,scoreTrade};

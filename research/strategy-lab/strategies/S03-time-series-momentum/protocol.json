@@ -1,0 +1,22 @@
+{
+  "id": "S03",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://www.nber.org/papers/w24877",
+  "rule": "Первый переход 42-свечной доходности через ноль. 42 свечи 4H = 7 суток. Исследовательская адаптация, не буквальная репликация научной портфельной модели.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "S04",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://www.bollingerbands.com/bollinger-band-rules",
+  "rule": "Возврат внутрь полос после закрытия за внешней полосой. SMA20 и 2 стандартных отклонения, population SD. Не вход по одному касанию.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}

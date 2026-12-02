@@ -1,0 +1,22 @@
+{
+  "id": "S07",
+  "version": 1,
+  "status": "IMPLEMENTED_UNVALIDATED",
+  "source": "https://ru.tradingview.com/support/solutions/43000645066/",
+  "rule": "RSI14 Wilder: выход из перепроданности через 30 для LONG, выход из перекупленности через 70 для SHORT. Фиксированное окно и Wilder smoothing.",
+  "signal": "signal.cjs",
+  "commonExit": {
+    "timeframe": "4h",
+    "warmup": 400,
+    "slATR": 1,
+    "tpATR": 2,
+    "horizonHours": 192,
+    "roundTripBps": [
+      0,
+      16,
+      32
+    ],
+    "entry": "first hourly open after availability",
+    "evaluation": "2025 exploratory"
+  }
+}
