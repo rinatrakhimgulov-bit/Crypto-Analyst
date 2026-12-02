@@ -428,7 +428,6 @@
       "format": "commonjs",
       "migrationState": "isolated-factory",
       "dependsOn": [
-        "legacy.inline-runtime",
         "data.b1-quality-validator",
         "core.market-format"
       ]
@@ -460,7 +459,9 @@
         "application.basic-analytics-engine",
         "application.journal-service",
         "data.okx-rest-adapter",
-        "legacy.inline-runtime"
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.bybit-websocket-client"
       ]
     },
     {
@@ -476,8 +477,9 @@
         "application.load-and-analyze",
         "chart.candle-chart",
         "data.okx-live-ticker",
-        "legacy.inline-runtime",
-        "data.bybit-websocket-client"
+        "data.bybit-websocket-client",
+        "data.bybit-rest-adapter",
+        "application.browser-transport-host"
       ]
     },
     {
@@ -630,17 +632,6 @@
       ],
       "format": "esm",
       "migrationState": "esm-module",
-      "dependsOn": []
-    },
-    {
-      "id": "legacy.inline-runtime",
-      "layer": "legacy",
-      "files": [
-        "src/app/legacy/fragment-034.jsfrag",
-        "src/app/legacy/fragment-035.jsfrag"
-      ],
-      "format": "legacy-fragments",
-      "migrationState": "legacy",
       "dependsOn": []
     },
     {
@@ -884,8 +875,7 @@
       "dependsOn": [
         "application.application-state",
         "application.load-and-analyze",
-        "chart.candle-chart",
-        "legacy.inline-runtime"
+        "chart.candle-chart"
       ]
     },
     {
@@ -912,7 +902,6 @@
       "migrationState": "isolated-factory",
       "dependsOn": [
         "data.okx-rest-adapter",
-        "legacy.inline-runtime",
         "data.bybit-rest-adapter",
         "data.b1-data-contract",
         "data.b1-quality-validator"
@@ -929,8 +918,7 @@
       "dependsOn": [
         "application.application-state",
         "application.market-data-runtime",
-        "chart.candle-chart",
-        "legacy.inline-runtime"
+        "chart.candle-chart"
       ]
     },
     {
@@ -974,7 +962,6 @@
         "application.okx-live-tick-controller",
         "chart.candle-chart",
         "ui.chart-controls-controller",
-        "legacy.inline-runtime",
         "application.live-data-lifecycle",
         "application.bybit-live-hooks-controller",
         "application.startup-controller",
@@ -1021,8 +1008,8 @@
         "application.journal-service",
         "application.market-data-runtime",
         "journal.journal-capture-policy",
-        "legacy.inline-runtime",
-        "application.live-data-lifecycle"
+        "application.live-data-lifecycle",
+        "core.market-format"
       ]
     },
     {
@@ -1034,8 +1021,7 @@
       "format": "commonjs",
       "migrationState": "isolated-factory",
       "dependsOn": [
-        "application.journal-cloud-sync-controller",
-        "legacy.inline-runtime"
+        "application.journal-cloud-sync-controller"
       ]
     },
     {
@@ -1048,8 +1034,7 @@
       "migrationState": "isolated-factory",
       "dependsOn": [
         "application.journal-operations-controller",
-        "ui.journal-view-controller",
-        "legacy.inline-runtime"
+        "ui.journal-view-controller"
       ]
     },
     {
@@ -1118,7 +1103,10 @@
         "analysis.b2c-swing-structure-engine",
         "analysis.b2f-mtf-structure-confluence-engine",
         "application.market-data-runtime",
-        "legacy.inline-runtime"
+        "application.b2-policies",
+        "data.b1-mtf-engine",
+        "data.b1-data-contract",
+        "data.b1-quality-validator"
       ]
     },
     {
@@ -1539,6 +1527,56 @@
       "format": "legacy-fragments",
       "migrationState": "build-only",
       "dependsOn": [
+        "application.stage-a-self-test"
+      ]
+    },
+    {
+      "id": "ui.host-composition",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/host-composition.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "ui.journal-ui-controller",
+        "ui.google-drive-backup-controller",
+        "application.journal-cloud-receipt-store",
+        "application.journal-cloud-sync-controller",
+        "application.journal-auth-controller",
+        "application.startup-controller",
+        "application.bybit-live-hooks-controller",
+        "application.market-selection-controller",
+        "application.market-lifecycle-controller",
+        "application.okx-live-tick-controller",
+        "ui.chart-controls-controller",
+        "ui.application-bootstrap",
+        "application.journal-service",
+        "application.market-data-runtime",
+        "application.live-data-lifecycle",
+        "application.load-and-analyze",
+        "application.application-state",
+        "application.journal-operations-controller",
+        "ui.journal-view-controller",
+        "ui.connection-view",
+        "journal.journal-cloud-push",
+        "data.bybit-rest-adapter",
+        "data.bybit-websocket-client",
+        "chart.candle-chart",
+        "application.stage-b-mtf-controller"
+      ]
+    },
+    {
+      "id": "build.final-host-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-034.jsfrag",
+        "src/app/legacy/fragment-035.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.host-composition",
         "application.stage-a-self-test"
       ]
     }

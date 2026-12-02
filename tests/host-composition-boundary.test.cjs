@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path'),vm=require('node:vm');
+const {createHostCompositionRenderer}=require('../tools/render-host-composition.cjs');
+const root=path.resolve(__dirname,'..'),used=new Set();
+const host=createHostCompositionRenderer(root,used);
+const fs=require('node:fs'),p='src/app/legacy/fragment-035.jsfrag';
+const code=host.render({path:p},fs.readFileSync(path.join(root,p),'utf8'));
+assert.equal(used.size,12);
+assert.ok(code.includes('const hostComposition=createApplicationHost('));
+assert.ok(code.includes('applicationBootstrap=hostComposition.applicationBootstrap;'));
+assert.ok(!code.includes('let cloudSupabaseClient = null;')||code.includes('function createJournalAuthController('));
+assert.equal(typeof require('../src/app/bootstrap/host-composition.mjs').createApplicationHost,'function');
+new vm.Script(code);
+console.log('PASS final host ESM imports, frozen compatibility fingerprints and single host composition syntax');

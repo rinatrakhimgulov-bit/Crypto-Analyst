@@ -5,7 +5,8 @@ const registry=JSON.parse(fs.readFileSync(path.join(__dirname,'../src/app/module
 const baseline=validateModuleRegistry(registry);
 assert.equal(baseline.valid,true,JSON.stringify(baseline.errors));
 assert.equal(baseline.topologicalOrder.length,registry.modules.length);
-assert.ok(registry.modules.some(m=>m.id==='legacy.inline-runtime'&&m.files.length===2));
+assert.ok(!registry.modules.some(m=>m.migrationState==='legacy'||m.migrationState==='global-compat'));
+assert.ok(registry.modules.some(m=>m.id==='build.final-host-compat-fragments'&&m.files.length===2));
 assert.ok(registry.modules.some(m=>m.id==='build.b1-policy-compat-fragments'&&m.files.length===7));
 assert.ok(registry.modules.some(m=>m.id==='application.b2-analysis-coordinator'&&m.dependsOn.length>=15));
 assert.ok(registry.modules.some(m=>m.id==='scanner.runtime'));
@@ -15,7 +16,7 @@ assert.ok(registry.modules.some(m=>m.id==='application.bybit-live-hooks-controll
 assert.ok(registry.modules.some(m=>m.id==='application.startup-controller'&&m.dependsOn.includes('application.live-data-lifecycle')));
 assert.ok(registry.modules.some(m=>m.id==='application.stage-b-mtf-controller'&&m.dependsOn.includes('analysis.stage-b-mtf-probe')));
 assert.ok(registry.modules.find(m=>m.id==='ui.application-bootstrap').dependsOn.includes('application.stage-b-mtf-controller'));
-assert.ok(!registry.modules.find(m=>m.id==='legacy.inline-runtime').files.includes('src/app/legacy/fragment-005.jsfrag'));
+assert.ok(!registry.modules.some(m=>m.migrationState==='legacy'&&m.files.includes('src/app/legacy/fragment-005.jsfrag')));
 function expectCode(candidate,code){const r=validateModuleRegistry(candidate);assert.equal(r.valid,false,'expected invalid registry: '+code);assert.ok(r.errors.some(x=>x.code===code),JSON.stringify(r.errors));}
 function clone(){return JSON.parse(JSON.stringify(registry));}
 {const v=clone();v.modules.push({...v.modules[0],files:[...v.modules[0].files]});expectCode(v,'MODULE_ID_DUPLICATE');}

@@ -1367,3 +1367,7 @@ Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI
 
 ## 2026-12-02 — runtime and presentation checkpoint
 2794411 main candidate checks passed. 72bf52a connection/MTF extraction verify passed; this commit extracts panels/market view with parity and an explicit OKX REST replay callback. Active legacy fragment count 11 (Stage A mocks and final host wiring). Single ESM build and final acceptance remain open. Exact-head tests pending; Bybit diagnostic HTTP 403 remains an external blocker. No feature or algorithm changes.
+
+
+## 2026-12-02 — final legacy host checkpoint
+Stage A diagnostic suite and dynamic socket/timer host extracted, final host composition imports journal/cloud/bootstrap factories. Zero active legacy/global-compat entries (original sources preserved as frozen compatibility inputs). New exact-head CI pending. Full Stage A suite and native ESM single build remain to be verified; do not treat registry count as final B+ acceptance. F next only after B+.
