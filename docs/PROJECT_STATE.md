@@ -1350,3 +1350,8 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - The historical harness replays every closed candle with a 260-bar rolling window on BTCUSDT/ETHUSDT at 1h/4h/1d. It includes prefix injection, policy/pivot/touch/cap sensitivity and lifecycle metrics. The first complete run passed; all 18 per-series prefix comparisons were true. Its aggregate counter referenced an old field name and incorrectly displayed zero; this is fixed. A stricter exact-current-head run now compares full candidate/lifecycle output and is pending.
 - The archive is third-party Bybit perpetual OHLCV, not live capture. The B1 quality wrapper is synthetic in this harness. Geometry/frequency/causality evidence is not predictive edge, win rate or profitability.
 - Specification: `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md`. Do not connect B2-H to B7 or LONG/SHORT/WAIT, and do not merge/deploy, before historical evidence and explicit review.
+
+
+## 2026-12-02 — M3 analytical migration checkpoint
+
+Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI jobs SUCCESS, including browser, verify, browser-integration, analytical-regression and live-analysis. First ESM group (Market Regime, Market Impulse Event, Squeeze) enters the candidate build through lexical bindings with exact frozen-source parity; new head CI pending. No changes to formulas, journal, scenario authority or main. Continue M3, then M4–M6. Owner-approved next product milestone after modular migration is comprehensive validation (F), before further feature expansion. See MODULAR_ARCHITECTURE_V1.md.

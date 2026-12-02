@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/market-impulse-event-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/market-impulse-event-engine.mjs', '../src/analysis/market-impulse-event-engine.js', 'MarketImpulseEventEngine');
 
 const STEP = 3600000;
 const LAG = 500;

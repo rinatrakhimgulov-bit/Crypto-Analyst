@@ -229,20 +229,20 @@
       "id": "analysis.market-impulse-event-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/market-impulse-event-engine.js"
+        "src/analysis/market-impulse-event-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.market-regime-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/market-regime-engine.js"
+        "src/analysis/market-regime-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -269,10 +269,10 @@
       "id": "analysis.squeeze-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/squeeze-engine.js"
+        "src/analysis/squeeze-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -293,7 +293,12 @@
       ],
       "format": "umd-global",
       "migrationState": "global-compat",
-      "dependsOn": []
+      "dependsOn": [
+        "analysis.expanded-context-engine",
+        "analysis.squeeze-engine",
+        "analysis.volume-context-engine",
+        "analysis.technical-vision-engine"
+      ]
     },
     {
       "id": "analysis.stage-b-level-heatmap",
@@ -1153,6 +1158,22 @@
       "migrationState": "isolated-factory",
       "dependsOn": [
         "scanner.runtime"
+      ]
+    },
+    {
+      "id": "build.analysis-umd-parity",
+      "layer": "build",
+      "files": [
+        "src/analysis/market-regime-engine.js",
+        "src/analysis/market-impulse-event-engine.js",
+        "src/analysis/squeeze-engine.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "analysis.market-regime-engine",
+        "analysis.market-impulse-event-engine",
+        "analysis.squeeze-engine"
       ]
     }
   ]

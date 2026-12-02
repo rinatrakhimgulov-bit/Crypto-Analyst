@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const MarketRegimeEngine = require('../src/analysis/market-regime-engine.js');
+const MarketRegimeEngine = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/market-regime-engine.mjs', '../src/analysis/market-regime-engine.js', 'MarketRegimeEngine');
 
 const HOUR = 3600000;
 const AS_OF = 1800000000000;

@@ -2,8 +2,25 @@
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {modularRender}=require('../tools/build-bplus-modular.cjs');
 const {verifyBaseline}=require('../tools/build-stage-b-compat.cjs');
+const {ENGINES,renderAnalysisModule}=require('../tools/render-analysis-esm.cjs');
+const fs=require('node:fs'),path=require('node:path');
 const {html,factories}=modularRender();
 assert.equal(factories.length, 25);
+const root=path.resolve(__dirname,'..');
+const manifest=verifyBaseline().manifest;
+for(const entry of ENGINES){
+  const part=manifest.slots.application.find(p=>p.path===entry.old);
+  const source=fs.readFileSync(path.join(root,entry.old),'utf8');
+  const emitted=renderAnalysisModule(root,part,source);
+  assert.ok(html.includes(emitted),entry.name+' must be used by generated browser candidate');
+  assert.ok(!html.includes('root.'+entry.name),entry.name+' must not use a window property');
+  const context=vm.createContext({});
+  new vm.Script(emitted).runInContext(context);
+  assert.equal(Object.hasOwn(context,entry.name),false);
+  assert.equal(vm.runInContext('typeof '+entry.name+'.analyze',context),'function');
+  assert.throws(()=>renderAnalysisModule(root,part,source+' '),/fingerprint/);
+}
+assert.ok(html.includes('factory(root.ExpandedContextEngine,SqueezeEngine,root.VolumeContextEngine,root.TechnicalVisionEngine)'));
 assert.ok(factories.includes('src/data/bybit-websocket-client.cjs'));
 assert.ok(factories.includes('src/app/runtime/bybit-live-hooks-controller.cjs'));
 assert.ok(factories.includes('src/app/runtime/application-startup-controller.cjs'));

@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'..');
 const {render,gitBlob}=require('./build-stage-b-compat.cjs');
 const {validateRepository}=require('./validate-module-architecture.cjs');
+const {ENGINES,renderAnalysisModule,renderContextAdapter}=require('./render-analysis-esm.cjs');
 const bindings={
   "src/app/analysis/b2-analysis-coordinator.cjs": "const runB2Analysis=createB2AnalysisCoordinator({B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession});",
   "src/app/analysis/basic-analytics-engine.cjs": "const BasicAnalyticsEngine=createBasicAnalyticsEngine({B1QualityValidator,B1_QUALITY_POLICY,fmtPrice});",
@@ -13,8 +14,12 @@ const bindings={
 };
 function modularRender(rootDir=root){
   validateRepository(rootDir);
-  const used=new Set();
+  const used=new Set(), analysisModules=new Set();
   const result=render(rootDir,{transformPart(part,text){
+    const analysis=renderAnalysisModule(rootDir,part,text);
+    if(analysis!==undefined){assert.ok(!analysisModules.has(part.path),'duplicate analytical module '+part.path);analysisModules.add(part.path);return analysis;}
+    const contextAdapter=renderContextAdapter(part,text);
+    if(contextAdapter!==undefined)return contextAdapter;
     if(part.path==='src/app/legacy/fragment-005.jsfrag'){
       const clientPath='src/data/bybit-websocket-client.cjs';
       const clientCode=fs.readFileSync(path.resolve(rootDir,clientPath),'utf8');
@@ -390,6 +395,7 @@ function modularRender(rootDir=root){
     return '\n'+text.replace(footer,'').replace(/^'use strict';\s*/,'')+'\n'+binding+'\n';
   }});
   assert.equal(used.size,Object.keys(bindings).length+19,'missing runtime factories');
+  assert.equal(analysisModules.size,ENGINES.length,'missing analytical ESM module');
   let html=result.html;
   for(const [from,to] of [
     ['<meta name="crypto-analyst-build" content="stage-b-okx-ws-preview-2026-12-01" />','<meta name="crypto-analyst-build" content="bplus-modular-runtime-candidate" />']

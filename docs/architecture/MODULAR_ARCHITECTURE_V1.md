@@ -141,3 +141,11 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - No scanner scheduling, OKX pacing, B1/B2 analysis, market universe, B7 interpretation, LONG/SHORT/WAIT authority or journal behavior changed.
 - Registry: 95 modules, 28 isolated factories and 44 global-compat modules. Runtime factories: 25 base core, 26 visual release, 27 scanner-core candidate.
 - Exact-head CI is pending for this extraction.
+
+## M3 checkpoint — first analytical ESM group (2026-12-02)
+
+- Approach: LEAN explicit replaceable interfaces (https://www.quantconnect.com/docs/v2/lean-engine/getting-started), NautilusTrader common core (https://nautilustrader.io/docs/latest/concepts/architecture/), native JavaScript modules (https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules). Preserve the modular monolith; do not introduce a second bundler or rewrite analytics.
+- Market Regime, Market Impulse Event and Squeeze now have native ESM source modules. The candidate builder renders their exact factory bodies into lexical browser bindings, not window properties. The transitional context adapter receives the same lexical Squeeze API; the frozen UMD sources remain available for the compatibility build and legacy Node replay consumers.
+- The builder verifies pinned old Git blob identities and byte-identical analytical bodies before emitting the candidate. Existing engine tests exercise native ESM and compare each tested output with its frozen predecessor; modular build tests check lexical isolation and syntax. Future Node replay consumers must migrate to the ESM source before legacy UMD files can be treated as archival only. This is a staged transition, not the final ESM build.
+- Registry adds an ESM format/state and separates frozen UMD parity sources from the candidate engines. The three engine formulas and decision authority remain unchanged. Current-head CI pending.
+- No new engines, decision rules, journal schema or public release changes. Continue in the same branch.

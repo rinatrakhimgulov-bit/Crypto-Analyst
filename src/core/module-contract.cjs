@@ -7,8 +7,8 @@ const LAYER_DEPENDENCIES = Object.freeze({
   ui: ['core', 'data', 'analysis', 'journal', 'chart', 'scanner', 'application', 'ui', 'legacy'],
   legacy: [], build: ['core', 'data', 'analysis', 'journal', 'research', 'chart', 'scanner', 'application', 'ui', 'legacy', 'build']
 });
-const FORMATS = new Set(['commonjs', 'umd-global', 'browser-script', 'legacy-fragments', 'css', 'json', 'html-template']);
-const MIGRATION_STATES = new Set(['isolated-factory', 'commonjs-module', 'global-compat', 'legacy', 'asset', 'build-only']);
+const FORMATS = new Set(['commonjs', 'esm', 'umd-global', 'browser-script', 'legacy-fragments', 'css', 'json', 'html-template']);
+const MIGRATION_STATES = new Set(['isolated-factory', 'esm-module', 'commonjs-module', 'global-compat', 'legacy', 'asset', 'build-only']);
 function validateModuleRegistry(registry) {
   const errors = [], add = (code, detail) => errors.push({ code, detail });
   if (!registry || typeof registry !== 'object' || registry.schemaVersion !== 1 || registry.architecture !== 'modular-monolith' || !Array.isArray(registry.modules))
