@@ -192,8 +192,42 @@ export function startBrowserApp(window, options){
   }
   if(options.isolated){
     const badge=document.querySelector('.ca-brandbar .badge');if(badge)badge.textContent='ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ';
-    const note=document.createElement('p');note.className='note-box';note.textContent='Тестовый журнал хранится отдельно. Облачная синхронизация отключена. Не используйте эту версию для основного журнала.';
+    const note=document.createElement('p');note.className='note-box';note.textContent='Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.';
     document.getElementById('journalCard').prepend(note);
+    const cloudPanel=document.getElementById('cloudAuthPanel');
+    const drivePanel=document.getElementById('driveBackupPanel');
+    for(const panel of [cloudPanel,drivePanel]){if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}}
+    const hint=document.createElement('p');hint.id='previewJournalLocalHint';hint.className='note-box';hint.textContent='Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Google Drive в этой версии отключён.';
+    note.after(hint);
+    const enable=document.createElement('button');enable.type='button';enable.id='previewCloudEnableBtn';enable.className='btn';enable.textContent='Подключить Supabase';hint.after(enable);
+    const status=document.createElement('p');status.id='previewCloudConnectStatus';status.className='note-box';status.textContent='Облачная отправка выключена, пока вы не подключите её.';enable.after(status);
+    const optInKey='bplus-preview:cloudEnabled.v1';
+    let authStarted=false,loading=false;
+    async function enableCloud(){
+      if(loading||authStarted)return;
+      if(window.location.protocol!=='https:'){status.textContent='Для Supabase откройте приложение по HTTPS в Safari.';return;}
+      try{window.localStorage.setItem(optInKey,'1');}catch(error){status.textContent='Не удалось сохранить выбор подключения: '+(error?.message||String(error));return;}
+      loading=true;enable.disabled=true;status.textContent='Подключение библиотеки Supabase…';
+      try{
+        if(!window.supabase?.createClient)await new Promise((resolve,reject)=>{
+          const script=document.createElement('script');
+          script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
+          script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error('Библиотека Supabase не загрузилась'));};
+          document.head.appendChild(script);
+        });
+        if(!window.supabase?.createClient)throw new Error('SDK недоступен');
+        if(cloudPanel){cloudPanel.style.display='';cloudPanel.removeAttribute('aria-hidden');}
+        authStarted=true;
+        const ok=await hostComposition.journalAuthController.initialize();
+        if(ok!==true){status.textContent='Авторизация не инициализирована. Проверьте сообщение ниже и обновите страницу.';return;}
+        enable.hidden=true;
+        status.textContent='Supabase подключён. Отправка начинается только после входа и явного согласия на сохранение журнала.';
+      }catch(error){status.textContent='Не удалось подключить Supabase: '+(error?.message||String(error));}
+      finally{loading=false;enable.disabled=authStarted;}
+    }
+    enable.addEventListener('click',()=>{void enableCloud();});
+    // Resume OAuth/PKCE only if this separate preview was explicitly enabled.
+    try{if(window.localStorage.getItem(optInKey)==='1')void enableCloud();}catch(_){status.textContent='Хранилище браузера недоступно; облако не подключено.';}
   }
   return Object.freeze({applicationBootstrap,chart,state,journalState});
 }

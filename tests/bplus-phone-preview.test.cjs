@@ -33,8 +33,44 @@ const html=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-phone-preview.h
   assert.equal(await page.locator('#cloudSignInBtn').isDisabled(),true);
   assert.equal(await page.locator('#driveChooseFolderBtn').isDisabled(),true);
   assert.equal(await page.locator('#cloudPushBtn').isDisabled(),true);
+  if(html.includes('bplus-esm-phone-candidate')){
+    assert.equal(await page.locator('#cloudAuthPanel').isVisible(),false);
+    assert.equal(await page.locator('#driveBackupPanel').isVisible(),false);
+    assert.match(await page.locator('#previewJournalLocalHint').textContent(),/Экспорт JSON/);
+    assert.equal(await page.locator('#previewCloudEnableBtn').count(),1);
+    assert.equal(await page.locator('#cloudAuthPanel').getAttribute('aria-hidden'),'true');
+    assert.match(await page.locator('#previewCloudConnectStatus').textContent(),/выключена/);
+  }
   assert.ok(requests.every(x=>!/supabase|googleapis|accounts.google.com|gstatic/i.test(x)),JSON.stringify(requests));
   assert.deepEqual(errors,[]);
-  console.log('PASS isolated phone preview: no stable journal/checkpoint access, separate IndexedDB, cloud disabled');
+  // Native isolated preview: opt-in, mock HTTPS + mock SDK, no real writes.
+  if(html.includes('bplus-esm-phone-candidate')){
+    const cloud=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true});
+    try{
+      const net=[];
+      await cloud.route('**/*',r=>{
+        const url=r.request().url();net.push(url);
+        if(url.startsWith('https://preview.test/'))return r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:html});
+        if(url==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js')return r.fulfill({status:200,contentType:'application/javascript',body:`window.__mockCloudCalls=[];window.supabase={createClient:(url,key,opts)=>{window.__mockCloudCalls.push(['client',opts.auth.storageKey]);const session={user:{id:'mock-user',email:'mock@example.invalid'}};return {auth:{getSession:async()=>({data:{session},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithOAuth:async()=>({error:null}),signOut:async()=>({error:null})},from:()=>{window.__mockCloudCalls.push(['from']);throw new Error('No upload expected without consent');}};}};`});
+        return r.abort();
+      });
+      await cloud.routeWebSocket(/.*/,s=>s.close());
+      const cp=await cloud.newPage(),cloudErrors=[];cp.on('pageerror',e=>cloudErrors.push(e.message));
+      await cp.goto('https://preview.test/?test=1&venue=okx');
+      await cp.waitForFunction(()=>window.__CryptoAnalystTestHooks?.journal.state.ready&&document.getElementById('previewCloudEnableBtn'));
+      assert.ok(net.every(u=>!/supabase|jsdelivr/i.test(u)),'SDK must not load before opt-in');
+      await cp.evaluate(()=>document.getElementById('previewCloudEnableBtn').click());
+      await cp.waitForFunction(()=>document.getElementById('previewCloudEnableBtn').hidden===true);
+      assert.equal(await cp.locator('#cloudPushBtn').isDisabled(),false);
+      assert.equal(await cp.locator('#cloudAuthPanel').getAttribute('aria-hidden'),null);
+      assert.deepEqual(await cp.evaluate(()=>window.__mockCloudCalls),[['client','bplus-preview:supabase-auth.v1']]);
+      assert.equal(await cp.evaluate(()=>localStorage.getItem('bplus-preview:cloudEnabled.v1')),'1');
+      await cp.reload();await cp.waitForFunction(()=>document.getElementById('previewCloudEnableBtn')?.hidden===true);
+      assert.deepEqual(await cp.evaluate(()=>window.__mockCloudCalls),[['client','bplus-preview:supabase-auth.v1']]);
+      assert.deepEqual(cloudErrors,[]);
+      console.log('PASS isolated Supabase explicit opt-in, namespaced auth, reload, no implicit writes');
+    }finally{await cloud.close();}
+  }
+  console.log('PASS isolated phone preview: no stable journal/checkpoint access, separate IndexedDB, cloud off by default');
  }finally{await browser.close();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

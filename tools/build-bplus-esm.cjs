@@ -46,7 +46,8 @@ function buildTransforms(options){
    ['src/analysis/anchored-vwap-checkpoint-store.mjs','crypto-analyst:avwap:checkpoint:v1']
   ])add(file,"'"+key+"'","'bplus-preview:"+key+"'");
   add('src/app/journal/google-drive-backup-controller.cjs','    driveInitialize();','    document.getElementById("driveChooseFolderBtn").disabled=true;\n    driveSetStatus("Тестовая версия: Google Drive отключён.");');
-  add('src/app/bootstrap/host-composition.mjs','initializeAuth:()=>journalAuthController.initialize()','initializeAuth:()=>journalAuthController.setStatus("Тестовая версия: Supabase и облачная отправка отключены.")');
+  add('src/app/bootstrap/host-composition.mjs','initializeAuth:()=>journalAuthController.initialize()','initializeAuth:()=>journalAuthController.setStatus("Supabase подключается вручную в журнале.")');
+  add('src/app/journal/journal-auth-controller.cjs',"auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }","auth: { storageKey: 'bplus-preview:supabase-auth.v1', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }");
  }
  return replacements;
 }
