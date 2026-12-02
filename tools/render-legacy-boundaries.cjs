@@ -151,8 +151,13 @@ function createLegacyBoundaryRenderer(root){
     const raw=d.pieces.map(([p,s,e])=>originals.get(p).slice(s,e===null?undefined:e)).join('');
     const body=d.wrapper?'function installB1SelfTests(window){\n'+raw+'\n}\n':raw;
     const footer='\nexport { '+d.exports+' };\n',source=read(d.path);
-    assert.equal(source,d.imports+body+footer,'ESM boundary drift: '+d.path);
-    const emitted=source.slice(d.imports.length,-footer.length);
+    // Verify only the explicit native 15M extension, but emit original frozen slices.
+    let expected=body;
+    if(d.path.endsWith('/bybit-rest-adapter.mjs'))expected=expected.replace("        if (interval === '60') return 60 * 60 * 1000;","        if (interval === '15') return 15 * 60 * 1000;\n        if (interval === '60') return 60 * 60 * 1000;");
+    if(d.path.endsWith('/b1-data-contract.mjs'))expected=expected.replace("TIMEFRAME_MAP = { '60':","TIMEFRAME_MAP = { '15': '15m', '60':");
+    if(d.path.endsWith('/b1-quality-validator.mjs'))expected=expected.replace("TF_MS = { '1h':","TF_MS = { '15m': 900000, '1h':").replace("max_market_series_lag_ms_by_timeframe: Object.freeze({ '1h':","max_market_series_lag_ms_by_timeframe: Object.freeze({ '15m': 1800000, '1h':").replace("minimum_required_count_by_timeframe: Object.freeze({ '1h':","minimum_required_count_by_timeframe: Object.freeze({ '15m': 100, '1h':");
+    assert.equal(source,d.imports+expected+footer,'ESM boundary drift: '+d.path);
+    const emitted=body;
     if(d.wrapper){pieces.set(d.pieces[0][0],(pieces.get(d.pieces[0][0])||'')+emitted+'\ninstallB1SelfTests(window);\n');pieces.set(d.pieces[1][0],'');}
     else{
       let offset=0;
