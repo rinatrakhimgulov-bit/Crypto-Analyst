@@ -3,20 +3,20 @@
 const fs = require('node:fs');
 
 // Research-only historical replay. The archive is fetched at runtime and is not committed.
-const { analyze: analyzeA } = require('../src/analysis/b2-causal-swing-engine.js');
-const { analyze: analyzeB } = require('../src/analysis/b2b-swing-sequence-engine.js');
-const { analyze: analyzeC } = require('../src/analysis/b2c-swing-structure-engine.js');
-const { analyze: analyzeD } = require('../src/analysis/b2d-support-resistance-engine.js');
-const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engine.js');
-const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.js');
-const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.js');
-const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
-const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.js');
+const { analyze: analyzeA } = require('../src/analysis/b2-causal-swing-engine.mjs').default;
+const { analyze: analyzeB } = require('../src/analysis/b2b-swing-sequence-engine.mjs').default;
+const { analyze: analyzeC } = require('../src/analysis/b2c-swing-structure-engine.mjs').default;
+const { analyze: analyzeD } = require('../src/analysis/b2d-support-resistance-engine.mjs').default;
+const { analyze: analyzeE } = require('../src/analysis/b2e-breakout-retest-engine.mjs').default;
+const { analyze: analyzeF } = require('../src/analysis/b2f-mtf-structure-confluence-engine.mjs').default;
+const { analyze: analyzeG } = require('../src/analysis/b2g-chart-projection-engine.mjs').default;
+const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.mjs').default;
+const { analyze: analyzeB7 } = require('../src/analysis/b7-explainable-setup-engine.mjs').default;
 
-const { analyze: analyzeRegime } = require('../src/analysis/market-regime-engine.js');
-const { analyze: analyzeZoneContext } = require('../src/analysis/b2d-zone-context-engine.js');
-const { analyze: analyzeBreakoutQuality } = require('../src/analysis/b2e-breakout-quality-engine.js');
-const { analyze: analyzeImpulse } = require('../src/analysis/market-impulse-event-engine.js');
+const { analyze: analyzeRegime } = require('../src/analysis/market-regime-engine.mjs').default;
+const { analyze: analyzeZoneContext } = require('../src/analysis/b2d-zone-context-engine.mjs').default;
+const { analyze: analyzeBreakoutQuality } = require('../src/analysis/b2e-breakout-quality-engine.mjs').default;
+const { analyze: analyzeImpulse } = require('../src/analysis/market-impulse-event-engine.mjs').default;
 
 const LAG = 500;
 const QUALITY = 'b1-quality-policy-2026-11-27-v1';

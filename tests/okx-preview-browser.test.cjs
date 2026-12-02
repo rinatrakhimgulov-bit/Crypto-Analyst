@@ -1,12 +1,24 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
+const browserType=process.env.CA_BROWSER==='webkit'?webkit:chromium;
 const html=fs.readFileSync(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html','utf8');
-const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();assert.ok(html.includes(process.env.CA_SCANNER_CORE==='1'?adapter.replace('const transport=request||async function(path,signal){','const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){'):adapter));
+if(html.includes('bplus-esm-')&&html.includes('-candidate')){
+ require('../tools/build-bplus-esm.cjs').verifyEsmArtifact(process.env.CA_TEST_HTML,['src/data/okx-rest-adapter.mjs']);
+}else{
+const {ENGINES,renderAnalysisModule}=require('../tools/render-analysis-esm.cjs');
+const path=require('node:path');
+const descriptor=ENGINES.find(e=>e.name==='OkxRestAdapter');
+const adapterSource=fs.readFileSync(descriptor.old,'utf8');
+const candidate=html.includes('bplus-modular-runtime-candidate')||html.includes('bplus-approved-visual-candidate')||html.includes('bplus-scanner-core-candidate')||html.includes('bplus-phone-preview-isolated-v1')||html.includes('bplus-scanner-phone-isolated-v1');
+const adapter=candidate?renderAnalysisModule(path.resolve(__dirname,'..'),{path:descriptor.old,baseline_blob:descriptor.blob},adapterSource):adapterSource.trim();
+assert.ok(html.includes(process.env.CA_SCANNER_CORE==='1'?adapter.replace('const transport=request||async function(path,signal){','const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){'):adapter),'OKX adapter source parity');
+if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter must not publish a global property');
+}
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await browserType.launch({headless:true,...(browserType===chromium?{args:['--no-sandbox']}:{})});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const faults=[],bybit=[];page.on('pageerror',e=>faults.push(e.message));page.on('websocket',ws=>{if(ws.url().includes('bybit'))bybit.push(ws.url());});
@@ -34,8 +46,8 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    }else return r.abort();
    return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({code:'0',data})});
   });
-  await page.goto('http://127.0.0.1:'+server.address().port+(scannerMode?'/?test=1':'/?test=1&venue=okx'),{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h&&[...h.state.snapshotsByKey.values()].some(x=>x.dataset.source==='OKX');},{timeout:20000});
+  await page.goto('http://127.0.0.1:'+server.address().port+(scannerMode?'/?test=1':'/?test=1'),{waitUntil:'domcontentloaded'});
+  try{await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h&&[...h.state.snapshotsByKey.values()].some(x=>x.dataset.source==='OKX');},{timeout:20000});}catch(error){console.error('[OKX preview bootstrap diagnostics]',JSON.stringify({faults,body:await page.locator('body').innerText().catch(()=>''),hooks:await page.evaluate(()=>typeof window.__CryptoAnalystTestHooks)}));throw error;}
   const result=await page.evaluate(()=>{
    const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()].find(x=>x.dataset.source==='OKX').dataset,b=h.runB2Analysis(d);
    return {quality:d.qualityReport.status,closed:d.closedCandles.length,venue:d.canonicalSnapshot.provider_metadata.venue,chart:h.chart.candles.length,b2:b.status,stage:b.stage,reasons:b.reasons,causal:b.causalEvidence?.status,price:document.getElementById('priceSourceLabel').textContent};
@@ -92,6 +104,12 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
   await page.waitForTimeout(100);
   const after=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,d=[...h.state.snapshotsByKey.values()][0].dataset;return {closed:JSON.stringify(d.closedCandles),forming:JSON.stringify(d.formingCandle),req:h.state.requestSeq,decision:document.getElementById('decisionBadge').textContent,close:h.chart.candles.at(-1).close};});
   assert.equal(after.close,60300);delete after.close;assert.deepEqual(after,before);
+  // A fresh WS price must be reapplied after a same-market REST refresh.
+  // This reaches the controller binding removed during the earlier extraction.
+  await page.evaluate(()=>document.getElementById('refreshBtn').click());
+  await page.waitForFunction(req=>{const h=window.__CryptoAnalystTestHooks;return h.state.requestSeq>req&&h.state.lastCandleUpdate?.status==='UPDATED_AFTER_REST'&&h.chart.candles.at(-1).close===60300;},before.req,{timeout:8000});
+  assert.equal(await page.evaluate(()=>[...window.__CryptoAnalystTestHooks.state.snapshotsByKey.values()][0].dataset.qualityReport.status),'VALID');
+  console.log('PASS fresh OKX ticker reapplied after REST refresh');
   socket.close();await page.waitForFunction(()=>document.getElementById('priceSourceLabel').textContent.includes('OKX REST'));
   assert.deepEqual(bybit,[]);assert.deepEqual(faults,[]);
   console.log('PASS OKX live ticks update forming candle without REST, reject old/wrong instrument ticks and retain immutable analytical dataset; disconnect falls back');
@@ -125,7 +143,16 @@ const adapter=fs.readFileSync('src/data/okx-rest-adapter.js','utf8').trim();asse
    await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h.state.symbol==='SOLUSDT'&&h.state.snapshotsByKey.get('okx:SOLUSDT:240')?.dataset.qualityReport.status==='VALID'},null,{timeout:20000});
    assert.equal(await page.locator('#caSymbol').inputValue(),'SOLUSDT');
    assert.ok(await page.locator('#chartCanvas').isVisible());assert.deepEqual(faults,[]);
-   console.log('PASS direct chart selector, SOL distinct candles and WS, unscanned row navigation, daily block, scan and filters');
+   const lifecycleBefore=await page.evaluate(()=>window.__BplusScannerUiController?.getLifecycleState());
+   assert.ok(lifecycleBefore&&lifecycleBefore.mounted,'scanner UI controller must be mounted');
+   assert.ok(lifecycleBefore.listeners>0,'scanner UI listeners must be tracked');
+   assert.ok(lifecycleBefore.observers>0,'scanner UI observers must be tracked');
+   assert.equal(lifecycleBefore.intervals,1,'scanner UI refresh interval must be tracked');
+   assert.equal(await page.evaluate(()=>window.__BplusScannerUiController.unmount()),true);
+   const lifecycleAfter=await page.evaluate(()=>window.__BplusScannerUiController.getLifecycleState());
+   assert.deepEqual(lifecycleAfter,{mounted:false,listeners:0,observers:0,abortControllers:0,intervals:0});
+   assert.equal(await page.evaluate(()=>window.__BplusScannerUiController.unmount()),false,'unmount must be idempotent');
+   console.log('PASS direct chart selector, SOL distinct candles and WS, unscanned row navigation, daily block, scan filters and scanner UI lifecycle cleanup');
   }
 
  }finally{await browser.close();await new Promise(r=>server.close(r));}

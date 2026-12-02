@@ -2,10 +2,7 @@
 const assert = require('assert');
 const path = require('path');
 
-const enginePath = path.join(__dirname, '..', 'src', 'analysis', 'technical-vision-engine.js');
-require(enginePath);
-const TechnicalVisionEngine = global.TechnicalVisionEngine || globalThis.TechnicalVisionEngine;
-assert.ok(TechnicalVisionEngine, 'TechnicalVisionEngine global missing');
+const TechnicalVisionEngine = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/technical-vision-engine.mjs', '../src/analysis/technical-vision-engine.js', 'TechnicalVisionEngine');
 
 function baseMeta() {
   return {

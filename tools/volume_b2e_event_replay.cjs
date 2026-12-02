@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const Module=require('node:module');
-const volume=require('../src/analysis/volume-context-engine.js');
+const volume=require('../src/analysis/volume-context-engine.mjs').default;
 const runner=path.join(__dirname,'b2_historical_replay.cjs');
 const patch=s=>s.replace("function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio = 0.0005) {","function runZones(structure, symbol, timeframe, spanRatio = 0.001, retestRatio = 0.0005, fixedScale = null) {").replace("const priceScale = median(structure.snapshot.candles_by_timeframe[timeframe].map(c => c.close));","const priceScale = fixedScale ?? median(structure.snapshot.candles_by_timeframe[timeframe].map(c => c.close));");
 const original=fs.readFileSync(runner,'utf8'),src=patch(original);if(src===original||!src.includes('fixedScale ?? median'))throw Error('replay contract changed');

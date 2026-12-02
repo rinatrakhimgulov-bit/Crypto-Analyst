@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const engine=require('../src/analysis/expanded-context-engine.js');
+const engine=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/expanded-context-engine.mjs', '../src/analysis/expanded-context-engine.js', 'ExpandedContextEngine', ["anchoredVWAP","volumeProfile","relativeStrength","fibonacci","raindrop","scan","structuralRetest"]);
 function testAll(E,A){
  const step=1000,make=(symbol='A',scale=1)=>({symbol,timeframe:'test',intervalMs:step,cutoff:120*step,qualityStatus:'VALID',candles:Array.from({length:120},(_,i)=>{const p=(100+i*.2)*scale;return {open:p,high:p+2*scale,low:p-2*scale,close:p+scale,volume_base:10,volume_quote:10*p,closeTime:(i+1)*step,closed:true};})});
  const a=make(),b=make('B'),tests=[];const test=(n,f)=>{f();tests.push(n)};

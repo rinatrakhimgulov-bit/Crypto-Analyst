@@ -2,10 +2,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.js');
-const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.js');
-const { analyze: analyzeTechnicalVision } = require('../src/analysis/technical-vision-engine.js');
-const { analyze: analyzeTrendlines } = require('../src/analysis/b2h-trendline-engine.js');
+const { analyze: analyzeShadow } = require('../src/analysis/shadow-decision-engine.mjs').default;
+const { analyze: analyzeEntry } = require('../src/analysis/entry-readiness-engine.mjs').default;
+const { analyze: analyzeTechnicalVision } = require('../src/analysis/technical-vision-engine.mjs').default;
+const { analyze: analyzeTrendlines } = require('../src/analysis/b2h-trendline-engine.mjs').default;
 const {
   loadRows, runStructure, runZones, runSetups, runZoneContextWithPolicy, runAnalyticalContext,
   FILES, LAG

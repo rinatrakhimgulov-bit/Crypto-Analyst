@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/shadow-decision-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/shadow-decision-engine.mjs', '../src/analysis/shadow-decision-engine.js', 'ShadowDecisionEngine');
 const scope = { snapshot_id:'snap-1', symbol:'BTCUSDT', timeframe:'1h', analysis_as_of_ms:100000 };
 function admitted(extra={}) {
   return { status:'VALID', ...scope, admission:{status:'ADMITTED',snapshot_id:scope.snapshot_id}, ...extra };

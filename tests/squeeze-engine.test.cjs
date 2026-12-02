@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const engine=require('../src/analysis/squeeze-engine.js');
+const engine = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/squeeze-engine.mjs', '../src/analysis/squeeze-engine.js', 'SqueezeEngine');
 function runTests(engine,assert){
   const tests=[];
   const test=(name,fn)=>{fn();tests.push(name);};

@@ -1,4 +1,5 @@
-function mountScannerUI({scanner,request,gate}){
+function mountScannerUI({scanner,gate,fetchUniverse,isImpulseWatch}){
+ if(!scanner||typeof scanner.run!=='function'||typeof scanner.cancel!=='function'||!gate||typeof gate.cooldownUntil!=='function'||typeof fetchUniverse!=='function'||typeof isImpulseWatch!=='function')throw Error('SCANNER_UI_DEPS');
  const host=document.getElementById('caScanner');if(!host)return;
  const by=id=>document.getElementById(id);
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
@@ -51,7 +52,7 @@ function mountScannerUI({scanner,request,gate}){
  }
  async function refresh(){
   if(busy)return;busy=true;cancelled=false;const id=++generation;controller=new AbortController();sync();status.textContent='Загрузка списка OKX…';
-  try{const u=await OkxMarketUniverse.fetchUniverse({request,signal:controller.signal});if(id!==generation)return;markets=u.markets;catalogAt=u.asOfMs;window.dispatchEvent(new CustomEvent('ca-market-catalog',{detail:{symbols:markets.map(m=>m.symbol),asOfMs:catalogAt}}));rows=[];progress.max=Math.max(1,markets.length);progress.value=0;status.textContent='Отобрано '+markets.length+' из '+u.eligibleCount+' подходящих. История не проверена.';draw();}
+  try{const u=await fetchUniverse(controller.signal);if(id!==generation)return;markets=u.markets;catalogAt=u.asOfMs;window.dispatchEvent(new CustomEvent('ca-market-catalog',{detail:{symbols:markets.map(m=>m.symbol),asOfMs:catalogAt}}));rows=[];progress.max=Math.max(1,markets.length);progress.value=0;status.textContent='Отобрано '+markets.length+' из '+u.eligibleCount+' подходящих. История не проверена.';draw();}
   catch(e){if(id===generation)status.textContent='Ошибка каталога: '+String(e?.message||e)+'. Стартовые инструменты доступны в списке графика.';}
   finally{busy=false;controller=null;if(cancelled)status.textContent='Остановлено.';sync();}
  }

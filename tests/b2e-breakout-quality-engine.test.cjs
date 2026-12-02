@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/b2e-breakout-quality-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/b2e-breakout-quality-engine.mjs', '../src/analysis/b2e-breakout-quality-engine.js', 'B2EBreakoutQualityEngine');
 
 const STEP = 3600000;
 const LAG = 500;

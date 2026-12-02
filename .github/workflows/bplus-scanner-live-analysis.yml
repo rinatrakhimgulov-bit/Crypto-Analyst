@@ -3,8 +3,34 @@ on:
   push:
     branches:
       - architecture/crypto-analyst-v2
+      - architecture/modular-core-2026-12-01
     paths:
       - 'tests/bplus-scanner-live-analysis.cjs'
+      - 'src/app/data/market-data-runtime.cjs'
+      - 'tools/build-bplus-scanner-phone.cjs'
+      - 'src/app/scanner/**'
+      - 'src/app/runtime/**'
+      - 'src/app/bootstrap/**'
+      - 'src/app/module-registry.json'
+      - 'src/app/browser-entry.mjs'
+      - 'tools/build-bplus-esm.cjs'
+      - 'package-lock.json'
+      - 'package.json'
+      - 'src/app/index.template.html'
+      - 'src/app/ui/**'
+      - 'src/app/chart/**'
+      - 'src/app/journal/**'
+      - 'src/journal/**'
+      - 'src/core/**'
+      - 'src/app/build-manifest.json'
+      - 'tools/validate-module-architecture.cjs'
+      - 'src/analysis/**'
+      - 'src/data/**'
+      - 'tools/build-bplus-modular.cjs'
+      - 'tools/build-bplus-visual.cjs'
+      - 'src/data/okx-market-universe.js'
+      - 'tools/build-bplus-scanner-core.cjs'
+      - 'tools/build-bplus-scanner-phone.cjs'
       - '.github/workflows/bplus-scanner-live-analysis.yml'
   workflow_dispatch:
 permissions:
@@ -18,12 +44,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: npm install --no-save playwright@1.58.2
+      - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: node tools/build-bplus-scanner-phone.cjs
+      - run: npm run build:esm -- phone
       - name: Diagnose ZEC daily history depth without changing admission
         run: node tests/bplus-zec-history-diagnostic.cjs
       - name: Real OKX data through B1 B2 scanner, 25 markets 4H plus 3 each 1H and 1D
+        env:
+          CA_TEST_HTML: dist/bplus-esm-phone.html
         run: node tests/bplus-scanner-live-analysis.cjs
       - uses: actions/upload-artifact@v4
         if: always()

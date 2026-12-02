@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.js');
+const { analyze: analyzeH, ENGINE_VERSION: B2H_ENGINE_VERSION } = require('../src/analysis/b2h-trendline-engine.mjs').default;
 const { loadRows, runStructure, FILES, STEP, LAG, QUALITY } = require('./shadow_context_replay_base.cjs');
 
 const REPORT = 'b2h_historical_replay_report.json';

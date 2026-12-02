@@ -4,9 +4,6 @@ on:
     branches:
       - architecture/crypto-analyst-v2
       - architecture/modular-core-2026-12-01
-      - architecture/modular-runtime-lifecycle-2026-12-01
-      - architecture/modular-chart-ui-2026-12-01
-      - architecture/modular-provider-selection-2026-12-01
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,9 +21,6 @@ jobs:
       - run: node tests/bplus-basic-analytics.test.cjs
       - run: node tests/bplus-coordinator-chart.test.cjs
       - run: node tests/bplus-application-runtime.test.cjs
-      - run: node tests/bplus-live-data-lifecycle.test.cjs
-      - run: node tests/bplus-chart-controls.test.cjs
-      - run: node tests/bplus-market-adapter-selection.test.cjs
       - run: node tests/bplus-journal-service.test.cjs
       - run: node tools/build-stage-b-compat.cjs --verify-baseline
       - run: node tests/bplus-market-presentation.test.cjs
@@ -34,11 +28,27 @@ jobs:
       - run: node tests/bplus-scan-analyzer.test.cjs
       - run: node tests/bplus-scanner-request-gate.test.cjs
       - run: node tools/build-bplus-scanner-core.cjs
+      - run: node tests/bplus-market-data-runtime.test.cjs
+      - run: node tests/bplus-okx-live-tick-controller.test.cjs
+      - run: node tests/bplus-chart-controls-controller.test.cjs
+      - run: node tests/bplus-journal-cloud-receipt-store.test.cjs
+      - run: node tests/bplus-application-bootstrap.test.cjs
       - run: node tests/bplus-modular-build.test.cjs
       - run: node tools/build-bplus-modular.cjs
       - run: node tools/build-bplus-visual.cjs
       - run: node tools/build-bplus-phone-preview.cjs
       - run: node tools/build-bplus-scanner-phone.cjs
+      - name: Install reproducible toolchain from committed lock
+        run: npm ci --no-audit --no-fund
+      - run: npm run build:esm
+      - run: npm run test:esm-artifact
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: |
+            dist/bplus-esm-*.html
+            dist/bplus-esm-*.html.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
@@ -51,6 +61,7 @@ jobs:
           if-no-files-found: error
 
   browser:
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -58,7 +69,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: npm install --no-save playwright@1.58.2
+      - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: node tools/build-bplus-modular.cjs
       - name: Generated modular runtime market and live-price browser test
@@ -116,9 +127,111 @@ jobs:
           CA_TEST_HTML: dist/bplus-scanner-phone.html
           CA_SCANNER_CORE: '1'
         run: node tests/okx-preview-browser.test.cjs
+      - name: Download exact native ESM artifacts from verification
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: dist
+      - run: npm run test:esm-artifact
+      - name: Native ESM analytical result parity
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/bplus-browser-analytics-parity.test.cjs
+      - name: Native ESM market and live-price regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/okx-preview-browser.test.cjs
+      - name: Native ESM journal migration regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Native ESM chart and Bybit fixture integration
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/b2-app-browser-integration.cjs
+      - name: Native ESM scanner profile market and navigation regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-scanner.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs
+      - name: Native ESM phone storage and cloud isolation
+        env:
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/bplus-phone-preview.test.cjs
+      - name: Native ESM scanner navigation and market regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: crypto-analyst-visual-review
           path: dist/bplus-*.png
           if-no-files-found: warn
+
+  webkit:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - name: Download exact native ESM artifacts from verification
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: dist
+      - run: npm run test:esm-artifact
+      - name: WebKit analytical parity
+        env:
+          CA_BROWSER: webkit
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/bplus-browser-analytics-parity.test.cjs
+      - name: WebKit isolated journal and cloud safety
+        env:
+          CA_BROWSER: webkit
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/bplus-phone-preview.test.cjs
+      - name: WebKit scanner, price and navigation regression
+        env:
+          CA_BROWSER: webkit
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs
+
+  browser-acceptance:
+    needs: [verify, browser, webkit]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Download exact native ESM artifacts from verification
+        uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-unverified
+          path: dist
+      - run: npm run test:esm-artifact
+      - name: Record browser acceptance for exact artifact
+        env:
+          CA_ACCEPTED_SHA: ${{ github.sha }}
+          CA_ACCEPTED_RUN: ${{ github.run_id }}
+        run: |
+          node -e "const fs=require('node:fs');const m=JSON.parse(fs.readFileSync('dist/bplus-esm-phone.html.json'));fs.writeFileSync('dist/bplus-browser-acceptance.json',JSON.stringify({commit:process.env.CA_ACCEPTED_SHA,workflowRun:process.env.CA_ACCEPTED_RUN,profile:m.profile,htmlSha256:m.htmlSha256,architecture:'passed',chromium:'passed',webkit:'passed',liveOKX:'separate workflow',physicalIPhone:'not verified',deployment:'not authorized'},null,2)+'\n')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-analyst-browser-verified-phone
+          path: |
+            dist/bplus-esm-phone.html
+            dist/bplus-esm-phone.html.json
+            dist/bplus-browser-acceptance.json
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');
-const engine=require('../src/analysis/volume-context-engine.js');
+const engine=require('../src/analysis/volume-context-engine.mjs').default;
 function study(csv,engine,symbol,timeframe,step){
  const lines=csv.trim().split(/\r?\n/);if(lines.shift()!=='timestamp,open,high,low,close,volume,turnover,timestamp_string')throw Error('header');
  const a=lines.map((l,i)=>{const p=l.split(','),[t,open,high,low,close,volume_base,volume_quote]=p.slice(0,7).map(Number);if(p.length!==8||!Number.isSafeInteger(t)||t%step||![open,high,low,close].every(v=>Number.isFinite(v)&&v>0)||high<Math.max(open,close)||low>Math.min(open,close)||![volume_base,volume_quote].every(v=>Number.isFinite(v)&&v>=0)||(volume_base===0)!==(volume_quote===0))throw Error('row '+i);return {open,high,low,close,volume_base,volume_quote,closed:true,closeTime:t+step+500};});

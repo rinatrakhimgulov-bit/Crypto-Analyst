@@ -1,0 +1,23 @@
+name: OKX live WebSocket smoke
+on:
+  push:
+    branches:
+      - architecture/modular-core-2026-12-01
+    paths:
+      - 'src/data/okx-live-ticker.js'
+      - 'tests/okx-live-ws-probe.cjs'
+      - '.github/workflows/okx-live-ws-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-websocket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Subscribe to the real public OKX BTC perpetual ticker
+        run: node tests/okx-live-ws-probe.cjs

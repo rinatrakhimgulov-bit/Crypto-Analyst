@@ -11,4 +11,6 @@ function testAll(S,A){
  const s=S(O,E).create();let n=0;const eq=(a,b)=>{A.equal(a,b);n++};
  eq(s.update(make(3)).bootstrap_reason,'SESSION_START');eq(s.update(make(4,2)).retained,4);eq(captures.at(-1),true);eq(s.update(make(4,2)).retained,4);eq(captures.at(-1),false);eq(s.update(make(3)).reason,'OUT_OF_ORDER_SNAPSHOT');eq(s.update(make(7,5)).bootstrap_reason,'GAP_REBOOTSTRAP');eq(s.update(make(8,6,'ETHUSDT')).bootstrap_reason,'SESSION_START');const x=make(9,7,'ETHUSDT');x.snapshot.candles_by_timeframe['1h'][0].close=99;eq(s.update(x).reason,'CLOSED_CANDLE_REVISION');eq(s.update(make(9,7,'ETHUSDT')).bootstrap_reason,'SESSION_START');eq(s.update({...make(10,8,'ETHUSDT'),block:true}).reason,'TEST');s.reset();eq(s.update(make(11,9)).bootstrap_reason,'SESSION_START');return n;
 }
-console.log(testAll(createSession,A)+' session checks PASS');
+const legacyCount=testAll(createSession,A),esmCount=testAll(require('../src/analysis/anchored-vwap-session.mjs').createSession,A);
+A.equal(esmCount,legacyCount);
+console.log(esmCount+' anchored-vwap-session checks PASS in both implementations');

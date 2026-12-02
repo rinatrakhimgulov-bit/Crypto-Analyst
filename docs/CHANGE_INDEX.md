@@ -663,3 +663,67 @@ Market Journal must include WAIT and skipped observations, distinguish paper obs
 | 2026-11-29 | R2 Causal Evidence Pipeline | `src/analysis/causal-evidence-pipeline.js`, embedded `CryptoAnalyst_StageA_S6_updated.html`, `tests/causal-evidence-pipeline*.test.cjs`, `tests/b2-app-browser-integration.cjs`, `.github/workflows/r2-*.yml`, `docs/specs/R2_CAUSAL_EVIDENCE_PIPELINE_V1_SPEC_2026-11-29.md` | Draft PR #67; code/test head `c053d6e`; R2 21/21 + parity 5/5, analytical regression, Chromium/mobile and dense replay all SUCCESS; artifact `15299757879`; diagnostic-only; no main/deploy changes |
 
 | 2026-11-29 | B2-H causal trendline/ray candidate | `src/analysis/b2h-trendline-engine.js`, `tests/b2h-trendline-engine.test.cjs`, `tools/b2h_historical_replay.cjs`, `.github/workflows/b2h-historical-replay.yml`, `.github/workflows/b2-app-integration.yml`, `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md` | Draft PR #85 stacked on TA-2; 33/33 isolated V8 fixtures PASS; exact source/inline parity; chart layer and Structure panel integrated; exact-head CI and BTC/ETH full replay pending; diagnostic only |
+
+
+## 2026-12-01 — B+ Bybit live-hook ownership
+
+- Added `application.bybit-live-hooks-controller` and wired it into the market-workspace composition root.
+- Removed the four direct Bybit hook assignments from the modular host transform.
+- Added callback ownership, attach/detach and regression tests.
+- Frozen Stage B compatibility output remains the baseline and is not modified.
+
+
+## 2026-12-01 — B+ chart refresh/reset action ownership
+
+- Added Refresh and Reset View actions to the chart controls controller.
+- Removed direct legacy-host listeners from the modular build path.
+- Added action and composition-root regression coverage.
+
+
+## 2026-12-01 — B+ application startup composition
+
+- Added `application.startup-controller` for auth/journal initialization and market runtime startup/shutdown.
+- Composed initialize, attach and start through the application workspace root.
+- Added rollback, idempotency, market switching/restart and startup error regression coverage.
+- Removed direct startup calls from the modular host transform.
+
+
+## 2026-12-01 — B+ Stage B MTF action ownership
+
+- The application composition root now owns the Stage B MTF button listener.
+- Added idempotent lifecycle and post-detach tests.
+- Removed the corresponding direct binding from the modular legacy host.
+
+
+## 2026-12-01 — B+ Stage B MTF diagnostic execution
+
+- Added `application.stage-b-mtf-controller` and registered its analysis/data/legacy dependencies.
+- Moved MTF diagnostic execution, cancellation and panel rendering out of the legacy fragment.
+- Delegated the existing button action through the application composition root.
+- Added isolated and integration regression coverage; diagnostic authority remains read-only.
+
+
+## 2026-12-01 — M2 application composition acceptance
+
+- B+ compatibility/browser suite: SUCCESS (26/26 browser steps) on code head `29bc0c25`.
+- R2 browser/mobile integration: SUCCESS.
+- Analytical Engine Integration Candidate: SUCCESS.
+- Live OKX scanner admission: SUCCESS; 169 requests, 25/25 4H, 3/3 1H, 3/4 1D; ZEC 1D correctly blocked for insufficient listing history.
+- Registry: 93 modules, 26 isolated factories; generated browser release: 25 runtime factories.
+- M2 accepted; M3 global-compat/legacy-fragment migration is next. PR #122 remains Draft and unmerged.
+
+
+## 2026-12-01 — M3 future workspace controller
+
+- Added isolated `ui.future-workspace-controller` and explicit browser dependency injection.
+- Kept the frozen compatibility UI source unchanged; build enforces Git blob and extracted-body parity.
+- Preserved the scanner-specific workspace host override.
+- B+ compatibility/browser suite passed on code head `8fbff3e`; R2 and live scanner workflows were pending.
+
+## 2026-12-01 — M3 scanner UI lifecycle controller
+
+- Added `ui.scanner-controller` as a dependency-injected scanner UI factory.
+- Retained the original scanner UI and bootstrap files as build-only parity sources with Git blob and exact body checks.
+- Added deterministic unmount cleanup for listeners, observers, abort controllers, intervals and host content.
+- Added isolated and real-browser lifecycle regression coverage.
+- No scanner analytics or trading-decision logic changed; exact-head CI pending.

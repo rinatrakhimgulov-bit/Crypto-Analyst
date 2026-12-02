@@ -1,10 +1,25 @@
 Crypto Analyst — AI Handover & Product Foundation
 
-Версия документа: 1.0
+Версия документа: 1.1
 Дата создания: 26.11.2026
+Дата актуализации: 01.12.2026
 Репозиторий: rinatrakhimgulov-bit/Crypto-Analyst
 Основная ветка: main
 Основной исходный файл: CryptoAnalyst_StageA_S6_updated.html
+Активная модульная ветка: architecture/modular-core-2026-12-01
+Draft PR: #122 (base: architecture/crypto-analyst-v2; не объединён)
+
+## Текущий статус модульной архитектуры — 01.12.2026
+
+- Архитектура: modular monolith, один application composition root, один generated browser release.
+- Реестр: 95 модулей; 28 isolated factories; 25 runtime factories в базовом модульном core, 26 в визуальном browser release и 27 в scanner-core candidate; 44 global-compat modules; 4 build-only entries; 31 legacy fragment.
+- M2 application composition прошёл B+ compatibility/browser, R2 browser/mobile, analytical regression и live OKX scanner admission на code head 29bc0c25.
+- Live scanner: 169 запросов без transport/browser errors; 25/25 допущены на 4H, 3/3 на 1H, 3/4 на 1D; ZEC 1D корректно заблокирован из-за недостаточной истории.
+- Hardening `f9f49d4` удалил скрытые `globalThis` fallback из новых Bybit/MTF factories. Exact-head CI на `8fbff3e` завершился 5/5 SUCCESS, включая R2 browser/mobile и live OKX scanner admission. M3 продолжен выделением `createScannerUiController`; текущий extraction ожидает отдельной exact-head проверки.
+- Stage B compatibility baseline не изменён. PR #122 остаётся Draft; main не трогали.
+- M3: `ui.scanner-controller` изолирует Scanner UI lifecycle; legacy browser scripts сохранены как build-only parity sources. Контроллер управляет listener/observer/abort/timer cleanup. Далее — analysis/data modules и legacy fragments. Vite не вводить до чистой ESM entrypoint.
+- Нельзя трактовать архитектурные или scanner admission тесты как доказательство точности торговых прогнозов или прибыльности.
+
 
 ⸻
 

@@ -1,5 +1,5 @@
 'use strict';
-const R=require('./b2_historical_replay.cjs'),P=require('../src/analysis/event-anchored-profile-engine.js');
+const R=require('./b2_historical_replay.cjs'),P=require('../src/analysis/event-anchored-profile-engine.mjs').default;
 function study(rows,children,symbol,tf,lowerTf,R,P){
  const step=R.STEP[tf],ls=R.STEP[lowerTf],lag=R.LAG,byClose=new Map(children.map((x,i)=>[x.close_time_ms,i])),start=Date.UTC(2024,0,1),end=Date.UTC(2025,0,1);
  const stats={symbol,tf,lowerTf,attempts:0,valid:0,skippedNoEvent:0,blocked:{},maxBaseDiff:0,maxQuoteDiff:0,pocAbsPct:[],rangeBars:[],prefixChecks:0};

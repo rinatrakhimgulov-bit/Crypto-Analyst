@@ -1,10 +1,20 @@
 
 # Crypto Analyst — Project State
 
-**Дата актуализации:** 2026-11-29  
+**Дата актуализации:** 2026-12-02  
 **Основная ветка:** `main`  
-**Основной исходный файл:** `CryptoAnalyst_StageA_S6_updated.html`  
-**Текущее состояние:** B2-A–B2-G находятся в `main`; B3 chart UI также находится в `main`. TA-2 новый интерфейс вынесен в Draft PR #84 и пока не объединён. B2-H реализован отдельным диагностическим модулем в Draft PR #85, который построен поверх ветки TA-2. B1/B2 ядро и LONG/SHORT/WAIT не должны меняться из-за B2-H. Текущие exact-head GitHub Actions для B2-H исторического replay и браузерной интеграции ожидаются; проверка владельцем на iPhone/Safari не выполнена.
+**Текущий этап:** B+ (модульная архитектура); следующий этап F после приёмки.  
+**Рабочая ветка:** `architecture/modular-core-2026-12-01`, [Draft PR #122](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/pull/122), base `architecture/crypto-analyst-v2`. Main и стабильный пользовательский релиз не изменены.
+
+## 0. Текущий статус модульной архитектуры (2026-12-02)
+
+- Modular monolith, один исходный граф и composition root `src/app/browser-entry.mjs`, автоматическая сборка `npm run build` через esbuild, закреплённый lockfile. HTML — артефакт, не источник редактирования.
+- 118 записей реестра: 59 ESM, 28 isolated factories, 12 CommonJS, 14 build-only, 5 assets; активных global-compat/legacy нет. Замороженные файлы и старые сборщики остаются для регрессии и отката.
+- M1–M3: физическое выделение и контроль слоёв реализованы; M4: единый исходный граф и три профиля сборки реализованы; M5: платформенные оболочки отложены до финального этапа; M6: приёмка B+ в процессе.
+- Head `92b1510`: 17/18 workflows успешно, включая [архитектуру, Chromium и WebKit](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46812479272) и [живой OKX](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46812479283). Отдельная реальная проверка Bybit не прошла; OKX основной рабочий путь.
+- Head `698153d`: проверка артефактов schema 2, модульные тесты и WebKit прошли на [run 46830151995](https://github.com/rinatrakhimgulov-bit/Crypto-Analyst/actions/runs/46830151995); полный Chromium и live OKX ещё выполнялись при проверке.
+- Новый CI gate: браузеры тестируют один и тот же артефакт verify; отдельная выдача browser-verified phone возможна только после успешных verify, Chromium и WebKit. Live OKX — отдельный обязательный для приёмки результат; физический iPhone требует ручной проверки владельцем. Новый gate пока не подтверждён запуском.
+- Следующий этап F: независимая комплексная валидация аналитики, не автоматический переход по результатам архитектурных тестов. Торговая политика, журнал, формулы, стабильный релиз и main не изменены.
 
 ---
 
@@ -1333,3 +1343,28 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - The historical harness replays every closed candle with a 260-bar rolling window on BTCUSDT/ETHUSDT at 1h/4h/1d. It includes prefix injection, policy/pivot/touch/cap sensitivity and lifecycle metrics. The first complete run passed; all 18 per-series prefix comparisons were true. Its aggregate counter referenced an old field name and incorrectly displayed zero; this is fixed. A stricter exact-current-head run now compares full candidate/lifecycle output and is pending.
 - The archive is third-party Bybit perpetual OHLCV, not live capture. The B1 quality wrapper is synthetic in this harness. Geometry/frequency/causality evidence is not predictive edge, win rate or profitability.
 - Specification: `docs/specs/B2H_TRENDLINE_RAY_GEOMETRY_SPEC_2026-11-29.md`. Do not connect B2-H to B7 or LONG/SHORT/WAIT, and do not merge/deploy, before historical evidence and explicit review.
+
+
+## 2026-12-02 — M3 analytical migration checkpoint
+
+Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI jobs SUCCESS, including browser, verify, browser-integration, analytical-regression and live-analysis. First ESM group (Market Regime, Market Impulse Event, Squeeze) enters the candidate build through lexical bindings with exact frozen-source parity; new head CI pending. No changes to formulas, journal, scenario authority or main. Continue M3, then M4–M6. Owner-approved next product milestone after modular migration is comprehensive validation (F), before further feature expansion. See MODULAR_ARCHITECTURE_V1.md.
+
+
+## 2026-12-02 — analytical and data/journal ESM checkpoint
+34/34 analytical modules and 6 data/journal modules now have native ESM sources, emitted through the transitional parity-checked browser builder. Frozen UMD/Stage B untouched. Registry: 40 ESM, 28 isolated factories, 4 global-compat, 31 legacy fragments. Head 37b472a passed verify and REST parity; browser failed a stale UMD-presence test. Browser source checks updated; exact-head CI pending. Remaining: real legacy boundaries, UI/scanner composition, single production build, full parity and acceptance. F precedes feature expansion. See MODULAR_ARCHITECTURE_V1.md.
+
+
+## 2026-12-02 — B1 and shared workspace checkpoint
+34/34 analytic, 6 OKX/journal ESM boundaries, seven B1/policy/format/self-test ESM modules and three UI bootstraps. B1 bb51419 verify passed 32/32 contract, 72/72 quality, 20/20 MTF. Shared workspace controller now composed for both chart and scanner; no full scanner UI duplicate in builder. Registry standalone global-compat zero; remaining 24 legacy fragments and true single ESM build still open. Full exact-head CI pending; earlier 2f7a9ba browser passed, Bybit observation 403. No main changes. F next only after B+ acceptance.
+
+
+## 2026-12-02 — runtime and presentation checkpoint
+2794411 main candidate checks passed. 72bf52a connection/MTF extraction verify passed; this commit extracts panels/market view with parity and an explicit OKX REST replay callback. Active legacy fragment count 11 (Stage A mocks and final host wiring). Single ESM build and final acceptance remain open. Exact-head tests pending; Bybit diagnostic HTTP 403 remains an external blocker. No feature or algorithm changes.
+
+
+## 2026-12-02 — final legacy host checkpoint
+Stage A diagnostic suite and dynamic socket/timer host extracted, final host composition imports journal/cloud/bootstrap factories. Zero active legacy/global-compat entries (original sources preserved as frozen compatibility inputs). New exact-head CI pending. Full Stage A suite and native ESM single build remain to be verified; do not treat registry count as final B+ acceptance. F next only after B+.
+
+
+## 2026-12-02 — native ESM entry candidate
+57 ESM modules and 28 factories at previous a1c8e25, zero active legacy/global-compat; all five main checks passed. Native browser entry and single esbuild pipeline introduced, with graph/source hash verification and native core/scanner/phone candidate tests. Lockfile CI generation pending; full browser parity and physical phone acceptance not completed. Stable version/main unchanged. F remains next milestone.

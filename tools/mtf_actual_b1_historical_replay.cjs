@@ -1,9 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-function loadApi(html){
- const a=html.indexOf("const B1DataContract ="),b=html.indexOf("window.B1MtfSelfTest",a),p=html.indexOf("const B2_POLICY_A ="),q=html.indexOf("const B2_POLICY_D =",p);
- if([a,b,p,q].some(x=>x<0))throw Error('App source boundaries changed');
- return new Function("const B1_FINALITY_SAFETY_LAG_MS=500;\n"+html.slice(a,b)+html.slice(p,q)+"\nreturn {B1DataContract,B1QualityValidator,B1MtfEngine,B2_POLICY_A,B2_POLICY_B,B2_POLICY_C};")();
+function loadApi(){
+ return {...require('../src/data/b1-data-contract.mjs'),...require('../src/data/b1-quality-validator.mjs'),...require('../src/data/b1-mtf-engine.mjs'),...require('../src/app/analysis/b2-policies.mjs')};
 }
 function createStudy(api,engines){
  const step={'1d':86400000,'4h':14400000,'1h':3600000},interval={'1d':'D','4h':'240','1h':'60'},tfs=Object.keys(step),count=260,lag=500;
@@ -76,5 +74,5 @@ function createStudy(api,engines){
  }
  return {study,assemble,analyze};
 }
-const api=loadApi(fs.readFileSync(path.join(__dirname,'../CryptoAnalyst_StageA_S6_updated.html'),'utf8')),engines={A:require('../src/analysis/b2-causal-swing-engine.js'),B:require('../src/analysis/b2b-swing-sequence-engine.js'),C:require('../src/analysis/b2c-swing-structure-engine.js'),F:require('../src/analysis/b2f-mtf-structure-confluence-engine.js'),M:require('../src/analysis/mtf-read-only-context.js')};
+const api=loadApi(),engines={A:require('../src/analysis/b2-causal-swing-engine.mjs').default,B:require('../src/analysis/b2b-swing-sequence-engine.mjs').default,C:require('../src/analysis/b2c-swing-structure-engine.mjs').default,F:require('../src/analysis/b2f-mtf-structure-confluence-engine.mjs').default,M:require('../src/analysis/mtf-read-only-context.mjs').default};
 const S=createStudy(api,engines),dir=process.argv[2];if(!dir)throw Error('verified archive directory required');const step={'1d':86400000,'4h':14400000,'1h':3600000},file={'1d':'D','4h':'240','1h':'60'};const out=[];for(const symbol of ['BTCUSDT','ETHUSDT']){const rows={};for(const tf of Object.keys(step)){const csv=fs.readFileSync(path.join(dir,symbol+'_'+file[tf]+'.csv'),'utf8');rows[tf]=csv.trim().split(/\r?\n/).slice(1).map(l=>{const [open_time_ms,open,high,low,close,volume_base,volume_quote]=l.split(',').slice(0,7).map(Number);return {open_time_ms,close_time_ms:open_time_ms+step[tf],open,high,low,close,volume_base,volume_quote};});for(let i=1;i<rows[tf].length;i++)if(rows[tf][i].open_time_ms-rows[tf][i-1].open_time_ms!==step[tf])throw Error('archive grid '+symbol+tf);}out.push(S.study(rows,symbol,Date.UTC(2024,0,1),Date.UTC(2024,3,1)));}console.log(JSON.stringify({mode:'actual HTML B1 MTF validator + B2 A/B/C/F, archive candles, simulated transport and finality, not live permission',results:out},null,2));

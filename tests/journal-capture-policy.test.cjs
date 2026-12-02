@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const p=require('../src/journal/journal-capture-policy.js');
+const p=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/journal/journal-capture-policy.mjs','../src/journal/journal-capture-policy.js','JournalCapturePolicy',['decide','compact','signature','lastClosed']);
 assert.ok(fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8').includes(fs.readFileSync('src/journal/journal-capture-policy.js','utf8').trim()));
 const base=100000000,period=3600000,record={market:{symbol:'BTCUSDT',interval:'60'},capturedAtMs:base,capturePolicy:{closedTs:base,signature:'A'}};
 const f=(ts,now,sig='A',rows=[record],symbol='BTCUSDT')=>p.decide(rows,symbol,'60',ts,now,sig);

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/causal-evidence-pipeline.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/causal-evidence-pipeline.mjs', '../src/analysis/causal-evidence-pipeline.js', 'CausalEvidencePipeline');
 
 const TF = '1h';
 const STEP = 3600000;

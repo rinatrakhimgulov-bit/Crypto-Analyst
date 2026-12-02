@@ -1480,3 +1480,88 @@ The exact-head 7,530-snapshot replay supersedes the earlier preliminary statemen
 - Manual chart annotation agreement and live Safari visual confirmation remain outstanding.
 - Parallel channels, manual drawing tools, geometric formations, expanded candle/volume analysis and hidden-future historical UI are not included in this PR.
 - PR #85 remains Draft and unmerged.
+
+
+## 2026-12-01 — B+ Bybit live-hook ownership extraction
+
+**Branch:** `architecture/modular-core-2026-12-01`  
+**Scope:** modular application composition only; frozen Stage B source remains unchanged.
+
+- Added `createBybitLiveHooksController` as a separate application-layer factory. It owns the four Bybit callback bindings and their attach/detach lifecycle.
+- Moved `onStatus`, `onRecovered`, `onTicker` and `onKline` registration out of the legacy inline host and into the modular composition root.
+- Hook detach restores the previous callback only when the controller still owns the slot; a later owner is not overwritten.
+- Added isolated unit tests and expanded application-bootstrap integration tests.
+- No WebSocket protocol, candle handling, data-quality rules, B1/B2 logic, scenario logic or journal schema changed.
+- Exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner CI passed on code head `29bc0c25`.
+
+
+## 2026-12-01 — B+ chart refresh/reset action extraction
+
+- Moved the Refresh and Reset View DOM bindings into `createChartControlsController`.
+- Refresh continues to call `loadAndAnalyze(false)`; Reset View continues to call `chart.resetView()`.
+- Both bindings now share the chart controller's attach/detach lifecycle, with isolated unit tests and bootstrap callback verification.
+- Removed the corresponding direct event listeners from the modular host transform.
+- No chart drawing, market-data, B1/B2, scenario or journal behavior was changed.
+- Exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner CI passed on code head `29bc0c25`.
+
+
+## 2026-12-01 — B+ application startup composition
+
+- Added `createApplicationStartupController` for auth initialization, journal initialization, initial analysis, periodic polling and provider startup/shutdown.
+- Composed the startup controller through `createApplicationBootstrap`, making the market-workspace root responsible for explicit initialize/attach/start sequencing.
+- Startup is idempotent; stop is idempotent; failed polling/stream startup attempts trigger cleanup.
+- Removed the corresponding direct initialization and startup calls from the modular legacy host transform.
+- Added isolated startup tests and expanded bootstrap integration coverage.
+- No B1/B2 algorithms, data contracts, WebSocket protocol, candle finality or journal schema changed.
+- Exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner CI passed on code head `29bc0c25`.
+
+
+## 2026-12-01 — B+ Stage B MTF action binding
+
+- Moved the Stage B MTF button listener into the application composition root.
+- Preserved the original `runStageBMtf(event)` callback and its execution order.
+- Added attach/detach and post-detach regression assertions.
+- Removed the direct event listener from the modular fragment transform.
+- The underlying MTF calculations and B2 logic were not modified.
+
+
+## 2026-12-01 — B+ Stage B MTF diagnostic execution extraction
+
+- Added `createStageBMtfController` to own the MTF probe's B1-MTF fetch, B2A/B2B/B2C structure analysis and B2F confluence orchestration.
+- Preserved existing policy versions, finality safety lag and the `DIAGNOSTIC_ONLY` authority.
+- Moved generation-based cancellation, progress/status output and stale-result rejection into the isolated controller.
+- The application composition root delegates its existing MTF button action and resets the controller on market changes.
+- Added isolated pipeline, error, cancellation and bootstrap regression coverage.
+- No trading scenario or decision authority changed.
+- Exact-head CI is pending for this checkpoint.
+
+
+## 2026-12-01 — M2 application composition acceptance
+
+- Accepted the M2 application composition boundary after exact-head B+ compatibility/browser, R2 browser/mobile, analytical regression and live OKX scanner workflows passed on code head `29bc0c25`.
+- The browser release invokes 25 runtime factories. The registry contains 93 modules, 26 isolated factories, 45 global-compat modules, 3 build-only entries, 6 assets, 12 CommonJS modules and one quarantined legacy module.
+- Live OKX scanner admission completed 169 requests with zero transport/page errors: 25/25 4H, 3/3 1H, 3/4 1D; ZEC 1D was blocked for insufficient listing history.
+- MTF diagnostic authority remains `DIAGNOSTIC_ONLY`; no B1/B2 formulas, LONG/SHORT/WAIT policy, journal schema or Stage B compatibility baseline changed.
+- Hardening commit `f9f49d4` removes implicit global fallbacks from new Bybit/MTF factories. Architecture/unit/build verification passed; its full browser rerun is still pending.
+- Next phase: M3 migration of remaining global-compat browser modules and ordered legacy fragments.
+
+
+## 2026-12-01 — M3 future workspace controller extraction
+
+- Added `ui.future-workspace-controller` as an isolated CommonJS factory used by the modular visual browser release.
+- Injected `window`, `document`, `journalState`, `Event`, `MutationObserver`, `Date` and `requestAnimationFrame`; no hidden `globalThis` dependencies.
+- Preserved the original `future-workspace.js` for the frozen compatibility path.
+- Added Git blob fingerprint and extracted-body parity checks so the modular controller cannot silently drift from the compatibility source.
+- Kept the scanner-core candidate's dynamic OKX catalogue workspace override intact.
+- Registry: 94 modules, 27 isolated factories; base modular core 25 runtime factories; visual browser release 26.
+- B+ compatibility/browser suite passed on `8fbff3e` with all 22 functional browser steps. R2 mobile integration and live OKX scanner admission were still in progress at the time of this entry.
+
+## 2026-12-01 — M3 scanner UI lifecycle controller
+
+- Added isolated `ui.scanner-controller` and moved the scanner UI into a dependency-injected factory.
+- Kept `scanner-ui.js` and `scanner-ui-bootstrap.js` unchanged as build-only parity sources; the scanner-core builder checks both Git blob fingerprints and exact extracted-body parity.
+- Added explicit injection for DOM, window, AbortController, MutationObserver, CustomEvent, Date and interval functions.
+- Added idempotent mount/unmount; unmount cancels the active scan, aborts pending requests, disconnects observers, clears the 15-second refresh interval, removes event listeners and restores the host's original child nodes.
+- Added isolated dependency/fail-closed tests and a real-browser lifecycle regression that verifies all tracked resources return to zero after unmount.
+- No scanner scheduling, OKX pacing, B1/B2/Squeeze logic, market universe, B7 interpretation, chart decisions, journal schema or Stage B compatibility baseline changed.
+- Scanner-core candidate runtime composition increases from 26 to 27 factories. Exact-head CI is pending.

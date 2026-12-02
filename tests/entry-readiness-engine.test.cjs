@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { analyze } = require('../src/analysis/entry-readiness-engine.js');
+const { analyze } = require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/entry-readiness-engine.mjs', '../src/analysis/entry-readiness-engine.js', 'EntryReadinessEngine');
 
 const STEP = 3600000;
 const LAG = 500;

@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');
-const engine=require('../src/analysis/squeeze-engine.js');
+const engine=require('../src/analysis/squeeze-engine.mjs').default;
 function study(csv,engine,symbol,timeframe,step){
   const check=(v,m)=>{if(!v)throw Error(m)};
   const rows=csv.trim().split(/\r?\n/);check(rows.shift()==='timestamp,open,high,low,close,volume,turnover,timestamp_string','header');

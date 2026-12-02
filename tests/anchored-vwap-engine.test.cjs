@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),E=require('../src/analysis/anchored-vwap-engine.js');
+const assert=require('node:assert/strict'),E=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/anchored-vwap-engine.mjs', '../src/analysis/anchored-vwap-engine.js', 'AnchoredVwapEngine', ["analyze"]);
 function testAll(E,A){
  const step=3600000,a=Array.from({length:80},(_,i)=>({open:100,high:102,low:98,close:100,volume_base:10,volume_quote:1000,closeTime:(i+1)*step,closed:true}));
  const input={candles:a,cutoff:80*step,intervalMs:step,symbol:'BTCUSDT',timeframe:'1h',snapshotId:'s',qualityStatus:'VALID',anchors:[]};

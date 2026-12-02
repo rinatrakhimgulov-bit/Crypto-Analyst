@@ -1,12 +1,10 @@
 'use strict';
 const A=require('node:assert/strict');
-const E=require('../src/analysis/anchored-vwap-engine.js');
+const E=require('../src/analysis/anchored-vwap-engine.mjs').default;
 const fs=require('node:fs');
-const F=require('../src/analysis/frozen-zone-retest-engine.js');
-const o=fs.readFileSync(require('node:path').join(__dirname,'../src/analysis/anchored-vwap-orchestrator.js'),'utf8');
-const O=new Function('return ('+o.slice(o.indexOf('function createOrchestrator(E,A,F)'),o.lastIndexOf('});')+1)+');')()(E,{},F);
-const src=fs.readFileSync(require('node:path').join(__dirname,'../src/analysis/anchored-vwap-session.js'),'utf8');
-const S=new Function('return ('+src.slice(src.indexOf('function createSession(O,E)'),src.lastIndexOf('});')+1)+');')();
+const F=require('../src/analysis/frozen-zone-retest-engine.mjs').default;
+const O=require('../src/analysis/anchored-vwap-orchestrator.mjs').createOrchestrator(E,{},F);
+const S=require('../src/analysis/anchored-vwap-session.mjs').createSession;
 const step=3600000,lag=500,scope={symbol:'BTCUSDT',timeframe:'1h',venue:'bybit',marketType:'linear_perpetual'};
 const time=n=>n*step+lag;
 const rows=Array.from({length:140},(_,i)=>({open_time_ms:i*step,close_time_ms:(i+1)*step,open:100,high:101,low:98,close:100,volume_base:10,volume_quote:1000,canonical_symbol:scope.symbol,timeframe:scope.timeframe,market_type:scope.marketType,closed_state:'TIME_DERIVED'}));

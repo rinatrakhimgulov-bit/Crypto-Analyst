@@ -1,5 +1,5 @@
 'use strict';
-const A=require('node:assert/strict'),E=require('../src/analysis/frozen-zone-retest-engine.js');
+const A=require('node:assert/strict'),E=require('./analysis-esm-parity-helper.cjs').compareEngine('../src/analysis/frozen-zone-retest-engine.mjs', '../src/analysis/frozen-zone-retest-engine.js', 'FrozenZoneRetest', ["evaluate"]);
 function testAll(E,A){
  const step=3600000,lag=500,scope={symbol:'BTCUSDT',timeframe:'1h',marketType:'linear_perpetual',venue:'bybit'};
  const bar=(i,close,low=close-1,high=close+1)=>({open:close,close,low,high,open_time_ms:i*step,close_time_ms:(i+1)*step,canonical_symbol:scope.symbol,timeframe:scope.timeframe,market_type:scope.marketType,closed_state:'TIME_DERIVED'});

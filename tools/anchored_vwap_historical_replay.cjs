@@ -1,5 +1,5 @@
 'use strict';
-const R=require('./b2_historical_replay.cjs'),O=require('../src/analysis/anchored-vwap-orchestrator.js'),E=require('../src/analysis/anchored-vwap-engine.js');
+const R=require('./b2_historical_replay.cjs'),O=require('../src/analysis/anchored-vwap-orchestrator.mjs').default,E=require('../src/analysis/anchored-vwap-engine.mjs').default;
 function study(rows,symbol,tf,R,O,E){
  const step=R.STEP[tf],lag=R.LAG,start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1),anchors=[],records=[],collected=new Set(),stats={symbol,tf,cutoffs:0,types:{},excluded:{},replayChecks:0,referenceChecks:0,prefixChecks:0,displayMax:0,activeMax:0,terminal:{},futurePointErrors:0,contextChecks:0,breakVolumeChecks:0,retestVolumeChecks:0};
  const compared=new Set(),changed=new Set(),material=new Set();

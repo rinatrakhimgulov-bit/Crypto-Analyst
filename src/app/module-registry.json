@@ -19,340 +19,362 @@
       "id": "analysis.anchored-vwap-checkpoint-store",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-checkpoint-store.js"
+        "src/analysis/anchored-vwap-checkpoint-store.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.anchored-vwap-session"
+      ]
     },
     {
       "id": "analysis.anchored-vwap-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-engine.js"
+        "src/analysis/anchored-vwap-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.anchored-vwap-orchestrator",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-orchestrator.js"
+        "src/analysis/anchored-vwap-orchestrator.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.anchored-vwap-engine",
+        "analysis.stage-b-context-adapter",
+        "analysis.frozen-zone-retest-engine"
+      ]
     },
     {
       "id": "analysis.anchored-vwap-session",
       "layer": "analysis",
       "files": [
-        "src/analysis/anchored-vwap-session.js"
+        "src/analysis/anchored-vwap-session.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.anchored-vwap-orchestrator",
+        "analysis.anchored-vwap-engine"
+      ]
     },
     {
       "id": "analysis.b2-causal-swing-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2-causal-swing-engine.js"
+        "src/analysis/b2-causal-swing-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2b-swing-sequence-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2b-swing-sequence-engine.js"
+        "src/analysis/b2b-swing-sequence-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2c-swing-structure-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2c-swing-structure-engine.js"
+        "src/analysis/b2c-swing-structure-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2d-support-resistance-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2d-support-resistance-engine.js"
+        "src/analysis/b2d-support-resistance-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2d-zone-context-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2d-zone-context-engine.js"
+        "src/analysis/b2d-zone-context-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2e-breakout-quality-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2e-breakout-quality-engine.js"
+        "src/analysis/b2e-breakout-quality-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2e-breakout-retest-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2e-breakout-retest-engine.js"
+        "src/analysis/b2e-breakout-retest-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2f-mtf-structure-confluence-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2f-mtf-structure-confluence-engine.js"
+        "src/analysis/b2f-mtf-structure-confluence-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2g-chart-projection-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2g-chart-projection-engine.js"
+        "src/analysis/b2g-chart-projection-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2h-trendline-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2h-trendline-engine.js"
+        "src/analysis/b2h-trendline-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b2i-chart-pattern-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b2i-chart-pattern-engine.js"
+        "src/analysis/b2i-chart-pattern-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.b7-explainable-setup-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/b7-explainable-setup-engine.js"
+        "src/analysis/b7-explainable-setup-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.causal-evidence-pipeline",
       "layer": "analysis",
       "files": [
-        "src/analysis/causal-evidence-pipeline.js"
+        "src/analysis/causal-evidence-pipeline.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.entry-readiness-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/entry-readiness-engine.js"
+        "src/analysis/entry-readiness-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.event-anchored-profile-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/event-anchored-profile-engine.js"
+        "src/analysis/event-anchored-profile-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.expanded-context-engine"
+      ]
     },
     {
       "id": "analysis.expanded-context-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/expanded-context-engine.js"
+        "src/analysis/expanded-context-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.frozen-zone-retest-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/frozen-zone-retest-engine.js"
+        "src/analysis/frozen-zone-retest-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.market-impulse-event-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/market-impulse-event-engine.js"
+        "src/analysis/market-impulse-event-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.market-regime-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/market-regime-engine.js"
+        "src/analysis/market-regime-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.mtf-read-only-context",
       "layer": "analysis",
       "files": [
-        "src/analysis/mtf-read-only-context.js"
+        "src/analysis/mtf-read-only-context.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "analysis.event-anchored-profile-engine"
+      ]
     },
     {
       "id": "analysis.shadow-decision-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/shadow-decision-engine.js"
+        "src/analysis/shadow-decision-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.squeeze-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/squeeze-engine.js"
+        "src/analysis/squeeze-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.stage-b-anchored-vwap",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-anchored-vwap.js"
+        "src/analysis/stage-b-anchored-vwap.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.stage-b-context-adapter",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-context-adapter.js"
+        "src/analysis/stage-b-context-adapter.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.expanded-context-engine",
+        "analysis.squeeze-engine",
+        "analysis.volume-context-engine",
+        "analysis.technical-vision-engine"
+      ]
     },
     {
       "id": "analysis.stage-b-level-heatmap",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-level-heatmap.js"
+        "src/analysis/stage-b-level-heatmap.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.stage-b-mtf-probe",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-mtf-probe.js"
+        "src/analysis/stage-b-mtf-probe.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.stage-b-multiscale-swings",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-multiscale-swings.js"
+        "src/analysis/stage-b-multiscale-swings.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.stage-b-zone-relevance",
       "layer": "analysis",
       "files": [
-        "src/analysis/stage-b-zone-relevance.js"
+        "src/analysis/stage-b-zone-relevance.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.technical-vision-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/technical-vision-engine.js"
+        "src/analysis/technical-vision-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "analysis.volume-context-engine",
       "layer": "analysis",
       "files": [
-        "src/analysis/volume-context-engine.js"
+        "src/analysis/volume-context-engine.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -393,7 +415,8 @@
         "analysis.shadow-decision-engine",
         "analysis.entry-readiness-engine",
         "analysis.causal-evidence-pipeline",
-        "analysis.technical-vision-engine"
+        "analysis.technical-vision-engine",
+        "application.b2-policies"
       ]
     },
     {
@@ -405,7 +428,8 @@
       "format": "commonjs",
       "migrationState": "isolated-factory",
       "dependsOn": [
-        "legacy.inline-runtime"
+        "data.b1-quality-validator",
+        "core.market-format"
       ]
     },
     {
@@ -423,22 +447,6 @@
       ]
     },
     {
-      "id": "application.live-data-lifecycle",
-      "layer": "application",
-      "files": [
-        "src/app/runtime/live-data-lifecycle.cjs"
-      ],
-      "format": "commonjs",
-      "migrationState": "isolated-factory",
-      "dependsOn": [
-        "application.application-state",
-        "application.load-and-analyze",
-        "chart.candle-chart",
-        "data.okx-live-ticker",
-        "legacy.inline-runtime"
-      ]
-    },
-    {
       "id": "application.load-and-analyze",
       "layer": "application",
       "files": [
@@ -451,19 +459,27 @@
         "application.basic-analytics-engine",
         "application.journal-service",
         "data.okx-rest-adapter",
-        "legacy.inline-runtime"
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.bybit-websocket-client"
       ]
     },
     {
-      "id": "application.market-adapter-selection",
+      "id": "application.live-data-lifecycle",
       "layer": "application",
       "files": [
-        "src/app/runtime/market-adapter-selection.cjs"
+        "src/app/runtime/live-data-lifecycle.cjs"
       ],
       "format": "commonjs",
       "migrationState": "isolated-factory",
       "dependsOn": [
-        "legacy.inline-runtime"
+        "application.application-state",
+        "application.load-and-analyze",
+        "chart.candle-chart",
+        "data.okx-live-ticker",
+        "data.bybit-websocket-client",
+        "data.bybit-rest-adapter",
+        "application.browser-transport-host"
       ]
     },
     {
@@ -515,7 +531,7 @@
         "src/app/bootstrap/pwa-manifest.js"
       ],
       "format": "browser-script",
-      "migrationState": "asset",
+      "migrationState": "build-only",
       "dependsOn": []
     },
     {
@@ -542,30 +558,40 @@
       "id": "data.okx-live-ticker",
       "layer": "data",
       "files": [
-        "src/data/okx-live-ticker.js"
+        "src/data/okx-live-ticker.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "data.bybit-websocket-client",
+      "layer": "data",
+      "files": [
+        "src/data/bybit-websocket-client.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
       "dependsOn": []
     },
     {
       "id": "data.okx-market-universe",
       "layer": "data",
       "files": [
-        "src/data/okx-market-universe.js"
+        "src/data/okx-market-universe.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "data.okx-rest-adapter",
       "layer": "data",
       "files": [
-        "src/data/okx-rest-adapter.js"
+        "src/data/okx-rest-adapter.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -582,71 +608,30 @@
       "id": "journal.journal-capture-policy",
       "layer": "journal",
       "files": [
-        "src/journal/journal-capture-policy.js"
+        "src/journal/journal-capture-policy.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "journal.journal-cloud-push",
       "layer": "journal",
       "files": [
-        "src/journal/journal-cloud-push.js"
+        "src/journal/journal-cloud-push.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
       "id": "journal.journal-local-archive",
       "layer": "journal",
       "files": [
-        "src/journal/journal-local-archive.js"
+        "src/journal/journal-local-archive.mjs"
       ],
-      "format": "umd-global",
-      "migrationState": "global-compat",
-      "dependsOn": []
-    },
-    {
-      "id": "legacy.inline-runtime",
-      "layer": "legacy",
-      "files": [
-        "src/app/legacy/fragment-001.jsfrag",
-        "src/app/legacy/fragment-002.jsfrag",
-        "src/app/legacy/fragment-003.jsfrag",
-        "src/app/legacy/fragment-004.jsfrag",
-        "src/app/legacy/fragment-005.jsfrag",
-        "src/app/legacy/fragment-007.jsfrag",
-        "src/app/legacy/fragment-008-residual-1.jsfrag",
-        "src/app/legacy/fragment-009.jsfrag",
-        "src/app/legacy/fragment-010.jsfrag",
-        "src/app/legacy/fragment-011.jsfrag",
-        "src/app/legacy/fragment-012.jsfrag",
-        "src/app/legacy/fragment-013.jsfrag",
-        "src/app/legacy/fragment-014.jsfrag",
-        "src/app/legacy/fragment-015.jsfrag",
-        "src/app/legacy/fragment-016.jsfrag",
-        "src/app/legacy/fragment-020.jsfrag",
-        "src/app/legacy/fragment-021.jsfrag",
-        "src/app/legacy/fragment-022-after-state.jsfrag",
-        "src/app/legacy/fragment-022-before-state.jsfrag",
-        "src/app/legacy/fragment-023-after-journal.jsfrag",
-        "src/app/legacy/fragment-024-before-load.jsfrag",
-        "src/app/legacy/fragment-025.jsfrag",
-        "src/app/legacy/fragment-026.jsfrag",
-        "src/app/legacy/fragment-027.jsfrag",
-        "src/app/legacy/fragment-028.jsfrag",
-        "src/app/legacy/fragment-029.jsfrag",
-        "src/app/legacy/fragment-030.jsfrag",
-        "src/app/legacy/fragment-031.jsfrag",
-        "src/app/legacy/fragment-032.jsfrag",
-        "src/app/legacy/fragment-033.jsfrag",
-        "src/app/legacy/fragment-034.jsfrag",
-        "src/app/legacy/fragment-035.jsfrag"
-      ],
-      "format": "legacy-fragments",
-      "migrationState": "legacy",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -749,16 +734,22 @@
       "id": "scanner.runtime",
       "layer": "scanner",
       "files": [
-        "src/app/scanner/scanner-runtime.js"
+        "src/app/scanner/scanner-runtime.mjs"
       ],
-      "format": "browser-script",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": [
         "application.b2-analysis-coordinator",
         "data.okx-market-universe",
         "scanner.okx-request-gate",
         "scanner.scan-analyzer",
-        "scanner.scan-scheduler"
+        "scanner.scan-scheduler",
+        "analysis.squeeze-engine",
+        "data.okx-rest-adapter",
+        "scanner.runtime-factory",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "application.b2-policies"
       ]
     },
     {
@@ -782,25 +773,13 @@
       "dependsOn": []
     },
     {
-      "id": "ui.chart-controls",
-      "layer": "ui",
-      "files": [
-        "src/app/ui/chart-controls.cjs"
-      ],
-      "format": "commonjs",
-      "migrationState": "isolated-factory",
-      "dependsOn": [
-        "chart.candle-chart"
-      ]
-    },
-    {
       "id": "ui.dashboard-bootstrap",
       "layer": "ui",
       "files": [
-        "src/app/bootstrap/dashboard-bootstrap.js"
+        "src/app/bootstrap/dashboard-bootstrap.mjs"
       ],
-      "format": "browser-script",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -810,14 +789,9 @@
         "src/app/ui/future-workspace.js"
       ],
       "format": "browser-script",
-      "migrationState": "global-compat",
+      "migrationState": "build-only",
       "dependsOn": [
-        "application.journal-service",
-        "application.load-and-analyze",
-        "application.market-presentation",
-        "chart.candle-chart",
-        "scanner.runtime",
-        "ui.scanner"
+        "ui.future-workspace-controller"
       ]
     },
     {
@@ -834,12 +808,13 @@
       "id": "ui.scanner",
       "layer": "ui",
       "files": [
-        "src/app/scanner/scanner-ui.js"
+        "src/app/scanner/scanner-ui.js",
+        "src/app/scanner/scanner-ui-bootstrap.js"
       ],
       "format": "browser-script",
-      "migrationState": "global-compat",
+      "migrationState": "build-only",
       "dependsOn": [
-        "scanner.runtime"
+        "ui.scanner-controller"
       ]
     },
     {
@@ -856,10 +831,10 @@
       "id": "ui.tabs-bootstrap",
       "layer": "ui",
       "files": [
-        "src/app/bootstrap/tabs-bootstrap.js"
+        "src/app/bootstrap/tabs-bootstrap.mjs"
       ],
-      "format": "browser-script",
-      "migrationState": "global-compat",
+      "format": "esm",
+      "migrationState": "esm-module",
       "dependsOn": []
     },
     {
@@ -871,6 +846,838 @@
       "format": "css",
       "migrationState": "asset",
       "dependsOn": []
+    },
+    {
+      "id": "scanner.runtime-factory",
+      "layer": "scanner",
+      "files": [
+        "src/app/scanner/scanner-runtime-factory.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "commonjs-module",
+      "dependsOn": [
+        "analysis.squeeze-engine",
+        "application.b2-analysis-coordinator",
+        "data.okx-market-universe",
+        "data.okx-rest-adapter",
+        "scanner.scan-analyzer",
+        "scanner.scan-scheduler"
+      ]
+    },
+    {
+      "id": "application.market-selection-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/market-selection-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "chart.candle-chart"
+      ]
+    },
+    {
+      "id": "application.market-lifecycle-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/market-lifecycle-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "data.okx-live-ticker"
+      ]
+    },
+    {
+      "id": "application.market-data-runtime",
+      "layer": "application",
+      "files": [
+        "src/app/data/market-data-runtime.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "data.okx-rest-adapter",
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator"
+      ]
+    },
+    {
+      "id": "application.okx-live-tick-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/okx-live-tick-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.market-data-runtime",
+        "chart.candle-chart"
+      ]
+    },
+    {
+      "id": "ui.chart-controls-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/chart-controls-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "chart.candle-chart"
+      ]
+    },
+    {
+      "id": "application.journal-cloud-receipt-store",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-cloud-receipt-store.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service"
+      ]
+    },
+    {
+      "id": "ui.application-bootstrap",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/application-bootstrap.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.load-and-analyze",
+        "application.market-data-runtime",
+        "application.market-selection-controller",
+        "application.market-lifecycle-controller",
+        "application.okx-live-tick-controller",
+        "chart.candle-chart",
+        "ui.chart-controls-controller",
+        "application.live-data-lifecycle",
+        "application.bybit-live-hooks-controller",
+        "application.startup-controller",
+        "application.stage-b-mtf-controller"
+      ]
+    },
+    {
+      "id": "ui.journal-view-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/journal/journal-view-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service"
+      ]
+    },
+    {
+      "id": "application.journal-cloud-sync-controller",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-cloud-sync-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service",
+        "journal.journal-cloud-push",
+        "application.journal-cloud-receipt-store"
+      ]
+    },
+    {
+      "id": "application.journal-operations-controller",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-operations-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.application-state",
+        "application.b2-analysis-coordinator",
+        "application.journal-service",
+        "application.market-data-runtime",
+        "journal.journal-capture-policy",
+        "application.live-data-lifecycle",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "application.journal-auth-controller",
+      "layer": "application",
+      "files": [
+        "src/app/journal/journal-auth-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-cloud-sync-controller"
+      ]
+    },
+    {
+      "id": "ui.journal-ui-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/journal/journal-ui-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-operations-controller",
+        "ui.journal-view-controller"
+      ]
+    },
+    {
+      "id": "ui.google-drive-backup-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/journal/google-drive-backup-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service"
+      ]
+    },
+    {
+      "id": "build.bybit-compat-fragment",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-005.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": []
+    },
+    {
+      "id": "application.bybit-live-hooks-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/bybit-live-hooks-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "data.bybit-websocket-client"
+      ]
+    },
+    {
+      "id": "application.startup-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/application-startup-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.load-and-analyze",
+        "application.live-data-lifecycle",
+        "application.journal-service",
+        "application.journal-auth-controller",
+        "data.okx-live-ticker",
+        "data.bybit-websocket-client"
+      ]
+    },
+    {
+      "id": "application.stage-b-mtf-controller",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/stage-b-mtf-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "analysis.stage-b-mtf-probe",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "application.market-data-runtime",
+        "application.b2-policies",
+        "data.b1-mtf-engine",
+        "data.b1-data-contract",
+        "data.b1-quality-validator"
+      ]
+    },
+    {
+      "id": "ui.future-workspace-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/future-workspace-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "application.journal-service",
+        "application.load-and-analyze",
+        "application.market-presentation",
+        "chart.candle-chart",
+        "scanner.runtime",
+        "ui.scanner-controller",
+        "ui.application-bootstrap"
+      ]
+    },
+    {
+      "id": "ui.scanner-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/scanner/scanner-ui-controller.cjs"
+      ],
+      "format": "commonjs",
+      "migrationState": "isolated-factory",
+      "dependsOn": [
+        "scanner.runtime"
+      ]
+    },
+    {
+      "id": "build.analysis-umd-parity",
+      "layer": "build",
+      "files": [
+        "src/analysis/market-regime-engine.js",
+        "src/analysis/market-impulse-event-engine.js",
+        "src/analysis/squeeze-engine.js",
+        "src/analysis/b2-causal-swing-engine.js",
+        "src/analysis/b2b-swing-sequence-engine.js",
+        "src/analysis/b2c-swing-structure-engine.js",
+        "src/analysis/b2d-support-resistance-engine.js",
+        "src/analysis/b2e-breakout-retest-engine.js",
+        "src/analysis/b2d-zone-context-engine.js",
+        "src/analysis/b2e-breakout-quality-engine.js",
+        "src/analysis/b2f-mtf-structure-confluence-engine.js",
+        "src/analysis/b2g-chart-projection-engine.js",
+        "src/analysis/b2h-trendline-engine.js",
+        "src/analysis/b7-explainable-setup-engine.js",
+        "src/analysis/shadow-decision-engine.js",
+        "src/analysis/entry-readiness-engine.js",
+        "src/analysis/technical-vision-engine.js",
+        "src/analysis/causal-evidence-pipeline.js",
+        "src/analysis/b2i-chart-pattern-engine.js",
+        "src/analysis/stage-b-anchored-vwap.js",
+        "src/analysis/stage-b-level-heatmap.js",
+        "src/analysis/stage-b-zone-relevance.js",
+        "src/analysis/volume-context-engine.js",
+        "src/analysis/stage-b-multiscale-swings.js",
+        "src/analysis/stage-b-mtf-probe.js",
+        "src/analysis/expanded-context-engine.js",
+        "src/analysis/anchored-vwap-engine.js",
+        "src/analysis/frozen-zone-retest-engine.js",
+        "src/analysis/stage-b-context-adapter.js",
+        "src/analysis/event-anchored-profile-engine.js",
+        "src/analysis/anchored-vwap-orchestrator.js",
+        "src/analysis/anchored-vwap-session.js",
+        "src/analysis/anchored-vwap-checkpoint-store.js",
+        "src/analysis/mtf-read-only-context.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "analysis.market-regime-engine",
+        "analysis.market-impulse-event-engine",
+        "analysis.squeeze-engine",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine",
+        "analysis.b2d-zone-context-engine",
+        "analysis.b2e-breakout-quality-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "analysis.b2g-chart-projection-engine",
+        "analysis.b2h-trendline-engine",
+        "analysis.b7-explainable-setup-engine",
+        "analysis.shadow-decision-engine",
+        "analysis.entry-readiness-engine",
+        "analysis.technical-vision-engine",
+        "analysis.causal-evidence-pipeline",
+        "analysis.b2i-chart-pattern-engine",
+        "analysis.stage-b-anchored-vwap",
+        "analysis.stage-b-level-heatmap",
+        "analysis.stage-b-zone-relevance",
+        "analysis.volume-context-engine",
+        "analysis.stage-b-multiscale-swings",
+        "analysis.stage-b-mtf-probe",
+        "analysis.expanded-context-engine",
+        "analysis.anchored-vwap-engine",
+        "analysis.frozen-zone-retest-engine",
+        "analysis.stage-b-context-adapter",
+        "analysis.event-anchored-profile-engine",
+        "analysis.anchored-vwap-orchestrator",
+        "analysis.anchored-vwap-session",
+        "analysis.anchored-vwap-checkpoint-store",
+        "analysis.mtf-read-only-context"
+      ]
+    },
+    {
+      "id": "build.data-journal-umd-parity",
+      "layer": "build",
+      "files": [
+        "src/data/okx-rest-adapter.js",
+        "src/data/okx-live-ticker.js",
+        "src/data/okx-market-universe.js",
+        "src/journal/journal-capture-policy.js",
+        "src/journal/journal-cloud-push.js",
+        "src/journal/journal-local-archive.js"
+      ],
+      "format": "umd-global",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "data.okx-rest-adapter",
+        "data.okx-live-ticker",
+        "data.okx-market-universe",
+        "journal.journal-capture-policy",
+        "journal.journal-cloud-push",
+        "journal.journal-local-archive"
+      ]
+    },
+    {
+      "id": "data.bybit-rest-adapter",
+      "layer": "data",
+      "files": [
+        "src/data/bybit-rest-adapter.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "data.b1-data-contract",
+      "layer": "data",
+      "files": [
+        "src/data/b1-data-contract.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.bybit-rest-adapter"
+      ]
+    },
+    {
+      "id": "data.b1-quality-validator",
+      "layer": "data",
+      "files": [
+        "src/data/b1-quality-validator.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-data-contract"
+      ]
+    },
+    {
+      "id": "data.b1-mtf-engine",
+      "layer": "data",
+      "files": [
+        "src/data/b1-mtf-engine.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-data-contract",
+        "data.b1-quality-validator"
+      ]
+    },
+    {
+      "id": "application.b1-self-tests",
+      "layer": "application",
+      "files": [
+        "src/research/b1-self-tests.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.b1-mtf-engine"
+      ]
+    },
+    {
+      "id": "application.b2-policies",
+      "layer": "application",
+      "files": [
+        "src/app/analysis/b2-policies.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine"
+      ]
+    },
+    {
+      "id": "core.market-format",
+      "layer": "core",
+      "files": [
+        "src/core/market-format.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "build.b1-policy-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-001.jsfrag",
+        "src/app/legacy/fragment-002.jsfrag",
+        "src/app/legacy/fragment-003.jsfrag",
+        "src/app/legacy/fragment-004.jsfrag",
+        "src/app/legacy/fragment-007.jsfrag",
+        "src/app/legacy/fragment-008-residual-1.jsfrag",
+        "src/app/legacy/fragment-020.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.b1-mtf-engine",
+        "application.b1-self-tests",
+        "application.b2-policies",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "build.ui-bootstrap-compat",
+      "layer": "build",
+      "files": [
+        "src/app/bootstrap/dashboard-bootstrap.js",
+        "src/app/bootstrap/tabs-bootstrap.js",
+        "src/app/scanner/scanner-runtime.js"
+      ],
+      "format": "browser-script",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.dashboard-bootstrap",
+        "ui.tabs-bootstrap",
+        "scanner.runtime"
+      ]
+    },
+    {
+      "id": "ui.connection-view",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/connection-view.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.okx-live-ticker",
+        "data.bybit-websocket-client"
+      ]
+    },
+    {
+      "id": "ui.mtf-read-only-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/mtf-read-only-controller.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-mtf-engine",
+        "analysis.mtf-read-only-context",
+        "application.application-state",
+        "application.market-data-runtime",
+        "ui.connection-view",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "build.runtime-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-009.jsfrag",
+        "src/app/legacy/fragment-010.jsfrag",
+        "src/app/legacy/fragment-011.jsfrag",
+        "src/app/legacy/fragment-012.jsfrag",
+        "src/app/legacy/fragment-013.jsfrag",
+        "src/app/legacy/fragment-014.jsfrag",
+        "src/app/legacy/fragment-015.jsfrag",
+        "src/app/legacy/fragment-016.jsfrag",
+        "src/app/legacy/fragment-021.jsfrag",
+        "src/app/legacy/fragment-022-before-state.jsfrag",
+        "src/app/legacy/fragment-022-after-state.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.connection-view",
+        "ui.mtf-read-only-controller",
+        "application.market-data-runtime",
+        "application.live-data-lifecycle",
+        "ui.application-bootstrap",
+        "application.okx-live-tick-controller"
+      ]
+    },
+    {
+      "id": "ui.analysis-panels",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/analysis-panels.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "core.market-format",
+        "ui.connection-view"
+      ]
+    },
+    {
+      "id": "ui.market-view",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/market-view.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "ui.analysis-panels",
+        "ui.connection-view",
+        "ui.mtf-read-only-controller",
+        "application.application-state",
+        "application.market-data-runtime",
+        "application.market-presentation",
+        "application.live-data-lifecycle",
+        "application.okx-live-tick-controller",
+        "application.basic-analytics-engine",
+        "application.journal-operations-controller",
+        "data.b1-quality-validator",
+        "chart.candle-chart",
+        "analysis.anchored-vwap-checkpoint-store",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "build.presentation-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-023-after-journal.jsfrag",
+        "src/app/legacy/fragment-024-before-load.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.analysis-panels",
+        "ui.market-view",
+        "ui.journal-view-controller",
+        "application.journal-operations-controller",
+        "application.stage-b-mtf-controller"
+      ]
+    },
+    {
+      "id": "application.stage-a-self-test",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/stage-a-self-test.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.bybit-websocket-client",
+        "data.bybit-rest-adapter",
+        "application.application-state",
+        "application.load-and-analyze",
+        "application.live-data-lifecycle",
+        "chart.candle-chart",
+        "application.market-data-runtime",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "application.browser-transport-host",
+      "layer": "application",
+      "files": [
+        "src/app/runtime/browser-transport-host.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "build.stage-a-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-025.jsfrag",
+        "src/app/legacy/fragment-026.jsfrag",
+        "src/app/legacy/fragment-027.jsfrag",
+        "src/app/legacy/fragment-028.jsfrag",
+        "src/app/legacy/fragment-029.jsfrag",
+        "src/app/legacy/fragment-030.jsfrag",
+        "src/app/legacy/fragment-031.jsfrag",
+        "src/app/legacy/fragment-032.jsfrag",
+        "src/app/legacy/fragment-033.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "application.stage-a-self-test"
+      ]
+    },
+    {
+      "id": "ui.host-composition",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/host-composition.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "ui.journal-ui-controller",
+        "ui.google-drive-backup-controller",
+        "application.journal-cloud-receipt-store",
+        "application.journal-cloud-sync-controller",
+        "application.journal-auth-controller",
+        "application.startup-controller",
+        "application.bybit-live-hooks-controller",
+        "application.market-selection-controller",
+        "application.market-lifecycle-controller",
+        "application.okx-live-tick-controller",
+        "ui.chart-controls-controller",
+        "ui.application-bootstrap",
+        "application.journal-service",
+        "application.market-data-runtime",
+        "application.live-data-lifecycle",
+        "application.load-and-analyze",
+        "application.application-state",
+        "application.journal-operations-controller",
+        "ui.journal-view-controller",
+        "ui.connection-view",
+        "journal.journal-cloud-push",
+        "data.bybit-rest-adapter",
+        "data.bybit-websocket-client",
+        "chart.candle-chart",
+        "application.stage-b-mtf-controller"
+      ]
+    },
+    {
+      "id": "build.final-host-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-034.jsfrag",
+        "src/app/legacy/fragment-035.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.host-composition",
+        "application.stage-a-self-test"
+      ]
+    },
+    {
+      "id": "ui.pwa-manifest",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/pwa-manifest.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.browser-entry",
+      "layer": "ui",
+      "files": [
+        "src/app/browser-entry.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.market-regime-engine",
+        "analysis.market-impulse-event-engine",
+        "analysis.squeeze-engine",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine",
+        "analysis.b2d-zone-context-engine",
+        "analysis.b2e-breakout-quality-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "analysis.b2g-chart-projection-engine",
+        "analysis.b2h-trendline-engine",
+        "analysis.b7-explainable-setup-engine",
+        "analysis.shadow-decision-engine",
+        "analysis.entry-readiness-engine",
+        "analysis.technical-vision-engine",
+        "analysis.causal-evidence-pipeline",
+        "analysis.b2i-chart-pattern-engine",
+        "analysis.stage-b-anchored-vwap",
+        "analysis.stage-b-level-heatmap",
+        "analysis.stage-b-zone-relevance",
+        "analysis.volume-context-engine",
+        "analysis.stage-b-multiscale-swings",
+        "analysis.stage-b-mtf-probe",
+        "analysis.expanded-context-engine",
+        "analysis.anchored-vwap-engine",
+        "analysis.frozen-zone-retest-engine",
+        "analysis.stage-b-context-adapter",
+        "analysis.event-anchored-profile-engine",
+        "analysis.anchored-vwap-orchestrator",
+        "analysis.anchored-vwap-session",
+        "analysis.anchored-vwap-checkpoint-store",
+        "analysis.mtf-read-only-context",
+        "data.okx-rest-adapter",
+        "data.okx-live-ticker",
+        "data.okx-market-universe",
+        "journal.journal-capture-policy",
+        "journal.journal-cloud-push",
+        "journal.journal-local-archive",
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.b1-mtf-engine",
+        "application.b1-self-tests",
+        "application.b2-policies",
+        "core.market-format",
+        "application.browser-transport-host",
+        "ui.connection-view",
+        "ui.mtf-read-only-controller",
+        "ui.analysis-panels",
+        "ui.market-view",
+        "application.stage-a-self-test",
+        "ui.host-composition",
+        "ui.tabs-bootstrap",
+        "ui.dashboard-bootstrap",
+        "ui.pwa-manifest",
+        "scanner.runtime",
+        "data.bybit-websocket-client",
+        "application.b2-analysis-coordinator",
+        "application.basic-analytics-engine",
+        "chart.candle-chart",
+        "application.market-data-runtime",
+        "application.application-state",
+        "application.live-data-lifecycle",
+        "application.journal-service",
+        "ui.journal-view-controller",
+        "application.journal-operations-controller",
+        "application.stage-b-mtf-controller",
+        "application.market-presentation",
+        "application.load-and-analyze",
+        "ui.future-workspace-controller",
+        "scanner.okx-request-gate",
+        "scanner.scan-scheduler",
+        "scanner.scan-analyzer",
+        "scanner.runtime-factory",
+        "ui.scanner-controller",
+        "data.scanner-starter-markets"
+      ]
     }
   ]
 }

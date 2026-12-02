@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   browser-integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
           node-version: '22'
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save playwright
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Run real Chromium integration and mobile viewport checks
         run: node tests/b2-app-browser-integration.cjs

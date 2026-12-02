@@ -1,5 +1,5 @@
 'use strict';
-const R=require('./b2_historical_replay.cjs'),E=require('../src/analysis/expanded-context-engine.js');
+const R=require('./b2_historical_replay.cjs'),E=require('../src/analysis/expanded-context-engine.mjs').default;
 function study(rows,other,symbol,tf,R,E){
  const step=R.STEP[tf],lag=R.LAG,byTime=new Map(other.map((c,i)=>[c.close_time_ms,i])),stats={symbol,tf,cutoffs:0,profile:0,profile_conservation_errors:0,profile_sensitivity_median_atr:null,avwap:0,fib:0,rs:0,scan:0,structural_events:0,zone_events:0,independent_levels:0,retest_states:{},raindrop_proxy:0};
  const sensitivity=[];

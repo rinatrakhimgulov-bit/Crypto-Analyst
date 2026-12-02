@@ -8,14 +8,20 @@
   },
   "scripts": {
     "validate:architecture": "node tools/validate-module-architecture.cjs",
-    "test:architecture": "node tests/module-architecture-contract.test.cjs",
+    "test:architecture": "node tests/module-architecture-contract.test.cjs && node tests/bplus-live-data-lifecycle.test.cjs && node tests/bplus-bybit-websocket-client.test.cjs && node tests/bplus-bybit-live-hooks-controller.test.cjs && node tests/bplus-application-startup-controller.test.cjs && node tests/bplus-stage-b-mtf-controller.test.cjs && node tests/bplus-future-workspace-controller.test.cjs && node tests/bplus-scanner-ui-controller.test.cjs && node tests/bplus-google-drive-backup-controller.test.cjs && node tests/bplus-market-data-runtime.test.cjs && node tests/bplus-okx-live-tick-controller.test.cjs && node tests/bplus-chart-controls-controller.test.cjs && node tests/bplus-journal-cloud-receipt-store.test.cjs && node tests/bplus-application-bootstrap.test.cjs && node tests/bplus-scanner-runtime.test.cjs && node tests/bplus-market-selection-controller.test.cjs && node tests/bplus-market-lifecycle-controller.test.cjs && node tests/bplus-journal-view-controller.test.cjs && node tests/bplus-journal-cloud-sync-controller.test.cjs && node tests/bplus-journal-operations-controller.test.cjs && node tests/bplus-journal-auth-controller.test.cjs && node tests/bplus-journal-ui-controller.test.cjs && npm run test:analysis-esm && node tests/b1-esm-boundaries.test.cjs && node tests/ui-esm-boundaries.test.cjs && node tests/runtime-esm-boundaries.test.cjs && node tests/presentation-esm-boundaries.test.cjs && node tests/stage-a-esm-boundary.test.cjs && node tests/host-composition-boundary.test.cjs",
     "build:compat": "node tools/build-stage-b-compat.cjs --verify-baseline",
     "build:modular": "node tools/build-bplus-modular.cjs",
     "test:modular": "node tests/bplus-modular-build.test.cjs",
     "build:scanner": "node tools/build-bplus-scanner-core.cjs",
-    "build:all": "npm run validate:architecture && npm run build:compat && npm run test:runtime && npm run test:chart && npm run test:provider && npm run test:modular && npm run build:modular && npm run build:scanner",
-    "test:runtime": "node tests/bplus-live-data-lifecycle.test.cjs",
-    "test:chart": "node tests/bplus-chart-controls.test.cjs",
-    "test:provider": "node tests/bplus-market-adapter-selection.test.cjs"
+    "build:all": "npm run validate:architecture && npm run test:architecture && npm run build:esm && npm run test:esm-artifact",
+    "test:analysis-esm": "node --test tests/market-regime-engine.test.cjs && node tests/market-impulse-event-engine.test.cjs && node tests/squeeze-engine.test.cjs && node tests/b2a-causal-swing-engine.test.cjs && node tests/b2b-swing-sequence-engine.test.cjs && node tests/b2c-swing-structure-engine.test.cjs && node tests/b2d-support-resistance-engine.test.cjs && node tests/b2e-breakout-retest-engine.test.cjs && node tests/b2d-zone-context-engine.test.cjs && node tests/b2e-breakout-quality-engine.test.cjs && node tests/b2f-mtf-structure-confluence-engine.test.cjs && node tests/b2g-chart-projection-engine.test.cjs && node tests/b2h-trendline-engine.test.cjs && node tests/b7-explainable-setup-engine.test.cjs && node tests/shadow-decision-engine.test.cjs && node tests/entry-readiness-engine.test.cjs && node tests/technical-vision-engine.test.cjs && node tests/causal-evidence-pipeline.test.cjs && node tests/b2i-chart-pattern-engine.test.cjs && node tests/stage-b-anchored-vwap.test.cjs && node tests/stage-b-level-heatmap.test.cjs && node tests/stage-b-zone-relevance.test.cjs && node tests/volume-context-engine.test.cjs && node tests/stage-b-multiscale-swings.test.cjs && node tests/stage-b-mtf-probe.test.cjs && node tests/expanded-context-engine.test.cjs && node tests/anchored-vwap-engine.test.cjs && node tests/frozen-zone-retest-engine.test.cjs && node tests/event-anchored-profile-engine.test.cjs && node tests/anchored-vwap-session.test.cjs && node tests/anchored-vwap-checkpoint.test.cjs && node tests/anchored-vwap-checkpoint-store.test.cjs && node tests/anchored-vwap-ledger.test.cjs && node tests/okx-rest-adapter.test.cjs && node tests/journal-capture-policy.test.cjs && node tests/journal-cloud-push.test.cjs",
+    "test:esm-artifact": "node tests/bplus-esm-artifact.test.cjs",
+    "build:esm": "node tools/build-bplus-esm.cjs",
+    "build": "npm run build:esm",
+    "test:compat": "npm run build:compat && npm run test:modular"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.58.2"
   }
 }
