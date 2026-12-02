@@ -105,9 +105,20 @@ run('detects a symmetrical triangle with a future projected apex', () => {
 run('detects an ascending triangle', () => {
   const r = analyze([
     line('RISING_SUPPORT', 100, 0.3, 'SUP'),
-    line('FALLING_RESISTANCE', 111.865, 0.005, 'RES')
+    line('RISING_RESISTANCE', 111.865, 0.005, 'RES')
   ], { mutate: f => { f.candles.forEach(c => { c.open=110;c.close=110;c.high=111;c.low=109; }); } });
   assert.equal(r.formations[0].pattern_type, 'ASCENDING_TRIANGLE');
+});
+// A near-flat positive slope is still a rising B2-H ray; flat classification
+// is a separate B2-I threshold. Preserve the former invalid fixture as a rejection test.
+run('blocks the former ascending-triangle fixture with contradictory ray orientation', () => {
+  const r = analyze([
+    line('RISING_SUPPORT', 100, 0.3, 'SUP'),
+    line('FALLING_RESISTANCE', 111.865, 0.005, 'RES')
+  ], { mutate: f => { f.candles.forEach(c => { c.open=110;c.close=110;c.high=111;c.low=109; }); } });
+  assert.equal(r.status, 'BLOCKED');
+  assert.equal(r.admission.reasons[0].code, 'B2H_LINE_ORIENTATION_MISMATCH');
+  assert.equal(r.formations.length, 0);
 });
 run('detects a descending triangle', () => {
   const r = analyze([
@@ -224,5 +235,5 @@ run('pattern ID is stable and evidence visibility is not backdated', () => {
   assert.equal(first.channels[0].visible_at_ms, 30 * HOUR + 500);
 });
 
-console.log('B2-I tests: ' + passed + '/19 PASS');
-if (passed !== 19) process.exitCode = 1;
+console.log('B2-I tests: ' + passed + '/20 PASS');
+if (passed !== 20) process.exitCode = 1;

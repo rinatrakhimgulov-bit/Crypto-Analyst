@@ -181,3 +181,8 @@ The on-demand MTF diagnostic is isolated in `createStageBMtfController`. It owns
 - Registry: 96 entries, 23 ESM engines, 28 isolated factories, 21 global-compat modules. Original Stage B and UMD sources unchanged; legacy Node replay consumers remain transitional.
 - Previous exact head f522ae7: verify, analytical regression, R2 integration, Squeeze replay, causal evidence, Technical Vision and three deterministic jobs SUCCESS (9/12); full browser, live OKX and dense replay were still running at initial inspection.
 - New head CI pending. No new analysis, journal, scenario policy or main changes. The distinct lifecycle AVWAP implementation and its adapters remain to be migrated as a dependency group; Stage B display AVWAP is not that lifecycle implementation. F after modular migration.
+
+### Display group verification finding
+
+- Exact head 74d7fbd failed verification at B2-I ascending triangle fixture (18/19). The old test declared FALLING_RESISTANCE with a positive +0.005 slope. Both frozen UMD and ESM return the same blocked result, and B2-I explicitly rejects orientation/slope contradictions before classifying near-flat geometry. The fixture predated the ESM migration; the prior architecture suite did not run it.
+- Correct the synthetic fixture's ray type to RISING_RESISTANCE, retaining the numerical slope, prices, policy and expected ascending triangle. Keep the original contradictory input as a separate explicit negative regression. Test expectation count becomes 20. No algorithm or baseline file changed. Exact-head CI pending.
