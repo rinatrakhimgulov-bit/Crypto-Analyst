@@ -1,0 +1,33 @@
+name: Stage F original event uncertainty audit
+on:
+  push:
+    branches:
+      - research/stage-f-validation-2026-12-02
+    paths:
+      - 'tools/research/stage-f-uncertainty.cjs'
+      - '.github/workflows/stage-f-uncertainty.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/research/stage-f-uncertainty.cjs selftest
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46889320490
+          github-token: ${{ github.token }}
+          pattern: stage-f-event-report-*
+          path: stage_f_original_reports
+      - run: node tools/research/stage-f-uncertainty.cjs stage_f_original_reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-f-uncertainty
+          path: stage-f-uncertainty.json
+          if-no-files-found: error
