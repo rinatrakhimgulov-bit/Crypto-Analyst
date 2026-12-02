@@ -636,17 +636,6 @@
       "id": "legacy.inline-runtime",
       "layer": "legacy",
       "files": [
-        "src/app/legacy/fragment-009.jsfrag",
-        "src/app/legacy/fragment-010.jsfrag",
-        "src/app/legacy/fragment-011.jsfrag",
-        "src/app/legacy/fragment-012.jsfrag",
-        "src/app/legacy/fragment-013.jsfrag",
-        "src/app/legacy/fragment-014.jsfrag",
-        "src/app/legacy/fragment-015.jsfrag",
-        "src/app/legacy/fragment-016.jsfrag",
-        "src/app/legacy/fragment-021.jsfrag",
-        "src/app/legacy/fragment-022-after-state.jsfrag",
-        "src/app/legacy/fragment-022-before-state.jsfrag",
         "src/app/legacy/fragment-023-after-journal.jsfrag",
         "src/app/legacy/fragment-024-before-load.jsfrag",
         "src/app/legacy/fragment-025.jsfrag",
@@ -1401,6 +1390,63 @@
         "ui.dashboard-bootstrap",
         "ui.tabs-bootstrap",
         "scanner.runtime"
+      ]
+    },
+    {
+      "id": "ui.connection-view",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/connection-view.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.okx-live-ticker",
+        "data.bybit-websocket-client"
+      ]
+    },
+    {
+      "id": "ui.mtf-read-only-controller",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/mtf-read-only-controller.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "data.b1-mtf-engine",
+        "analysis.mtf-read-only-context",
+        "application.application-state",
+        "application.market-data-runtime",
+        "ui.connection-view",
+        "core.market-format"
+      ]
+    },
+    {
+      "id": "build.runtime-compat-fragments",
+      "layer": "build",
+      "files": [
+        "src/app/legacy/fragment-009.jsfrag",
+        "src/app/legacy/fragment-010.jsfrag",
+        "src/app/legacy/fragment-011.jsfrag",
+        "src/app/legacy/fragment-012.jsfrag",
+        "src/app/legacy/fragment-013.jsfrag",
+        "src/app/legacy/fragment-014.jsfrag",
+        "src/app/legacy/fragment-015.jsfrag",
+        "src/app/legacy/fragment-016.jsfrag",
+        "src/app/legacy/fragment-021.jsfrag",
+        "src/app/legacy/fragment-022-before-state.jsfrag",
+        "src/app/legacy/fragment-022-after-state.jsfrag"
+      ],
+      "format": "legacy-fragments",
+      "migrationState": "build-only",
+      "dependsOn": [
+        "ui.connection-view",
+        "ui.mtf-read-only-controller",
+        "application.market-data-runtime",
+        "application.live-data-lifecycle",
+        "ui.application-bootstrap",
+        "application.okx-live-tick-controller"
       ]
     }
   ]

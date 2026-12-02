@@ -6,6 +6,7 @@ const {validateRepository}=require('./validate-module-architecture.cjs');
 const {ENGINES,renderAnalysisModule}=require('./render-analysis-esm.cjs');
 const {createLegacyBoundaryRenderer}=require('./render-legacy-boundaries.cjs');
 const {renderUiBoundary}=require('./render-ui-boundaries.cjs');
+const {createRuntimeBoundaryRenderer}=require('./render-runtime-boundaries.cjs');
 const bindings={
   "src/app/analysis/b2-analysis-coordinator.cjs": "const runB2Analysis=createB2AnalysisCoordinator({B2CausalSwingEngine, StageBMultiScaleSwings, B2BSwingSequenceEngine, B2HTrendlineEngine, B2CSwingStructureEngine, B2DSupportResistanceEngine, B2EBreakoutRetestEngine, B2DZoneContextEngine, StageBZoneRelevance, StageBLevelHeatmap, StageBAnchoredVwap, B2EBreakoutQualityEngine, MarketRegimeEngine, MarketImpulseEventEngine, B2GChartProjectionEngine, B7ExplainableSetupEngine, ShadowDecisionEngine, EntryReadinessEngine, CausalEvidencePipeline, TechnicalVisionEngine, B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B2D_ZONE_CONTEXT_POLICY, B1_QUALITY_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_REGIME_POLICY, MARKET_IMPULSE_POLICY, B2_POLICY_G, B7_POLICY, B1_FINALITY_SAFETY_LAG_MS, medianB2, avwapChartSession});",
   "src/app/analysis/basic-analytics-engine.cjs": "const BasicAnalyticsEngine=createBasicAnalyticsEngine({B1QualityValidator,B1_QUALITY_POLICY,fmtPrice});",
@@ -18,7 +19,11 @@ function modularRender(rootDir=root){
   validateRepository(rootDir);
   const used=new Set(), analysisModules=new Set();
   const renderLegacyBoundary=createLegacyBoundaryRenderer(rootDir);
+  const runtimeBoundaries=createRuntimeBoundaryRenderer(rootDir);
   const result=render(rootDir,{transformPart(part,text){
+    runtimeBoundaries.verify(part,text);
+    const comment=runtimeBoundaries.comment(part,text);
+    if(comment!==undefined)return comment;
     const analysis=renderAnalysisModule(rootDir,part,text);
     if(analysis!==undefined){assert.ok(!analysisModules.has(part.path),'duplicate analytical module '+part.path);analysisModules.add(part.path);return analysis;}
     const uiBoundary=renderUiBoundary(rootDir,part,text);
@@ -246,7 +251,7 @@ function modularRender(rootDir=root){
         "    }",
         ""
       ].join('\n')+'\n';
-      return text.slice(0,i)+replacement+text.slice(j);
+      return runtimeBoundaries.connection(text.slice(0,i)+replacement+text.slice(j));
     }
     if(part.path==='src/app/legacy/fragment-022-after-state.jsfrag'){
       const lifecyclePath='src/app/runtime/live-data-lifecycle.cjs';
@@ -290,7 +295,7 @@ function modularRender(rootDir=root){
         ""
       ].join('\n')+'\n';
       used.add(lifecyclePath);
-      return transformed.slice(0,chartI)+chartReplacement+transformed.slice(chartJ+chartEnd.length);
+      return runtimeBoundaries.mtf(transformed.slice(0,chartI)+chartReplacement+transformed.slice(chartJ+chartEnd.length));
     }
     if(part.path==='src/app/legacy/fragment-023-after-journal.jsfrag'){
       const viewPath='src/app/journal/journal-view-controller.cjs';
