@@ -38,13 +38,8 @@ jobs:
       - run: node tools/build-bplus-visual.cjs
       - run: node tools/build-bplus-phone-preview.cjs
       - run: node tools/build-bplus-scanner-phone.cjs
-      - name: Install pinned ESM build tool and create initial lock
-        run: npm install --no-audit --no-fund
-      - uses: actions/upload-artifact@v4
-        with:
-          name: crypto-analyst-build-lock
-          path: package-lock.json
-          if-no-files-found: error
+      - name: Install reproducible toolchain from committed lock
+        run: npm ci --no-audit --no-fund
       - run: npm run build:esm
       - uses: actions/upload-artifact@v4
         with:
@@ -73,7 +68,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: npm install --no-save playwright@1.58.2
+      - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: node tools/build-bplus-modular.cjs
       - name: Generated modular runtime market and live-price browser test
