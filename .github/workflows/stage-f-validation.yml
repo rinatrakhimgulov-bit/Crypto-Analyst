@@ -1,0 +1,54 @@
+name: Stage F1-F2 multi-asset historical pilot
+on:
+  push:
+    branches:
+      - research/stage-f-validation-2026-12-02
+    paths:
+      - 'tools/stage_f_*.cjs'
+      - 'tools/stage_f_*.mjs'
+      - '.github/workflows/stage-f-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      STAGE_F_DIR: stage_f_data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/stage_f_pilot.cjs selftest
+      - name: Fetch and verify official archives
+        run: node tools/stage_f_pilot.cjs fetch ${{ matrix.shard }}
+      - name: Archive source manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-f-source-${{ matrix.shard }}
+          path: stage_f_data/manifest.json
+      - name: Execute causal production coordinator pilot
+        run: node tools/stage_f_pilot.cjs predict
+      - name: Seal predictions before outcomes
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-f-predictions-${{ matrix.shard }}
+          path: |
+            stage_f_data/predictions.json
+            stage_f_data/predictions.sha256
+            stage_f_data/manifest.json
+          if-no-files-found: error
+      - name: Evaluate directional outcomes
+        run: node tools/stage_f_pilot.cjs evaluate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-f-report-${{ matrix.shard }}
+          path: stage_f_data/report.json
+          if-no-files-found: warn

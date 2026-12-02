@@ -1,0 +1,32 @@
+import MarketRegimeEngine from '../src/app/../analysis/market-regime-engine.mjs';
+import MarketImpulseEventEngine from '../src/app/../analysis/market-impulse-event-engine.mjs';
+import B2CausalSwingEngine from '../src/app/../analysis/b2-causal-swing-engine.mjs';
+import B2BSwingSequenceEngine from '../src/app/../analysis/b2b-swing-sequence-engine.mjs';
+import B2CSwingStructureEngine from '../src/app/../analysis/b2c-swing-structure-engine.mjs';
+import B2DSupportResistanceEngine from '../src/app/../analysis/b2d-support-resistance-engine.mjs';
+import B2EBreakoutRetestEngine from '../src/app/../analysis/b2e-breakout-retest-engine.mjs';
+import B2DZoneContextEngine from '../src/app/../analysis/b2d-zone-context-engine.mjs';
+import B2EBreakoutQualityEngine from '../src/app/../analysis/b2e-breakout-quality-engine.mjs';
+import B2GChartProjectionEngine from '../src/app/../analysis/b2g-chart-projection-engine.mjs';
+import B2HTrendlineEngine from '../src/app/../analysis/b2h-trendline-engine.mjs';
+import B7ExplainableSetupEngine from '../src/app/../analysis/b7-explainable-setup-engine.mjs';
+import ShadowDecisionEngine from '../src/app/../analysis/shadow-decision-engine.mjs';
+import EntryReadinessEngine from '../src/app/../analysis/entry-readiness-engine.mjs';
+import TechnicalVisionEngine from '../src/app/../analysis/technical-vision-engine.mjs';
+import CausalEvidencePipeline from '../src/app/../analysis/causal-evidence-pipeline.mjs';
+import StageBAnchoredVwap from '../src/app/../analysis/stage-b-anchored-vwap.mjs';
+import StageBLevelHeatmap from '../src/app/../analysis/stage-b-level-heatmap.mjs';
+import StageBZoneRelevance from '../src/app/../analysis/stage-b-zone-relevance.mjs';
+import StageBMultiScaleSwings from '../src/app/../analysis/stage-b-multiscale-swings.mjs';
+import { BybitAdapter, B1_FINALITY_SAFETY_LAG_MS } from '../src/app/../data/bybit-rest-adapter.mjs';
+import { B1QualityValidator, B1_QUALITY_POLICY } from '../src/app/../data/b1-quality-validator.mjs';
+import { B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B7_POLICY, B2_POLICY_G, medianB2, MARKET_REGIME_POLICY, B2D_ZONE_CONTEXT_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_IMPULSE_POLICY } from '../src/app/./analysis/b2-policies.mjs';
+import coordinator from '../src/app/analysis/b2-analysis-coordinator.cjs';
+import AnchoredVwapSession from '../src/analysis/anchored-vwap-session.mjs';
+import SqueezeEngine from '../src/analysis/squeeze-engine.mjs';
+export const dependencies={B2CausalSwingEngine,StageBMultiScaleSwings,B2BSwingSequenceEngine,B2HTrendlineEngine,B2CSwingStructureEngine,B2DSupportResistanceEngine,B2EBreakoutRetestEngine,B2DZoneContextEngine,StageBZoneRelevance,StageBLevelHeatmap,StageBAnchoredVwap,B2EBreakoutQualityEngine,MarketRegimeEngine,MarketImpulseEventEngine,B2GChartProjectionEngine,B7ExplainableSetupEngine,ShadowDecisionEngine,EntryReadinessEngine,CausalEvidencePipeline,TechnicalVisionEngine,B2_POLICY_A,B2_POLICY_B,B2_POLICY_C,B2_POLICY_D,B2_POLICY_E,B2D_ZONE_CONTEXT_POLICY,B1_QUALITY_POLICY,B2E_BREAKOUT_QUALITY_POLICY,MARKET_REGIME_POLICY,MARKET_IMPULSE_POLICY,B2_POLICY_G,B7_POLICY,B1_FINALITY_SAFETY_LAG_MS,medianB2};
+export function createReplayCoordinator(){
+ const avwapChartSession=AnchoredVwapSession.create();
+ const analyze=coordinator.createB2AnalysisCoordinator({...dependencies,avwapChartSession});
+ return {analyze,reset:()=>avwapChartSession.reset(),squeeze:SqueezeEngine.analyze};
+}
