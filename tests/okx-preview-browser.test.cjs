@@ -127,20 +127,39 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
    await page.waitForFunction(()=>window.__CryptoAnalystTestHooks.chart.candles.at(-1).close===155);
    await page.locator('#caSymbol').selectOption('BTCUSDT');await graphSelected('BTCUSDT','240');
    await page.locator('[data-ca-nav="scanner"]').click();
-   await page.locator('#caUniverseRefresh').click();await page.waitForFunction(()=>document.querySelectorAll('.ca-scan-card').length===3);
-   // All catalogue rows open immediately, with no B1/B2 scan prerequisite.
-   assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);
-   await page.locator('.ca-scan-card[data-symbol="SOLUSDT"] button').click();await graphSelected('SOLUSDT','240');
-   assert.ok(await page.locator('#chartCanvas').isVisible());
-   await page.locator('[data-ca-nav="scanner"]').click();
-   await page.locator('#caScanTf').selectOption('D');await page.locator('#caScanStart').click();await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'));assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);assert.match(await page.locator('.ca-scan-card').first().textContent(),/Недостаточно истории контракта/);await page.locator('#caScanTf').selectOption('240');assert.match(await page.locator('#caScanStatus').textContent(),/Таймфрейм изменён/);
+   await page.locator('#caUniverseRefresh').click();
+   await page.waitForFunction(()=>!document.getElementById('caScanStart').disabled);
+   assert.equal(await page.locator('.ca-scan-card').count(),0,'catalogue must never appear as event cards');
+   assert.equal(await page.locator('#caScanChecked').textContent(),'0 / 3');
+   await page.locator('#caScanTf').selectOption('D');await page.locator('#caScanStart').click();
+   await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'));
+   assert.equal(await page.locator('.ca-scan-card').count(),0,'blocked markets are not events');
+   assert.match(await page.locator('.ca-scan-diagnostics summary').textContent(),/Блокировки: 3/);
+   await page.locator('#caScanTf').selectOption('240');assert.match(await page.locator('#caScanStatus').textContent(),/Таймфрейм изменён/);
    await page.locator('#caScanStart').click();
    await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.')&&!document.getElementById('caScanStart').disabled,null,{timeout:30000});
-   assert.equal(await page.locator('.ca-scan-card button:enabled').count(),3);
-   await page.locator('#caScanFilter').selectOption('BLOCKED');assert.equal(await page.locator('.ca-scan-card').count(),0);
+   assert.equal(await page.locator('#caScanChecked').textContent(),'3 / 3');
+   assert.equal(await page.locator('.ca-scan-diagnostics').isVisible(),false);
+   assert.equal(await page.getByRole('button',{name:'Открыть график',exact:true}).count(),0);
+   await page.locator('#caScanFilter').selectOption('EVENT');
+   assert.equal(await page.locator('.ca-scan-tags span:not([data-kind="EVENT"])').count(),0);
    await page.locator('#caScanFilter').selectOption('ALL');await page.screenshot({path:'dist/bplus-scanner-active.png',animations:'disabled'});
-   await page.locator('.ca-scan-card[data-symbol="SOLUSDT"] button').click();
-   await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h.state.symbol==='SOLUSDT'&&h.state.snapshotsByKey.get('okx:SOLUSDT:240')?.dataset.qualityReport.status==='VALID'},null,{timeout:20000});
+   // Deterministic UI-only event fixture, independent from analytical engine fixtures.
+   await page.evaluate(()=>{
+    const ui=window.__BplusScannerUiController;
+    ui.unmount();
+    const markets=['BTCUSDT','ETHUSDT','SOLUSDT'].map(symbol=>({symbol}));
+    ui.mount({scanner:{cancel(){},async run(markets,interval,{onProgress}){const rows=markets.map(m=>({symbol:m.symbol,interval,status:'VALID',asOfMs:Date.now(),features:m.symbol==='SOLUSDT'?{events:[{type:'BOS',direction:'BULLISH'}],zones:[],retests:[],setups:[]}:{events:[],zones:[],retests:[],setups:[]}}));rows.forEach((row,i)=>onProgress({row,done:i+1,total:rows.length}));return {rows,status:'COMPLETE'};}},gate:{cooldownUntil:()=>0},fetchUniverse:async()=>({markets,asOfMs:Date.now(),eligibleCount:3}),isImpulseWatch:()=>false});
+   });
+   await page.waitForFunction(()=>!document.getElementById('caScanStart').disabled);
+   assert.equal(await page.locator('.ca-scan-card').count(),0);
+   await page.locator('#caScanStart').click();
+   await page.waitForFunction(()=>document.getElementById('caScanStatus').textContent.startsWith('Готово.'));
+   assert.equal(await page.locator('.ca-scan-card').count(),1);
+   assert.equal(await page.locator('#caScanFound').textContent(),'1');
+   await page.locator('#caScanFilter').selectOption('ZONE');assert.equal(await page.locator('.ca-scan-card').count(),0);
+   await page.locator('#caScanFilter').selectOption('EVENT');assert.equal(await page.locator('.ca-scan-card').count(),1);
+   await page.locator('.ca-scan-card[data-symbol="SOLUSDT"]').click();await graphSelected('SOLUSDT','240');
    assert.equal(await page.locator('#caSymbol').inputValue(),'SOLUSDT');
    assert.ok(await page.locator('#chartCanvas').isVisible());assert.deepEqual(faults,[]);
    const lifecycleBefore=await page.evaluate(()=>window.__BplusScannerUiController?.getLifecycleState());
@@ -152,7 +171,7 @@ if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter 
    const lifecycleAfter=await page.evaluate(()=>window.__BplusScannerUiController.getLifecycleState());
    assert.deepEqual(lifecycleAfter,{mounted:false,listeners:0,observers:0,abortControllers:0,intervals:0});
    assert.equal(await page.evaluate(()=>window.__BplusScannerUiController.unmount()),false,'unmount must be idempotent');
-   console.log('PASS direct chart selector, SOL distinct candles and WS, unscanned row navigation, daily block, scan filters and scanner UI lifecycle cleanup');
+   console.log('PASS direct chart selector, SOL distinct candles and WS, event-only results, daily block, scan filters and scanner UI lifecycle cleanup');
   }
 
  }finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -4,6 +4,7 @@ on:
     branches:
       - architecture/crypto-analyst-v2
       - architecture/modular-core-2026-12-01
+      - feature/scanner-events-only-2026-12-02
   workflow_dispatch:
 permissions:
   contents: read
