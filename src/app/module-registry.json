@@ -531,7 +531,7 @@
         "src/app/bootstrap/pwa-manifest.js"
       ],
       "format": "browser-script",
-      "migrationState": "asset",
+      "migrationState": "build-only",
       "dependsOn": []
     },
     {
@@ -1287,8 +1287,8 @@
       ]
     },
     {
-      "id": "research.b1-self-tests",
-      "layer": "research",
+      "id": "application.b1-self-tests",
+      "layer": "application",
       "files": [
         "src/research/b1-self-tests.mjs"
       ],
@@ -1348,7 +1348,7 @@
         "data.b1-data-contract",
         "data.b1-quality-validator",
         "data.b1-mtf-engine",
-        "research.b1-self-tests",
+        "application.b1-self-tests",
         "application.b2-policies",
         "core.market-format"
       ]
@@ -1578,6 +1578,105 @@
       "dependsOn": [
         "ui.host-composition",
         "application.stage-a-self-test"
+      ]
+    },
+    {
+      "id": "ui.pwa-manifest",
+      "layer": "ui",
+      "files": [
+        "src/app/bootstrap/pwa-manifest.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.browser-entry",
+      "layer": "ui",
+      "files": [
+        "src/app/browser-entry.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "analysis.market-regime-engine",
+        "analysis.market-impulse-event-engine",
+        "analysis.squeeze-engine",
+        "analysis.b2-causal-swing-engine",
+        "analysis.b2b-swing-sequence-engine",
+        "analysis.b2c-swing-structure-engine",
+        "analysis.b2d-support-resistance-engine",
+        "analysis.b2e-breakout-retest-engine",
+        "analysis.b2d-zone-context-engine",
+        "analysis.b2e-breakout-quality-engine",
+        "analysis.b2f-mtf-structure-confluence-engine",
+        "analysis.b2g-chart-projection-engine",
+        "analysis.b2h-trendline-engine",
+        "analysis.b7-explainable-setup-engine",
+        "analysis.shadow-decision-engine",
+        "analysis.entry-readiness-engine",
+        "analysis.technical-vision-engine",
+        "analysis.causal-evidence-pipeline",
+        "analysis.b2i-chart-pattern-engine",
+        "analysis.stage-b-anchored-vwap",
+        "analysis.stage-b-level-heatmap",
+        "analysis.stage-b-zone-relevance",
+        "analysis.volume-context-engine",
+        "analysis.stage-b-multiscale-swings",
+        "analysis.stage-b-mtf-probe",
+        "analysis.expanded-context-engine",
+        "analysis.anchored-vwap-engine",
+        "analysis.frozen-zone-retest-engine",
+        "analysis.stage-b-context-adapter",
+        "analysis.event-anchored-profile-engine",
+        "analysis.anchored-vwap-orchestrator",
+        "analysis.anchored-vwap-session",
+        "analysis.anchored-vwap-checkpoint-store",
+        "analysis.mtf-read-only-context",
+        "data.okx-rest-adapter",
+        "data.okx-live-ticker",
+        "data.okx-market-universe",
+        "journal.journal-capture-policy",
+        "journal.journal-cloud-push",
+        "journal.journal-local-archive",
+        "data.bybit-rest-adapter",
+        "data.b1-data-contract",
+        "data.b1-quality-validator",
+        "data.b1-mtf-engine",
+        "application.b1-self-tests",
+        "application.b2-policies",
+        "core.market-format",
+        "application.browser-transport-host",
+        "ui.connection-view",
+        "ui.mtf-read-only-controller",
+        "ui.analysis-panels",
+        "ui.market-view",
+        "application.stage-a-self-test",
+        "ui.host-composition",
+        "ui.tabs-bootstrap",
+        "ui.dashboard-bootstrap",
+        "ui.pwa-manifest",
+        "scanner.runtime",
+        "data.bybit-websocket-client",
+        "application.b2-analysis-coordinator",
+        "application.basic-analytics-engine",
+        "chart.candle-chart",
+        "application.market-data-runtime",
+        "application.application-state",
+        "application.live-data-lifecycle",
+        "application.journal-service",
+        "ui.journal-view-controller",
+        "application.journal-operations-controller",
+        "application.stage-b-mtf-controller",
+        "application.market-presentation",
+        "application.load-and-analyze",
+        "ui.future-workspace-controller",
+        "scanner.okx-request-gate",
+        "scanner.scan-scheduler",
+        "scanner.scan-analyzer",
+        "scanner.runtime-factory",
+        "ui.scanner-controller",
+        "data.scanner-starter-markets"
       ]
     }
   ]

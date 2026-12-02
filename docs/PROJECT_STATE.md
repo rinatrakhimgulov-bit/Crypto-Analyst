@@ -1371,3 +1371,7 @@ Previous exact code head `25802aec23f611f0e9669161836c61d561207b8a`: all five CI
 
 ## 2026-12-02 — final legacy host checkpoint
 Stage A diagnostic suite and dynamic socket/timer host extracted, final host composition imports journal/cloud/bootstrap factories. Zero active legacy/global-compat entries (original sources preserved as frozen compatibility inputs). New exact-head CI pending. Full Stage A suite and native ESM single build remain to be verified; do not treat registry count as final B+ acceptance. F next only after B+.
+
+
+## 2026-12-02 — native ESM entry candidate
+57 ESM modules and 28 factories at previous a1c8e25, zero active legacy/global-compat; all five main checks passed. Native browser entry and single esbuild pipeline introduced, with graph/source hash verification and native core/scanner/phone candidate tests. Lockfile CI generation pending; full browser parity and physical phone acceptance not completed. Stable version/main unchanged. F remains next milestone.

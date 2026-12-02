@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium}=require('playwright');
-const baseline=fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8'),candidate=fs.readFileSync('dist/bplus-modular.html','utf8');
+const baseline=fs.readFileSync('CryptoAnalyst_StageA_S6_updated.html','utf8'),candidate=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-modular.html','utf8');
 const now=Date.UTC(2026,10,30,12,30,0);
 const norm=x=>JSON.parse(JSON.stringify(x));
 (async()=>{

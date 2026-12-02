@@ -2,6 +2,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(process.env.CA_TEST_HTML || 'CryptoAnalyst_StageA_S6_updated.html','utf8');
+if(html.includes('bplus-esm-')&&html.includes('-candidate')){
+ require('../tools/build-bplus-esm.cjs').verifyEsmArtifact(process.env.CA_TEST_HTML,['src/data/okx-rest-adapter.mjs']);
+}else{
 const {ENGINES,renderAnalysisModule}=require('../tools/render-analysis-esm.cjs');
 const path=require('node:path');
 const descriptor=ENGINES.find(e=>e.name==='OkxRestAdapter');
@@ -10,6 +13,7 @@ const candidate=html.includes('bplus-modular-runtime-candidate')||html.includes(
 const adapter=candidate?renderAnalysisModule(path.resolve(__dirname,'..'),{path:descriptor.old,baseline_blob:descriptor.blob},adapterSource):adapterSource.trim();
 assert.ok(html.includes(process.env.CA_SCANNER_CORE==='1'?adapter.replace('const transport=request||async function(path,signal){','const transport=request||window.__BplusOkxRequestGate.request||async function(path,signal){'):adapter),'OKX adapter source parity');
 if(candidate)assert.ok(!html.includes('root.OkxRestAdapter'),'candidate adapter must not publish a global property');
+}
 (async()=>{
  const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));

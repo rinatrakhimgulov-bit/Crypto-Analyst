@@ -38,6 +38,17 @@ jobs:
       - run: node tools/build-bplus-visual.cjs
       - run: node tools/build-bplus-phone-preview.cjs
       - run: node tools/build-bplus-scanner-phone.cjs
+      - name: Install pinned ESM build tool and create initial lock
+        run: npm install --no-audit --no-fund
+      - run: npm run build:esm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-analyst-native-esm-candidate
+          path: |
+            dist/bplus-esm-*.html
+            dist/bplus-esm-*.html.json
+            package-lock.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-analyst-bplus-compat
@@ -113,6 +124,34 @@ jobs:
       - name: Scanner phone preview full market and navigation regression
         env:
           CA_TEST_HTML: dist/bplus-scanner-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/okx-preview-browser.test.cjs
+      - name: Build native ESM candidate profiles
+        run: npm run build:esm
+      - name: Native ESM analytical result parity
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/bplus-browser-analytics-parity.test.cjs
+      - name: Native ESM market and live-price regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/okx-preview-browser.test.cjs
+      - name: Native ESM journal migration regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/journal-indexeddb-browser.test.cjs
+      - name: Native ESM chart and Bybit fixture integration
+        env:
+          CA_TEST_HTML: dist/bplus-esm-core.html
+        run: node tests/b2-app-browser-integration.cjs
+      - name: Native ESM phone storage and cloud isolation
+        env:
+          CA_TEST_HTML: dist/bplus-esm-phone.html
+          CA_SCANNER_CORE: '1'
+        run: node tests/bplus-phone-preview.test.cjs
+      - name: Native ESM scanner navigation and market regression
+        env:
+          CA_TEST_HTML: dist/bplus-esm-phone.html
           CA_SCANNER_CORE: '1'
         run: node tests/okx-preview-browser.test.cjs
       - uses: actions/upload-artifact@v4
