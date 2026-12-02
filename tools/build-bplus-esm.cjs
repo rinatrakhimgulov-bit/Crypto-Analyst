@@ -10,6 +10,22 @@ const profiles=Object.freeze({
 });
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
 const normalize=p=>p.split(path.sep).join('/');
+// The esbuild graph covers JavaScript imports, not the HTML assembly inputs.
+function assemblyPaths(profile){
+ assert.ok(Object.hasOwn(profiles,profile),'unknown build profile');
+ const options=profiles[profile], files=[
+  'src/app/index.template.html','src/app/ui/workspace.css',
+  'src/app/module-registry.json','src/app/build-manifest.json',
+  'src/core/module-contract.cjs','tools/validate-module-architecture.cjs',
+  'tools/build-bplus-esm.cjs','package.json','package-lock.json'
+ ];
+ if(options.visual)files.push('src/app/ui/future-workspace.css');
+ if(options.scanner)files.push('src/app/scanner/scanner.css');
+ return files.sort();
+}
+function hashFiles(rootDir,files){
+ return Object.fromEntries(files.map(file=>[file,digest(fs.readFileSync(path.join(rootDir,file)))]));
+}
 function buildTransforms(options){
  const replacements=new Map();
  function add(file,from,to){if(!replacements.has(file))replacements.set(file,[]);replacements.get(file).push([from,to]);}
@@ -49,7 +65,8 @@ function validateInputGraph(rootDir,metafile){
  }
 }
 async function renderEsm(profile,rootDir=root){
- const options=profiles[profile];assert.ok(options,'unknown build profile');
+ assert.ok(Object.hasOwn(profiles,profile),'unknown build profile');
+ const options=profiles[profile];
  validateRepository(rootDir);
  const read=p=>fs.readFileSync(path.join(rootDir,p),'utf8');
  const transforms=buildTransforms(options),applied=new Set();
@@ -71,15 +88,23 @@ async function renderEsm(profile,rootDir=root){
  if(options.visual)replace('</body>','<style>'+read('src/app/ui/future-workspace.css')+(options.scanner?'\n'+read('src/app/scanner/scanner.css'):'')+'</style></body>');
  if(options.isolated)for(const tag of ['<script src="https://apis.google.com/js/api.js"></script>','<script src="https://accounts.google.com/gsi/client"></script>','<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>'])replace(tag,'');
  assert.ok(!html.includes('@@CA_SLOT_'));
- const inputs=Object.fromEntries(Object.keys(result.metafile.inputs).sort().map(file=>[file,digest(fs.readFileSync(path.join(rootDir,file)))]));
- return {html,metadata:{schema:1,profile,bundler:esbuild.version,htmlSha256:digest(html),scriptSha256:digest(js),inputs,overriddenFiles:[...applied].sort(),graph:result.metafile}};
+ const inputs=hashFiles(rootDir,Object.keys(result.metafile.inputs).sort());
+ const assemblyInputs=hashFiles(rootDir,assemblyPaths(profile));
+ return {html,metadata:{schema:2,profile,bundler:esbuild.version,htmlSha256:digest(html),scriptSha256:digest(js),inputs,assemblyInputs,overriddenFiles:[...applied].sort(),graph:result.metafile}};
 }
-function verifyEsmArtifact(htmlPath,required=[]){
+function verifyEsmArtifact(htmlPath,required=[],rootDir=root){
  const meta=JSON.parse(fs.readFileSync(htmlPath+'.json','utf8')),html=fs.readFileSync(htmlPath,'utf8');
- assert.equal(meta.schema,1);assert.equal(digest(html),meta.htmlSha256,'ESM artifact hash');
+ assert.equal(meta.schema,2,'ESM artifact metadata schema');
+ assert.ok(Object.hasOwn(profiles,meta.profile),'unknown build profile');
+ assert.equal(meta.bundler,esbuild.version,'ESM toolchain version');
+ assert.equal(digest(html),meta.htmlSha256,'ESM artifact hash');
  assert.ok(html.includes('bplus-esm-'+meta.profile+'-candidate'));
- for(const [file,sha] of Object.entries(meta.inputs))assert.equal(digest(fs.readFileSync(path.join(root,file))),sha,'ESM source hash '+file);
- validateInputGraph(root,meta.graph);assert.deepEqual(Object.keys(meta.inputs).sort(),Object.keys(meta.graph.inputs).sort());
+ const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+ assert.equal(scripts.filter(match=>digest(match[1])===meta.scriptSha256).length,1,'ESM inline script hash');
+ assert.deepEqual(Object.keys(meta.assemblyInputs||{}).sort(),assemblyPaths(meta.profile),'ESM assembly input coverage');
+ for(const [file,sha] of Object.entries(meta.assemblyInputs))assert.equal(digest(fs.readFileSync(path.join(rootDir,file))),sha,'ESM assembly input hash '+file);
+ validateInputGraph(rootDir,meta.graph);assert.deepEqual(Object.keys(meta.inputs).sort(),Object.keys(meta.graph.inputs).sort());
+ for(const [file,sha] of Object.entries(meta.inputs))assert.equal(digest(fs.readFileSync(path.join(rootDir,file))),sha,'ESM source hash '+file);
  for(const file of required)assert.ok(meta.inputs[file],'required module absent: '+file);
  return meta;
 }

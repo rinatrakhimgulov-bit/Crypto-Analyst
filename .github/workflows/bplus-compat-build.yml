@@ -41,6 +41,7 @@ jobs:
       - name: Install reproducible toolchain from committed lock
         run: npm ci --no-audit --no-fund
       - run: npm run build:esm
+      - run: npm run test:esm-artifact
       - uses: actions/upload-artifact@v4
         with:
           name: crypto-analyst-native-esm-candidate
