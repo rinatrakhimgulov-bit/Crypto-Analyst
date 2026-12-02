@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: npm run validate:architecture
+      - run: node tools/mtf_15m_integration.mjs
       - run: npm run test:architecture
       - run: node tests/bplus-compat-build.test.cjs
       - run: node tests/bplus-basic-analytics.test.cjs

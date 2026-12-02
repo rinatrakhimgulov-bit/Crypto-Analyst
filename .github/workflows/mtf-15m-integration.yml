@@ -1,0 +1,31 @@
+name: 15M four-timeframe diagnostic
+on:
+  push:
+    branches:
+      - feature/timeframe-15m-2026-12-02
+    paths:
+      - 'tools/mtf_15m_integration.mjs'
+      - 'src/data/b1-mtf-engine.mjs'
+      - '.github/workflows/mtf-15m-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/mtf_15m_integration.mjs
+  live:
+    needs: fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/mtf_15m_integration.mjs live

@@ -2,8 +2,9 @@ import { B1DataContract } from './b1-data-contract.mjs';
 import { B1QualityValidator, B1_QUALITY_POLICY } from './b1-quality-validator.mjs';
     const B1MtfEngine = (() => {
       const REQUIRED = Object.freeze(['1d', '4h', '1h']);
-      const INTERVAL = Object.freeze({ '1d': 'D', '4h': '240', '1h': '60' });
-      const STEP = Object.freeze({ '1d': 86400000, '4h': 14400000, '1h': 3600000 });
+      const FOUR = Object.freeze([...REQUIRED, '15m']);
+      const INTERVAL = Object.freeze({ '1d': 'D', '4h': '240', '1h': '60', '15m': '15' });
+      const STEP = Object.freeze({ '1d': 86400000, '4h': 14400000, '1h': 3600000, '15m': 900000 });
       const FINALITY = B1_QUALITY_POLICY.finality_safety_lag_ms;
 
       function freezeDeep(value) {
@@ -13,7 +14,7 @@ import { B1QualityValidator, B1_QUALITY_POLICY } from './b1-quality-validator.mj
         return value;
       }
 
-      function failure(code, message, details = {}) {
+      function failureFor(REQUIRED, code, message, details = {}) {
         const reason = { code, severity: 'CRITICAL', timeframe: null, message, ...details };
         return freezeDeep({
           contract_version: '1.0.0',
@@ -30,6 +31,8 @@ import { B1QualityValidator, B1_QUALITY_POLICY } from './b1-quality-validator.mj
       }
 
       function assemble(datasetsByTimeframe, validationNowMs, options = {}) {
+        const REQUIRED = options.include15m === true ? FOUR : B1MtfRequired();
+        const failure = (code, message, details) => failureFor(REQUIRED, code, message, details);
         const maxSpread = options.maxProviderTimeSpreadMs;
         const closedCount = options.closedCandleCount;
         if (!Number.isSafeInteger(validationNowMs) || validationNowMs < 0)
@@ -198,7 +201,10 @@ import { B1QualityValidator, B1_QUALITY_POLICY } from './b1-quality-validator.mj
         });
       }
 
+      function B1MtfRequired() { return REQUIRED; }
+
       async function fetchAndAssemble(adapter, symbol, externalSignal, options = {}) {
+        const REQUIRED = options.include15m === true ? FOUR : B1MtfRequired();
         const maxSpread = options.maxProviderTimeSpreadMs;
         const closedCount = options.closedCandleCount;
         if (!Number.isSafeInteger(maxSpread) || maxSpread < 0)
