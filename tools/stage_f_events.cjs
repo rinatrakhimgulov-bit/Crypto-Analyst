@@ -18,10 +18,22 @@ function reaction(prior,c){
  if(touches(r)&&c.close<r.lower_bound&&c.close<c.open)out.push({direction:'SHORT',id:r.zone_id,zone:r});
  return out;
 }
+function priorSelection(context){
+ if(context?.status!=='VALID')return null;
+ const selection=context.active_zone_selection,byId=new Map(context.zones.map(z=>[z.zone_id,z]));
+ const enrich=z=>{
+  if(!z)return null;
+  const full=byId.get(z.zone_id);
+  assert.ok(full&&Number.isSafeInteger(full.age_bars)&&full.age_bars>=0&&full.age_bars<=20,'prior zone age unavailable');
+  assert.equal(z.freshness_status,full.age_bars<=10?'FRESH':'AGING','prior age classification');
+  return {...z,age_bars:full.age_bars};
+ };
+ return {...selection,nearest_support:enrich(selection.nearest_support),nearest_resistance:enrich(selection.nearest_resistance)};
+}
 function zoneQuality(candidate,c,atr){
  const z=candidate.zone;
  const number=x=>Number.isFinite(x)?x:null;
- return {freshness:z?.freshness_status||'UNKNOWN',distance_atr:number(z?.distance_atr),touch_count:number(z?.evidence?.touch_count),body_atr:Math.abs(c.close-c.open)/atr,atr_fraction:atr/c.close};
+ return {freshness:z?.freshness_status||'UNKNOWN',distance_atr:number(z?.distance_atr),touch_count:number(z?.evidence?.touch_count),body_atr:Math.abs(c.close-c.open)/atr,atr_fraction:atr/c.close,age_bars:Number.isSafeInteger(z?.age_bars)?z.age_bars:null};
 }
 function scoreTrade(rows,i,dir,atr,h=H){
  assert.ok(dir===1||dir===-1);assert.ok(Number.isFinite(atr)&&atr>0);assert.ok(i>=0&&i+h<=rows.length);
@@ -63,7 +75,7 @@ async function predict(){
     if(t>=EVAL)counts.snapshots++;
     const setups=(r.setups?.setup_candidates||[]).filter(s=>s.status==='CONFIRMED'&&s.setup_type==='BREAKOUT_RETEST'&&s.available_at_ms===asOf&&['BULLISH_BOS','BEARISH_BOS'].includes(s.evidence?.breakout_event_type)).map(s=>({direction:s.direction,id:s.setup_id}));
     const reactions=priorT===t-BAR?reaction(prior,window.at(-1)):[];
-    prior=r.zoneContext?.status==='VALID'?r.zoneContext.active_zone_selection:null;priorT=t;
+    prior=priorSelection(r.zoneContext);priorT=t;
     if(t<EVAL)continue;
     // Entry is the first full hourly open strictly after the 500ms availability lag.
     const entryTime=Math.ceil(asOf/HOUR)*HOUR,expiry=entryTime+H*HOUR,idx=hourIndex.get(entryTime);
@@ -96,6 +108,19 @@ function verifyBaseline(){
  for(const s of actual.series)for(const r of s.records){if(r.kind==='ZONE_REACTION')assert.ok(r.zoneQuality,'zone metadata missing');delete r.zoneQuality;}
  assert.deepEqual(actual,JSON.parse(old),'frozen predictions must match exactly apart from zone metadata');
  console.log('PASS original sealed trade predictions, counts and source manifest unchanged');
+ const qualityDir=process.env.STAGE_F_QUALITY_BASELINE_DIR||'stage_f_quality_baseline';
+ const prior=fs.readFileSync(path.join(qualityDir,'event-predictions.json'));
+ assert.equal(hash(prior),fs.readFileSync(path.join(qualityDir,'event-predictions.sha256'),'utf8').trim(),'quality seal');
+ assert.equal(hash(fs.readFileSync(path.join(qualityDir,'manifest.json'))),hash(bytes('manifest.json')),'quality manifest parity');
+ const enriched=read('event-predictions.json');
+ for(const s of enriched.series)for(const r of s.records){if(r.kind==='ZONE_REACTION'){
+  const q=r.zoneQuality;
+  assert.ok(Number.isInteger(q.age_bars)&&q.age_bars>=0&&q.age_bars<=20,'age range');
+  assert.equal(q.freshness,q.age_bars<=10?'FRESH':'AGING');
+  delete q.age_bars;
+ }}
+ assert.deepEqual(enriched,JSON.parse(prior),'only age metadata may change');
+ console.log('PASS quality baseline and exact age enrichment parity');
 }
 function evaluate(){
  assert.equal(hash(bytes('event-predictions.json')),bytes('event-predictions.sha256').toString().trim());
@@ -124,8 +149,11 @@ function selftest(){
  assert.equal(reaction({nearest_support:{zone_id:'z',lower_bound:98,upper_bound:99}},c(0,99,101,98,100))[0].direction,'LONG');
  assert.equal(reaction({nearest_support:{zone_id:'z',lower_bound:98,upper_bound:99}},c(0,100,101,99.5,101)).length,0);
  assert.ok(both.netR[1]<both.grossR);assert.equal(stats([]).grossR,null);
- const q=zoneQuality({zone:{freshness_status:'RECENT',distance_atr:0.25,evidence:{touch_count:2}}},c(0,100,103,99,102),2);
- assert.deepEqual(q,{freshness:'RECENT',distance_atr:0.25,touch_count:2,body_atr:1,atr_fraction:2/102});
+ const q=zoneQuality({zone:{freshness_status:'FRESH',age_bars:5,distance_atr:0.25,evidence:{touch_count:2}}},c(0,100,103,99,102),2);
+ assert.deepEqual(q,{freshness:'FRESH',distance_atr:0.25,touch_count:2,body_atr:1,atr_fraction:2/102,age_bars:5});
+ const p=priorSelection({status:'VALID',zones:[{zone_id:'z',age_bars:15}],active_zone_selection:{nearest_support:{zone_id:'z',freshness_status:'AGING'},nearest_resistance:null}});
+ assert.equal(p.nearest_support.age_bars,15);
+ assert.throws(()=>priorSelection({status:'VALID',zones:[{zone_id:'z',age_bars:5}],active_zone_selection:{nearest_support:{zone_id:'z',freshness_status:'AGING'}}}),/classification/);
  console.log('PASS event outcome and causal zone metadata tests');
 }
 if(require.main===module)Promise.resolve().then(()=>{const mode=process.argv[2];if(mode==='predict')return predict();if(mode==='evaluate')return evaluate();if(mode==='verify-baseline')return verifyBaseline();if(mode==='selftest')return selftest();throw Error('predict|evaluate|selftest');}).catch(e=>{console.error(e);process.exitCode=1;});

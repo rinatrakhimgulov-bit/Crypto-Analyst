@@ -1,4 +1,4 @@
-name: Stage F frozen-event quality and robustness audit
+name: Stage F aging zone robustness and exact age audit
 on:
   push:
     branches:
@@ -44,6 +44,13 @@ jobs:
           run-id: 46889320490
           github-token: ${{ github.token }}
           path: stage_f_baseline
+      - name: Retrieve previous quality predictions
+        uses: actions/download-artifact@v4
+        with:
+          name: stage-f-event-predictions-${{ matrix.shard }}
+          run-id: 46891752314
+          github-token: ${{ github.token }}
+          path: stage_f_quality_baseline
       - name: Assert original trade identities and archive parity
         run: node tools/stage_f_events.cjs verify-baseline
       - name: Seal predictions before outcomes
@@ -77,8 +84,33 @@ jobs:
           path: stage_f_reports
       - name: Aggregate only complete 25-symbol reports
         run: node tools/stage_f_quality_summary.cjs stage_f_reports
+      - name: Exact age diagnostics
+        run: node tools/stage_f_aging_audit.cjs stage_f_reports age
       - uses: actions/upload-artifact@v4
         with:
           name: stage-f-quality-summary
-          path: stage-f-quality-summary.json
+          path: |
+            stage-f-quality-summary.json
+            stage-f-exact-age.json
+          if-no-files-found: error
+  frozen_aging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46891752314
+          github-token: ${{ github.token }}
+          pattern: stage-f-quality-report-*
+          path: stage_f_frozen_quality
+      - name: Audit unchanged AGING subgroup
+        run: node tools/stage_f_aging_audit.cjs stage_f_frozen_quality
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-f-aging-audit
+          path: stage-f-aging-audit.json
           if-no-files-found: error

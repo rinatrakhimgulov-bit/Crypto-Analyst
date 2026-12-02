@@ -43,3 +43,4 @@ function selftest(){
  assert.deepEqual(bootstrap(a,28,100),bootstrap(a,28,100));console.log('PASS joint calendar block, synchronized instruments, arithmetic and reproducibility');
 }
 if(require.main===module){if(process.argv[2]==='selftest')selftest();else main()}
+module.exports={summarize,bootstrap};
