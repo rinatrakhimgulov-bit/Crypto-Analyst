@@ -1,11 +1,11 @@
 export function initScannerRuntime(deps){
  'use strict';
- const {window,location,URLSearchParams,createScannerRuntime,createB2AnalysisCoordinator,b2Dependencies,createScanAnalyzer,OkxRestAdapter,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,SqueezeEngine,createScanner,OkxMarketUniverse,isImpulseWatch,OKX_PREVIEW}=deps;
+ const {window,location,URLSearchParams,gate,createScannerRuntime,createB2AnalysisCoordinator,b2Dependencies,createScanAnalyzer,OkxRestAdapter,B1DataContract,B1QualityValidator,B1_QUALITY_POLICY,SqueezeEngine,createScanner,OkxMarketUniverse,isImpulseWatch,OKX_PREVIEW}=deps;
  // The scanner shares the Stage B coordinator but owns no chart or journal state.
  const runtime=createScannerRuntime({
   createB2AnalysisCoordinator,
   b2Dependencies,
-  gate:window.__BplusOkxRequestGate,
+  gate,
   createScanAnalyzer,
   restAdapter:OkxRestAdapter,
   dataContract:B1DataContract,
@@ -16,7 +16,8 @@ export function initScannerRuntime(deps){
   marketUniverse:OkxMarketUniverse,
   isImpulseWatch
  });
- window.__BplusScannerRuntime=Object.freeze({...runtime,uiEnabled:OKX_PREVIEW});
+ const composed=Object.freeze({...runtime,uiEnabled:OKX_PREVIEW});
+ window.__BplusScannerRuntime=composed;
  // Test-only access for the independent pipeline.
  if(new URLSearchParams(location.search).get('test')==='1'&&window.__CryptoAnalystTestHooks){
   window.__BplusScannerTestHooks=Object.freeze({
@@ -25,4 +26,5 @@ export function initScannerRuntime(deps){
    universe:runtime.fetchUniverse
   });
  }
+ return composed;
 }
