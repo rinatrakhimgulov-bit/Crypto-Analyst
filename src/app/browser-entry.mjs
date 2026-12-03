@@ -125,7 +125,7 @@ export function startBrowserApp(window, options){
   const connectionView=createConnectionView({document,OKX_PREVIEW,okxTicker,BybitWsClient});
   const {setStatusText,renderConnStatus,setRestStatus,renderKvRows,renderReasonList,resetMetricsUi}=connectionView;
   const state=createApplicationState();
-  const mtfReadOnlyController=createMtfReadOnlyController({document,state,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,include15m:OKX_PREVIEW,analyzeFrame:dataset=>createB2AnalysisCoordinator({...b2Dependencies,avwapChartSession:AnchoredVwapSession.create()})(dataset)});
+  const mtfReadOnlyController=createMtfReadOnlyController({document,state,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,include15m:OKX_PREVIEW,profileEngine:EventAnchoredProfileEngine,analyzeFrame:dataset=>createB2AnalysisCoordinator({...b2Dependencies,avwapChartSession:AnchoredVwapSession.create()})(dataset)});
   const {resetMtfReadOnly,runMtfReadOnlyObservation}=mtfReadOnlyController;
   mtfReadOnlyController.attach();
   const POLL_INTERVAL_MS=30000;
