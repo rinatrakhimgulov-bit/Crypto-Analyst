@@ -416,7 +416,8 @@ function renderAnalysisModule(root,part,source){
     assert.equal(gitBlob(moduleSource),'3dabf7b15ea33261763289091cdb26684f05b29f','reviewed native B2D fingerprint');
     return expected;
   }
-  assert.equal(moduleSource,expected+'export default '+entry.name+';\n','analysis implementation drift: '+entry.next);
+  const nativeExpected=entry.next==='src/data/okx-live-ticker.mjs'?expected.replace("!['15','60','240','D'].includes(tf)","!['5','15','60','240','D'].includes(tf)"):expected;
+  assert.equal(moduleSource,nativeExpected+'export default '+entry.name+';\n','analysis implementation drift: '+entry.next);
   return expected;
 }
 // Transitional hook retained until the common builder is simplified.

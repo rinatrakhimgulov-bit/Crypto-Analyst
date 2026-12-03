@@ -34,8 +34,10 @@ function createPresentationBoundaryRenderer(root){
   const viewBody=once(a.slice(index(a,C.tf),index(a,C.reset)),"      if (interval === '60') return '1H';","      if (interval === '15') return '15M';\n      if (interval === '60') return '1H';")+once(once(b.slice(index(b,C.market)),'function renderSuccess(dataset, analysis) {','function renderMarketView({dataset,analysis,b2Result}) {'),C.block,'');
   function emit(file,name,deps,methods,body){
     const src=read(file);
-    assert.equal(src,'export function '+name+'({'+deps+'}){\n'+body+'\n    return Object.freeze({'+methods+'});\n}\n','presentation body parity '+file);
-    return src.slice('export '.length);
+    const frozen='export function '+name+'({'+deps+'}){\n'+body+'\n    return Object.freeze({'+methods+'});\n}\n';
+    const expected=file===C.viewPath?once(frozen,"      if (interval === '15') return '15M';","      if (interval === '5') return '5M';\n      if (interval === '15') return '15M';"):frozen;
+    assert.equal(src,expected,'presentation body parity '+file);
+    return frozen.slice('export '.length);
   }
   const panel=emit(C.panelPath,'createAnalysisPanels',C.panelDeps,C.panelMethods,panelBody);
   const view=emit(C.viewPath,'createMarketView',C.viewDeps,C.viewMethods,viewBody);

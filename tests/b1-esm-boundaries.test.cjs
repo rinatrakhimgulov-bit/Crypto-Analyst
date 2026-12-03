@@ -19,6 +19,14 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
    assert.deepEqual(actual.results.map(x=>x.passed),Array.from(old.results,x=>x.passed),name+' baseline results');
    console.log(name+': '+actual.totals.passed+'/'+actual.totals.total+' PASS');
  }
+ // Native 5M validation uses real OKX normalization and existing mandatory B1 checks.
+ const A=require('../src/data/okx-rest-adapter.mjs').default,{B1DataContract}=require('../src/data/b1-data-contract.mjs'),{B1QualityValidator,B1_QUALITY_POLICY}=require('../src/data/b1-quality-validator.mjs');
+ const S=300000,now=1000*S+2000,boundary=1000*S,inst='BTC-USDT-SWAP';
+ const rows=Array.from({length:101},(_,i)=>[String(boundary-i*S),'100','102','98','101','10','1','101',i?'1':'0']);
+ const request=async p=>{const u=new URL('https://www.okx.com'+p);return {code:'0',data:p.includes('/time')?[{ts:String(now)}]:p.includes('/ticker')?[{instId:inst,instType:'SWAP',last:'101',ts:String(now)}]:rows.filter(x=>!u.searchParams.get('after')||Number(x[0])<Number(u.searchParams.get('after'))).slice(0,Number(u.searchParams.get('limit')))};};
+ const raw5=await A.fetchSnapshot('BTCUSDT','5',{limit:100,now:()=>now,request});const d5=B1DataContract.fromOkxSnapshot(raw5),s5=B1DataContract.toSnapshot(d5),q5=B1QualityValidator.validate(s5,B1_QUALITY_POLICY,now).report;
+ assert.equal(d5.interval,'5');assert.equal(q5.status,'VALID',JSON.stringify(q5.reasons));assert.equal(s5.candles_by_timeframe['5m'].length,100);assert.equal(s5.forming_candle_by_timeframe['5m'].closed_state,'OPEN');
+ const bad=structuredClone(s5);bad.candles_by_timeframe['5m'][0].source_reference.provider_confirmed=false;assert.equal(B1QualityValidator.validate(bad,B1_QUALITY_POLICY,now).report.status,'INVALID');
  const emit=createLegacyBoundaryRenderer(root);
  for(const p of files)assert.equal(typeof emit({path:p},read(p)),'string');
  const {fmtPrice,fmtUtc}=require('../src/core/market-format.mjs');
