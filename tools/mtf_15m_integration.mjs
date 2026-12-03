@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {createFourFrameReading} from '../src/app/ui/mtf-read-only-controller.mjs';
+import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
+import MtfReadOnlyContext from '../src/analysis/mtf-read-only-context.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
 import { B1MtfEngine } from '../src/data/b1-mtf-engine.mjs';
 import { B1DataContract } from '../src/data/b1-data-contract.mjs';
@@ -74,9 +76,11 @@ function describe(m, trendContext=createTrendContext()){
  const relation=hourly==='UNESTABLISHED'||local==='UNESTABLISHED'?'UNESTABLISHED':hourly===local?'ALIGNED_WITH_1H':'COUNTER_TO_1H';
  const projected=projectZones(m,results);
  const trend=trendContext.analyze(m,results);
- const reading=createFourFrameReading(d=>results[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]])(m);
+ const reading=createFourFrameReading(d=>results[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]],EventAnchoredProfileEngine)(m);
  assert.equal(reading.status,'VALID',JSON.stringify(reading));
- assert.equal(reading.globalTrend,structure['1d'].state);assert.equal(reading.direction,null);
+ assert.equal(reading.globalTrend,structure['1d'].state);assert.equal(reading.direction,null);assert.equal(reading.profiles.length,2);for(const p of reading.profiles)assert.ok(['VALID','UNAVAILABLE'].includes(p.status));
+ const parentTfs=TFS.slice(0,3),parentTimes=parentTfs.map(tf=>m.timeframes[tf].provider_time_ms);
+ if(Math.min(...parentTimes)===at){const old=MtfReadOnlyContext.analyze({mtf_result:{...m,required_timeframes:parentTfs,timeframes:Object.fromEntries(parentTfs.map(tf=>[tf,m.timeframes[tf]])),provider_time_spread_ms:Math.max(...parentTimes)-at},maxProviderTimeSpreadMs:options.maxProviderTimeSpreadMs});assert.equal(old.status,'VALID',JSON.stringify(old));for(let i=0;i<2;i++){const a=old.profiles[i],b=reading.profiles[i];assert.equal(a.status,b.status);if(a.status==='VALID')assert.deepEqual(a,b);else assert.equal(a.reason,b.reason);}}
  for(const tf of TFS){const v=reading.frames[tf];assert.equal(v.structure,structure[tf].state);for(const z of [v.nearestSupport,v.nearestResistance].filter(Boolean)){assert.ok(results[tf].projection.zones.some(x=>x.id===z.id&&x.lower_bound===z.lower&&x.upper_bound===z.upper));}for(const ray of v.rays)assert.ok(results[tf].trendlines.current_lines.some(x=>x.line_id===ray.id));}
  assert.equal(reading.localCandidates.length,results['15m'].setups.setup_candidates.length);
  return {status:'VALID',symbol:m.symbol,cutoff:at,spreadMs:m.provider_time_spread_ms,structure,localRelation:relation,trend,reading,projected,projectionCounts:Object.fromEntries(['1d','4h','1h'].map(tf=>[tf,projected.filter(z=>z.source_timeframe===tf).length])),decision_authority:'NONE'};
