@@ -289,6 +289,7 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
  const evaluatedSetupIds=new Set();
  stats.timeAudit=timeAudit();
  stats.inversionAudit=inversionAudit();
+ stats.lossPaths=[];
  stats.outcomeAudit={policy:OUTCOME_POLICY,duplicatesSkipped:0,all:{},byDaily:{},byType:{},bySide:{},byPhase:{},examples:[]};
  stats.scenarioAudit={states:{},currentWithDaily:0,currentAgainstDaily:0,opposingCurrentSnapshots:0,archiveDraftEligible:0,archiveDraftRejected:0};
  stats.hierarchyAudit={globalStates:{},phaseByGlobal:{},dailyChanges:[],same4hChecks:0,frozenBoundaryChecks:0,localOutsideActiveRange:0,localReentriesWithout4hExit:0};
@@ -408,6 +409,15 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
      recordOutcome(audit.all,o);
      recordInversion(stats.inversionAudit,rows['15m'],at,c,o,c.context.relativeToDaily);
      recordTime(stats.timeAudit,rows['15m'],at,c,o);
+     if(o.status==='EVALUATED'&&o.netR<=0){
+      const e={id:c.setup_id,at,side:c.direction,stop:c.invalidation_level,type:c.setup_type,daily:c.context.relativeToDaily,phase:h.phase4h};
+      const d=c.direction==='LONG'?1:-1,dist=d*(o.entry-o.stop),window=rows['15m'].slice(upper(rows['15m'],o.entryAt),upper(rows['15m'],o.entryAt)+48);
+      const exitBar=window.find(b=>b.closeTs===o.exitAt);assert.ok(exitBar&&dist>0);
+      const rawExit=o.kind==='TARGET'?o.target:o.kind==='STOP'?o.stop:o.kind==='STOP_GAP'?exitBar.open:exitBar.close;
+      const grossR=d*(rawExit-o.entry)/dist,stopped=describeStoppedPath(rows['15m'],e,o);
+      const kind=stopped?stopped.state:grossR>0?'GROSS_GAIN_ERASED_BY_COSTS':o.kind==='TIMEOUT'?'TIMEOUT_NONPOSITIVE_GROSS':'OTHER_NONPOSITIVE';
+      stats.lossPaths.push({id:c.setup_id,at,side:c.direction,type:c.setup_type,daily:e.daily,phase:e.phase,exit:o.kind,kind,grossR,netR:o.netR,entry:o.entry,stop:o.stop,target:o.target,entryAt:o.entryAt,exitAt:o.exitAt,endR:d*(window.at(-1).close-o.entry)/dist,stopped,reverseNetR:outcome(rows['15m'],at,c,'C_REVERSE_EQUAL_RISK').netR??null});
+     }
      for(const [key,group] of [['byDaily',c.context.relativeToDaily],['byType',c.setup_type],['bySide',c.direction],['byPhase',h.phase4h]])recordOutcome(audit[key][group]??={},o);
      if(audit.examples.length<3)audit.examples.push({setupId:c.setup_id,availableAt:c.available_at_ms,cutoff:at,side:c.direction,relativeToDaily:c.context.relativeToDaily,...o});
     }
@@ -449,6 +459,17 @@ const studies=periods.map(p=>{
  return {...p,coverage,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>study(rows,s,p.start,p.end,p.cadence??STEP['4h'])):[]};
 });
 assert.equal(studies[0].status,'AVAILABLE');
+const originalCells=studies.flatMap(p=>p.results.map(r=>({period:p.name,symbol:r.symbol,all:r.outcomeAudit.all,losses:r.lossPaths})));
+const originalLosses=originalCells.flatMap(r=>r.losses);
+assert.equal(originalCells.reduce((a,r)=>a+(r.all.evaluated??0),0),372,'V14 baseline cohort drift');
+assert.equal(originalCells.reduce((a,r)=>a+(r.all.positive??0),0),100,'V14 baseline positive drift');
+assert.equal(originalLosses.length,272,'V14 baseline loss cohort drift');
+const lossCounts=cases=>{
+ const count=fn=>cases.reduce((a,x)=>(a[fn(x)]=(a[fn(x)]??0)+1,a),{});
+ return {n:cases.length,exits:count(x=>x.exit),kinds:count(x=>x.kind),grossPositive:cases.filter(x=>x.grossR>0).length,reverseNetPositive:cases.filter(x=>x.reverseNetR>0).length,endingOriginal:cases.filter(x=>x.endR>0).length,stoppedThenOpposite2R:cases.filter(x=>x.stopped?.reverse2RReachedAfterStop).length};
+};
+console.log('F_V14_LOSS_SUMMARY '+JSON.stringify({protocol:'F_V14_LOSS_V21',all:lossCounts(originalLosses),byType:Object.fromEntries([...new Set(originalLosses.map(x=>x.type))].map(t=>[t,lossCounts(originalLosses.filter(x=>x.type===t))])),bySide:Object.fromEntries(['LONG','SHORT'].map(t=>[t,lossCounts(originalLosses.filter(x=>x.side===t))]))}));
+for(const r of originalCells)for(const x of r.losses)console.log('F_V14_LOSS_CASE '+JSON.stringify({period:r.period,symbol:r.symbol,...x}));
 const results=studies[0].results;
 // Conditional stress test: cases fixed from the completed V10 Q3 4H report.
 // Not independent precision/recall evidence. Replay from the original observed
