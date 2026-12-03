@@ -1370,3 +1370,7 @@ Stage A diagnostic suite and dynamic socket/timer host extracted, final host com
 
 ## 2026-12-02 — native ESM entry candidate
 57 ESM modules and 28 factories at previous a1c8e25, zero active legacy/global-compat; all five main checks passed. Native browser entry and single esbuild pipeline introduced, with graph/source hash verification and native core/scanner/phone candidate tests. Lockfile CI generation pending; full browser parity and physical phone acceptance not completed. Stable version/main unchanged. F remains next milestone.
+
+## F V24 research continuation (2026-12-03)
+
+Canonical branch remains `feature/risk-planner-2026-12-03`. Existing runner `tools/f_full_core_context_replay.mjs --five-minute --core-case-audit` captures the fixed 372-case V14 cohort and compares net positive, stopped-then-target, and no-return groups using causal multi-frame evidence; writes `f-core-case-audit.jsonl` and `f-core-case-summary.txt` to the existing five-minute workflow artifact. Pending CI and analysis; no promotion or core changes. See `docs/F_OUTCOME_REVIEW_2026-12-03.md`.

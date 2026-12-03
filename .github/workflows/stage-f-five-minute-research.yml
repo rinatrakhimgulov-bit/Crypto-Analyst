@@ -56,6 +56,11 @@ jobs:
         run: |
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute --five-minute-holdout > f-five-minute-holdout.txt || { cat f-five-minute-holdout.txt; exit 1; }
           grep '^F_5M_HOLDOUT ' f-five-minute-holdout.txt
+      - name: V24 complete contextual case audit
+        run: |
+          node --check tools/f_full_core_context_replay.mjs
+          node tools/f_full_core_context_replay.mjs mtf_data --five-minute --core-case-audit > f-core-case-summary.txt || { cat f-core-case-summary.txt; exit 1; }
+          grep '^F_CORE_CASE_AUDIT ' f-core-case-summary.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,3 +69,5 @@ jobs:
             mtf_data/five-minute-manifest.json
             f-five-minute-report.txt
             f-five-minute-holdout.txt
+            f-core-case-summary.txt
+            f-core-case-audit.jsonl

@@ -10,6 +10,10 @@ import B from '../src/analysis/b2b-swing-sequence-engine.mjs';
 import C from '../src/analysis/b2c-swing-structure-engine.mjs';
 import D from '../src/analysis/b2d-support-resistance-engine.mjs';
 import B2I from '../src/analysis/b2i-chart-pattern-engine.mjs';
+import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
+import VolumeContextEngine from '../src/analysis/volume-context-engine.mjs';
+import SqueezeEngine from '../src/analysis/squeeze-engine.mjs';
+const coreCaseAudit=process.argv.includes('--core-case-audit');
 import {createFourFrameReading,readBoundedRange,buildScenarioRiskDraft} from '../src/app/ui/mtf-read-only-controller.mjs';
 import {createReplayCoordinator} from './mtf_15m_coordinator.mjs';
 const TFS=['1d','4h','1h','15m'], STEP={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000}, FILE={'1d':'D','4h':'240','1h':'60','15m':'15'};
@@ -268,6 +272,83 @@ const visualReview=Object.freeze({
  'ETHUSDT-2024-05-05':'OTHER','ETHUSDT-2024-05-20':'UNCERTAIN',
  'ETHUSDT-2024-06-05':'RANGE','ETHUSDT-2024-06-20':'OTHER'
 });
+// V24: descriptive case audit, fixed original cohort; never used by B7.
+const takeLast=(a,n=12)=>Array.isArray(a)?a.slice(-n):[];
+const moduleStatus=x=>({status:x?.status??'UNAVAILABLE',reason:x?.reason??null});
+function fiveBefore(symbol,at,n=12){
+ const end=Math.floor((at-LAG)/300000)*300000;
+ const bars=Array.from({length:n},(_,i)=>fiveRows?.[symbol]?.get(end-(n-i)*300000)??null);
+ return {status:bars.every(Boolean)?'AVAILABLE':'MISSING_5M',bars};
+}
+function caseContext(h,results,m,symbol,at,c){
+ assert.equal(h.analysis_as_of_ms,at);
+ const frames={};
+ for(const tf of TFS){
+  const r=results[FILE[tf]],view=h.frames[tf],e=m.timeframes[tf],candles=e.analysis_candles;
+  assert.ok(candles.every(b=>b.close_time_ms+LAG<=at),'future candle in case context');
+  const pack={qualityStatus:'VALID',symbol,timeframe:tf,snapshotId:r.b2c.snapshot_id,intervalMs:STEP[tf],cutoff:at,candles:candles.map(b=>({...b,closed:true,closeTime:b.close_time_ms+LAG}))};
+  const volume=VolumeContextEngine.analyze(pack),squeeze=SqueezeEngine.analyze(pack);
+  const localCandidate=tf==='15m'?c:null;
+  const shadow=localCandidate?r.shadowDecision?.decisions?.find(x=>x.setup_id===localCandidate.setup_id)??null:null;
+  const readiness=localCandidate?r.entryReadiness?.assessments?.find(x=>x.setup_id===localCandidate.setup_id)??null:null;
+  frames[tf]={view,regime:{...moduleStatus(r.regime),bias:r.regime?.directional_bias??null,features:r.regime?.features??null},
+   impulse:{...moduleStatus(r.impulse),event:r.impulse?.event??null},volume,squeeze,
+   pivots:takeLast(r.b2a?.pivots),sequence:takeLast(r.b2b?.sequence),structureEvents:takeLast(r.b2c?.events),protectedLevel:r.b2c?.protected_level??null,
+   zones:{...moduleStatus(r.zoneContext),active:r.zoneContext?.active_zone_selection??null,selected:r.zoneRelevance?.selected??[],nearestSupport:view.nearestSupport,nearestResistance:view.nearestResistance},
+   retests:takeLast(r.b2e?.lifecycles),breakoutQuality:takeLast(r.breakoutQuality?.breakouts),
+   matchedLifecycle:localCandidate?r.b2e?.lifecycles?.find(x=>x.lifecycle_id===localCandidate.evidence?.lifecycle_id)??null:null,
+   matchedBreakout:localCandidate?r.breakoutQuality?.breakouts?.find(x=>x.lifecycle_id===localCandidate.evidence?.lifecycle_id)??null:null,
+   heatmap:{...moduleStatus(r.levelHeatmap),strongest:r.levelHeatmap?.strongest??[],nearest:r.levelHeatmap?.nearest??[]},
+   avwap:{...moduleStatus(r.anchoredVwap),anchors:r.anchoredVwap?.anchors??[],excluded:r.anchoredVwap?.excluded??[]},
+   sessionAvwap:{...moduleStatus(r.avwap),anchors:r.avwap?.anchors??[]},
+   multiScale:{...moduleStatus(r.multiScaleSwings),diagnostics:r.multiScaleSwings?.diagnostics??null},
+   shadow,readiness,vision:{...moduleStatus(r.technicalVision),decision:r.technicalVision?.vision_decision??null,selected:r.technicalVision?.selected_setup_id??null,scores:r.technicalVision?.scores??null,targets:r.technicalVision?.potential_targets??[],againstLong:r.technicalVision?.factors_against_long??[],againstShort:r.technicalVision?.factors_against_short??[]},
+   latestCandle:candles.at(-1),candleFeatures:r.setups?.latest_candle_features??null};
+ }
+ return {at,global:h.globalTrend,phase:h.phase4h,price:h.price,range:h.rangeContext4h??null,rangeCandidate:h.rangeCandidate4h??null,profiles:h.profiles??[],frames,five:fiveBefore(symbol,at),opposingCandidates:h.scenarioSummary.opposingCurrentDirections};
+}
+function isolatedCaseContext(rows,symbol,at,c){
+ const r={};
+ const read=createFourFrameReading(dataset=>{const x=createReplayCoordinator().analyze(dataset);r[dataset.interval]=x;return x;},EventAnchoredProfileEngine,MARKET_REGIME_POLICY);
+ const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
+ const h=read(m);
+ return h.status==='VALID'?{status:'VALID',...caseContext(h,r,m,symbol,at,c)}:{status:'BLOCKED',reason:h.reason,at};
+}
+function caseOutcome(rows,symbol,c,at,o,pre){
+ const d=c.direction==='LONG'?1:-1,dist=d*(o.entry-o.stop),window=rows['15m'].slice(upper(rows['15m'],o.entryAt),upper(rows['15m'],o.entryAt)+48);
+ assert.equal(window.length,48);assert.ok(dist>0);
+ const stopped=describeStoppedPath(rows['15m'],{id:c.setup_id,at,side:c.direction,stop:c.invalidation_level,type:c.setup_type,daily:c.context.relativeToDaily,phase:pre.phase},o);
+ const pathClass=o.netR>0?'NET_POSITIVE':stopped?.state??'OTHER_NONPOSITIVE';
+ const paired=compareFiveMinute(fiveRows[symbol],rows['15m'],c.direction,o);
+ const future5m=paired.status==='MATCHED'?Array.from({length:144},(_,i)=>fiveRows[symbol].get(o.entryAt+i*300000)):null;
+ return {id:c.setup_id,symbol,at,type:c.setup_type,side:c.direction,daily:c.context.relativeToDaily,pre,evidence:c.evidence,baseline:o,pathClass,stopped,
+  path:{directionalClosePct:Object.fromEntries([1,4,16,24,48].map(n=>[n,100*d*(window[n-1].close-o.entry)/o.entry])),
+  mfeR:Math.max(0,...window.map(b=>d===1?b.high-o.entry:o.entry-b.low))/dist,
+  maeR:Math.max(0,...window.map(b=>d===1?o.entry-b.low:b.high-o.entry))/dist,bars15m:window,paired,future5m},
+  beforeEntry5m:fiveBefore(symbol,o.entryAt-1),exitContext:isolatedCaseContext(rows,symbol,o.exitAt+1000,c),
+  endContext:isolatedCaseContext(rows,symbol,window.at(-1).closeTs+1000,c)};
+}
+function coreCaseSummary(cases){
+ const groups={};const add=(name,key,x)=>{const a=(groups[name]??={})[String(key??'UNKNOWN')]??={n:0,positive:0,netR:0,stop:0,lateTarget:0,noReturn:0,directionPositive12h:0};a.n++;a.positive+=+(x.baseline.netR>0);a.netR+=x.baseline.netR;a.stop+=+['STOP','STOP_GAP'].includes(x.baseline.kind);a.lateTarget+=+(x.stopped?.state==='ORIGINAL_TARGET_AFTER_STOP');a.noReturn+=+(x.stopped?.state==='NO_RETURN_TO_ENTRY');a.directionPositive12h+=+(x.path.directionalClosePct[48]>0);};
+ const bucket=(v,edges)=>!Number.isFinite(v)?'UNKNOWN':v<edges[0]?'<'+edges[0]:v<edges[1]?edges.join('–'):'>='+edges[1];
+ for(const x of cases){
+  add('setup',x.type,x);add('side',x.side,x);add('phase',x.pre.phase,x);add('daily',x.daily,x);add('phaseAndSetup',x.pre.phase+'|'+x.type,x);
+  add('pathClass',x.pathClass,x);const f=x.pre.frames['15m'],atr=f.regime.features?.atr,d=x.side==='LONG'?1:-1;
+  add('shadow',f.shadow?.shadow_state,x);add('readiness',f.readiness?.status,x);add('vision',f.vision.decision,x);
+  add('localRegime',f.view.regime,x);add('localImpulse',f.impulse.event?.classification,x);add('impulseDirection',f.impulse.event?.direction,x);
+  add('referenceStopATR',atr>0?bucket(d*(x.pre.price-x.baseline.stop)/atr,[0.5,1]):'UNKNOWN',x);
+  for(const tf of TFS){
+   const f=x.pre.frames[tf],z=d===1?f.view.nearestResistance:f.view.nearestSupport;
+   const distance=z?Math.max(z.lower-x.pre.price,x.pre.price-z.upper,0):null;
+   const risk=d*(x.pre.price-x.baseline.stop);
+   add(tf+'Structure',f.view.structure,x);add(tf+'ObstacleR',risk>0&&distance!==null?bucket(distance/risk,[1,2]):'UNKNOWN',x);
+   add(tf+'VolumeStatus',f.volume.status,x);add(tf+'SqueezeStatus',f.squeeze.status,x);
+   add(tf+'AVWAPCoverage',f.avwap.anchors.length?'AVAILABLE':f.avwap.status==='VALID'?'NO_ANCHORS':f.avwap.status,x);
+  }
+  add('profileCoverage',x.pre.profiles.filter(p=>p.status==='VALID').length,x);add('exitContext',x.exitContext.status,x);add('endContext',x.endContext.status,x);
+ }
+ return groups;
+}
 function study(rows,symbol,start,end,cadence=STEP['4h']){
  // Evaluate a frozen range independently of subsequent moving zone membership.
  // This counts observed episodes, not trades or successful price predictions.
@@ -284,13 +365,14 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
   if(episode){episode.snapshots++;episode.localUp+=+(local==='UP');episode.localDown+=+(local==='DOWN');episode.localUnknown+=+(!['UP','DOWN'].includes(local));episode.globalChanged||=h.globalTrend!==episode.globalAtStart;episode.missingCandidateSnapshots+=+(!candidate);}
  };
  let results={};
- const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
+ const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},coreCaseAudit?EventAnchoredProfileEngine:undefined,MARKET_REGIME_POLICY);
  const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D symmetric maximal half ATR windows; research only',greedyCandidates:0,greedyValid:0,valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},mirror:{valid:0,blocked:{},both:0,neither:0,originalOnly:0,mirroredOnly:0,boundaryMismatch:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null,priorRange=null;
  const evaluatedSetupIds=new Set();
  stats.timeAudit=timeAudit();
  stats.inversionAudit=inversionAudit();
  stats.lossPaths=[];
+ stats.coreCases=[];
  stats.fiveMinuteAudit={};
  stats.fiveMinuteByPhase={};
  stats.outcomeAudit={policy:OUTCOME_POLICY,duplicatesSkipped:0,all:{},byDaily:{},byType:{},bySide:{},byPhase:{},examples:[]};
@@ -408,7 +490,9 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
      evaluatedSetupIds.add(c.setup_id);
      // Future OHLC is isolated from the analytical coordinator and used only
      // after the immutable observation has been obtained.
+     const pre=coreCaseAudit?caseContext(h,results,m,symbol,at,c):null;
      const o=outcome(rows['15m'],at,c);
+     if(coreCaseAudit&&o.status==='EVALUATED')stats.coreCases.push(caseOutcome(rows,symbol,c,at,o,pre));
      recordOutcome(audit.all,o);
      if(fiveRows&&o.status==='EVALUATED'){
       const paired=compareFiveMinute(fiveRows[symbol],rows['15m'],c.direction,o);
@@ -446,6 +530,24 @@ const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,Object.fromEntr
 const fiveRows=process.argv.includes('--five-minute')?Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,loadFiveMinute(path.join(dir,s+'_5.csv'))])):null;
 if(fiveRows)fiveMinuteFixtures();
 const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'},{name:'2024 Q3',start:Date.UTC(2024,6,1),end:Date.UTC(2024,9,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2024 Q4',start:Date.UTC(2024,9,1),end:Date.UTC(2025,0,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2025 Jan 10–12',start:Date.UTC(2025,0,10),end:Date.UTC(2025,0,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'},{name:'2025 Jul 10–12',start:Date.UTC(2025,6,10),end:Date.UTC(2025,6,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'}];
+// V24: exact V14 cases only. Separate output file so per-event evidence is retained.
+if(coreCaseAudit){
+ assert.ok(fiveRows,'V24 requires pinned native 5m');
+ const cells=[];
+ for(const p of periods)for(const [symbol,rows] of Object.entries(allRows)){
+  assert.ok(TFS.every(tf=>upper(rows[tf],p.start+500)>=N&&rows[tf].at(-1)?.closeTs>=p.end),'coverage');
+  const r=study(rows,symbol,p.start,p.end,p.cadence??STEP['4h']);
+  assert.equal(r.coreCases.length,r.outcomeAudit.all.evaluated);
+  cells.push(...r.coreCases.map(x=>({period:p.name,...x})));
+ }
+ assert.equal(cells.length,372,'fixed V14 cohort');
+ assert.equal(cells.filter(x=>x.baseline.netR>0).length,100,'fixed V14 positive count');
+ assert.equal(cells.filter(x=>x.stopped?.state==='ORIGINAL_TARGET_AFTER_STOP').length,91,'fixed late target count');
+ assert.ok(cells.every(x=>x.path.paired.status==='MATCHED'),'native 5m parent reconciliation');
+ fs.writeFileSync('f-core-case-audit.jsonl',cells.map(x=>JSON.stringify(x)).join('\n')+'\n');
+ console.log('F_CORE_CASE_AUDIT '+JSON.stringify({protocol:'F_CORE_CASE_V24',source:'BYBIT_ARCHIVE',authority:'NONE',n:cells.length,groups:coreCaseSummary(cells)}));
+ process.exit(0);
+}
 // V23: temporal replication of unchanged V22 timing; no tuning or production authority.
 if(process.argv.includes('--five-minute-holdout')){
  assert.ok(fiveRows,'holdout requires native 5m archive');
