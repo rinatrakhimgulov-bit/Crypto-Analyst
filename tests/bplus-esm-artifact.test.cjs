@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
 const core=path.join(root,'dist/bplus-esm-core.html'),phone=path.join(root,'dist/bplus-esm-phone.html');
 const required=['src/app/browser-entry.mjs','src/data/okx-rest-adapter.mjs'];
-for(const profile of ['core','scanner','phone']){
+for(const profile of ['core','scanner','phone','phone-drive']){
  const meta=verifyEsmArtifact(path.join(root,'dist/bplus-esm-'+profile+'.html'),required);
  assert.ok(meta.assemblyInputs['src/app/index.template.html']);
  assert.ok(meta.assemblyInputs['src/app/ui/workspace.css']);
@@ -13,6 +13,11 @@ for(const profile of ['core','scanner','phone']){
  assert.equal(Object.hasOwn(meta.assemblyInputs,'src/app/ui/future-workspace.css'),profile!=='core');
  assert.equal(Object.hasOwn(meta.assemblyInputs,'src/app/scanner/scanner.css'),profile!=='core');
 }
+const driveHtml=fs.readFileSync(path.join(root,'dist/bplus-esm-phone-drive.html'),'utf8');
+assert.ok(driveHtml.includes('<script src="https://accounts.google.com/gsi/client"></script>'));
+assert.ok(driveHtml.includes('<script src="https://apis.google.com/js/api.js"></script>'));
+assert.ok(!driveHtml.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>'));
+assert.ok(driveHtml.includes('bplus-preview:cryptoAnalyst.journalArchive.v1'));
 const meta=verifyEsmArtifact(phone,required),html=fs.readFileSync(phone,'utf8');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ca-esm-artifact-'));
 try{
