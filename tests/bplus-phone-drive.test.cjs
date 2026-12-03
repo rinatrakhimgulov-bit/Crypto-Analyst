@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require('playwright');
-const html=fs.readFileSync('dist/bplus-esm-phone-drive.html','utf8');
+const html=fs.readFileSync('dist/bplus-esm-phone-drive-migration.html','utf8');
 const browserType=process.env.CA_BROWSER==='webkit'?webkit:chromium;
 (async()=>{
  const browser=await browserType.launch({headless:true,...(browserType===chromium?{args:['--no-sandbox']}:{})});

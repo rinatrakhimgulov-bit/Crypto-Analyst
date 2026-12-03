@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
 const core=path.join(root,'dist/bplus-esm-core.html'),phone=path.join(root,'dist/bplus-esm-phone.html');
 const required=['src/app/browser-entry.mjs','src/data/okx-rest-adapter.mjs'];
-for(const profile of ['core','scanner','phone','phone-drive']){
+for(const profile of ['core','scanner','phone','phone-drive','phone-drive-migration']){
  const meta=verifyEsmArtifact(path.join(root,'dist/bplus-esm-'+profile+'.html'),required);
  assert.ok(meta.assemblyInputs['src/app/index.template.html']);
  assert.ok(meta.assemblyInputs['src/app/ui/workspace.css']);

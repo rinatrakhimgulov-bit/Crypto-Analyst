@@ -1396,7 +1396,9 @@
         "application.application-state",
         "application.market-data-runtime",
         "ui.connection-view",
-        "core.market-format"
+        "core.market-format",
+        "analysis.b2d-support-resistance-engine",
+        "application.b2-policies"
       ]
     },
     {

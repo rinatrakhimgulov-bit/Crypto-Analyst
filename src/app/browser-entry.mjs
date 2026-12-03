@@ -194,11 +194,11 @@ export function startBrowserApp(window, options){
   if(options.isolated){
     mountManualRiskPlanner(document);
     const badge=document.querySelector('.ca-brandbar .badge');if(badge)badge.textContent='ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ';
-    const note=document.createElement('p');note.className='note-box';note.textContent='Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.';
+    const note=document.createElement('p');note.className='note-box';note.textContent=options.driveOnly?'Журнал сохраняется на устройстве. Google Drive — единственное подключаемое облако. Старые локальные записи не изменяются.':'Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.';
     document.getElementById('journalCard').prepend(note);
     const cloudPanel=document.getElementById('cloudAuthPanel');
     const drivePanel=document.getElementById('driveBackupPanel');
-    if(cloudPanel){
+    if(cloudPanel&&!options.driveOnly){
       const label=document.createElement('label');label.className='note-box';label.style.display='flex';label.style.alignItems='center';label.style.gap='8px';
       const check=document.createElement('input');check.type='checkbox';check.id='previewCloudConsent';check.disabled=true;check.autocomplete='off';
       label.append(check,document.createTextNode('Разрешаю отправку существующих и новых локальных записей в текущий облачный аккаунт (на эту сессию).'));
@@ -206,8 +206,10 @@ export function startBrowserApp(window, options){
       const meta=cloudPanel.querySelector('.meta');if(meta)meta.textContent='Отметьте согласие и нажмите «Сохранить журнал в Supabase». Локальные записи сохраняются. Автоотправка работает при открытом приложении.';
     }
     for(const panel of [cloudPanel,...(options.drive?[]:[drivePanel])]){if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}}
-    const hint=document.createElement('p');hint.id='previewJournalLocalHint';hint.className='note-box';hint.textContent=options.drive?'Google Drive: выберите папку, разрешите автоархив или перенос. Старые файлы и локальные записи не удаляются.':'Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Google Drive в этой версии отключён.';
+    const hint=document.createElement('p');hint.id='previewJournalLocalHint';hint.className='note-box';hint.textContent=options.driveOnly?'Google Drive: включите автоархив; при необходимости проверьте и восстановите записи из архива.':options.drive?'Google Drive: выберите папку, разрешите автоархив или перенос. Старые файлы и локальные записи не удаляются.':'Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Google Drive в этой версии отключён.';
     note.after(hint);
+    if(options.driveOnly){if(cloudPanel)cloudPanel.remove();}
+    else {
     const enable=document.createElement('button');enable.type='button';enable.id='previewCloudEnableBtn';enable.className='btn';enable.textContent='Подключить Supabase';hint.after(enable);
     const status=document.createElement('p');status.id='previewCloudConnectStatus';status.className='note-box';status.textContent='Облачная отправка выключена, пока вы не подключите её.';enable.after(status);
     const optInKey='bplus-preview:cloudEnabled.v1';
@@ -237,7 +239,8 @@ export function startBrowserApp(window, options){
     enable.addEventListener('click',()=>{void enableCloud();});
     // Resume OAuth/PKCE only if this separate preview was explicitly enabled.
     try{if(window.localStorage.getItem(optInKey)==='1')void enableCloud();}catch(_){status.textContent='Хранилище браузера недоступно; облако не подключено.';}
+    }
   }
   return Object.freeze({applicationBootstrap,chart,state,journalState});
 }
-startBrowserApp(window,{visual:__CA_VISUAL__,scanner:__CA_SCANNER__,isolated:__CA_ISOLATED__,drive:__CA_DRIVE__});
+startBrowserApp(window,{visual:__CA_VISUAL__,scanner:__CA_SCANNER__,isolated:__CA_ISOLATED__,drive:__CA_DRIVE__,driveOnly:__CA_DRIVE_ONLY__});

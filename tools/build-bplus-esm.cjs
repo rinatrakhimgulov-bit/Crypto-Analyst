@@ -7,7 +7,8 @@ const profiles=Object.freeze({
  core:{visual:false,scanner:false,isolated:false},
  scanner:{visual:true,scanner:true,isolated:false},
  phone:{visual:true,scanner:true,isolated:true},
- 'phone-drive':{visual:true,scanner:true,isolated:true,drive:true}
+ 'phone-drive':{visual:true,scanner:true,isolated:true,drive:true,driveOnly:true},
+ 'phone-drive-migration':{visual:true,scanner:true,isolated:true,drive:true}
 });
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
 const normalize=p=>p.split(path.sep).join('/');
@@ -47,7 +48,14 @@ function buildTransforms(options){
    ['src/analysis/anchored-vwap-checkpoint-store.mjs','crypto-analyst:avwap:checkpoint:v1']
   ])add(file,"'"+key+"'","'bplus-preview:"+key+"'");
   if(!options.drive)add('src/app/journal/google-drive-backup-controller.cjs','    driveInitialize();','    document.getElementById("driveChooseFolderBtn").disabled=true;\n    driveSetStatus("Тестовая версия: Google Drive отключён.");');
-  add('src/app/bootstrap/host-composition.mjs','initializeAuth:()=>journalAuthController.initialize()','initializeAuth:()=>journalAuthController.setStatus("Supabase подключается вручную в журнале.")');
+  add('src/app/bootstrap/host-composition.mjs','initializeAuth:()=>journalAuthController.initialize()',options.driveOnly?'initializeAuth:()=>false':'initializeAuth:()=>journalAuthController.setStatus("Supabase подключается вручную в журнале.")');
+  if(options.driveOnly){
+   add('src/app/bootstrap/host-composition.mjs','journalExport,journalImportFile,journalAddFollowup','journalExport,journalImportFile,journalImportEnvelope,journalAddFollowup');
+   add('src/app/bootstrap/host-composition.mjs','getSupabaseClient:()=>journalAuthController.getClient()','restoreEnvelope:journalImportEnvelope');
+   add('src/app/bootstrap/host-composition.mjs','const cloudPushController=createJournalCloudSyncController({document,window,journalState,journalClone,journalValidateEnvelope,JournalCloudPush,cloudReceipts,getClient:()=>journalAuthController.getClient(),getDatabase:()=>journalService.getDatabase(),Date});','const cloudPushController=Object.freeze({schedule:()=>false});');
+   add('src/app/bootstrap/host-composition.mjs','const journalAuthController=createJournalAuthController({document,window,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,getCloudPushController:()=>cloudPushController});','const journalAuthController=null;');
+   add('src/app/browser-entry.mjs','journalExport,journalImportFile,journalAddFollowup','journalExport,journalImportFile,journalImportEnvelope,journalAddFollowup');
+  }
   add("src/app/journal/journal-cloud-sync-controller.cjs","    if (pause) pause.disabled = !consent;","    if (pause) pause.disabled = !consent;\n    const check=document.getElementById('previewCloudConsent');\n    if(check){check.disabled=!owner||busy||consent===owner;if(consent===owner)check.checked=true;}");
   add("src/app/journal/journal-cloud-sync-controller.cjs","      consent = null;\n      if (timer !== null)","      consent = null;\n      const check=document.getElementById('previewCloudConsent');if(check)check.checked=false;\n      if (timer !== null)");
   add("src/app/journal/journal-cloud-sync-controller.cjs","Нажмите «Сохранить журнал в Supabase», чтобы включить автоотправку на эту сессию.","Отметьте согласие, затем нажмите «Сохранить журнал в Supabase».");
@@ -79,7 +87,7 @@ async function renderEsm(profile,rootDir=root){
  validateRepository(rootDir);
  const read=p=>fs.readFileSync(path.join(rootDir,p),'utf8');
  const transforms=buildTransforms(options),applied=new Set();
- const result=await esbuild.build({absWorkingDir:rootDir,entryPoints:['src/app/browser-entry.mjs'],bundle:true,format:'iife',platform:'browser',target:['safari16','chrome110','firefox115'],charset:'utf8',write:false,metafile:true,minify:false,legalComments:'inline',define:{__CA_VISUAL__:String(options.visual),__CA_SCANNER__:String(options.scanner),__CA_ISOLATED__:String(options.isolated),__CA_DRIVE__:String(Boolean(options.drive))},plugins:[{name:'approved-profile-overrides',setup(build){build.onLoad({filter:/\.(?:mjs|cjs)$/},args=>{
+ const result=await esbuild.build({absWorkingDir:rootDir,entryPoints:['src/app/browser-entry.mjs'],bundle:true,format:'iife',platform:'browser',target:['safari16','chrome110','firefox115'],charset:'utf8',write:false,metafile:true,minify:false,legalComments:'inline',define:{__CA_VISUAL__:String(options.visual),__CA_SCANNER__:String(options.scanner),__CA_ISOLATED__:String(options.isolated),__CA_DRIVE__:String(Boolean(options.drive)),__CA_DRIVE_ONLY__:String(Boolean(options.driveOnly))},plugins:[{name:'approved-profile-overrides',setup(build){build.onLoad({filter:/\.(?:mjs|cjs)$/},args=>{
    const relative=normalize(path.relative(rootDir,args.path)),rules=transforms.get(relative);if(!rules)return;
    let source=read(relative);for(const [from,to] of rules){assert.equal(source.split(from).length,2,'profile boundary '+relative);source=source.replace(from,()=>to);}
    applied.add(relative);return {contents:source,loader:'js',resolveDir:path.dirname(args.path)};
@@ -97,6 +105,7 @@ async function renderEsm(profile,rootDir=root){
  replace('content="stage-b-okx-ws-preview-2026-12-01"','content="bplus-esm-'+profile+'-candidate"');
  if(options.visual)replace('</body>','<style>'+read('src/app/ui/future-workspace.css')+(options.scanner?'\n'+read('src/app/scanner/scanner.css'):'')+'</style></body>');
  if(options.isolated)for(const tag of ['<script src="https://apis.google.com/js/api.js"></script>','<script src="https://accounts.google.com/gsi/client"></script>','<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>'])if(!options.drive||tag.includes('supabase'))replace(tag,'');
+ if(options.driveOnly)replace('Google Drive сохраняет локальную копию. Облачная отправка Supabase выполняется отдельно; восстановление из облака пока не подключено.','Google Drive: автоархив каждые 15 минут при открытом приложении. Восстановление проверяет контрольные суммы и не заменяет существующие записи.');
  assert.ok(!html.includes('@@CA_SLOT_'));
  const inputs=hashFiles(rootDir,Object.keys(result.metafile.inputs).sort());
  const assemblyInputs=hashFiles(rootDir,assemblyPaths(profile));
