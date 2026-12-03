@@ -182,7 +182,8 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,B1Mt
       }
       renderKvRows(list,rows);
     }
-    function clearScenarioDraftButtons(){document.getElementById('mtfRiskDraftActions')?.remove();}
+    let draftActions=null;
+    function clearScenarioDraftButtons(){if(draftActions){draftActions.remove();draftActions=null;}}
     function resetMtfReadOnly(){
       clearScenarioDraftButtons();
       mtfReadOnlyGeneration++;mtfReadOnlyCoordinator.cancel();
@@ -217,7 +218,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,B1Mt
               const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='В калькулятор: '+draft.side+' · '+draft.setupType;
               b.addEventListener('click',()=>{if(current!==mtfReadOnlyGeneration||state.symbol!==symbol||Date.now()-h.analysis_as_of_ms>=30000||!actions.isConnected){setMtfReadOnlyText('Срез устарел · обновите MTF');clearScenarioDraftButtons();return;}onScenarioDraft(draft);});actions.append(b);
             }
-            if(actions.childElementCount)list.insertAdjacentElement('afterend',actions);
+            if(actions.childElementCount){list.insertAdjacentElement('afterend',actions);draftActions=actions;}
           }}
           mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){clearScenarioDraftButtons();setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
           return h;
