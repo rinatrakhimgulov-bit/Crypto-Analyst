@@ -11,7 +11,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,6 +52,10 @@ jobs:
         run: |
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute > f-five-minute-report.txt
           grep '^F_5M_PAIRED ' f-five-minute-report.txt
+      - name: V23 fixed new-period replication
+        run: |
+          node tools/f_full_core_context_replay.mjs mtf_data --five-minute --five-minute-holdout > f-five-minute-holdout.txt || { cat f-five-minute-holdout.txt; exit 1; }
+          grep '^F_5M_HOLDOUT ' f-five-minute-holdout.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,3 +63,4 @@ jobs:
           path: |
             mtf_data/five-minute-manifest.json
             f-five-minute-report.txt
+            f-five-minute-holdout.txt

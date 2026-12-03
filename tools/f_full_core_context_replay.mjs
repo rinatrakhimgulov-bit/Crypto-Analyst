@@ -292,6 +292,7 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
  stats.inversionAudit=inversionAudit();
  stats.lossPaths=[];
  stats.fiveMinuteAudit={};
+ stats.fiveMinuteByPhase={};
  stats.outcomeAudit={policy:OUTCOME_POLICY,duplicatesSkipped:0,all:{},byDaily:{},byType:{},bySide:{},byPhase:{},examples:[]};
  stats.scenarioAudit={states:{},currentWithDaily:0,currentAgainstDaily:0,opposingCurrentSnapshots:0,archiveDraftEligible:0,archiveDraftRejected:0};
  stats.hierarchyAudit={globalStates:{},phaseByGlobal:{},dailyChanges:[],same4hChecks:0,frozenBoundaryChecks:0,localOutsideActiveRange:0,localReentriesWithout4hExit:0};
@@ -409,7 +410,11 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
      // after the immutable observation has been obtained.
      const o=outcome(rows['15m'],at,c);
      recordOutcome(audit.all,o);
-     if(fiveRows&&o.status==='EVALUATED')recordFiveMinute(stats.fiveMinuteAudit,compareFiveMinute(fiveRows[symbol],rows['15m'],c.direction,o),o);
+     if(fiveRows&&o.status==='EVALUATED'){
+      const paired=compareFiveMinute(fiveRows[symbol],rows['15m'],c.direction,o);
+      recordFiveMinute(stats.fiveMinuteAudit,paired,o);
+      recordFiveMinute(stats.fiveMinuteByPhase[h.phase4h]??={},paired,o);
+     }
      recordInversion(stats.inversionAudit,rows['15m'],at,c,o,c.context.relativeToDaily);
      recordTime(stats.timeAudit,rows['15m'],at,c,o);
      if(o.status==='EVALUATED'&&o.netR<=0){
@@ -441,6 +446,27 @@ const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,Object.fromEntr
 const fiveRows=process.argv.includes('--five-minute')?Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,loadFiveMinute(path.join(dir,s+'_5.csv'))])):null;
 if(fiveRows)fiveMinuteFixtures();
 const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'},{name:'2024 Q3',start:Date.UTC(2024,6,1),end:Date.UTC(2024,9,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2024 Q4',start:Date.UTC(2024,9,1),end:Date.UTC(2025,0,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2025 Jan 10–12',start:Date.UTC(2025,0,10),end:Date.UTC(2025,0,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'},{name:'2025 Jul 10–12',start:Date.UTC(2025,6,10),end:Date.UTC(2025,6,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'}];
+// V23: temporal replication of unchanged V22 timing; no tuning or production authority.
+if(process.argv.includes('--five-minute-holdout')){
+ assert.ok(fiveRows,'holdout requires native 5m archive');
+ const holdout=[
+  {name:'2025 Feb 3–10 UTC',start:Date.UTC(2025,1,3),end:Date.UTC(2025,1,10)},
+  {name:'2025 Aug 4–11 UTC',start:Date.UTC(2025,7,4),end:Date.UTC(2025,7,11)}
+ ];
+ const cells=[];
+ for(const p of holdout)for(const [symbol,rows] of Object.entries(allRows)){
+  assert.ok(TFS.every(tf=>upper(rows[tf],p.start+500)>=N&&rows[tf].at(-1)?.closeTs>=p.end),'insufficient parent archive '+symbol+' '+p.name);
+  assert.ok(rows['15m'].at(-1).closeTs>=p.end+49*STEP['15m'],'insufficient outcome horizon');
+  const r=study(rows,symbol,p.start,p.end,STEP['15m']);
+  const cell={period:p.name,symbol,cutoffs:r.cutoffs,admitted:r.admitted,blocked:r.blocked,all:r.outcomeAudit.all,comparison:r.fiveMinuteAudit,byPhase:r.fiveMinuteByPhase};
+  console.log('F_5M_HOLDOUT_CELL '+JSON.stringify(cell));
+  cells.push(cell);
+ }
+ console.log('F_5M_HOLDOUT '+JSON.stringify({protocol:'F_5M_V23',cadence:'15m',source:'BYBIT_ARCHIVE',decision_authority:'NONE',cells}));
+ assert.equal(cells.length,4);
+ assert.ok(cells.every(c=>c.admitted>0&&c.all.evaluated>0&&c.comparison.matched===c.all.evaluated),'non-vacuous full paired coverage required; inspect cell diagnostics');
+ process.exit(0);
+}
 // Run the exact previously reported 155-event cohort first. The compact
 // report precedes the large replay, so evidence survives CI log truncation.
 stoppedPathFixtures();
