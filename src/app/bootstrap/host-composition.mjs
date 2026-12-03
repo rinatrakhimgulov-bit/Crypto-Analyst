@@ -27,7 +27,7 @@ export function createApplicationHost({window,document,journalState,journalCaptu
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_XcUd_rYSkz4-nGomh7LDQA__Izb0pIi';
     const journalUiController=createJournalUiController({document,captureObservation:journalCaptureObservation,exportJournal:journalExport,importFile:journalImportFile,addFollowup:journalAddFollowup,addActualTrade:journalAddActualTrade,setStatus:journalSetStatus});
     journalUiController.attach();
-    const googleDriveBackupController=createGoogleDriveBackupController({window,document,journalState,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,journalValidateEnvelope,fetch,Blob,Date,google:window.google,gapi:window.gapi});
+    const googleDriveBackupController=createGoogleDriveBackupController({window,document,journalState,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION,journalValidateEnvelope,fetch,Blob,Date,google:window.google,gapi:window.gapi,getSupabaseClient:()=>journalAuthController.getClient()});
     const cloudReceipts=createJournalCloudReceiptStore({window,getDatabase:()=>journalService.getDatabase(),canonical:journalService.canonical});
     const cloudPushController=createJournalCloudSyncController({document,window,journalState,journalClone,journalValidateEnvelope,JournalCloudPush,cloudReceipts,getClient:()=>journalAuthController.getClient(),getDatabase:()=>journalService.getDatabase(),Date});
     const journalAuthController=createJournalAuthController({document,window,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,getCloudPushController:()=>cloudPushController});
