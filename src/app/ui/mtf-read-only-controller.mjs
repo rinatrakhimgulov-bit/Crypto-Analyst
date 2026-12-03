@@ -1,4 +1,4 @@
-export function createFourFrameReading(analyzeFrame){
+export function createFourFrameReading(analyzeFrame,profileEngine){
  const tfs=['1d','4h','1h','15m'],step={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000},memory=new Map();
  const blocked=reason=>({status:'BLOCKED',reason,direction:null,decision_authority:'NONE'});
  const stateOk=s=>['UP','DOWN','UNESTABLISHED'].includes(s);
@@ -42,17 +42,29 @@ export function createFourFrameReading(analyzeFrame){
   const h4=views['4h'],phase=h4.regime==='RANGE'?'RANGE':global==='UNESTABLISHED'||h4.structure==='UNESTABLISHED'?'UNESTABLISHED':h4.structure===global?'WITH_DAILY':'AGAINST_DAILY';
   const local=frames['15m'],setups=local.r.setups;
   const candidates=bind(setups,local.s,'15m',at)&&Array.isArray(setups.setup_candidates)?setups.setup_candidates.filter(x=>['LONG','SHORT'].includes(x.direction)&&['CONFIRMED','PENDING'].includes(x.status)&&Number.isSafeInteger(x.available_at_ms)&&x.available_at_ms<=at).map(x=>({...x,relativeToDaily:global==='UNESTABLISHED'?'UNKNOWN':(x.direction==='LONG'?'UP':'DOWN')===global?'WITH_DAILY':'AGAINST_DAILY',fresh:x.available_at_ms>=local.bar.close_time_ms,decision_authority:'NONE'})):[];
+  const profiles=[];
+  if(profileEngine&&typeof profileEngine.analyze==='function'){
+   const pack=tf=>{const {s,e,q}=frames[tf];return {qualityStatus:q.status,providerId:s.provider_metadata.provider_id,venue:s.provider_metadata.venue,marketType:s.market_type,symbol:s.canonical_symbol,snapshotId:s.snapshot_id,timeframe:tf,intervalMs:step[tf],cutoff:at,candles:e.analysis_candles.map(c=>({...c,closed:true,closeTime:c.close_time_ms+500}))};};
+   const breaks=new Set(['INITIAL_BULLISH_BREAK','INITIAL_BEARISH_BREAK','BULLISH_BOS','BEARISH_BOS','BULLISH_CHOCH','BEARISH_CHOCH']);
+   for(const [tf,child] of [['1d','4h'],['4h','1h']]){const parent=pack(tf),lower=pack(child),end=parent.candles.at(-1).closeTime;
+    const ev=frames[tf].r.b2c.events.filter(e=>breaks.has(e.event_type)&&e.available_at_ms<end).at(-1);
+    const unavailable=reason=>({status:'UNAVAILABLE',parent_timeframe:tf,lower_timeframe:child,reason});
+    if(!ev){profiles.push(unavailable('NO_CONFIRMED_BREAK'));continue;}
+    const anchor={id:ev.event_id,type:'STRUCTURAL_BREAK',symbol:parent.symbol,timeframe:tf,snapshotId:parent.snapshotId,sourceAt:ev.breaking_candle_close_time_ms+500,availableAt:ev.available_at_ms};
+    const p=profileEngine.analyze({parent,lower,anchor});profiles.push(p.status==='VALID'?{...p,analysis_as_of_ms:at,decision_authority:'NONE'}:unavailable(p.reason));
+   }
+  }
   memory.set(key,{at,day,global,evidence,fingerprint});
-  return {status:'VALID',scope:key,analysis_as_of_ms:at,globalTrend:global,globalEvidence:evidence,globalQuality:quality,phase4h:phase,price,frames:views,localCandidates:candidates,localSetupStatus:setups?.status??'UNAVAILABLE',direction:null,decision_authority:'NONE'};
+  return {status:'VALID',scope:key,analysis_as_of_ms:at,globalTrend:global,globalEvidence:evidence,globalQuality:quality,phase4h:phase,price,frames:views,profiles,localCandidates:candidates,localSetupStatus:setups?.status??'UNAVAILABLE',direction:null,decision_authority:'NONE'};
  };
 }
 
-export function createMtfReadOnlyController({document,state,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,include15m=false}){
+export function createMtfReadOnlyController({document,state,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,profileEngine,include15m=false}){
 
     // Read-only, on-demand MTF observation. Not a calibrated live decision gate.
     const mtfReadOnlyCoordinator=B1MtfEngine.createCoordinator();
     const MTF_DIAGNOSTIC_SPREAD_MS=2000;
-    const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame):null;
+    const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame,profileEngine):null;
     let mtfReadOnlyExpiry=null,mtfReadOnlyGeneration=0;
     function setMtfReadOnlyText(text){
       const el=document.getElementById('mtfReadOnlyStatus');if(el)el.textContent=text;
@@ -93,9 +105,7 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
           setMtfReadOnlyText('1D '+label[h.globalTrend]+' · 4H '+phase[h.phase4h]+' · 1H '+label[h.frames['1h'].structure]+' · 15M '+label[h.frames['15m'].structure]+' · '+fmtUtc(h.analysis_as_of_ms)+' · только анализ');
           const list=document.getElementById('mtfProfileList');if(list){const rows=[];for(const [tf,v] of Object.entries(h.frames)){const zone=z=>z?fmtPrice(z.lower)+'–'+fmtPrice(z.upper)+' · '+z.relation:'нет подтверждённой зоны';rows.push({k:tf.toUpperCase()+' · структура / режим',v:label[v.structure]+' / '+v.regime},{k:'Поддержка / сопротивление',v:zone(v.nearestSupport)+' / '+zone(v.nearestResistance)},{k:'Активные лучи (последняя свеча '+tf+')',v:v.rays.map(l=>l.type+' '+fmtPrice(l.priceAtParentBar)).join(' · ')||'Нет доступных лучей'});}
           rows.push({k:'15M · сценарии B7',v:h.localCandidates.filter(x=>x.fresh).map(x=>x.direction+' · '+x.status+' · '+x.relativeToDaily+' · '+x.setup_type).join(' / ')||'Нет нового сценария'});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
-          const parentTfs=['1d','4h','1h'],m=run.result;
-          const legacy=MtfReadOnlyContext.analyze({mtf_result:{...m,required_timeframes:parentTfs,timeframes:Object.fromEntries(parentTfs.map(tf=>[tf,m.timeframes[tf]]))},maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});
-          renderMtfProfiles(legacy.status==='VALID'?legacy.profiles:null,'Нет допуска профилей MTF',rows);}
+          renderMtfProfiles(h.profiles.length?h.profiles:null,'Нет допуска профилей MTF',rows);}
           mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
           return h;
         }
