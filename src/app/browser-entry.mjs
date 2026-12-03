@@ -126,7 +126,7 @@ export function startBrowserApp(window, options){
   const {setStatusText,renderConnStatus,setRestStatus,renderKvRows,renderReasonList,resetMetricsUi}=connectionView;
   const state=createApplicationState();
   let receiveRiskScenario=null;
-  const mtfReadOnlyController=createMtfReadOnlyController({document,state,onScenarioDraft:options.isolated?draft=>receiveRiskScenario?.(draft):undefined,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,include15m:OKX_PREVIEW,profileEngine:EventAnchoredProfileEngine,regimePolicy:MARKET_REGIME_POLICY,analyzeFrame:dataset=>createB2AnalysisCoordinator({...b2Dependencies,avwapChartSession:AnchoredVwapSession.create()})(dataset)});
+  const mtfReadOnlyController=createMtfReadOnlyController({document,state,onScenarioDraft:options.isolated?draft=>receiveRiskScenario?.(draft):undefined,fetchFiveMinute:options.isolated&&OKX_PREVIEW?(symbol,signal)=>OkxRestAdapter.fetchSnapshot(symbol,'5',{limit:260,signal}):undefined,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,include15m:OKX_PREVIEW,profileEngine:EventAnchoredProfileEngine,regimePolicy:MARKET_REGIME_POLICY,analyzeFrame:dataset=>createB2AnalysisCoordinator({...b2Dependencies,avwapChartSession:AnchoredVwapSession.create()})(dataset)});
   const {resetMtfReadOnly,runMtfReadOnlyObservation}=mtfReadOnlyController;
   mtfReadOnlyController.attach();
   const POLL_INTERVAL_MS=30000;

@@ -157,13 +157,51 @@ export function buildScenarioRiskDraft(h,setupId,symbol){
  if(!['LONG','SHORT'].includes(c.direction)||c.status!=='CONFIRMED'||c.fresh!==true||ctx?.evidenceState!=='CURRENT_CONFIRMATION'||ctx.observedAt!==h.analysis_as_of_ms||ctx.referencePrice!==price||ctx.referenceAt!==refAt||!Number.isSafeInteger(refAt)||!Number.isSafeInteger(c.available_at_ms)||c.available_at_ms<refAt||c.available_at_ms>h.analysis_as_of_ms||!Number.isFinite(price)||price<=0||!Number.isFinite(level)||level<=0||(c.direction==='LONG'?price<=level:price>=level))return null;
  return Object.freeze({symbol,scope:h.scope,setupId,setupType:c.setup_type,side:c.direction,referencePrice:price,invalidation:level,referenceAt:refAt,observedAt:h.analysis_as_of_ms,phase4h:h.phase4h,relativeToDaily:ctx.relativeToDaily,orderAuthority:false});
 }
-export function createMtfReadOnlyController({document,state,onScenarioDraft,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,profileEngine,regimePolicy,include15m=false}){
+// Isolated native OKX 5m observation; not a new B1/B2/B7 timeframe contract.
+// Parent reading remains immutable. No trade authority or recalculation of its levels.
+// Observe only whole 5m bars opening after first observation, not historical bars
+// that predate it. A touched invalidation is latched, not forgotten on a bounce.
+export function createFiveMinuteWatch(){
+ const step=300000,lag=500,horizon=3600000,limit=260;let scope=null,watch=new Map();
+ function reset(){scope=null;watch.clear();}
+ function read(h,raw,symbol,now=Date.now()){
+  const unavailable=reason=>({status:'UNAVAILABLE',reason,decision_authority:'NONE',observations:[]});
+  if(h?.status!=='VALID'||typeof h.scope!=='string'||!Number.isSafeInteger(h.analysis_as_of_ms))return unavailable('PARENT_INVALID');
+  let key;try{key=JSON.parse(h.scope)}catch(_){return unavailable('SCOPE_INVALID')}
+  if(!Array.isArray(key)||key.length!==4||key[0]!=='okx-v5-rest'||key[1]!=='okx'||key[2]!=='linear_perpetual'||key[3]?.replace('/','')!==symbol)return unavailable('SCOPE_INVALID');
+  if(scope!==h.scope){reset();scope=h.scope;}
+  const at=raw?.provider_server_time_ms,cutoff=raw?.closed_cutoff_ms;
+  if(raw?.provider_id!==key[0]||raw?.venue!==key[1]||raw?.market_type!==key[2]||raw?.canonical_symbol!==key[3]||raw?.provider_symbol!==symbol.slice(0,-4)+'-USDT-SWAP'||raw?.timeframe!=='5m'||!Number.isSafeInteger(now)||!Number.isSafeInteger(at)||!Number.isSafeInteger(cutoff)||cutoff>at||Math.floor((cutoff-lag)/step)!==Math.floor((at-lag)/step)||at<h.analysis_as_of_ms||at-h.analysis_as_of_ms>=30000||Math.abs(now-at)>=30000)return unavailable('5M_SCOPE_OR_TIME');
+  const bars=raw.closed;
+  if(!Array.isArray(bars)||bars.length!==limit||bars.some((b,i)=>!Number.isSafeInteger(b.ts)||b.ts%step!==0||b.closeTs!==b.ts+step||b.confirmed!==true||b.closeTs+lag>cutoff||![b.open,b.high,b.low,b.close].every(v=>Number.isFinite(v)&&v>0)||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high)||(i&&b.ts!==bars[i-1].closeTs))||bars.at(-1).closeTs!==Math.floor((cutoff-lag)/step)*step)return unavailable('5M_CLOSED_COVERAGE');
+  // Expiry is a diagnostic observation window, not a trading horizon.
+  for(const [id,w] of watch)if(at-w.observedAt>=horizon)watch.delete(id);
+  for(const c of h.localCandidates??[]){
+   if(c.context?.evidenceState!=='CURRENT_CONFIRMATION'||typeof c.setup_id!=='string'||!['LONG','SHORT'].includes(c.direction)||!Number.isSafeInteger(c.available_at_ms)||c.available_at_ms>h.analysis_as_of_ms||!Number.isFinite(c.invalidation_level)||c.invalidation_level<=0||!Number.isFinite(h.price)||!(c.direction==='LONG'?h.price>c.invalidation_level:h.price<c.invalidation_level))continue;
+   if(!watch.has(c.setup_id))watch.set(c.setup_id,{id:c.setup_id,type:c.setup_type,side:c.direction,level:c.invalidation_level,reference:h.price,observedAt:h.analysis_as_of_ms,invalidatedAt:null});
+  }
+  const last=bars.at(-1),observations=[];
+  for(const w of watch.values()){
+   const start=Math.ceil(w.observedAt/step)*step,eligible=bars.filter(b=>b.ts>=start);
+   if(last.closeTs>start&&(!eligible.length||eligible[0].ts!==start)){observations.push({...w,state:'HISTORY_GAP',closedBars:0});continue;}
+   const d=w.side==='LONG'?1:-1;
+   const hit=eligible.find(b=>d===1?b.low<=w.level:b.high>=w.level);
+   if(hit&&w.invalidatedAt===null)w.invalidatedAt=hit.closeTs;
+   const state=w.invalidatedAt!==null?'INVALIDATION_TOUCHED':!eligible.length?'WAITING_FULL_5M_BAR':d*(last.close-w.reference)>0?'PRICE_WITH_SCENARIO':d*(last.close-w.reference)<0?'PRICE_AGAINST_SCENARIO':'PRICE_UNCHANGED';
+   observations.push({...w,state,closedBars:eligible.length,lastClose:last.close,lastClosedAt:last.closeTs,decision_authority:'NONE'});
+  }
+  return {status:'VALID',observedAt:at,lastClosedAt:last.closeTs,lastClose:last.close,observations,decision_authority:'NONE'};
+ }
+ return Object.freeze({read,reset});
+}
+export function createMtfReadOnlyController({document,state,onScenarioDraft,fetchFiveMinute,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,profileEngine,regimePolicy,include15m=false}){
 
     // Read-only, on-demand MTF observation. Not a calibrated live decision gate.
     const mtfReadOnlyCoordinator=B1MtfEngine.createCoordinator();
     const MTF_DIAGNOSTIC_SPREAD_MS=2000;
     const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame,profileEngine,regimePolicy):null;
-    let mtfReadOnlyExpiry=null,mtfReadOnlyGeneration=0;
+    let mtfReadOnlyExpiry=null,mtfReadOnlyGeneration=0,fiveAbort=null;
+    const fiveWatch=createFiveMinuteWatch();
     function setMtfReadOnlyText(text){
       const el=document.getElementById('mtfReadOnlyStatus');if(el)el.textContent=text;
     }
@@ -186,6 +224,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,B1Mt
     function clearScenarioDraftButtons(){if(draftActions){draftActions.remove();draftActions=null;}}
     function resetMtfReadOnly(){
       clearScenarioDraftButtons();
+      fiveAbort?.abort();fiveAbort=null;fiveWatch.reset();
       mtfReadOnlyGeneration++;mtfReadOnlyCoordinator.cancel();
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       const btn=document.getElementById('mtfReadOnlyBtn');if(btn)btn.disabled=false;
@@ -194,6 +233,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,B1Mt
     async function runMtfReadOnlyObservation(){
       const symbol=state.symbol,current=++mtfReadOnlyGeneration,btn=document.getElementById('mtfReadOnlyBtn');
       clearScenarioDraftButtons();
+      fiveAbort?.abort();fiveAbort=null;
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');renderMtfProfiles(null,'Проверка данных…');
       try{
@@ -202,6 +242,15 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,B1Mt
         if(readFour){
           const h=readFour(run.result);
           if(h.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+h.reason);renderMtfProfiles(null,'Нет данных MTF');return h;}
+          let five=null;
+          if(typeof fetchFiveMinute==='function'){
+            const abort=new AbortController();fiveAbort=abort;
+            try{const raw=await fetchFiveMinute(symbol,abort.signal);
+              if(current!==mtfReadOnlyGeneration||state.symbol!==symbol)return;
+              five=fiveWatch.read(h,raw,symbol);
+            }catch(error){if(current!==mtfReadOnlyGeneration||state.symbol!==symbol)return;five={status:'UNAVAILABLE',reason:String(error?.message||error).slice(0,100)};}
+            finally{if(fiveAbort===abort)fiveAbort=null;}
+          }
           const label={UP:'Вверх',DOWN:'Вниз',UNESTABLISHED:'Не определена'};
           const phase={RANGE_EXIT_UP:'Выход из диапазона вверх',RANGE_EXIT_DOWN:'Выход из диапазона вниз',RANGE:'Боковое движение',BOUNDED_RANGE_CANDIDATE:'Возможный боковик по уровням',WITH_DAILY:'По дневной структуре',AGAINST_DAILY:'Против дневной структуры',UNESTABLISHED:'Не определена'};
           setMtfReadOnlyText('1D '+label[h.globalTrend]+' · 4H '+phase[h.phase4h]+' · 1H '+label[h.frames['1h'].structure]+' · 15M '+label[h.frames['15m'].structure]+' · '+fmtUtc(h.analysis_as_of_ms)+' · только анализ');
@@ -211,6 +260,11 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,B1Mt
           const rel={WITH:'по структуре',AGAINST:'против структуры',UNKNOWN:'не определено'};
           rows.push({k:'15M · сценарии B7',v:'Новых подтверждений: '+h.scenarioSummary.currentConfirmed+' · ожидают: '+h.scenarioSummary.pending+(h.scenarioSummary.opposingCurrentDirections?' · встречные подтверждения, выбор не выполнен':'')});
           for(const x of h.localCandidates.filter(x=>x.fresh||x.status==='PENDING'))rows.push({k:x.direction+' · '+x.setup_type,v:evidenceLabels[x.context.evidenceState]+' · 1D '+rel[x.context.relativeToDaily]+' · 4H '+rel[x.context.relativeTo4h]+' · 1H '+rel[x.context.relativeTo1h]+' · 15M '+rel[x.context.relativeTo15m]+(Number.isFinite(x.invalidation_level)?' · уровень отмены '+fmtPrice(x.invalidation_level):'')});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
+          if(five){
+            const labels={WAITING_FULL_5M_BAR:'ожидание полной свечи после обнаружения',PRICE_WITH_SCENARIO:'цена движется в сторону сценария',PRICE_AGAINST_SCENARIO:'цена движется против сценария',PRICE_UNCHANGED:'цена на исходном уровне',INVALIDATION_TOUCHED:'уровень отмены затронут',HISTORY_GAP:'нет непрерывной истории'};
+            rows.push({k:'5M · наблюдение за сценарием',v:five.status==='VALID'?'Закрытие '+fmtPrice(five.lastClose)+' · '+fmtUtc(five.lastClosedAt)+' · повторите MTF для наблюдения':'Нет допуска · '+five.reason});
+            if(five.status==='VALID')for(const w of five.observations)rows.push({k:'5M · '+w.side+' · '+w.type,v:labels[w.state]+' · полных свечей '+w.closedBars+' · исходная отмена '+fmtPrice(w.level)});
+          }
           renderMtfProfiles(h.profiles.length?h.profiles:null,'Нет допуска профилей MTF',rows);
           if(typeof onScenarioDraft==='function'){
             const actions=document.createElement('div');actions.id='mtfRiskDraftActions';

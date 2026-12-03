@@ -75,7 +75,30 @@ function testRiskScenario(){
  assert.equal(receiver({...draft,invalidation:101}),false);
  console.log('PASS manual risk scenario UI: both directions, explicit confirmation, invalidation, symbol and closed-15m expiry, manual target');
 }
+function testFiveMinuteWatch(){
+ const {createFiveMinuteWatch}=require('../src/app/ui/mtf-read-only-controller.mjs');
+ const step=300000,t=step*1000+1000,scope=JSON.stringify(['okx-v5-rest','okx','linear_perpetual','BTC/USDT']);
+ const candidate={setup_id:'x',setup_type:'FIXTURE',direction:'LONG',available_at_ms:t-500,invalidation_level:90,context:{evidenceState:'CURRENT_CONFIRMATION'}};
+ const parent=(at,candidates=[candidate])=>({status:'VALID',scope,analysis_as_of_ms:at,price:100,localCandidates:candidates});
+ const raw=(at,hit=false)=>({provider_id:'okx-v5-rest',venue:'okx',market_type:'linear_perpetual',canonical_symbol:'BTC/USDT',provider_symbol:'BTC-USDT-SWAP',timeframe:'5m',provider_server_time_ms:at,closed_cutoff_ms:at,closed:Array.from({length:260},(_,i)=>{const end=Math.floor((at-500)/step)*step,ts=end-(260-i)*step;return {ts,closeTs:ts+step,confirmed:true,open:100,high:103,low:hit&&i===259?89:99,close:102};})});
+ const w=createFiveMinuteWatch();
+ const initial=w.read(parent(t),raw(t),'BTCUSDT',t);
+ assert.equal(initial.status,'VALID');assert.equal(initial.observations[0].state,'WAITING_FULL_5M_BAR');
+ const later=t+2*step,against=w.read(parent(later,[]),raw(later,true),'BTCUSDT',later);
+ assert.equal(against.observations[0].state,'INVALIDATION_TOUCHED');assert.equal(against.observations[0].closedBars,1);
+ assert.equal(w.read(parent(later+step,[]),raw(later+step),'BTCUSDT',later+step).observations[0].state,'INVALIDATION_TOUCHED');
+ assert.equal(w.read(parent(later),{...raw(later),canonical_symbol:'ETH/USDT'},'BTCUSDT',later).status,'UNAVAILABLE');
+ const gap=raw(later);gap.closed.splice(10,1);assert.equal(w.read(parent(later),gap,'BTCUSDT',later).status,'UNAVAILABLE');
+ assert.equal(w.read(parent(later),raw(later+31000),'BTCUSDT',later+31000).status,'UNAVAILABLE');
+ w.reset();assert.equal(w.read(parent(later,[]),raw(later),'BTCUSDT',later).observations.length,0);
+ const short={...candidate,setup_id:'s',direction:'SHORT',invalidation_level:110};
+ assert.equal(w.read(parent(t,[short]),raw(t),'BTCUSDT',t).observations[0].state,'WAITING_FULL_5M_BAR');
+ assert.equal(w.read(parent(later,[]),raw(later),'BTCUSDT',later).observations[0].state,'PRICE_AGAINST_SCENARIO');
+ assert.equal(w.read(parent(t+3600000,[]),raw(t+3600000),'BTCUSDT',t+3600000).observations.length,0);
+ console.log('PASS isolated 5m observation: closed-bar causality, scope, coverage, expiry, long/short, latched invalidation');
+}
 (async()=>{
+ testFiveMinuteWatch();
  testRiskScenario();
  assert.deepEqual(await mtf(false),await mtf(true));
  const render=createRuntimeBoundaryRenderer(root);
