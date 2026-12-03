@@ -249,4 +249,37 @@ const studies=periods.map(p=>{
 });
 assert.equal(studies[0].status,'AVAILABLE');
 const results=studies[0].results;
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V10_UNSEEN_AND_INTRADAY',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
+// Conditional stress test: cases fixed from the completed V10 Q3 4H report.
+// Not independent precision/recall evidence. Replay from the original observed
+// range start, then every 15m close through the exit and its next 4H boundary.
+const exitCases=[
+ {symbol:'BTCUSDT',start:1721577601000,end:1721606401000,lower:66225.9,upper:67599.9,expected:'CLOSE_ABOVE'},
+ {symbol:'BTCUSDT',start:1721707201000,end:1721764801000,lower:66543,upper:68500,expected:'CLOSE_BELOW'},
+ {symbol:'ETHUSDT',start:1720886401000,end:1720915201000,lower:3051.22,upper:3168.92,expected:'CLOSE_ABOVE'},
+ {symbol:'ETHUSDT',start:1721721601000,end:1721851201000,lower:3408.01,upper:3563.28,expected:'CLOSE_BELOW'}
+];
+function stressExit(c){
+ const read=createFourFrameReading(dataset=>createReplayCoordinator().analyze(dataset),undefined,MARKET_REGIME_POLICY);
+ const stats={...c,samples:0,outsideBeforeExit:0,returnedInsideBeforeExit:0,sameBarHoldChecks:0,exitObservedAt:null};let previous=null;
+ for(let at=c.start;at<c.end+STEP['4h'];at+=STEP['15m']){
+  const m=B1MtfEngine.assemble(datasets(allRows[c.symbol],c.symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
+  const h=read(m);assert.equal(h.status,'VALID',JSON.stringify({case:c.symbol,at,reason:h.reason}));assert.equal(h.decision_authority,'NONE');
+  stats.samples++;
+  const z=h.rangeContext4h.active;
+  if(at<c.end){
+   assert.ok(z,'range cannot disappear before known 4H exit');
+   assert.equal(z.support.lower,c.lower);assert.equal(z.resistance.upper,c.upper);
+   const outside=h.price<c.lower||h.price>c.upper;stats.outsideBeforeExit+=+outside;
+   if(previous?.outside&&!outside)stats.returnedInsideBeforeExit++;
+   previous={outside};
+  }else{
+   assert.equal(z,null);assert.equal(h.rangeContext4h.reason,c.expected);
+   assert.equal(h.phase4h,c.expected==='CLOSE_ABOVE'?'RANGE_EXIT_UP':'RANGE_EXIT_DOWN');
+   if(at===c.end)stats.exitObservedAt=h.rangeContext4h.exitAt;
+   else stats.sameBarHoldChecks++;
+  }
+ }
+ assert.equal(stats.exitObservedAt,c.end-1000);return stats;
+}
+const targetedExits=exitCases.map(stressExit);
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V11_EXIT_STRESS',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));

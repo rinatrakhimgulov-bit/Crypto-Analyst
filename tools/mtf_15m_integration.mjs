@@ -183,14 +183,30 @@ function selftest(){
 }
 async function live(){
  const adapter=runtime.createMarketDataRuntime({window:{location:{search:'?venue=okx'}},BybitAdapter,OkxRestAdapter,B1DataContract}).selectedMarketAdapter;
- let valid=0,attempted=0;
- const trendContext=createTrendContext();
- for(const symbol of ['BTCUSDT','ETHUSDT','SOLUSDT'])for(let n=0;n<3;n++){
-  attempted++;
-  try{const result=describe(await B1MtfEngine.fetchAndAssemble(adapter,symbol,null,options),trendContext);if(result.status==='VALID')valid++;console.log(JSON.stringify({symbol,sample:n+1,...result}));}
-  catch(error){console.log(JSON.stringify({symbol,sample:n+1,status:'ERROR',message:String(error?.message||error)}));}
+ const symbols=['BTCUSDT','ETHUSDT','SOLUSDT'],coverage=Object.fromEntries(symbols.map(s=>[s,'NOT_TESTED']));
+ const trendContext=createTrendContext(),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ let attempted=0,halt=false;
+ // Diagnostic pacing only. Never relax B1 common-cutoff requirements or
+ // keep flooding the provider after persistent rate limiting.
+ for(const symbol of symbols){
+  if(halt)break;
+  if(attempted)await sleep(12000);
+  for(let n=0;n<2;n++){
+   attempted++;
+   try{
+    const result=describe(await B1MtfEngine.fetchAndAssemble(adapter,symbol,null,options),trendContext);
+    coverage[symbol]=result.status==='VALID'&&result.reading?.status==='VALID'?'VALID':'BLOCKED';
+    console.log(JSON.stringify({symbol,sample:n+1,status:coverage[symbol],cutoff:result.cutoff,spreadMs:result.spreadMs,reading:result.reading?{globalTrend:result.reading.globalTrend,phase4h:result.reading.phase4h,frames:Object.fromEntries(Object.entries(result.reading.frames??{}).map(([tf,v])=>[tf,v.structure])),reason:result.reading.reason}:null,reasons:result.reasons,decision_authority:'NONE'}));break;
+   }catch(error){
+    const message=String(error?.message||error),limited=message.includes('OKX_HTTP_429');
+    coverage[symbol]=limited?'RATE_LIMITED':'ERROR';console.log(JSON.stringify({symbol,sample:n+1,status:coverage[symbol],message}));
+    if(!limited)break;
+    if(n===0)await sleep(30000);else halt=true;
+   }
+  }
  }
- console.log(JSON.stringify({valid,attempted,limitMs:options.maxProviderTimeSpreadMs,decision_authority:'NONE'}));
- if(valid===0)process.exitCode=1;
+ const valid=Object.values(coverage).filter(x=>x==='VALID').length;
+ console.log(JSON.stringify({valid,attempted,required:symbols.length,coverage,limitMs:options.maxProviderTimeSpreadMs,decision_authority:'NONE'}));
+ if(valid!==symbols.length)process.exitCode=1;
 }
 if(process.argv[2]==='live')await live();else selftest();
