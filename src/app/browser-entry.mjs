@@ -193,7 +193,7 @@ export function startBrowserApp(window, options){
     }
   }
   if(options.isolated){
-    mountManualRiskPlanner(document,{registerScenarioReceiver:fn=>{receiveRiskScenario=fn;}});
+    mountManualRiskPlanner(document,{registerScenarioReceiver:fn=>{receiveRiskScenario=fn;},getCurrentSymbol:()=>state.symbol,now:()=>Date.now()});
     const badge=document.querySelector('.ca-brandbar .badge');if(badge)badge.textContent='ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ';
     const note=document.createElement('p');note.className='note-box';note.textContent=options.driveOnly?'Журнал сохраняется на устройстве. Google Drive — единственное подключаемое облако. Старые локальные записи не изменяются.':'Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.';
     document.getElementById('journalCard').prepend(note);

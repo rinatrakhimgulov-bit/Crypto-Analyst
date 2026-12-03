@@ -48,7 +48,35 @@ async function mtf(legacy){
  if(!legacy){assert.equal(api.detach(),true);assert.equal(api.detach(),false);assert.equal(document.getElementById('mtfReadOnlyBtn').listeners.size,0);}
  return resultState;
 }
+function testRiskScenario(){
+ const {mountManualRiskPlanner}=require('../src/app/ui/manual-risk-planner.mjs');
+ const nodes=new Map();let receiver,market='BTCUSDT',clock=1000000;
+ function make(tag){
+  const n={tag,children:[],listeners:new Map(),value:'',checked:false,hidden:false,style:{},textContent:'',
+   append(...xs){this.children.push(...xs);},setAttribute(){},
+   addEventListener(k,fn){this.listeners.set(k,fn);},click(){this.listeners.get('click')?.({preventDefault(){}});},
+   dispatch(k){this.listeners.get(k)?.({preventDefault(){}});}
+  };Object.defineProperty(n,'id',{set(id){nodes.set(id,n);},get(){return [...nodes].find(x=>x[1]===n)?.[0]??'';}});return n;
+ }
+ const parent=make('section');parent.id='decisionTabContent';const tab=make('button');tab.id='decisionTabBtn';
+ const document={getElementById:id=>nodes.get(id)??null,createElement:make,createTextNode:text=>({textContent:text})};
+ assert.equal(mountManualRiskPlanner(document,{registerScenarioReceiver:fn=>{receiver=fn;},getCurrentSymbol:()=>market,now:()=>clock}),true);
+ const field=k=>nodes.get('manualRisk_'+k),verified=nodes.get('manualRiskScenarioVerified'),output=nodes.get('manualRiskOutput'),panel=nodes.get('manualRiskPlanner'),form=panel.children.find(x=>x.tag==='form'),submit=()=>form.dispatch('submit');
+ const draft={symbol:'BTCUSDT',side:'LONG',setupType:'BREAKOUT_RETEST',referencePrice:100,invalidation:90,referenceAt:900000,observedAt:clock,orderAuthority:false};
+ assert.equal(receiver({...draft,symbol:'ETHUSDT'}),false);assert.equal(receiver({...draft,observedAt:clock-30000}),false);
+ assert.equal(receiver(draft),true);assert.equal(field('entry').value,'100');assert.equal(field('stop').value,'90');assert.equal(field('target').value,'');assert.equal(verified.checked,false);
+ for(const [k,v] of Object.entries({balance:1000,target:120,feeBps:5,slippageBps:5,fundingBps:0,qtyStep:.001}))field(k).value=String(v);
+ submit();assert.match(output.textContent,/Подтвердите/);verified.checked=true;submit();assert.match(output.textContent,/Расчётный убыток/);
+ field('entry').value='89';form.dispatch('input');assert.equal(verified.checked,false);verified.checked=true;submit();assert.match(output.textContent,/уровня отмены/);
+ field('entry').value='100';market='ETHUSDT';submit();assert.match(output.textContent,/Инструмент изменился/);
+ market='BTCUSDT';clock=1800500;verified.checked=true;submit();assert.match(output.textContent,/срез устарел/);
+ clock=1000000;assert.equal(receiver({...draft,side:'SHORT',invalidation:110}),true);assert.equal(field('target').value,'');field('target').value='80';verified.checked=true;submit();assert.match(output.textContent,/Расчётный убыток/);
+ field('side').value='LONG';verified.checked=true;submit();assert.match(output.textContent,/Направление отличается/);
+ assert.equal(receiver({...draft,invalidation:101}),false);
+ console.log('PASS manual risk scenario UI: both directions, explicit confirmation, invalidation, symbol and closed-15m expiry, manual target');
+}
 (async()=>{
+ testRiskScenario();
  assert.deepEqual(await mtf(false),await mtf(true));
  const render=createRuntimeBoundaryRenderer(root);
  assert.throws(()=>render.verify({path:'src/app/legacy/fragment-022-before-state.jsfrag'},before+' '),/drift/);
