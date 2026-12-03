@@ -88,8 +88,20 @@ function existingChannelComparison(m,full,price){
  const ranges=horizontal.map(z=>({id:z.pattern_id,support:z.support_price_at_cutoff,resistance:z.resistance_price_at_cutoff,position:price<z.support_price_at_cutoff?'BELOW':price>z.resistance_price_at_cutoff?'ABOVE':'INSIDE',visibleAt:z.visible_at_ms}));
  return {status:'VALID',state,categories,ranges,broken:r.channels.filter(z=>z.current_state.startsWith('CLOSE_BREAK')).length,formations:r.formations.length};
 }
-function study(rows,symbol){
- const start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1);
+function study(rows,symbol,start,end){
+ // Evaluate a frozen range independently of subsequent moving zone membership.
+ // This counts observed episodes, not trades or successful price predictions.
+ let episode=null;
+ const episodes=[];
+ const closeEpisode=(reason,at)=>{if(episode){episode.endAt=at;episode.endReason=reason;episodes.push(episode);episode=null;}};
+ const updateEpisode=(candidate,at,h)=>{
+  const local=h.frames['15m'].structure, parent=h.frames['4h'].close;
+  if(episode&&(parent<episode.lower||parent>episode.upper)){
+   closeEpisode(parent<episode.lower?'CLOSE_BELOW':'CLOSE_ABOVE',at);
+  }
+  if(!episode&&candidate){episode={startAt:at,lower:candidate.support.lower,upper:candidate.resistance.upper,globalAtStart:h.globalTrend,snapshots:0,localUp:0,localDown:0,localUnknown:0,globalChanged:false,missingCandidateSnapshots:0};}
+  if(episode){episode.snapshots++;episode.localUp+=+(local==='UP');episode.localDown+=+(local==='DOWN');episode.localUnknown+=+(!['UP','DOWN'].includes(local));episode.globalChanged||=h.globalTrend!==episode.globalAtStart;episode.missingCandidateSnapshots+=+(!candidate);}
+ };
  let results={};
  const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
  const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D half ATR diagnostic; uncalibrated',valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
@@ -99,7 +111,7 @@ function study(rows,symbol){
   const at=t+1000;stats.cutoffs++;results={};
   const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
   const h=read(m);
-  if(h.status!=='VALID'){bump(stats.blocked,h.reason);continue;}
+  if(h.status!=='VALID'){bump(stats.blocked,h.reason);closeEpisode('DATA_NOT_ADMITTED',at);continue;}
   stats.admitted++;assert.equal(h.direction,null);assert.equal(h.decision_authority,'NONE');assert.equal(h.analysis_as_of_ms,at);stats.scopeChecks++;
   const day=h.frames['1d'].closedAt;
   if(prior&&prior.day===day){assert.equal(h.globalTrend,prior.global);stats.sameDayChecks++;}
@@ -115,6 +127,7 @@ function study(rows,symbol){
   const alt=volatilityZoneComparison(m,results['240'],h.price);
   if(alt.status==='VALID'){a.alternative.valid++;for(const key of Object.keys(a.alternative.funnel))a.alternative.funnel[key]+=+alt.funnel[key];if(alt.candidate&&a.alternative.examples.length<5)a.alternative.examples.push({at,span:alt.span,candidate:alt.candidate});}
   else bump(a.alternative.blocked,alt.status);
+  updateEpisode(alt.candidate??null,at,h);
   const ch=existingChannelComparison(m,results['240'],h.price),cs=a.channels;
   if(ch.status==='VALID'){
    cs.valid++;bump(cs.states,ch.state);cs.horizontalAny+=+(ch.ranges.length>0);cs.horizontalUnambiguous+=+(ch.state==='RANGE_CHANNEL');
@@ -150,8 +163,18 @@ function study(rows,symbol){
   if(stats.samples.length<8&&(h.phase4h==='RANGE'||(local!==h.globalTrend&&['UP','DOWN'].includes(local))))stats.samples.push({at,global:h.globalTrend,phase:h.phase4h,price:h.price,frames:Object.fromEntries(TFS.map(tf=>[tf,{structure:h.frames[tf].structure,regime:h.frames[tf].regime,support:h.frames[tf].nearestSupport,resistance:h.frames[tf].nearestResistance}])),localCandidates:h.localCandidates.map(c=>({id:c.setup_id,direction:c.direction,relation:c.relativeToDaily,fresh:c.fresh}))});
  }
  assert.ok(stats.admitted>0&&stats.levelChecks>0&&stats.sameDayChecks>0,'vacuous study');
+ closeEpisode('END_OF_PERIOD',end);
+ stats.rangeAudit.frozenEpisodes={count:episodes.length,bothLocalDirections:episodes.filter(x=>x.localUp>0&&x.localDown>0).length,globalChanges:episodes.filter(x=>x.globalChanged).length,endReasons:episodes.reduce((a,x)=>(bump(a,x.endReason),a),{}),episodes};
  return stats;
 }
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
-const results=['BTCUSDT','ETHUSDT'].map(s=>study(Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)])),s));
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V5_CHANNEL_COMPARISON',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning','one predeclared 0.5 ATR span experiment using existing B2D; no production change; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','calendar samples for blinded 4H chart review; no reviewer labels yet','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results},null,2));
+const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)]))]));
+const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'}];
+const studies=periods.map(p=>{
+ const coverage=Object.entries(allRows).flatMap(([symbol,rows])=>TFS.map(tf=>({symbol,tf,first:rows[tf][0]?.ts,last:rows[tf].at(-1)?.closeTs,hasWarmup:upper(rows[tf],p.start+500)>=N})));
+ const complete=coverage.every(x=>x.hasWarmup&&x.last>=p.end);
+ return {...p,coverage,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>study(rows,s,p.start,p.end)):[]};
+});
+assert.equal(studies[0].status,'AVAILABLE');
+const results=studies[0].results;
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V6_FROZEN_EPISODES',period:'2024 Q1 development; Q2 temporal check if covered',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','one predeclared 0.5 ATR span experiment using existing B2D; no production change; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','calendar samples for blinded 4H chart review; no reviewer labels yet','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results,temporalCheck:studies[1]},null,2));
