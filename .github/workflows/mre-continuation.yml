@@ -5,6 +5,8 @@ on:
       - research/pattern-path-2026-12-02
     paths:
       - 'research/mre/continuation-route*'
+      - 'research/mre/continuation-ablation*'
+      - 'tools/mre_continuation_ablation.cjs'
       - 'tools/mre_continuation_replay.cjs'
       - '.github/workflows/mre-continuation.yml'
 permissions:
@@ -23,9 +25,10 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node research/mre/continuation-route.test.mjs
+      - run: node research/mre/continuation-ablation.test.mjs
       - run: node tools/pattern_path_pilot.cjs fetch ${{ matrix.symbol }}
-      - run: node tools/mre_continuation_replay.cjs
+      - run: node tools/mre_continuation_ablation.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: mre-continuation-${{ matrix.symbol }}
-          path: pattern_data/mre-continuation-replay.json
+          name: mre-continuation-ablation-${{ matrix.symbol }}
+          path: pattern_data/mre-continuation-ablation.json
