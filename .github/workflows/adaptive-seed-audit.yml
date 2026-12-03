@@ -1,0 +1,25 @@
+name: Adaptive seed admission audit
+on:
+  push:
+    branches:
+      - research/pattern-path-2026-12-02
+    paths:
+      - 'tools/adaptive_seed_audit.cjs'
+      - '.github/workflows/adaptive-seed-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/adaptive_analysis_pilot.cjs fetch ${{ matrix.symbol }}
+      - run: node tools/adaptive_seed_audit.cjs
