@@ -13,6 +13,66 @@ import {createFourFrameReading,readBoundedRange,buildScenarioRiskDraft} from '..
 import {createReplayCoordinator} from './mtf_15m_coordinator.mjs';
 const TFS=['1d','4h','1h','15m'], STEP={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000}, FILE={'1d':'D','4h':'240','1h':'60','15m':'15'};
 const N=260,LAG=500,H=16,FEE=.001;
+// Frozen conditional outcome protocol, not a strategy, not portfolio PnL.
+// A cutoff follows the last close; the already-open candle cannot be entered
+// at its historical open. Use the first subsequent full 15m candle.
+const OUTCOME_POLICY=Object.freeze({version:'F_B7_OUTCOME_V1',horizonBars:48,grossTargetR:2,feeBps:5,slippageBps:5,fundingReserveBps:5});
+function outcome(bars,at,c){
+ const p=OUTCOME_POLICY,step=STEP['15m'],first=Math.ceil(at/step)*step;
+ const start=upper(bars,first);
+ const window=bars.slice(start,start+p.horizonBars);
+ if(window.length!==p.horizonBars||window.some((b,i)=>b.ts!==first+i*step||b.closeTs!==b.ts+step))return {status:'MISSING_FUTURE_WINDOW'};
+ const entry=window[0].open,stop=c.invalidation_level,d=c.direction==='LONG'?1:-1;
+ const distance=d*(entry-stop);
+ if(!Number.isFinite(distance)||distance<=0)return {status:'ENTRY_BEYOND_INVALIDATION'};
+ const target=entry+d*p.grossTargetR*distance;
+ if(!Number.isFinite(target)||target<=0)return {status:'INVALID_TARGET'};
+ const slip=p.slippageBps/10000,fee=p.feeBps/10000,open=entry*(1+d*slip),stopExec=stop*(1-d*slip),targetExec=target*(1-d*slip);
+ const funding=Math.max(open,stopExec,targetExec)*p.fundingReserveBps/10000;
+ const risk=d*(open-stopExec)+(open+stopExec)*fee+funding;
+ if(!(Number.isFinite(risk)&&risk>0))return {status:'INVALID_RISK'};
+ let rawExit=window.at(-1).close,kind='TIMEOUT',exitBar=window.at(-1),ambiguous=false;
+ for(const b of window){
+  const gapStop=d*(b.open-stop)<=0,gapTarget=d*(b.open-target)>=0;
+  const hitsStop=d===1?b.low<=stop:b.high>=stop,hitsTarget=d===1?b.high>=target:b.low<=target;
+  // Opening gaps precede intrabar touches. Do not grant favorable gap fills.
+  if(gapStop){rawExit=b.open;kind='STOP_GAP';exitBar=b;break;}
+  if(gapTarget){rawExit=target;kind='TARGET';exitBar=b;break;}
+  if(hitsStop){rawExit=stop;kind='STOP';ambiguous=hitsTarget;exitBar=b;break;}
+  if(hitsTarget){rawExit=target;kind='TARGET';exitBar=b;break;}
+ }
+ const executedExit=rawExit*(1-d*slip);
+ const netR=(d*(executedExit-open)-(open+executedExit)*fee-funding)/risk;
+ assert.ok(Number.isFinite(netR)&&first>=at&&exitBar.closeTs<=first+p.horizonBars*step);
+ return {status:'EVALUATED',kind,netR,ambiguous,entryAt:first,exitAt:exitBar.closeTs,entry,stop,target};
+}
+function outcomeFixtures(){
+ const step=STEP['15m'],at=1000,bar=(i,o,h,l,c)=>({ts:i*step,closeTs:(i+1)*step,open:o,high:h,low:l,close:c});
+ const base=Array.from({length:49},(_,i)=>bar(i,100,101,99,100));
+ const change=(i,b)=>base.map((x,j)=>j===i?b:x);
+ const long={direction:'LONG',invalidation_level:90},short={direction:'SHORT',invalidation_level:110};
+ const both=outcome(change(1,bar(1,100,121,89,100)),at,long);assert.equal(both.kind,'STOP');assert.equal(both.ambiguous,true);assert.ok(Math.abs(both.netR+1)<1e-12);assert.equal(both.entryAt,step);
+ const win=outcome(change(1,bar(1,100,121,99,120)),at,long);assert.equal(win.kind,'TARGET');assert.ok(win.netR>0&&win.netR<2);
+ assert.equal(outcome(change(1,bar(1,100,101,79,80)),at,short).kind,'TARGET');
+ assert.equal(outcome(change(2,bar(2,85,87,82,86)),at,long).kind,'STOP_GAP');
+ assert.ok(outcome(change(2,bar(2,85,87,82,86)),at,long).netR< -1);
+ assert.equal(outcome(base,at,long).kind,'TIMEOUT');assert.ok(outcome(base,at,long).netR<0);
+ assert.equal(outcome(base.slice(0,-1),at,long).status,'MISSING_FUTURE_WINDOW');
+ assert.equal(outcome(change(1,bar(1,89,91,88,90)),at,long).status,'ENTRY_BEYOND_INVALIDATION');
+ assert.equal(outcome(change(1,bar(1,100,110,80,90)),at,short).ambiguous,true);
+}
+outcomeFixtures();
+function recordOutcome(bucket,o){
+ bucket.events=(bucket.events??0)+1;
+ bucket.statuses??={};bucket.statuses[o.status]=(bucket.statuses[o.status]??0)+1;
+ if(o.status!=='EVALUATED')return;
+ bucket.evaluated=(bucket.evaluated??0)+1;bucket.exits??={};bucket.exits[o.kind]=(bucket.exits[o.kind]??0)+1;
+ bucket.ambiguous=(bucket.ambiguous??0)+Number(o.ambiguous);
+ bucket.positive=(bucket.positive??0)+Number(o.netR>0);
+ bucket.sumR=(bucket.sumR??0)+o.netR;
+ bucket.meanR=bucket.sumR/bucket.evaluated;
+ bucket.positiveRate=bucket.positive/bucket.evaluated;
+}
 function load(dir,symbol,tf){
  const rows=fs.readFileSync(path.join(dir,symbol+'_'+FILE[tf]+'.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(l=>{
  const [ts,open,high,low,close,volume,turnover]=l.split(',').slice(0,7).map(Number);
@@ -139,6 +199,8 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
  const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
  const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D symmetric maximal half ATR windows; research only',greedyCandidates:0,greedyValid:0,valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},mirror:{valid:0,blocked:{},both:0,neither:0,originalOnly:0,mirroredOnly:0,boundaryMismatch:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null,priorRange=null;
+ const evaluatedSetupIds=new Set();
+ stats.outcomeAudit={policy:OUTCOME_POLICY,duplicatesSkipped:0,all:{},byDaily:{},byType:{},bySide:{},byPhase:{},examples:[]};
  stats.scenarioAudit={states:{},currentWithDaily:0,currentAgainstDaily:0,opposingCurrentSnapshots:0,archiveDraftEligible:0,archiveDraftRejected:0};
  stats.hierarchyAudit={globalStates:{},phaseByGlobal:{},dailyChanges:[],same4hChecks:0,frozenBoundaryChecks:0,localOutsideActiveRange:0,localReentriesWithout4hExit:0};
  const bump=(o,k)=>o[k]=(o[k]||0)+1;
@@ -246,6 +308,19 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
    const draft=buildScenarioRiskDraft(diagnostic,c.setup_id,symbol);
    assert.equal(Boolean(draft),c.context.evidenceState==='CURRENT_CONFIRMATION');
    if(draft){assert.equal(draft.side,c.direction);assert.equal(draft.referencePrice,h.price);assert.equal(draft.invalidation,c.invalidation_level);assert.equal(draft.orderAuthority,false);assert.equal(draft.target,undefined);stats.scenarioAudit.archiveDraftEligible++;}else stats.scenarioAudit.archiveDraftRejected++;
+   if(c.context.evidenceState==='CURRENT_CONFIRMATION'){
+    const audit=stats.outcomeAudit;
+    if(evaluatedSetupIds.has(c.setup_id))audit.duplicatesSkipped++;
+    else{
+     evaluatedSetupIds.add(c.setup_id);
+     // Future OHLC is isolated from the analytical coordinator and used only
+     // after the immutable observation has been obtained.
+     const o=outcome(rows['15m'],at,c);
+     recordOutcome(audit.all,o);
+     for(const [key,group] of [['byDaily',c.context.relativeToDaily],['byType',c.setup_type],['bySide',c.direction],['byPhase',h.phase4h]])recordOutcome(audit[key][group]??={},o);
+     if(audit.examples.length<3)audit.examples.push({setupId:c.setup_id,availableAt:c.available_at_ms,cutoff:at,side:c.direction,relativeToDaily:c.context.relativeToDaily,...o});
+    }
+   }
    bump(stats.scenarioAudit.states,c.context.evidenceState);
    if(c.context.evidenceState==='CURRENT_CONFIRMATION'){assert.equal(c.status,'CONFIRMED');assert.ok(c.fresh);assert.ok(c.direction==='LONG'?h.price>c.invalidation_level:h.price<c.invalidation_level);stats.scenarioAudit.currentWithDaily+=+(c.context.relativeToDaily==='WITH');stats.scenarioAudit.currentAgainstDaily+=+(c.context.relativeToDaily==='AGAINST');}
    assert.ok(expected.some(x=>x.setup_id===c.setup_id&&x.direction===c.direction&&x.status===c.status));assert.ok(c.available_at_ms<=at);stats.setupChecks++;bump(stats.localCandidates,c.direction);bump(stats.localCandidates,c.relativeToDaily);if(c.fresh){bump(stats.freshLocalCandidates,c.direction);bump(stats.freshLocalCandidates,c.relativeToDaily);}}
@@ -300,4 +375,4 @@ function stressExit(c){
  assert.equal(stats.exitObservedAt,c.end-1000);return stats;
 }
 const targetedExits=exitCases.map(stressExit);
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V13_RISK_HANDOFF',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V14_CONDITIONAL_OUTCOMES',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
