@@ -26,4 +26,21 @@ async function exercise(A){
  console.log('PASS OKX REST 400-bar pagination, scope, volume, finality and fail-closed checks');
  return r;
 }
-(async()=>{assert.deepEqual(await exercise(A),await exercise(legacy));})().catch(e=>{console.error(e);process.exitCode=1;});
+async function exercise5m(){
+ const step5=300000,base5=500*step5,now5=base5+1000,rows5=[row(base5,'0'),...Array.from({length:260},(_,i)=>row(base5-(i+1)*step5))];
+ const requests=[];
+ const request=async path=>{
+  requests.push(path);
+  if(path.includes('/public/time'))return {code:'0',data:[{ts:String(now5)}]};
+  if(path.includes('/market/ticker'))return {code:'0',data:[{instId:inst,instType:'SWAP',last:'10.2',ts:String(now5)}]};
+  const u=new URL('https://www.okx.com'+path);
+  assert.equal(u.searchParams.get('bar'),'5m');
+  return {code:'0',data:rows5.slice(0,Number(u.searchParams.get('limit')))};
+ };
+ const result=await A.fetchSnapshot('BTCUSDT','5',{limit:260,request,now:()=>now5});
+ assert.equal(result.timeframe,'5m');assert.equal(result.closed.length,260);assert.equal(result.closed.at(-1).closeTs,base5);assert.equal(result.forming.ts,base5);
+ assert.ok(result.closed.every(b=>b.confirmed&&b.closeTs-b.ts===step5&&b.closeTs+500<=result.closed_cutoff_ms));
+ assert.equal(requests.filter(p=>p.includes('/market/candles')).length,1);
+ console.log('PASS native OKX 5m interval, closed-candle finality and scope');
+}
+(async()=>{assert.deepEqual(await exercise(A),await exercise(legacy));await exercise5m();})().catch(e=>{console.error(e);process.exitCode=1;});

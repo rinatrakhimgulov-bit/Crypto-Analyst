@@ -190,9 +190,18 @@ export function createFiveMinuteWatch(){
    const state=w.invalidatedAt!==null?'INVALIDATION_TOUCHED':!eligible.length?'WAITING_FULL_5M_BAR':d*(last.close-w.reference)>0?'PRICE_WITH_SCENARIO':d*(last.close-w.reference)<0?'PRICE_AGAINST_SCENARIO':'PRICE_UNCHANGED';
    observations.push({...w,state,closedBars:eligible.length,lastClose:last.close,lastClosedAt:last.closeTs,decision_authority:'NONE'});
   }
-  return {status:'VALID',observedAt:at,lastClosedAt:last.closeTs,lastClose:last.close,observations,decision_authority:'NONE'};
+  return {status:'VALID',observedAt:at,lastClosedAt:last.closeTs,lastClose:last.close,observations,chartBars:bars.slice(-36).map(b=>({ts:b.ts,closeTs:b.closeTs,open:b.open,high:b.high,low:b.low,close:b.close})),decision_authority:'NONE'};
  }
  return Object.freeze({read,reset});
+}
+// Read-only chart geometry, independent from the main chart and its layers.
+export function fiveMinuteChartGeometry(five){
+ const bars=five?.chartBars;
+ if(five?.status!=='VALID'||!Array.isArray(bars)||!bars.length||bars.length>36||bars.some((b,i)=>!Number.isSafeInteger(b.ts)||b.closeTs!==b.ts+300000||(i&&b.ts!==bars[i-1].closeTs)||![b.open,b.high,b.low,b.close].every(v=>Number.isFinite(v)&&v>0)||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high))||bars.at(-1).closeTs!==five.lastClosedAt)return null;
+ const min=Math.min(...bars.map(b=>b.low)),max=Math.max(...bars.map(b=>b.high)),padding=Math.max((max-min)*.08,min*.00001),lo=min-padding,hi=max+padding;
+ const y=p=>12+116*(hi-p)/(hi-lo),width=300/bars.length;
+ const candles=bars.map((b,i)=>({x:8+(i+.5)*width,high:y(b.high),low:y(b.low),top:Math.min(y(b.open),y(b.close)),body:Math.max(1,Math.abs(y(b.open)-y(b.close))),width:Math.min(7,width*.62),up:b.close>=b.open}));
+ return {candles,min,max,lo,hi,firstAt:bars[0].ts,lastAt:bars.at(-1).closeTs,levels:(five.observations??[]).filter(w=>Number.isFinite(w.level)&&w.level>=lo&&w.level<=hi).slice(0,8).map(w=>({y:y(w.level),side:w.side,price:w.level}))};
 }
 export function createMtfReadOnlyController({document,state,onScenarioDraft,fetchFiveMinute,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,profileEngine,regimePolicy,include15m=false}){
 
@@ -220,10 +229,22 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
       }
       renderKvRows(list,rows);
     }
-    let draftActions=null;
+    let draftActions=null,fiveChart=null;
+    function clearFiveChart(){if(fiveChart){fiveChart.remove();fiveChart=null;}}
+    function renderFiveChart(list,five,symbol){
+      clearFiveChart();const g=fiveMinuteChartGeometry(five);if(!g||typeof document.createElementNS!=='function')return;
+      const panel=document.createElement('section');panel.id='mtfFiveMinuteChart';panel.style.cssText='margin:10px 0;padding:10px;border:1px solid #526174;border-radius:8px;';
+      const heading=document.createElement('div');heading.textContent=symbol+' · 5M · закрытые свечи';heading.style.fontWeight='600';panel.append(heading);
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 316 140');svg.setAttribute('role','img');svg.setAttribute('aria-label',symbol+' пятиминутный свечной график');svg.style.cssText='width:100%;height:auto;max-height:240px;display:block;margin:8px 0;';
+      const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));svg.append(el);};
+      for(const b of g.candles){const color=b.up?'#26a69a':'#ef5350';shape('line',{x1:b.x,x2:b.x,y1:b.high,y2:b.low,stroke:color,'stroke-width':1});shape('rect',{x:b.x-b.width/2,y:b.top,width:b.width,height:b.body,fill:color});}
+      for(const l of g.levels)shape('line',{x1:8,x2:308,y1:l.y,y2:l.y,stroke:'#e6b450','stroke-width':1,'stroke-dasharray':'4 3'});
+      panel.append(svg);const caption=document.createElement('div');caption.textContent=fmtUtc(g.firstAt)+' — '+fmtUtc(g.lastAt)+' · диапазон '+fmtPrice(g.min)+'–'+fmtPrice(g.max)+(g.levels.length?' · пунктир: исходные уровни отмены':'')+' · не сигнал входа';panel.append(caption);
+      list.insertAdjacentElement('afterend',panel);fiveChart=panel;
+    }
     function clearScenarioDraftButtons(){if(draftActions){draftActions.remove();draftActions=null;}}
     function resetMtfReadOnly(){
-      clearScenarioDraftButtons();
+      clearFiveChart();clearScenarioDraftButtons();
       fiveAbort?.abort();fiveAbort=null;fiveWatch.reset();
       mtfReadOnlyGeneration++;mtfReadOnlyCoordinator.cancel();
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
@@ -232,7 +253,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
     }
     async function runMtfReadOnlyObservation(){
       const symbol=state.symbol,current=++mtfReadOnlyGeneration,btn=document.getElementById('mtfReadOnlyBtn');
-      clearScenarioDraftButtons();
+      clearFiveChart();clearScenarioDraftButtons();
       fiveAbort?.abort();fiveAbort=null;
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');renderMtfProfiles(null,'Проверка данных…');
@@ -266,6 +287,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
             if(five.status==='VALID')for(const w of five.observations)rows.push({k:'5M · '+w.side+' · '+w.type,v:labels[w.state]+' · полных свечей '+w.closedBars+' · исходная отмена '+fmtPrice(w.level)});
           }
           renderMtfProfiles(h.profiles.length?h.profiles:null,'Нет допуска профилей MTF',rows);
+          if(five?.status==='VALID')renderFiveChart(list,five,symbol);
           if(typeof onScenarioDraft==='function'){
             const actions=document.createElement('div');actions.id='mtfRiskDraftActions';
             for(const c of h.localCandidates){const draft=buildScenarioRiskDraft(h,c.setup_id,symbol);if(!draft)continue;
@@ -274,7 +296,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
             }
             if(actions.childElementCount){list.insertAdjacentElement('afterend',actions);draftActions=actions;}
           }}
-          mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){clearScenarioDraftButtons();setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
+          mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){clearFiveChart();clearScenarioDraftButtons();setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
           return h;
         }
         const c=MtfReadOnlyContext.analyze({mtf_result:run.result,maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});

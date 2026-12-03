@@ -76,7 +76,7 @@ function testRiskScenario(){
  console.log('PASS manual risk scenario UI: both directions, explicit confirmation, invalidation, symbol and closed-15m expiry, manual target');
 }
 function testFiveMinuteWatch(){
- const {createFiveMinuteWatch}=require('../src/app/ui/mtf-read-only-controller.mjs');
+ const {createFiveMinuteWatch,fiveMinuteChartGeometry}=require('../src/app/ui/mtf-read-only-controller.mjs');
  const step=300000,t=step*1000+1000,scope=JSON.stringify(['okx-v5-rest','okx','linear_perpetual','BTC/USDT']);
  const candidate={setup_id:'x',setup_type:'FIXTURE',direction:'LONG',available_at_ms:t-500,invalidation_level:90,context:{evidenceState:'CURRENT_CONFIRMATION'}};
  const parent=(at,candidates=[candidate])=>({status:'VALID',scope,analysis_as_of_ms:at,price:100,localCandidates:candidates});
@@ -84,8 +84,13 @@ function testFiveMinuteWatch(){
  const w=createFiveMinuteWatch();
  const initial=w.read(parent(t),raw(t),'BTCUSDT',t);
  assert.equal(initial.status,'VALID');assert.equal(initial.observations[0].state,'WAITING_FULL_5M_BAR');
+ assert.equal(initial.chartBars.length,36);assert.equal(initial.chartBars.at(-1).closeTs,initial.lastClosedAt);
+ const geo=fiveMinuteChartGeometry(initial);assert.equal(geo.candles.length,36);assert.ok(geo.candles.every(b=>b.high<=b.low&&b.body>=1&&b.width>0));assert.equal(geo.levels.length,0);
+ assert.equal(fiveMinuteChartGeometry({...initial,chartBars:initial.chartBars.slice(0,-1)}),null);
+ assert.equal(fiveMinuteChartGeometry({status:'UNAVAILABLE'}),null);
  const later=t+2*step,against=w.read(parent(later,[]),raw(later,true),'BTCUSDT',later);
  assert.equal(against.observations[0].state,'INVALIDATION_TOUCHED');assert.equal(against.observations[0].closedBars,1);
+ assert.equal(fiveMinuteChartGeometry(against).levels[0].price,90);
  assert.equal(w.read(parent(later+step,[]),raw(later+step),'BTCUSDT',later+step).observations[0].state,'INVALIDATION_TOUCHED');
  assert.equal(w.read(parent(later),{...raw(later),canonical_symbol:'ETH/USDT'},'BTCUSDT',later).status,'UNAVAILABLE');
  const gap=raw(later);gap.closed.splice(10,1);assert.equal(w.read(parent(later),gap,'BTCUSDT',later).status,'UNAVAILABLE');
