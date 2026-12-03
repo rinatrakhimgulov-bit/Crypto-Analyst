@@ -1,6 +1,12 @@
 name: Stage F 5m paired archive research
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Replay profile
+        type: choice
+        options: [small-core, baseline]
+        default: small-core
   push:
     paths:
       - 'tools/f_five_minute_comparison.mjs'
@@ -8,8 +14,13 @@ on:
       - '.github/workflows/stage-f-five-minute-research.yml'
       - 'src/analysis/b7-context-hypothesis-engine.mjs'
       - 'tests/b7-context-hypothesis-engine.test.mjs'
+      - 'src/analysis/b7-small-core*.mjs'
+      - 'tests/b7-small-core.test.mjs'
+      - 'tools/f_full_core_context_replay.mjs'
 permissions:
   contents: read
+env:
+  REPLAY_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || (github.ref_name == 'feature/b7-decision-core-2026-12-03' && 'small-core' || 'baseline') }}
 jobs:
   compare:
     runs-on: ubuntu-latest
@@ -47,6 +58,7 @@ jobs:
           1163af45a11d2b1fcbcea16c2beb0b42addfe7a7 ETHUSDT_15.csv
           EOF
       - name: Resolve and record 5m archive
+        if: env.REPLAY_PROFILE == 'baseline'
         run: |
           pip install pandas==2.2.3 pyarrow==19.0.1 huggingface-hub==0.30.2
           python tools/f_five_minute_archive.py mtf_data
@@ -54,20 +66,30 @@ jobs:
         run: |
           node --check tools/f_full_core_context_replay.mjs
           node --test tests/b7-context-hypothesis-engine.test.mjs
+      - name: R2 fixed Small Core lifecycle and comparison
+        if: env.REPLAY_PROFILE == 'small-core'
+        run: |
+          node --test tests/b7-small-core.test.mjs
+          node tools/f_full_core_context_replay.mjs mtf_data --b7-small-core-replay > f-b7-r2-report.txt || { cat f-b7-r2-report.txt; exit 1; }
+          grep '^F_B7_R2 ' f-b7-r2-report.txt
       - name: V25 independent context-route replay
+        if: env.REPLAY_PROFILE == 'baseline'
         run: |
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute --b7-v2-research --b7-v2-decomposition > f-b7-v2-report.txt || { cat f-b7-v2-report.txt; exit 1; }
           grep '^F_B7_V2 ' f-b7-v2-report.txt
           grep '^F_B7_V26 ' f-b7-v2-report.txt
       - name: Paired historical research
+        if: env.REPLAY_PROFILE == 'baseline'
         run: |
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute > f-five-minute-report.txt
           grep '^F_5M_PAIRED ' f-five-minute-report.txt
       - name: V23 fixed new-period replication
+        if: env.REPLAY_PROFILE == 'baseline'
         run: |
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute --five-minute-holdout > f-five-minute-holdout.txt || { cat f-five-minute-holdout.txt; exit 1; }
           grep '^F_5M_HOLDOUT ' f-five-minute-holdout.txt
       - name: V24 complete contextual case audit
+        if: env.REPLAY_PROFILE == 'baseline'
         run: |
           node --check tools/f_full_core_context_replay.mjs
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute --core-case-audit > f-core-case-summary.txt || { cat f-core-case-summary.txt; exit 1; }
@@ -75,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: five-minute-research-evidence
+          name: ${{ env.REPLAY_PROFILE == 'small-core' && 'b7-small-core-replay-evidence' || 'five-minute-research-evidence' }}
           path: |
             mtf_data/five-minute-manifest.json
             f-five-minute-report.txt
@@ -85,3 +107,5 @@ jobs:
             f-b7-v2-report.txt
             f-b7-v2-cases.jsonl
             f-b7-v26-decomposition.jsonl
+            f-b7-r2-report.txt
+            f-b7-r2-cases.jsonl

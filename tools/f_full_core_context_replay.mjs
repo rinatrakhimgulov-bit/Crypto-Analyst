@@ -1,6 +1,7 @@
 // Stage F preregistered exploratory comparison, NOT production B7 or trade advice.
 import fs from 'node:fs';
 import {createContextHypothesisEngine} from '../src/analysis/b7-context-hypothesis-engine.mjs';
+import {createB7SmallCore} from '../src/analysis/b7-small-core.mjs';
 import {loadFiveMinute,compareFiveMinute,recordFiveMinute,fiveMinuteFixtures} from './f_five_minute_comparison.mjs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -607,6 +608,71 @@ function decompositionFixtures(){
  const missing=riskDecomposition(bars,at,c,original,null,100,null);assert.equal(missing.variants.atr1_5_ref_2R.status,'UNAVAILABLE_REFERENCE_RISK');
  const stats={};recordDecomposition(stats,x);recordDecomposition(stats,missing);assert.equal(stats.n,2);assert.equal(stats.models.structural_plus_0_5ATR_fixedTP.pairedN,1);
  console.log('PASS V26 frozen cohort, stop-buffer fixed and reset targets, mirror and missing ATR fixtures');
+}
+// R2 preregistered comparison: identical causal 15m input and frozen V25 outcome.
+if(process.argv.includes('--b7-small-core-replay')){
+ const windows=[
+  {name:'2025 Feb 3–10 UTC',start:Date.UTC(2025,1,3),end:Date.UTC(2025,1,10),role:'DEVELOPMENT_REPEAT'},
+  {name:'2025 Aug 4–11 UTC',start:Date.UTC(2025,7,4),end:Date.UTC(2025,7,11),role:'DEVELOPMENT_REPEAT'},
+  {name:'2025 Apr 7–14 UTC',start:Date.UTC(2025,3,7),end:Date.UTC(2025,3,14),role:'PREDECLARED_NEW_DENSE_WEEK'},
+  {name:'2025 Sep 8–15 UTC',start:Date.UTC(2025,8,8),end:Date.UTC(2025,8,15),role:'PREDECLARED_NEW_DENSE_WEEK'}
+ ];
+ const cells=[],cases=[],bump=(o,k)=>o[k]=(o[k]??0)+1;
+ for(const w of windows)for(const [symbol,rows] of Object.entries(allRows)){
+  assert.ok(TFS.every(tf=>upper(rows[tf],w.start+500)>=N&&rows[tf].at(-1)?.closeTs>=w.end+(tf==='15m'?49*STEP['15m']:0)),'coverage '+w.name+' '+symbol);
+  const r1=createContextHypothesisEngine(),r2=createB7SmallCore(),seenLegacy=new Set(),seenReady=new Set(),selectedIds=new Set(),bornIds=new Set(),terminalIds=new Set();let res={},scope=null,busyUntil=0;
+  const read=createFourFrameReading(d=>{const x=createReplayCoordinator().analyze(d);res[d.interval]=x;return x;},undefined,MARKET_REGIME_POLICY,null,r2);
+  const stats={period:w.name,role:w.role,symbol,cutoffs:0,valid:0,blocked:{},legacy:{},r1:{},r2:{},r2AllReady:{},r2NonOverlap:{},r2ByFamily:{},allReadyByFamily:{},assessments:{},assessmentReasons:{},born:{},terminalReasons:{},peakActive:0,overlapSkips:0};
+  const emit=(kind,h,extra={})=>cases.push({period:w.name,role:w.role,symbol,kind,hypothesis:h,...extra});
+  function terminal(h){assert.ok(!terminalIds.has(h.id),'duplicate terminal');terminalIds.add(h.id);bump(stats.terminalReasons,h.trace.at(-1)?.reason??'UNKNOWN');emit('TERMINAL',h);}
+  for(let t=w.start;t<w.end;t+=STEP['15m']){
+   const at=t+1000;stats.cutoffs++;res={};
+   const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N}),h=read(m);
+   if(h.status!=='VALID'){
+    bump(stats.blocked,h.reason);r1.observe({scope:symbol,at,status:'BLOCKED'});
+    if(scope)for(const x of r2.block(scope,'MTF_'+h.reason,at).ended)terminal(x);
+    continue;
+   }
+   stats.valid++;scope=h.scope;assert.equal(h.decision_authority,'NONE');
+   const r=res['15'],bar=m.timeframes['15m'].analysis_candles.at(-1);
+   for(const c of h.localCandidates.filter(x=>x.context.evidenceState==='CURRENT_CONFIRMATION')){
+    if(seenLegacy.has(c.setup_id))continue;seenLegacy.add(c.setup_id);recordOutcome(stats.legacy,outcome(rows['15m'],at,c));
+   }
+   const old=r1.observe({scope:symbol,at,status:'VALID',bar,views:h.frames,global:h.globalTrend,phase:h.phase4h,range:h.rangeContext4h?.active??h.range4h??null,events:r.b2c.events,candleFeatures:r.setups?.latest_candle_features,atr:r.regime?.features?.atr,impulse:r.impulse?.event,avwap:r.anchoredVwap?.anchors??[]});
+   for(const x of old.triggered)recordOutcome(stats.r1,outcome(rows['15m'],at,{direction:x.side,invalidation_level:x.stop}));
+   const x=h.smallCore;assert.ok(x,'actual browser adapter output');assert.equal(x.decision_authority,'NONE');assert.equal(x.decision,'WAIT');
+   bump(stats.assessments,x.assessment);bump(stats.assessmentReasons,x.reason);
+   stats.peakActive=Math.max(stats.peakActive,x.active.length);assert.ok(x.active.length<=4);
+   for(const q of x.born){assert.ok(!bornIds.has(q.id));bornIds.add(q.id);bump(stats.born,q.family);emit('BORN',q);}
+   for(const q of x.ended)terminal(q);
+   for(const q of x.active){
+    assert.ok(q.trace.every(e=>e.at===null||e.at<=h.analysis_as_of_ms));assert.ok(q.evidence.every(e=>e.available_at<=h.analysis_as_of_ms));
+    if(q.status!=='READY'||seenReady.has(q.id))continue;
+    seenReady.add(q.id);const o=outcome(rows['15m'],h.analysis_as_of_ms,{direction:q.side,invalidation_level:q.invalidation.price});
+    recordOutcome(stats.r2AllReady,o);recordOutcome(stats.allReadyByFamily[q.family]??={},o);emit('FIRST_READY',q,{assessment:x.assessment,outcome:o});
+   }
+   if(x.newSelection){
+    assert.equal(x.assessment,'DOMINANT');const q=x.selected;assert.ok(!selectedIds.has(q.id));selectedIds.add(q.id);
+    const o=outcome(rows['15m'],h.analysis_as_of_ms,{direction:q.side,invalidation_level:q.invalidation.price});
+    recordOutcome(stats.r2,o);recordOutcome(stats.r2ByFamily[q.family]??={},o);
+    let admittedNonOverlap=false;
+    if(o.status==='EVALUATED'){if(h.analysis_as_of_ms<busyUntil)stats.overlapSkips++;else{busyUntil=o.exitAt;recordOutcome(stats.r2NonOverlap,o);admittedNonOverlap=true;}}
+    emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap});
+   }
+  }
+  const memory=scope?r2.snapshot(scope):null;for(const q of memory?.active??[])emit('ACTIVE_AT_WINDOW_END',q);
+  stats.pendingAtEnd=memory?.active.length??0;stats.archiveDropped=memory?.archiveDropped??0;stats.uniqueBorn=bornIds.size;stats.uniqueTerminal=terminalIds.size;stats.uniqueReady=seenReady.size;stats.uniqueSelected=selectedIds.size;
+  assert.equal(stats.cutoffs,672);assert.ok(stats.valid>0);assert.equal(stats.valid,Object.values(stats.assessments).reduce((a,b)=>a+b,0));
+  assert.equal(stats.uniqueBorn,stats.uniqueTerminal+stats.pendingAtEnd,'lifecycle reconciliation');
+  assert.equal(stats.uniqueSelected,stats.r2.events??0);assert.equal(stats.uniqueReady,stats.r2AllReady.events??0);
+  cells.push(stats);console.log('F_B7_R2_CELL '+JSON.stringify(stats));
+ }
+ const dev=cells.filter(c=>c.role==='DEVELOPMENT_REPEAT'),sum=(arr,key,metric)=>arr.reduce((n,x)=>n+(x[key][metric]??0),0);
+ assert.equal(sum(dev,'legacy','evaluated'),230,'legacy baseline count drift');assert.equal(sum(dev,'legacy','positive'),65,'legacy baseline wins drift');
+ assert.equal(sum(dev,'r1','evaluated'),19,'R1 baseline count drift');assert.equal(sum(dev,'r1','positive'),7,'R1 baseline wins drift');
+ fs.writeFileSync('f-b7-r2-cases.jsonl',cases.map(x=>JSON.stringify(x)).join('\n')+'\n');
+ console.log('F_B7_R2 '+JSON.stringify({protocol:'B7_SMALL_CORE_V1_R2_FIXED_REPLAY',authority:'NONE',source:'BYBIT_ARCHIVE',outcomePolicy:OUTCOME_POLICY,limitations:['conditional event study; not portfolio PnL','new dense weeks predeclared, same historical provider; not independent exchange validation','5m timing unchanged/not tested here','R2 readiness rule and competition frozen before seeing outcomes'],cells}));
+ process.exit(0);
 }
 // V25: independent route discovery on previously observed calendar weeks, no promotion.
 if(process.argv.includes('--b7-v2-research')){
