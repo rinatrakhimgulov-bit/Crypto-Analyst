@@ -1,0 +1,113 @@
+name: B7 frozen R2 continuous year research
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['.github/workflows/b7-frozen-r2-year-research.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    env:
+      RESEARCH_SYMBOL: ${{ matrix.symbol }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2b24888606d844873d156c0862f7f11db2333eec'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get pinned original archives
+        run: |
+          mkdir -p mtf_data
+          base=https://raw.githubusercontent.com/mestoness/btc-eth-candles-history/9ca04178df06ce649f00779a49e11094fe5b1c70
+          while read -r sha name; do
+            curl --fail --location --retry 2 --max-time 120 "$base/$name" -o "mtf_data/$name"
+            actual="$(git hash-object "mtf_data/$name")"
+            if [ "$actual" != "$sha" ]; then
+              echo "Archive hash mismatch: $name expected=$sha actual=$actual" >&2
+              exit 1
+            fi
+            echo "Verified $name $actual"
+          done <<'EOF'
+          23de24d2530ec17b546528107d6cc09406bfee9b BTCUSDT_D.csv
+          f3b0bfa1fa36611c9bf93ade8d0b4c06958fd125 ETHUSDT_D.csv
+          1628d548488c28bacb7c237383895f46e4571831 BTCUSDT_240.csv
+          538a834150c6c6c01df402ecd0f2ec2c3d57f55d ETHUSDT_240.csv
+          5c552f546d4e5fabb7be756d855db8f879059731 BTCUSDT_60.csv
+          1d2b005987c3a07e5f3dd4ab0eda69fb8c308bbb ETHUSDT_60.csv
+          a9eaa48239571e3e7a26ffb08d3b9a9a4649b5fe BTCUSDT_15.csv
+          1163af45a11d2b1fcbcea16c2beb0b42addfe7a7 ETHUSDT_15.csv
+          EOF
+      - name: Frozen code and lifecycle checks
+        run: |
+          test "$(git rev-parse HEAD)" = "2b24888606d844873d156c0862f7f11db2333eec"
+          node --test tests/b7-small-core.test.mjs tests/b7-context-hypothesis-engine.test.mjs
+      - name: Extend research harness only, continuous 365 days
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('tools/f_full_core_context_replay.mjs')
+          s=p.read_text()
+          def replace(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b)
+          start=s.index(' const windows=[',s.index("if(process.argv.includes('--b7-small-core-replay'))"))
+          end=s.index(' const cells=[],cases=[]',start)
+          s=s[:start]+""" const windows=[{name:'2024-10-01 through 2025-10-01 UTC (exclusive)',start:Date.UTC(2024,9,1),end:Date.UTC(2025,9,1),role:'CONTINUOUS_DEVELOPMENT_AND_NEW_HISTORY'}];
+          """+s[end:]
+          replace("const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>","const allRows=Object.fromEntries([process.env.RESEARCH_SYMBOL].map(s=>")
+          replace("assert.equal(stats.cutoffs,672);assert.ok(stats.valid>0);","assert.equal(stats.cutoffs,35040);assert.ok(stats.valid>0);")
+          a=s.index(" const dev=cells.filter(c=>c.role==='DEVELOPMENT_REPEAT')")
+          b=s.index(" fs.writeFileSync('f-b7-r2-cases.jsonl'",a)
+          s=s[:a]+s[b:]
+          replace("emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap});","""const first=Number.isFinite(o.entryAt)?o.entryAt:Math.ceil(h.analysis_as_of_ms/STEP['15m'])*STEP['15m'];
+              const future=rows['15m'].slice(upper(rows['15m'],first),upper(rows['15m'],first)+96).map(b=>({openAt:b.ts,closeAt:b.closeTs,open:b.open,high:b.high,low:b.low,close:b.close}));
+              emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap,future24h:future});""")
+          replace("'new dense weeks predeclared, same historical provider; not independent exchange validation'","'continuous year includes previously studied periods; same provider; not independent holdout or exchange validation'")
+          p.write_text(s)
+          PY
+          node --check tools/f_full_core_context_replay.mjs
+          git diff --stat
+          test "$(git diff --name-only)" = "tools/f_full_core_context_replay.mjs"
+      - name: Replay frozen legacy R1 and R2 on identical yearly cutoffs
+        run: |
+          node tools/f_full_core_context_replay.mjs mtf_data --b7-small-core-replay > f-b7-r2-report.txt || { tail -100 f-b7-r2-report.txt; exit 1; }
+          grep '^F_B7_R2 ' f-b7-r2-report.txt
+      - name: Summarize direction and month; retain complete cases
+        run: |
+          python - <<'PY'
+          import json, collections, datetime
+          rows=[json.loads(l) for l in open('f-b7-r2-cases.jsonl') if l.strip()]
+          groups=collections.defaultdict(list)
+          for r in rows:
+              if r['kind']!='FIRST_SELECTION': continue
+              h=r['hypothesis']; o=r['outcome']
+              month=datetime.datetime.fromtimestamp(h['reported_at']/1000,datetime.timezone.utc).strftime('%Y-%m')
+              for k in ('ALL',h['side'],h['family'],month): groups[k].append(o)
+          stats={}
+          for k,v in sorted(groups.items()):
+              e=[o for o in v if o['status']=='EVALUATED']
+              stats[k]={'selected':len(v),'evaluated':len(e),'positive':sum(o['netR']>0 for o in e),'sumR':sum(o['netR'] for o in e),'meanR':sum(o['netR'] for o in e)/len(e) if e else None,'exits':dict(collections.Counter(o['kind'] for o in e))}
+          print('F_B7_YEAR_GROUPS '+json.dumps(stats))
+          with open('f-b7-r2-year-groups.json','w') as f: json.dump(stats,f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b7-frozen-r2-year-${{ matrix.symbol }}
+          path: |
+            f-b7-r2-report.txt
+            f-b7-r2-cases.jsonl
+            f-b7-r2-year-groups.json
