@@ -1,0 +1,107 @@
+name: Verify and publish journal Drive candidate
+on:
+  push:
+    branches:
+      - feature/risk-planner-2026-12-03
+    paths:
+      - '.github/workflows/deploy-journal-drive-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drive-candidate-exact
+          path: |
+            dist/bplus-esm-phone-drive.html
+            dist/bplus-esm-phone-drive.html.json
+  browser:
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: drive-candidate-exact
+          path: dist
+      - run: node -e "require('./tools/build-bplus-esm.cjs').verifyEsmArtifact('dist/bplus-esm-phone-drive.html')"
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/bplus-phone-drive.test.cjs
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+  assemble:
+    needs: [verify, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: drive-candidate-exact
+          path: verified-drive
+      - run: node -e "const m=require('./tools/build-bplus-esm.cjs').verifyEsmArtifact('verified-drive/bplus-esm-phone-drive.html');require('node:assert/strict').equal(m.profile,'phone-drive')"
+      - uses: actions/download-artifact@v4
+        with:
+          name: crypto-analyst-browser-verified-phone
+          run-id: 47030309142
+          github-token: ${{ github.token }}
+          path: verified-old
+      - name: Preserve established routes and add separate journal candidate
+        run: |
+          set -euo pipefail
+          mkdir -p site/preview/{pr-89,pr-111,pr-115,stage-b,bplus,journal-drive}
+          git show 9441a77b07e492c635e926e07c402c033d78740a:CryptoAnalyst_StageA_S6_updated.html > site/index.html
+          git show 605df5b6e234f68dd06b07c064c123b8833e7b3a:CryptoAnalyst_StageA_S6_updated.html > site/preview/pr-89/index.html
+          git show 536d0ab93a2fbd33b487104e4ffd35e02ebc0f5c:CryptoAnalyst_StageA_S6_updated.html > site/preview/stage-b/index.html
+          test "$(git hash-object site/preview/stage-b/index.html)" = 85d99a1733c85129e054a103638981e7ce1aeb67
+          cp site/preview/stage-b/index.html site/preview/pr-111/index.html
+          cp site/preview/stage-b/index.html site/preview/pr-115/index.html
+          node -e "const a=require('./verified-old/bplus-browser-acceptance.json');const fs=require('node:fs');const h=require('node:crypto').createHash('sha256').update(fs.readFileSync('verified-old/bplus-esm-phone.html')).digest('hex');const assert=require('node:assert/strict');assert.equal(a.commit,'22b08b28c9f5d6a863024731e37d3d3605e4282f');assert.equal(a.htmlSha256,h);for(const k of ['architecture','chromium','webkit'])assert.equal(a[k],'passed')"
+          cp verified-old/bplus-esm-phone.html site/preview/bplus/index.html
+          printf '%s\n' '22b08b28c9f5d6a863024731e37d3d3605e4282f' > site/preview/bplus/build.txt
+          cp verified-drive/bplus-esm-phone-drive.html site/preview/journal-drive/index.html
+          printf '%s\n' "$GITHUB_SHA" > site/preview/journal-drive/build.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
