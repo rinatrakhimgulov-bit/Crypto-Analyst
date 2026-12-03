@@ -3,7 +3,7 @@
 
 // Incremental archive; append-only records, verified read-back, persistent retry IDs.
 // A session is explicitly authorized by the user; background timers never request OAuth.
-function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,folder,token,status}){
+function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,folder,token,status,oneShot=false,forceReadback=false}){
  const api='https://www.googleapis.com/drive/v3/files',upload='https://www.googleapis.com/upload/drive/v3/files';
  const interval=15*60*1000, namespace='cryptoAnalyst.drive.incremental.v1:', types=['observations','followups','actualTrades'];
  let session=null,busy=false,timer=null;
@@ -15,13 +15,13 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
  const get=(key)=>{const raw=window.localStorage.getItem(key);return raw?JSON.parse(raw):null;};
  const put=(key,value)=>{window.localStorage.setItem(key,JSON.stringify(value));if(window.localStorage.getItem(key)!==JSON.stringify(value))throw Error('Не сохранена квитанция Drive');};
  function pause(){session=null;if(timer!==null)window.clearTimeout(timer);timer=null;}
- function schedule(){if(!session||timer!==null)return;timer=window.setTimeout(()=>{timer=null;void run();},interval);}
+ function schedule(){if(oneShot||!session||timer!==null)return;timer=window.setTimeout(()=>{timer=null;void run();},interval);}
  async function run(){
   if(!session||busy)return false;const s=session;busy=true;
   try{
    return await window.navigator.locks.request('cryptoAnalyst-drive-'+s.folder,{ifAvailable:true},async lock=>{
     if(!lock)return false;guard(s);
-    const env=readEnvelope(),meta=await (await ok(s,api+'/'+encodeURIComponent(s.folder)+'?fields=id,mimeType,trashed,capabilities(canAddChildren)')).json();
+    const env=await readEnvelope(),meta=await (await ok(s,api+'/'+encodeURIComponent(s.folder)+'?fields=id,mimeType,trashed,capabilities(canAddChildren)')).json();
     if(meta.id!==s.folder||meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||meta.capabilities?.canAddChildren!==true)throw Error('Нет доступа к выбранной папке');
     let done=0,added=0;const total=types.reduce((n,k)=>n+env[k].length,0);
     for(const kind of types)for(const record of env[kind]){
@@ -30,7 +30,7 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
      const key=namespace+s.folder+':'+keyHash;
      let receipt=get(key);
      if(receipt&&(receipt.hash!==hash||typeof receipt.id!=='string'||!receipt.id))throw Error('Конфликт квитанции записи '+record.id);
-     if(receipt?.verified){done++;continue;}
+     if(receipt?.verified&&!forceReadback){done++;continue;}
      if(!receipt){
       // Recover existing archive records after local receipt loss. Never overwrite.
       const q="'"+s.folder+"' in parents and trashed = false and appProperties has { key='caRecord' and value='"+keyHash+"' }";
@@ -57,10 +57,10 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
      guard(s);put(key,{...receipt,verified:true});done++;
      status('Автоархив Drive: подтверждено '+done+'/'+total);
     }
-    status('Автоархив Drive: '+done+'/'+total+' подтверждено, новых '+added+'. Следующая проверка через 15 мин.','success');return true;
+    status((oneShot?'Перенос Supabase: ':'Автоархив Drive: ')+done+'/'+total+' подтверждено, новых '+added+(oneShot?'. Источник не изменён.':'. Следующая проверка через 15 мин.'),'success');return true;
    });
   }catch(e){status('Автоархив: '+(e?.message||String(e))+'. Локальный журнал сохранён.','error');return false;}
-  finally{busy=false;schedule();}
+  finally{busy=false;if(oneShot)pause();else schedule();}
  }
  function start(){
   if(!window.crypto?.subtle||!window.navigator?.locks?.request||typeof window.localStorage?.setItem!=='function')throw Error('Для безопасного автоархива нужны WebCrypto, Web Locks и локальное хранилище');
@@ -71,6 +71,29 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
  return Object.freeze({start,pause,run,active:()=>!!session,busy:()=>busy});
 }
 
+// Read only the signed-in owner's rows; reject incomplete/moving snapshots.
+async function readSupabaseJournalForDrive(client,validate,format,version){
+ if(!client)throw Error('Войдите в Supabase');
+ const ownerOf=async()=>{const {data,error}=await client.auth.getUser();if(error||!data?.user?.id)throw Error('Нет подтверждённой сессии Supabase');return data.user.id;};
+ const owner=await ownerOf(),guard=async()=>{if(await ownerOf()!==owner)throw Error('Аккаунт Supabase изменился');};
+ const envelope={format,formatVersion:version,exportedAt:null,observations:[],followups:[],actualTrades:[]};
+ const map={observation:['observations','capturedAtMs'],followup:['followups','recordedAtMs'],actual_trade:['actualTrades','recordedAtMs']};
+ const count=async()=>{await guard();const r=await client.from('journal_records').select('id',{count:'exact',head:true}).eq('user_id',owner);if(r.error||!Number.isSafeInteger(r.count))throw Error('Не удалось сверить количество записей Supabase');return r.count;};
+ const expected=await count(),seen=new Set(),manifest=[];let last=null;
+ while(seen.size<expected){
+  await guard();let q=client.from('journal_records').select('id,user_id,record_key,record_type,recorded_at_ms,schema_version,payload').eq('user_id',owner).order('id',{ascending:true}).limit(5);
+  if(last!==null)q=q.gt('id',last);
+  const r=await q;if(r.error||!Array.isArray(r.data)||!r.data.length)throw Error('Неполная выгрузка Supabase');
+  for(const row of r.data){const kind=map[row.record_type],p=row.payload;
+   if(row.user_id!==owner||typeof row.id!=='string'||(last!==null&&row.id<=last)||!kind||!p||p.id!==row.record_key||p.recordType!==row.record_type||p.schemaVersion!==row.schema_version||!Number.isSafeInteger(p[kind[1]])||Number(row.recorded_at_ms)!==p[kind[1]]||seen.has(p.id))throw Error('Несовпадение идентичности записи Supabase');
+   seen.add(p.id);last=row.id;manifest.push(row.id);envelope[kind[0]].push(p);
+  }
+ }
+ if(seen.size!==expected||await count()!==expected)throw Error('Журнал Supabase изменился во время чтения');
+ const check=await client.from('journal_records').select('id').eq('user_id',owner).order('id',{ascending:true}).limit(expected+1);
+ if(check.error||!Array.isArray(check.data)||check.data.length!==expected||check.data.some((x,i)=>x.id!==manifest[i]))throw Error('Список записей Supabase изменился');
+ await guard();validate(envelope);return envelope;
+}
 function createGoogleDriveBackupController(deps = {}) {
   const { window, document, journalState, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION, journalValidateEnvelope } = deps;
   const Blob = deps.Blob || globalThis.Blob;
@@ -231,9 +254,19 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
       driveSetStatus('Резервная копия загружена: ' + result.name + ' · записей: ' + count + ' · размер: ' + (result.size || blob.size) + ' байт. Локальный журнал не изменён.', 'success');
     }
   // @ca-compat-body:end
-  let autoButton=null;
+  let autoButton=null,migrateButton=null,migrating=false;
   const autoArchive=createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope:()=>{if(!journalState.ready)throw Error('Журнал ещё не прочитан');return driveBuildJournalSnapshot();},folder:()=>driveSelectedFolder,token:()=>driveAccessToken,status:driveSetStatus});
+  const onMigrate=async()=>{
+    if(migrating||autoArchive.active()||autoArchive.busy()||chooseButton?.disabled||uploadButton?.disabled||autoButton?.disabled)return;
+    if(!driveSelectedFolder){driveSetStatus('Сначала выберите папку Drive.','error');return;}
+    if(!window.confirm('Скопировать записи вашего текущего аккаунта Supabase в папку '+driveSelectedFolder.name+'? Источник не будет удалён.'))return;
+    migrating=true;migrateButton.disabled=true;
+    try{await driveGetAccessToken();const once=createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope:()=>readSupabaseJournalForDrive(deps.getSupabaseClient(),journalValidateEnvelope,JOURNAL_FORMAT,JOURNAL_FORMAT_VERSION),folder:()=>driveSelectedFolder,token:()=>driveAccessToken,status:driveSetStatus,oneShot:true,forceReadback:true});await once.start();}
+    catch(e){driveSetStatus('Перенос не завершён: '+(e?.message||String(e)),'error');}
+    finally{migrating=false;if(migrateButton)migrateButton.disabled=false;}
+  };
   const onAuto=async()=>{
+    if(migrating)return;
     if(autoArchive.active()){autoArchive.pause();autoButton.textContent='Включить автоархив Drive';driveSetStatus('Автоархив остановлен. Локальные записи сохранены.');return;}
     if(autoArchive.busy()||chooseButton?.disabled||uploadButton?.disabled)return;
     if(!driveSelectedFolder){driveSetStatus('Сначала выберите папку Google Drive.','error');return;}
@@ -247,7 +280,7 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
   let chooseButton = null;
   let uploadButton = null;
   const onChoose = async () => {
-    if(autoArchive.active()||autoArchive.busy()||autoButton?.disabled){driveSetStatus('Остановите автоархив перед сменой папки.','error');return;}
+    if(migrating||autoArchive.active()||autoArchive.busy()||autoButton?.disabled){driveSetStatus('Остановите автоархив перед сменой папки.','error');return;}
     const button = document.getElementById('driveChooseFolderBtn');
     button.disabled = true;
     try { await driveChooseFolder(); }
@@ -275,11 +308,14 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
     driveInitialize();
     if(window.google&&window.gapi&&typeof document.createElement==='function'&&typeof uploadButton.insertAdjacentElement==='function'){
       autoButton=document.createElement('button');autoButton.type='button';autoButton.id='driveAutoArchiveBtn';autoButton.className=uploadButton.className;autoButton.textContent='Включить автоархив Drive';autoButton.addEventListener('click',onAuto);uploadButton.insertAdjacentElement('afterend',autoButton);
+      if(typeof deps.getSupabaseClient==='function'){migrateButton=document.createElement('button');migrateButton.type='button';migrateButton.id='driveMigrateSupabaseBtn';migrateButton.className=uploadButton.className;migrateButton.textContent='Копировать Supabase в Drive';migrateButton.addEventListener('click',onMigrate);autoButton.insertAdjacentElement('afterend',migrateButton);}
     }
     return true;
   }
   function detach() {
     if (!attached) return false;
+    if(migrating)return false;
+    if(migrateButton){migrateButton.removeEventListener('click',onMigrate);migrateButton.remove();migrateButton=null;}
     autoArchive.pause();if(autoButton){autoButton.removeEventListener('click',onAuto);autoButton.remove();autoButton=null;}
     chooseButton.removeEventListener('click', onChoose);
     uploadButton.removeEventListener('click', onUpload);
@@ -296,4 +332,4 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
   });
 }
 
-module.exports = { createGoogleDriveBackupController, createDriveIncrementalArchive };
+module.exports = { createGoogleDriveBackupController, createDriveIncrementalArchive, readSupabaseJournalForDrive };
