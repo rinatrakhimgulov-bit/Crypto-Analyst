@@ -3,11 +3,16 @@ on:
   push:
     branches:
       - feature/risk-planner-2026-12-03
+      - feature/b7-decision-core-2026-12-03
     paths:
       - '.github/workflows/deploy-journal-drive-candidate.yml'
       - 'tests/bplus-phone-drive.test.cjs'
       - 'tests/bplus-phone-drive-only.test.cjs'
       - 'src/app/journal/google-drive-backup-controller.cjs'
+      - 'src/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'package*.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -82,6 +87,14 @@ jobs:
           run-id: 47030309142
           github-token: ${{ github.token }}
           path: verified-old
+      - name: Retrieve prior accepted Drive preview
+        if: github.ref_name == 'feature/b7-decision-core-2026-12-03'
+        uses: actions/download-artifact@v4
+        with:
+          name: drive-candidate-exact
+          run-id: 47088421109
+          github-token: ${{ github.token }}
+          path: verified-prior-drive
       - name: Preserve established routes and add separate journal candidate
         run: |
           set -euo pipefail
@@ -97,6 +110,16 @@ jobs:
           printf '%s\n' '22b08b28c9f5d6a863024731e37d3d3605e4282f' > site/preview/bplus/build.txt
           cp verified-drive/bplus-esm-phone-drive.html site/preview/journal-drive/index.html
           printf '%s\n' "$GITHUB_SHA" > site/preview/journal-drive/build.txt
+          if [ "$GITHUB_REF_NAME" = "feature/b7-decision-core-2026-12-03" ]; then
+            node -e "const fs=require('node:fs');const a=require('node:assert/strict');const p='verified-prior-drive/bplus-esm-phone-drive.html';const m=JSON.parse(fs.readFileSync(p+'.json'));a.equal(m.profile,'phone-drive');a.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(p)).digest('hex'),m.htmlSha256)"
+            cp verified-prior-drive/bplus-esm-phone-drive.html site/preview/journal-drive/index.html
+            printf '%s\n' '0846e668ffe830f606bcf6ccfe1a8f0991f023de' > site/preview/journal-drive/build.txt
+            mkdir -p site/preview/b7
+            cp verified-drive/bplus-esm-phone-drive.html site/preview/b7/index.html
+            cp verified-drive/bplus-esm-phone-drive.html site/preview/b7/CryptoAnalyst.html
+            printf '%s\n' "$GITHUB_SHA" > site/preview/b7/build.txt
+            sha256sum site/preview/b7/index.html
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
