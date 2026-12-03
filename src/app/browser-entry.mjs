@@ -125,7 +125,8 @@ export function startBrowserApp(window, options){
   const connectionView=createConnectionView({document,OKX_PREVIEW,okxTicker,BybitWsClient});
   const {setStatusText,renderConnStatus,setRestStatus,renderKvRows,renderReasonList,resetMetricsUi}=connectionView;
   const state=createApplicationState();
-  const mtfReadOnlyController=createMtfReadOnlyController({document,state,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,include15m:OKX_PREVIEW,profileEngine:EventAnchoredProfileEngine,regimePolicy:MARKET_REGIME_POLICY,analyzeFrame:dataset=>createB2AnalysisCoordinator({...b2Dependencies,avwapChartSession:AnchoredVwapSession.create()})(dataset)});
+  let receiveRiskScenario=null;
+  const mtfReadOnlyController=createMtfReadOnlyController({document,state,onScenarioDraft:options.isolated?draft=>receiveRiskScenario?.(draft):undefined,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,include15m:OKX_PREVIEW,profileEngine:EventAnchoredProfileEngine,regimePolicy:MARKET_REGIME_POLICY,analyzeFrame:dataset=>createB2AnalysisCoordinator({...b2Dependencies,avwapChartSession:AnchoredVwapSession.create()})(dataset)});
   const {resetMtfReadOnly,runMtfReadOnlyObservation}=mtfReadOnlyController;
   mtfReadOnlyController.attach();
   const POLL_INTERVAL_MS=30000;
@@ -192,7 +193,7 @@ export function startBrowserApp(window, options){
     }
   }
   if(options.isolated){
-    mountManualRiskPlanner(document);
+    mountManualRiskPlanner(document,{registerScenarioReceiver:fn=>{receiveRiskScenario=fn;}});
     const badge=document.querySelector('.ca-brandbar .badge');if(badge)badge.textContent='ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ';
     const note=document.createElement('p');note.className='note-box';note.textContent=options.driveOnly?'Журнал сохраняется на устройстве. Google Drive — единственное подключаемое облако. Старые локальные записи не изменяются.':'Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.';
     document.getElementById('journalCard').prepend(note);

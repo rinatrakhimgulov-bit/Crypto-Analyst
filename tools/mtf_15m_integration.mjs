@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createFourFrameReading,readBoundedRange,advanceRangeContext,describe4hPhase,describeScenarioContext} from '../src/app/ui/mtf-read-only-controller.mjs';
+import {createFourFrameReading,readBoundedRange,advanceRangeContext,describe4hPhase,describeScenarioContext,buildScenarioRiskDraft} from '../src/app/ui/mtf-read-only-controller.mjs';
 import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
 import MtfReadOnlyContext from '../src/analysis/mtf-read-only-context.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
@@ -120,6 +120,14 @@ function scenarioContextFixtures(){
  assert.equal(read({...c,direction:'SHORT',invalidation_level:110},110).evidenceState,'PRICE_AT_OR_BEYOND_INVALIDATION');
  assert.equal(read({...c,direction:'SHORT',invalidation_level:110}).relativeToDaily,'WITH');
  assert.equal(c.status,'CONFIRMED','B7 source candidate must remain unchanged');
+ const source={...c,setup_id:'fixture-long',setup_type:'BREAKOUT_RETEST',fresh:true,context:a};
+ const h={status:'VALID',scope:JSON.stringify(['okx-v5-rest','okx','linear_perpetual','BTC/USDT']),analysis_as_of_ms:at,price:100,frames:views,phase4h:'BOUNDED_RANGE_CANDIDATE',localCandidates:[source],decision_authority:'NONE'};
+ const draft=buildScenarioRiskDraft(h,source.setup_id,'BTCUSDT');assert.equal(draft.side,'LONG');assert.equal(draft.referencePrice,100);assert.equal(draft.invalidation,90);assert.equal(draft.orderAuthority,false);assert.equal(draft.relativeToDaily,'AGAINST');assert.equal(draft.target,undefined);
+ assert.equal(buildScenarioRiskDraft(h,source.setup_id,'ETHUSDT'),null);
+ assert.equal(buildScenarioRiskDraft({...h,localCandidates:[source,source]},source.setup_id,'BTCUSDT'),null);
+ assert.equal(buildScenarioRiskDraft({...h,localCandidates:[{...source,status:'PENDING'}]},source.setup_id,'BTCUSDT'),null);
+ assert.equal(buildScenarioRiskDraft({...h,localCandidates:[{...source,fresh:false}]},source.setup_id,'BTCUSDT'),null);
+ assert.equal(buildScenarioRiskDraft({...h,price:90},source.setup_id,'BTCUSDT'),null);
  console.log('PASS descriptive scenario context: preserve direction, pending and stale evidence, both invalidation sides, no entry authority');
 }
 function rangeLifecycleFixtures(){

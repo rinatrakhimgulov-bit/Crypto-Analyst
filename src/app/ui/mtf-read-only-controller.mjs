@@ -145,7 +145,19 @@ export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy){
  };
 }
 
-export function createMtfReadOnlyController({document,state,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,profileEngine,regimePolicy,include15m=false}){
+// Transfer only a selected, currently confirmed B7 observation. This is a
+// price reference for a manual model, not an execution price or order plan.
+export function buildScenarioRiskDraft(h,setupId,symbol){
+ if(h?.status!=='VALID'||typeof setupId!=='string'||typeof symbol!=='string'||h.decision_authority!=='NONE'||!Number.isSafeInteger(h.analysis_as_of_ms))return null;
+ let scope;try{scope=JSON.parse(h.scope);}catch(_){return null;}
+ if(!Array.isArray(scope)||scope.length!==4||scope[1]!=='okx'||scope[2]!=='linear_perpetual'||typeof scope[3]!=='string'||scope[3].replace('/','')!==symbol.replace('/',''))return null;
+ const candidates=h.localCandidates?.filter(c=>c.setup_id===setupId)??[];
+ if(candidates.length!==1)return null;
+ const c=candidates[0],ctx=c.context,level=c.invalidation_level,price=h.price,refAt=h.frames?.['15m']?.closedAt;
+ if(!['LONG','SHORT'].includes(c.direction)||c.status!=='CONFIRMED'||c.fresh!==true||ctx?.evidenceState!=='CURRENT_CONFIRMATION'||ctx.observedAt!==h.analysis_as_of_ms||ctx.referencePrice!==price||ctx.referenceAt!==refAt||!Number.isSafeInteger(refAt)||!Number.isSafeInteger(c.available_at_ms)||c.available_at_ms<refAt||c.available_at_ms>h.analysis_as_of_ms||!Number.isFinite(price)||price<=0||!Number.isFinite(level)||level<=0||(c.direction==='LONG'?price<=level:price>=level))return null;
+ return Object.freeze({symbol,scope:h.scope,setupId,setupType:c.setup_type,side:c.direction,referencePrice:price,invalidation:level,referenceAt:refAt,observedAt:h.analysis_as_of_ms,phase4h:h.phase4h,relativeToDaily:ctx.relativeToDaily,orderAuthority:false});
+}
+export function createMtfReadOnlyController({document,state,onScenarioDraft,B1MtfEngine,selectedMarketAdapter,MtfReadOnlyContext,renderKvRows,fmtPrice,fmtUtc,setTimeout,clearTimeout,analyzeFrame,profileEngine,regimePolicy,include15m=false}){
 
     // Read-only, on-demand MTF observation. Not a calibrated live decision gate.
     const mtfReadOnlyCoordinator=B1MtfEngine.createCoordinator();
@@ -170,7 +182,9 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
       }
       renderKvRows(list,rows);
     }
+    function clearScenarioDraftButtons(){document.getElementById('mtfRiskDraftActions')?.remove();}
     function resetMtfReadOnly(){
+      clearScenarioDraftButtons();
       mtfReadOnlyGeneration++;mtfReadOnlyCoordinator.cancel();
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       const btn=document.getElementById('mtfReadOnlyBtn');if(btn)btn.disabled=false;
@@ -178,6 +192,7 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
     }
     async function runMtfReadOnlyObservation(){
       const symbol=state.symbol,current=++mtfReadOnlyGeneration,btn=document.getElementById('mtfReadOnlyBtn');
+      clearScenarioDraftButtons();
       if(mtfReadOnlyExpiry!==null){clearTimeout(mtfReadOnlyExpiry);mtfReadOnlyExpiry=null;}
       if(btn)btn.disabled=true;setMtfReadOnlyText('Проверка закрытых свечей…');renderMtfProfiles(null,'Проверка данных…');
       try{
@@ -195,8 +210,16 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
           const rel={WITH:'по структуре',AGAINST:'против структуры',UNKNOWN:'не определено'};
           rows.push({k:'15M · сценарии B7',v:'Новых подтверждений: '+h.scenarioSummary.currentConfirmed+' · ожидают: '+h.scenarioSummary.pending+(h.scenarioSummary.opposingCurrentDirections?' · встречные подтверждения, выбор не выполнен':'')});
           for(const x of h.localCandidates.filter(x=>x.fresh||x.status==='PENDING'))rows.push({k:x.direction+' · '+x.setup_type,v:evidenceLabels[x.context.evidenceState]+' · 1D '+rel[x.context.relativeToDaily]+' · 4H '+rel[x.context.relativeTo4h]+' · 1H '+rel[x.context.relativeTo1h]+' · 15M '+rel[x.context.relativeTo15m]+(Number.isFinite(x.invalidation_level)?' · уровень отмены '+fmtPrice(x.invalidation_level):'')});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
-          renderMtfProfiles(h.profiles.length?h.profiles:null,'Нет допуска профилей MTF',rows);}
-          mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
+          renderMtfProfiles(h.profiles.length?h.profiles:null,'Нет допуска профилей MTF',rows);
+          if(typeof onScenarioDraft==='function'){
+            const actions=document.createElement('div');actions.id='mtfRiskDraftActions';
+            for(const c of h.localCandidates){const draft=buildScenarioRiskDraft(h,c.setup_id,symbol);if(!draft)continue;
+              const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='В калькулятор: '+draft.side+' · '+draft.setupType;
+              b.addEventListener('click',()=>{if(current!==mtfReadOnlyGeneration||state.symbol!==symbol||Date.now()-h.analysis_as_of_ms>=30000||!actions.isConnected){setMtfReadOnlyText('Срез устарел · обновите MTF');clearScenarioDraftButtons();return;}onScenarioDraft(draft);});actions.append(b);
+            }
+            if(actions.childElementCount)list.insertAdjacentElement('afterend',actions);
+          }}
+          mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){clearScenarioDraftButtons();setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
           return h;
         }
         const c=MtfReadOnlyContext.analyze({mtf_result:run.result,maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});
