@@ -120,7 +120,7 @@ const visualReview=Object.freeze({
  'ETHUSDT-2024-05-05':'OTHER','ETHUSDT-2024-05-20':'UNCERTAIN',
  'ETHUSDT-2024-06-05':'RANGE','ETHUSDT-2024-06-20':'OTHER'
 });
-function study(rows,symbol,start,end){
+function study(rows,symbol,start,end,cadence=STEP['4h']){
  // Evaluate a frozen range independently of subsequent moving zone membership.
  // This counts observed episodes, not trades or successful price predictions.
  let episode=null;
@@ -138,17 +138,27 @@ function study(rows,symbol,start,end){
  let results={};
  const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
  const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D symmetric maximal half ATR windows; research only',greedyCandidates:0,greedyValid:0,valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},mirror:{valid:0,blocked:{},both:0,neither:0,originalOnly:0,mirroredOnly:0,boundaryMismatch:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
- let prior=null;
+ let prior=null,priorRange=null;
+ stats.hierarchyAudit={globalStates:{},phaseByGlobal:{},dailyChanges:[],same4hChecks:0,frozenBoundaryChecks:0,localOutsideActiveRange:0,localReentriesWithout4hExit:0};
  const bump=(o,k)=>o[k]=(o[k]||0)+1;
- for(let t=start;t<end;t+=STEP['4h']){
+ for(let t=start;t<end;t+=cadence){
   const at=t+1000;stats.cutoffs++;results={};
   const input=datasets(rows,symbol,at);
   const m=B1MtfEngine.assemble(input,at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
   const h=read(m);
-  if(h.status!=='VALID'){bump(stats.blocked,h.reason);closeEpisode('DATA_NOT_ADMITTED',at);continue;}
+  if(h.status!=='VALID'){bump(stats.blocked,h.reason);closeEpisode('DATA_NOT_ADMITTED',at);priorRange=null;continue;}
   stats.admitted++;assert.equal(h.direction,null);assert.equal(h.decision_authority,'NONE');assert.equal(h.analysis_as_of_ms,at);stats.scopeChecks++;
   const day=h.frames['1d'].closedAt;
   if(prior&&prior.day===day){assert.equal(h.globalTrend,prior.global);stats.sameDayChecks++;}
+  const audit=stats.hierarchyAudit;
+  bump(audit.globalStates,h.globalTrend);bump(audit.phaseByGlobal,h.globalTrend+'|'+h.phase4h);
+  if(prior&&prior.global!==h.globalTrend){
+   assert.ok(day>prior.day,'daily trend cannot change intraday');
+   const e=results['D'].b2c.events.find(x=>x.event_id===h.globalEvidence);
+   assert.ok(e&&e.transition===true&&e.available_at_ms<=at&&e.breaking_candle_close_time_ms>prior.day,'daily change requires fresh closed daily transition');
+   if(prior.global!=='UNESTABLISHED')assert.ok(e.event_type.endsWith('_CHOCH'),'established daily trend change requires CHOCH');
+   audit.dailyChanges.push({at,from:prior.global,to:h.globalTrend,event:e.event_type,evidenceAt:e.available_at_ms});
+  }
   prior={day,global:h.globalTrend};bump(stats.phases,h.phase4h);
   const local=h.frames['15m'].structure;
   const a=stats.rangeAudit,reg=results['240'].regime,p=MARKET_REGIME_POLICY,features=reg?.features;
@@ -164,6 +174,20 @@ function study(rows,symbol,start,end){
   assert.deepEqual(h.rangeCandidate4h,alt.candidate??null,'integrated candidate must match validated research geometry');
   const active=h.rangeContext4h.active;if(active){assert.ok(active.observedFrom<=at&&active.checkedAt===at&&active.decision_authority==='NONE');assert.ok(h.frames['4h'].close>=active.support.lower&&h.frames['4h'].close<=active.resistance.upper);}
   bump(a.contextLifecycle??={},h.rangeContext4h.reason);
+  const closed4h=h.frames['4h'].closedAt;
+  if(priorRange){
+   if(priorRange.closed4h===closed4h){
+    audit.same4hChecks++;
+    if(priorRange.active){assert.ok(active,'15m cannot terminate an active 4h range');assert.equal(active.observedFrom,priorRange.active.observedFrom);}
+    if(['CLOSE_ABOVE','CLOSE_BELOW'].includes(priorRange.reason))assert.equal(active,null,'no reentry on same closed 4h breakout candle');
+   }
+   if(active&&priorRange.active){
+    assert.deepEqual(active.support,priorRange.active.support);assert.deepEqual(active.resistance,priorRange.active.resistance);assert.equal(active.observedFrom,priorRange.active.observedFrom);audit.frozenBoundaryChecks++;
+    if(['ABOVE','BELOW'].includes(priorRange.active.relation15m)&&!['ABOVE','BELOW'].includes(active.relation15m)&&priorRange.closed4h===closed4h)audit.localReentriesWithout4hExit++;
+   }
+  }
+  if(active&&['ABOVE','BELOW'].includes(active.relation15m))audit.localOutsideActiveRange++;
+  priorRange={closed4h,active,reason:h.rangeContext4h.reason};
   if(alt.status==='VALID'){a.alternative.valid++;for(const key of Object.keys(a.alternative.funnel))a.alternative.funnel[key]+=+alt.funnel[key];if(alt.candidate&&a.alternative.examples.length<5)a.alternative.examples.push({at,span:alt.span,candidate:alt.candidate});}
   else bump(a.alternative.blocked,alt.status);
   const mirror=mirroredRangeCheck(input,m,results['240'],h.price,symbol),ms=a.mirror;
@@ -217,12 +241,12 @@ function study(rows,symbol,start,end){
 }
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
 const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)]))]));
-const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'}];
+const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'},{name:'2024 Q3',start:Date.UTC(2024,6,1),end:Date.UTC(2024,9,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2024 Q4',start:Date.UTC(2024,9,1),end:Date.UTC(2025,0,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2025 Jan 10–12',start:Date.UTC(2025,0,10),end:Date.UTC(2025,0,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'},{name:'2025 Jul 10–12',start:Date.UTC(2025,6,10),end:Date.UTC(2025,6,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'}];
 const studies=periods.map(p=>{
  const coverage=Object.entries(allRows).flatMap(([symbol,rows])=>TFS.map(tf=>({symbol,tf,first:rows[tf][0]?.ts,last:rows[tf].at(-1)?.closeTs,hasWarmup:upper(rows[tf],p.start+500)>=N})));
  const complete=coverage.every(x=>x.hasWarmup&&x.last>=p.end);
- return {...p,coverage,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>study(rows,s,p.start,p.end)):[]};
+ return {...p,coverage,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>study(rows,s,p.start,p.end,p.cadence??STEP['4h'])):[]};
 });
 assert.equal(studies[0].status,'AVAILABLE');
 const results=studies[0].results;
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V9_CONTEXT_INTEGRATION',period:'2024 Q1 development; Q2 temporal check if covered',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results,temporalCheck:studies[1]},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V10_UNSEEN_AND_INTRADAY',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
