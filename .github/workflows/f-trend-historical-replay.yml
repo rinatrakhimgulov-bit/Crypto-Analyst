@@ -6,6 +6,8 @@ on:
     paths:
       - 'tools/f_trend_historical_replay.mjs'
       - 'tools/f_trend_sequence_replay.mjs'
+      - 'tools/f_full_core_context_replay.mjs'
+      - 'src/app/ui/mtf-read-only-controller.mjs'
       - 'tools/f_trend_context.mjs'
       - '.github/workflows/f-trend-historical-replay.yml'
   workflow_dispatch:
@@ -47,9 +49,14 @@ jobs:
         run: |
           node tools/f_trend_sequence_replay.mjs mtf_data > f-trend-sequence-report.json
           cat f-trend-sequence-report.json
+      - name: Check full-core market interpretation without trade scoring
+        run: |
+          node tools/f_full_core_context_replay.mjs mtf_data > f-full-core-report.json
+          cat f-full-core-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: f-trend-report
           path: |
             f-trend-report.json
             f-trend-sequence-report.json
+            f-full-core-report.json
