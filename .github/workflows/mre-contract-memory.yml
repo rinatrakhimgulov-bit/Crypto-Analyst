@@ -1,0 +1,19 @@
+name: MRE contract and memory research
+on:
+  push:
+    branches:
+      - research/pattern-path-2026-12-02
+    paths:
+      - 'research/mre/**'
+      - '.github/workflows/mre-contract-memory.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node research/mre/event-memory.test.mjs
