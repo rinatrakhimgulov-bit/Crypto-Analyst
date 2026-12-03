@@ -1,5 +1,76 @@
 'use strict';
 
+
+// Incremental archive; append-only records, verified read-back, persistent retry IDs.
+// A session is explicitly authorized by the user; background timers never request OAuth.
+function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,folder,token,status}){
+ const api='https://www.googleapis.com/drive/v3/files',upload='https://www.googleapis.com/upload/drive/v3/files';
+ const interval=15*60*1000, namespace='cryptoAnalyst.drive.incremental.v1:', types=['observations','followups','actualTrades'];
+ let session=null,busy=false,timer=null;
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const sha=async s=>Array.from(new Uint8Array(await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
+ const guard=s=>{if(session!==s||folder()?.id!==s.folder||token()!==s.token)throw Error('Сессия Drive изменилась');};
+ const request=async(s,url,opt={})=>{guard(s);const r=await fetch(url,{...opt,headers:{...opt.headers,Authorization:'Bearer '+s.token}});guard(s);if(r.status===401){pause();throw Error('Авторизация Google истекла; включите автоархив повторно');}return r;};
+ const ok=async(s,url,opt)=>{const r=await request(s,url,opt);if(!r.ok)throw Error('Drive HTTP '+r.status);return r;};
+ const get=(key)=>{const raw=window.localStorage.getItem(key);return raw?JSON.parse(raw):null;};
+ const put=(key,value)=>{window.localStorage.setItem(key,JSON.stringify(value));if(window.localStorage.getItem(key)!==JSON.stringify(value))throw Error('Не сохранена квитанция Drive');};
+ function pause(){session=null;if(timer!==null)window.clearTimeout(timer);timer=null;}
+ function schedule(){if(!session||timer!==null)return;timer=window.setTimeout(()=>{timer=null;void run();},interval);}
+ async function run(){
+  if(!session||busy)return false;const s=session;busy=true;
+  try{
+   return await window.navigator.locks.request('cryptoAnalyst-drive-'+s.folder,{ifAvailable:true},async lock=>{
+    if(!lock)return false;guard(s);
+    const env=readEnvelope(),meta=await (await ok(s,api+'/'+encodeURIComponent(s.folder)+'?fields=id,mimeType,trashed,capabilities(canAddChildren)')).json();
+    if(meta.id!==s.folder||meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||meta.capabilities?.canAddChildren!==true)throw Error('Нет доступа к выбранной папке');
+    let done=0,added=0;const total=types.reduce((n,k)=>n+env[k].length,0);
+    for(const kind of types)for(const record of env[kind]){
+     guard(s);
+     const keyHash=await sha(String(record.id)),json=JSON.stringify(canonical({format:'crypto-analyst-journal-record',formatVersion:1,collection:kind,record})),hash=await sha(json);
+     const key=namespace+s.folder+':'+keyHash;
+     let receipt=get(key);
+     if(receipt&&(receipt.hash!==hash||typeof receipt.id!=='string'||!receipt.id))throw Error('Конфликт квитанции записи '+record.id);
+     if(receipt?.verified){done++;continue;}
+     if(!receipt){
+      // Recover existing archive records after local receipt loss. Never overwrite.
+      const q="'"+s.folder.replace(/['\\]/g,'\\function createGoogleDriveBackupController(deps = {}) {')+"' in parents and trashed = false and appProperties has { key='caRecord' and value='"+keyHash+"' }";
+      const found=await (await ok(s,api+'?'+new URLSearchParams({q,fields:'nextPageToken,files(id,appProperties)',pageSize:'100'}))).json();
+      if(found.nextPageToken||!Array.isArray(found.files)||found.files.length>1)throw Error('Неоднозначная запись Drive '+record.id);
+      if(found.files.length){const existing=found.files[0];if(existing.appProperties?.caHash!==hash)throw Error('Конфликт содержимого Drive '+record.id);receipt={id:existing.id,hash,verified:false};}
+      else{const generated=await (await ok(s,api+'/generateIds?count=1&space=drive&type=files')).json();if(typeof generated.ids?.[0]!=='string')throw Error('Drive не выдал ID');receipt={id:generated.ids[0],hash,verified:false};}
+      put(key,receipt);
+     }
+     const id=encodeURIComponent(receipt.id),readUrl=api+'/'+id+'?alt=media';
+     let check=await request(s,readUrl);
+     if(check.status===404){
+      const name='crypto-analyst-'+kind+'-'+keyHash+'.json',boundary='ca_'+hash.slice(0,32);
+      const metadata={id:receipt.id,name,mimeType:'application/json',parents:[s.folder],appProperties:{caRecord:keyHash,caHash:hash}};
+      const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',json,'\r\n--'+boundary+'--'],{type:'multipart/related; boundary='+boundary});
+      const result=await request(s,upload+'?uploadType=multipart&fields=id',{method:'POST',body});
+      if(!result.ok&&result.status!==409)throw Error('Drive upload HTTP '+result.status);
+      if(result.ok){const data=await result.json();if(data.id!==receipt.id)throw Error('Drive вернул чужой ID');}
+      check=await request(s,readUrl);added++;
+     }
+     if(!check.ok||await check.text()!==json)throw Error('Проверка содержимого Drive не пройдена: '+record.id);
+     const info=await (await ok(s,api+'/'+id+'?fields=id,parents,trashed,appProperties')).json();
+     if(info.id!==receipt.id||info.trashed||!info.parents?.includes(s.folder)||info.appProperties?.caRecord!==keyHash||info.appProperties?.caHash!==hash)throw Error('Проверка принадлежности файла не пройдена');
+     guard(s);put(key,{...receipt,verified:true});done++;
+     status('Автоархив Drive: подтверждено '+done+'/'+total);
+    }
+    status('Автоархив Drive: '+done+'/'+total+' подтверждено, новых '+added+'. Следующая проверка через 15 мин.','success');return true;
+   });
+  }catch(e){status('Автоархив: '+(e?.message||String(e))+'. Локальный журнал сохранён.','error');return false;}
+  finally{busy=false;schedule();}
+ }
+ function start(){
+  if(!window.crypto?.subtle||!window.navigator?.locks?.request||typeof window.localStorage?.setItem!=='function')throw Error('Для безопасного автоархива нужны WebCrypto, Web Locks и локальное хранилище');
+  if(busy||session)throw Error('Автоархив уже активен');
+  const f=folder(),t=token();if(!f?.id||!t)throw Error('Выберите папку и авторизуйтесь');
+  session={folder:f.id,token:t};return run();
+ }
+ return Object.freeze({start,pause,run,active:()=>!!session,busy:()=>busy});
+}
+
 function createGoogleDriveBackupController(deps = {}) {
   const { window, document, journalState, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION, journalValidateEnvelope } = deps;
   const Blob = deps.Blob || globalThis.Blob;
@@ -160,10 +231,23 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
       driveSetStatus('Резервная копия загружена: ' + result.name + ' · записей: ' + count + ' · размер: ' + (result.size || blob.size) + ' байт. Локальный журнал не изменён.', 'success');
     }
   // @ca-compat-body:end
+  let autoButton=null;
+  const autoArchive=createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope:()=>{if(!journalState.ready)throw Error('Журнал ещё не прочитан');return driveBuildJournalSnapshot();},folder:()=>driveSelectedFolder,token:()=>driveAccessToken,status:driveSetStatus});
+  const onAuto=async()=>{
+    if(autoArchive.active()){autoArchive.pause();autoButton.textContent='Включить автоархив Drive';driveSetStatus('Автоархив остановлен. Локальные записи сохранены.');return;}
+    if(autoArchive.busy())return;
+    if(!driveSelectedFolder){driveSetStatus('Сначала выберите папку Google Drive.','error');return;}
+    if(!window.confirm('Отправлять существующие и новые записи в выбранную папку Google Drive каждые 15 минут в этой сессии?'))return;
+    autoButton.disabled=true;
+    try{await driveGetAccessToken();autoButton.textContent='Остановить автоархив Drive';await autoArchive.start();}
+    catch(e){autoArchive.pause();driveSetStatus('Автоархив не запущен: '+(e?.message||String(e)),'error');}
+    finally{autoButton.disabled=false;if(!autoArchive.active())autoButton.textContent='Включить автоархив Drive';}
+  };
   let attached = false;
   let chooseButton = null;
   let uploadButton = null;
   const onChoose = async () => {
+    if(autoArchive.active()||autoArchive.busy()){driveSetStatus('Остановите автоархив перед сменой папки.','error');return;}
     const button = document.getElementById('driveChooseFolderBtn');
     button.disabled = true;
     try { await driveChooseFolder(); }
@@ -171,6 +255,7 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
     finally { button.disabled = false; }
   };
   const onUpload = async () => {
+    if(autoArchive.active()||autoArchive.busy()){driveSetStatus('Остановите автоархив перед ручным экспортом.','error');return;}
     const button = document.getElementById('driveUploadBackupBtn');
     button.disabled = true;
     try { await driveUploadBackup(); }
@@ -188,10 +273,14 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
     uploadButton.addEventListener('click', onUpload);
     attached = true;
     driveInitialize();
+    if(window.google&&window.gapi&&typeof document.createElement==='function'&&typeof uploadButton.insertAdjacentElement==='function'){
+      autoButton=document.createElement('button');autoButton.type='button';autoButton.id='driveAutoArchiveBtn';autoButton.className=uploadButton.className;autoButton.textContent='Включить автоархив Drive';autoButton.addEventListener('click',onAuto);uploadButton.insertAdjacentElement('afterend',autoButton);
+    }
     return true;
   }
   function detach() {
     if (!attached) return false;
+    autoArchive.pause();if(autoButton){autoButton.removeEventListener('click',onAuto);autoButton.remove();autoButton=null;}
     chooseButton.removeEventListener('click', onChoose);
     uploadButton.removeEventListener('click', onUpload);
     attached = false;
@@ -207,4 +296,4 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
   });
 }
 
-module.exports = { createGoogleDriveBackupController };
+module.exports = { createGoogleDriveBackupController, createDriveIncrementalArchive };
