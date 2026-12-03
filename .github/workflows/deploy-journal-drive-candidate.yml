@@ -5,6 +5,8 @@ on:
       - feature/risk-planner-2026-12-03
     paths:
       - '.github/workflows/deploy-journal-drive-candidate.yml'
+      - 'tests/bplus-phone-drive.test.cjs'
+      - 'src/app/journal/google-drive-backup-controller.cjs'
   workflow_dispatch:
 permissions:
   contents: read

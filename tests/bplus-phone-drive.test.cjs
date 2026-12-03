@@ -25,7 +25,7 @@ const browserType=process.env.CA_BROWSER==='webkit'?webkit:chromium;
  if(u.pathname==='/drive/v3/files/generateIds')return json({ids:['file-'+(files.size+1)]});
  if(u.pathname==='/drive/v3/files')return json({files:[]});
  if(u.pathname==='/upload/drive/v3/files'){
-  const body=route.request().postData(),parts=body.split('\r\n\r\n'),meta=JSON.parse(parts[1].split('\r\n--')[0]),payload=parts[2].split('\r\n--')[0];writes.push(meta.id);files.set(meta.id,{meta,payload});return json({id:meta.id});
+  assert.equal(route.request().method(),'POST');assert.match(route.request().headers()['content-type']??'',/^multipart\/related; boundary=ca_/);const body=route.request().postData();assert.equal(typeof body,'string','WebKit must expose actual multipart request bytes');const parts=body.split('\r\n\r\n'),meta=JSON.parse(parts[1].split('\r\n--')[0]),payload=parts[2].split('\r\n--')[0];writes.push(meta.id);files.set(meta.id,{meta,payload});return json({id:meta.id});
  }
  const id=u.pathname.split('/').at(-1),f=files.get(id);
  if(!f)return json({},404);

@@ -195,7 +195,8 @@ function harness({ googleReady = true, readOnly = false, savedFolder = null, res
   if(u.pathname==='/drive/v3/files')return reply(200,{files:[]});
   if(u.pathname.endsWith('/folder-123'))return reply(200,{id:'folder-123',mimeType:'application/vnd.google-apps.folder',trashed:false,capabilities:{canAddChildren:true}});
   if(u.pathname==='/upload/drive/v3/files'){
-   const raw=await options.body.text(),parts=raw.split('\r\n\r\n'),meta=JSON.parse(parts[1].split('\r\n--')[0]),json=parts[2].split('\r\n--')[0];
+   assert.equal(typeof options.body,'string');assert.match(options.headers['Content-Type'],/^multipart\/related; boundary=ca_/);
+   const raw=options.body,parts=raw.split('\r\n\r\n'),meta=JSON.parse(parts[1].split('\r\n--')[0]),json=parts[2].split('\r\n--')[0];
    if(remote.has(meta.id))return reply(409,{});
    creates++;remote.set(meta.id,{meta,json});
    if(loseResponse){loseResponse=false;throw Error('simulated network loss after commit');}

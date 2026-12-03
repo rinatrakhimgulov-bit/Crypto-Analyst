@@ -45,8 +45,8 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
      if(check.status===404){
       const name='crypto-analyst-'+kind+'-'+keyHash+'.json',boundary='ca_'+hash.slice(0,32);
       const metadata={id:receipt.id,name,mimeType:'application/json',parents:[s.folder],appProperties:{caRecord:keyHash,caHash:hash}};
-      const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',json,'\r\n--'+boundary+'--'],{type:'multipart/related; boundary='+boundary});
-      const result=await request(s,upload+'?uploadType=multipart&fields=id',{method:'POST',body});
+      const body=['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',json,'\r\n--'+boundary+'--'].join('');
+      const result=await request(s,upload+'?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
       if(!result.ok&&result.status!==409)throw Error('Drive upload HTTP '+result.status);
       if(result.ok){const data=await result.json();if(data.id!==receipt.id)throw Error('Drive вернул чужой ID');}
       check=await request(s,readUrl);added++;
