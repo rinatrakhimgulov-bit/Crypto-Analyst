@@ -180,6 +180,41 @@ function harness({ googleReady = true, readOnly = false, savedFolder = null, res
   assert.match(h.elements.get('driveBackupStatus').textContent, /permission denied/);
   assert.equal(h.elements.get('driveUploadBackupBtn').disabled, false);
 }
+
+{
+ const {createDriveIncrementalArchive}=require('../src/app/journal/google-drive-backup-controller.cjs');
+ const {webcrypto}=require('node:crypto');
+ const stored=new Map(),remote=new Map(),timers=new Map();let seq=0,serial=0,creates=0,loseResponse=true,unauthorized=false,folder={id:'folder-123'},token='token',env={observations:[{id:'obs-12345678',recordType:'observation',value:1}],followups:[],actualTrades:[]};
+ const window={crypto:webcrypto,navigator:{locks:{request:async(_n,_o,fn)=>fn({})}},localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},setTimeout:(fn,ms)=>{assert.equal(ms,900000);timers.set(++seq,fn);return seq;},clearTimeout:id=>timers.delete(id)};
+ const reply=(status,data,raw)=>({status,ok:status>=200&&status<300,json:async()=>data,text:async()=>raw??JSON.stringify(data)});
+ const fetch=async(url,options)=>{
+  assert.equal(options.headers.Authorization,'Bearer token');
+  const u=new URL(url);
+  if(unauthorized)return reply(401,{});
+  if(u.pathname.endsWith('/generateIds'))return reply(200,{ids:['file-'+(++serial)]});
+  if(u.pathname==='/drive/v3/files')return reply(200,{files:[]});
+  if(u.pathname.endsWith('/folder-123'))return reply(200,{id:'folder-123',mimeType:'application/vnd.google-apps.folder',trashed:false,capabilities:{canAddChildren:true}});
+  if(u.pathname==='/upload/drive/v3/files'){
+   const raw=await options.body.text(),parts=raw.split('\r\n\r\n'),meta=JSON.parse(parts[1].split('\r\n--')[0]),json=parts[2].split('\r\n--')[0];
+   if(remote.has(meta.id))return reply(409,{});
+   creates++;remote.set(meta.id,{meta,json});
+   if(loseResponse){loseResponse=false;throw Error('simulated network loss after commit');}
+   return reply(200,{id:meta.id});
+  }
+  const id=u.pathname.split('/').at(-1),file=remote.get(id);
+  if(!file)return reply(404,{});
+  return u.searchParams.get('alt')==='media'?reply(200,null,file.json):reply(200,{...file.meta,trashed:false});
+ };
+ const make=()=>createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope:()=>env,folder:()=>folder,token:()=>token,status:()=>{}});
+ let a=make();assert.equal(await a.start(),false);assert.equal(creates,1);assert.equal(remote.size,1);a.pause();
+ a=make();assert.equal(await a.start(),true);assert.equal(creates,1,'retry reuses persistent ID after ambiguous commit');assert.equal(await a.run(),true);assert.equal(creates,1,'unchanged journal does not create duplicates');
+ env={...env,observations:[...env.observations,{id:'obs-23456789',recordType:'observation',value:2}]};assert.equal(await a.run(),true);assert.equal(creates,2);assert.equal(remote.size,2);
+ unauthorized=true;assert.equal(await a.run(),false);assert.equal(a.active(),false,'expired OAuth pauses automatic upload');assert.equal(timers.size,0);
+ unauthorized=false;env={...env,observations:[{...env.observations[0],value:999},env.observations[1]]};a=make();assert.equal(await a.start(),false,'immutable ID conflict must fail closed');assert.equal(creates,2);a.pause();
+ assert.equal(env.observations.length,2,'archive does not delete local records');
+ console.log('PASS incremental Drive: persistent retry ID, no repeated upload, new records, expiry, immutable conflict, local retention');
+}
+
 assert.throws(() => createGoogleDriveBackupController({}), /dependencies incomplete/);
 console.log('PASS Google Drive backup controller: exact legacy parity, OAuth/Picker, folder persistence, explicit upload, read-only guard, error handling and idempotent lifecycle');
 }
