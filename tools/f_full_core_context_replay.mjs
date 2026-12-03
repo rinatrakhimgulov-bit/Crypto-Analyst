@@ -8,6 +8,7 @@ import A from '../src/analysis/b2-causal-swing-engine.mjs';
 import B from '../src/analysis/b2b-swing-sequence-engine.mjs';
 import C from '../src/analysis/b2c-swing-structure-engine.mjs';
 import D from '../src/analysis/b2d-support-resistance-engine.mjs';
+import B2I from '../src/analysis/b2i-chart-pattern-engine.mjs';
 import {createFourFrameReading,readBoundedRange} from '../src/app/ui/mtf-read-only-controller.mjs';
 import {createReplayCoordinator} from './mtf_15m_coordinator.mjs';
 const TFS=['1d','4h','1h','15m'], STEP={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000}, FILE={'1d':'D','4h':'240','1h':'60','15m':'15'};
@@ -71,11 +72,27 @@ function volatilityZoneComparison(m,full,price){
  assert.equal(Boolean(candidate),funnel.inside);
  return {status:'VALID',funnel,candidate,span:0.5*atr};
 }
+// Reuse the existing B2-I fixture policy without tuning it against this sample.
+// Distinguish horizontal, rising and falling geometries, and broken vs intact.
+function existingChannelComparison(m,full,price){
+ const e=m.timeframes['4h'],s=e.snapshot,h=full.trendlines,at=m.analysis_as_of_ms;
+ const policy={version:'b2i-geometric-patterns-v1',b1_quality_policy_version:e.quality_report.policy_version,b2h_engine_version:h?.engine_version,b2h_policy_version:h?.policy_version,finality_safety_lag_ms:500,parallel_slope_tolerance_atr_per_bar:0.02,flat_slope_threshold_atr_per_bar:0.015,min_channel_width_atr:2,max_channel_width_atr:20,max_channel_width_drift_ratio:0.25,max_formation_width_ratio:0.7,min_common_observation_bars:5,min_apex_bars:5,max_apex_bars:80,break_buffer_atr:0.25};
+ const r=B2I.analyze({policy,snapshot:s,quality_report:e.quality_report,b2h_result:h,analysis_as_of_ms:at,timeframe:'4h'});
+ if(r.status!=='VALID')return {status:r.status,reason:r.admission?.reasons?.[0]?.code??'UNKNOWN'};
+ const active=r.channels.filter(z=>['INSIDE','WICK_TEST'].includes(z.current_state)&&['ACTIVE','THIRD_TOUCH_CONFIRMED'].includes(z.support_line_state)&&['ACTIVE','THIRD_TOUCH_CONFIRMED'].includes(z.resistance_line_state));
+ assert.ok(active.every(z=>z.visible_at_ms===at&&z.evidence_available_at_ms<=at&&z.input_snapshot_id===s.snapshot_id));
+ const categories=[...new Set(active.map(z=>z.pattern_type))].sort();
+ const horizontal=active.filter(z=>z.pattern_type==='RANGE_CHANNEL');
+ // Preserve disagreement instead of picking a favorable direction.
+ const state=categories.length===0?'NONE':categories.length>1?'AMBIGUOUS':categories[0];
+ const ranges=horizontal.map(z=>({id:z.pattern_id,support:z.support_price_at_cutoff,resistance:z.resistance_price_at_cutoff,position:price<z.support_price_at_cutoff?'BELOW':price>z.resistance_price_at_cutoff?'ABOVE':'INSIDE',visibleAt:z.visible_at_ms}));
+ return {status:'VALID',state,categories,ranges,broken:r.channels.filter(z=>z.current_state.startsWith('CLOSE_BREAK')).length,formations:r.formations.length};
+}
 function study(rows,symbol){
  const start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1);
  let results={};
  const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
- const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D half ATR diagnostic; uncalibrated',valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
+ const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D half ATR diagnostic; uncalibrated',valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null;
  const bump=(o,k)=>o[k]=(o[k]||0)+1;
  for(let t=start;t<end;t+=STEP['4h']){
@@ -98,13 +115,19 @@ function study(rows,symbol){
   const alt=volatilityZoneComparison(m,results['240'],h.price);
   if(alt.status==='VALID'){a.alternative.valid++;for(const key of Object.keys(a.alternative.funnel))a.alternative.funnel[key]+=+alt.funnel[key];if(alt.candidate&&a.alternative.examples.length<5)a.alternative.examples.push({at,span:alt.span,candidate:alt.candidate});}
   else bump(a.alternative.blocked,alt.status);
+  const ch=existingChannelComparison(m,results['240'],h.price),cs=a.channels;
+  if(ch.status==='VALID'){
+   cs.valid++;bump(cs.states,ch.state);cs.horizontalAny+=+(ch.ranges.length>0);cs.horizontalUnambiguous+=+(ch.state==='RANGE_CHANNEL');
+   if(alt.candidate){cs.rangeZoneAgreement+=+(ch.state==='RANGE_CHANNEL');cs.rangeZoneConflict+=+(['RISING_CHANNEL','FALLING_CHANNEL','AMBIGUOUS'].includes(ch.state));}
+   if(ch.ranges.length&&cs.examples.length<5)cs.examples.push({at,state:ch.state,ranges:ch.ranges});
+  }else bump(cs.blocked,ch.reason);
   // Calendar sampling fixed before replay; no choice based on algorithm outputs.
   // Reviewers should receive only reviewCases, never reviewKey until labels are frozen.
   const dayUtc=new Date(t).getUTCDate();
   if(new Date(t).getUTCHours()===12&&(dayUtc===5||dayUtc===20)){
    const id=symbol+'-'+new Date(t).toISOString().slice(0,10),bars=m.timeframes['4h'].analysis_candles.slice(-36);
    a.reviewCases.push({id,cutoff:at,tf:'4h',ohlc:bars.map(b=>[b.open_time_ms,b.open,b.high,b.low,b.close])});
-   a.reviewKey.push({id,global:h.globalTrend,phase:h.phase4h,structure:h.frames['4h'].structure,regime:h.frames['4h'].regime,range:h.range4h?{support:h.range4h.support,resistance:h.range4h.resistance}:null,alternativeRange:alt.candidate??null,compression:features?{width:features.range_width_atr,slope:features.ema50_slope_atr,spread:features.mid_slow_spread_atr}:null,funnel});
+   a.reviewKey.push({id,global:h.globalTrend,phase:h.phase4h,structure:h.frames['4h'].structure,regime:h.frames['4h'].regime,range:h.range4h?{support:h.range4h.support,resistance:h.range4h.resistance}:null,alternativeRange:alt.candidate??null,channelState:ch.state??ch.reason,channelRanges:ch.ranges??[],compression:features?{width:features.range_width_atr,slope:features.ema50_slope_atr,spread:features.mid_slow_spread_atr}:null,funnel});
   }
   if(h.range4h){const z=h.range4h;a.boundedCandidates++;a.localTrendInCandidate+=+['UP','DOWN'].includes(local);bump(a.localPosition,z.relation15m);assert.ok(z.contacts.length>=4&&z.observedFrom===at&&z.contacts.every((x,i)=>x.availableAt<=at&&(!i||x.side!==z.contacts[i-1].side)));assert.ok(m.timeframes['4h'].analysis_candles.filter(c=>c.open_time_ms>=z.firstContactAt).every(c=>c.close>=z.support.lower&&c.close<=z.resistance.upper));if(a.candidateExamples.length<5)a.candidateExamples.push({at,global:h.globalTrend,local,range:z,price:h.price,oldRegime:reg.regime});}
   if(['UP','DOWN'].includes(local)&&['UP','DOWN'].includes(h.globalTrend)&&local!==h.globalTrend)stats.countertrendLocalStates++;
@@ -131,4 +154,4 @@ function study(rows,symbol){
 }
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
 const results=['BTCUSDT','ETHUSDT'].map(s=>study(Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)])),s));
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V4_ZONE_COMPARISON',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning','one predeclared 0.5 ATR span experiment using existing B2D; no production change; not calibrated','calendar samples for blinded 4H chart review; no reviewer labels yet','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V5_CHANNEL_COMPARISON',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning','one predeclared 0.5 ATR span experiment using existing B2D; no production change; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','calendar samples for blinded 4H chart review; no reviewer labels yet','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results},null,2));
