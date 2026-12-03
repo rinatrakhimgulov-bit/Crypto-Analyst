@@ -5,6 +5,7 @@ on:
       - feature/risk-planner-2026-12-03
     paths:
       - 'tools/f_trend_historical_replay.mjs'
+      - 'tools/f_trend_sequence_replay.mjs'
       - 'tools/f_trend_context.mjs'
       - '.github/workflows/f-trend-historical-replay.yml'
   workflow_dispatch:
@@ -13,7 +14,7 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +43,13 @@ jobs:
         run: |
           node tools/f_trend_historical_replay.mjs mtf_data > f-trend-report.json
           cat f-trend-report.json
+      - name: Replay exact 15M cadence and sequential retests
+        run: |
+          node tools/f_trend_sequence_replay.mjs mtf_data > f-trend-sequence-report.json
+          cat f-trend-sequence-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: f-trend-report
-          path: f-trend-report.json
+          path: |
+            f-trend-report.json
+            f-trend-sequence-report.json
