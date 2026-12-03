@@ -196,6 +196,13 @@ export function startBrowserApp(window, options){
     document.getElementById('journalCard').prepend(note);
     const cloudPanel=document.getElementById('cloudAuthPanel');
     const drivePanel=document.getElementById('driveBackupPanel');
+    if(cloudPanel){
+      const label=document.createElement('label');label.className='note-box';label.style.display='flex';label.style.alignItems='center';label.style.gap='8px';
+      const check=document.createElement('input');check.type='checkbox';check.id='previewCloudConsent';check.disabled=true;check.autocomplete='off';
+      label.append(check,document.createTextNode('Разрешаю отправку существующих и новых локальных записей в текущий облачный аккаунт (на эту сессию).'));
+      cloudPanel.insertBefore(label,cloudPanel.querySelector('.cloud-auth-actions'));
+      const meta=cloudPanel.querySelector('.meta');if(meta)meta.textContent='Отметьте согласие и нажмите «Сохранить журнал в Supabase». Локальные записи сохраняются. Автоотправка работает при открытом приложении.';
+    }
     for(const panel of [cloudPanel,drivePanel]){if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}}
     const hint=document.createElement('p');hint.id='previewJournalLocalHint';hint.className='note-box';hint.textContent='Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Google Drive в этой версии отключён.';
     note.after(hint);
@@ -216,7 +223,7 @@ export function startBrowserApp(window, options){
           document.head.appendChild(script);
         });
         if(!window.supabase?.createClient)throw new Error('SDK недоступен');
-        if(cloudPanel){cloudPanel.style.display='';cloudPanel.removeAttribute('aria-hidden');}
+        if(cloudPanel){cloudPanel.style.display='';cloudPanel.removeAttribute('aria-hidden');const group=cloudPanel.closest('details');if(group)group.open=true;}
         authStarted=true;
         const ok=await hostComposition.journalAuthController.initialize();
         if(ok!==true){status.textContent='Авторизация не инициализирована. Проверьте сообщение ниже и обновите страницу.';return;}
