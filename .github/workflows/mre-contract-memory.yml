@@ -20,6 +20,7 @@ jobs:
       - run: node research/mre/event-memory.test.mjs
 
       - run: node research/mre/b2-event-adapter.test.mjs
+      - run: node research/mre/dispatcher.test.mjs
   replay:
     needs: contracts
     strategy:

@@ -6,18 +6,28 @@ async function main(){
  const {createReplayCoordinator,dependencies}=await import('./stage_f_coordinator.mjs');
  const {extractB2Events}=await import('../research/mre/b2-event-adapter.mjs');
  const {createEventMemory}=await import('../research/mre/event-memory.mjs');
+ const {createB2Dispatcher}=await import('../research/mre/b2-dispatch-adapter.mjs');
+ const dispatcher=createB2Dispatcher(dependencies);
  const {m,rows}=P.load(),four=P.aggregate(rows,P.H4);
  const scope={venue:'BINANCE_USDM',symbol:m.symbol,timeframe:'4h',stream:'2025-400bars-'+hash(bytes('manifest.json')).slice(0,16)};
  const mem=createEventMemory(scope),base=createReplayCoordinator();
- const counts={eligible:0,blocked:0,inserted:0,duplicates:0,types:{},historicalOnlyDistinct:0,reconstructedConflicts:0,admittedMissingInLaterWindow:0,zoneMembershipOverlapPairs:0,zoneOverlapFrames:0};
+ const counts={dispatcherFrames:0,dispatcherRuns:0,dispatcherCacheHits:0,dispatcherParityMismatches:0,eligible:0,blocked:0,inserted:0,duplicates:0,types:{},historicalOnlyDistinct:0,reconstructedConflicts:0,admittedMissingInLaterWindow:0,zoneMembershipOverlapPairs:0,zoneOverlapFrames:0};
  const admitted=new Map(),historical=new Set(),conflicts=new Set(),missing=new Set();
  const driftExamples=[],frameCounts=[];
  for(let i=WARM-1;i<four.length;i++){
   const w=four.slice(i-WARM+1,i+1),c=w.at(-1),asOf=c.close_time_ms+LAG;
   if(c.close_time_ms<P.EVAL)continue;
-  counts.eligible++;const r=base.analyze(input(w,m.symbol,'4h',dependencies));
+  counts.eligible++;const dataset=input(w,m.symbol,'4h',dependencies),r=base.analyze(dataset);
   if(r.status!=='VALID'||r.b2a?.status!=='VALID'||r.b2c?.status!=='VALID'){counts.blocked++;mem.append([],asOf);continue}
-  const out=extractB2Events({scope,asOf,b2a:r.b2a,b2c:r.b2c});
+  const frame=dispatcher.open(dataset);
+  const sc=frame.request('B2C'),sa=frame.request('B2A'),sb=frame.request('B2B');
+  for(const [x,y] of [[sa,r.b2a],[sb,r.b2b],[sc,r.b2c]]){
+   if(x.status!=='VALID'||JSON.stringify(x.value)!==JSON.stringify(y))counts.dispatcherParityMismatches++;
+   assert.equal(x.status,'VALID',x.reason);assert.deepEqual(x.value,y);
+  }
+  assert.deepEqual(frame.trace().filter(x=>x.action==='RUN').map(x=>x.id),['B2A','B2B','B2C']);
+  counts.dispatcherFrames++;counts.dispatcherRuns+=frame.trace().filter(x=>x.action==='RUN').length;counts.dispatcherCacheHits+=frame.trace().filter(x=>x.action==='CACHE_HIT').length;
+  const out=extractB2Events({scope,asOf,b2a:sa.value,b2c:sc.value});
   const current=out.events.filter(e=>e.availableAt===asOf);
   const observedIds=new Set(out.events.map(e=>e.eventId));
   for(const e of out.events){
