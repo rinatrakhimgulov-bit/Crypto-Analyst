@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createFourFrameReading,readBoundedRange} from '../src/app/ui/mtf-read-only-controller.mjs';
+import {createFourFrameReading,readBoundedRange,advanceRangeContext} from '../src/app/ui/mtf-read-only-controller.mjs';
 import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
 import MtfReadOnlyContext from '../src/analysis/mtf-read-only-context.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
@@ -108,6 +108,19 @@ function hierarchyFixtures(m){
  views['1d'].b2c.events[0].direction='BULLISH';views['1d'].b2c.events[0].event_type='INITIAL_BULLISH_BREAK';r=createFourFrameReading(d=>views[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]])(clone);assert.equal(r.globalTrend,'UP');assert.equal(r.localCandidates[1].relativeToDaily,'AGAINST_DAILY');
  console.log('PASS semantic fixtures: range with local trend, both countertrend directions, level identity, daily memory, future candidate and cross-instrument rejection');
 }
+function rangeLifecycleFixtures(){
+ const step=14400000,bar=(i,close)=>({close_time_ms:i*step,close});
+ const candidate={support:{lower:90,upper:92},resistance:{lower:108,upper:110},contacts:[],observedFrom:step+500,decision_authority:'NONE'};
+ let s=advanceRangeContext(null,candidate,[bar(1,100)],step+500,100);assert.equal(s.reason,'ACTIVE');
+ const moved={...candidate,support:{lower:95,upper:96}};
+ s=advanceRangeContext(s,moved,[bar(1,100),bar(2,101)],2*step+500,91);assert.equal(s.active.support.lower,90);assert.equal(s.active.relation15m,'AT_SUPPORT');
+ s=advanceRangeContext(s,null,[bar(1,100),bar(2,101),bar(3,111),bar(4,100)],4*step+500,100);assert.equal(s.reason,'CLOSE_ABOVE');assert.equal(s.active,null);
+ const again=advanceRangeContext(null,candidate,[bar(1,100)],step+500,100);
+ const exit=advanceRangeContext(again,moved,[bar(1,100),bar(2,89)],2*step+500,89);assert.equal(exit.reason,'CLOSE_BELOW');assert.equal(exit.active,null);
+ assert.equal(advanceRangeContext(exit,moved,[bar(2,89)],2*step+600,89).active,null);
+ assert.equal(advanceRangeContext(again,null,[bar(3,100)],3*step+500,100).reason,'HISTORY_GAP');
+ console.log('PASS frozen range lifecycle: no boundary drift, both exits, intervening candles, no same-bar reentry, missing history');
+}
 function rangeFixtures(){
  const step=14400000,start=Date.UTC(2025,0,1),at=start+20*step+1000;
  const bars=Array.from({length:20},(_,i)=>({open_time_ms:start+i*step,close:100}));
@@ -126,6 +139,7 @@ function rangeFixtures(){
 }
 function selftest(){
  rangeFixtures();
+ rangeLifecycleFixtures();
  console.log('PASS Stage F trend-context synthetic checks:',trendSelftest());
  const at=Date.UTC(2025,0,1,12,5,0),now=at+1500;
  const source=Object.fromEntries(TFS.map((tf,i)=>[tf,dataset(tf,at+i*100)]));
