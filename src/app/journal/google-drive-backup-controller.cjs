@@ -33,7 +33,7 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
      if(receipt?.verified){done++;continue;}
      if(!receipt){
       // Recover existing archive records after local receipt loss. Never overwrite.
-      const q="'"+s.folder.replace(/['\\]/g,'\\function createGoogleDriveBackupController(deps = {}) {')+"' in parents and trashed = false and appProperties has { key='caRecord' and value='"+keyHash+"' }";
+      const q="'"+s.folder+"' in parents and trashed = false and appProperties has { key='caRecord' and value='"+keyHash+"' }";
       const found=await (await ok(s,api+'?'+new URLSearchParams({q,fields:'nextPageToken,files(id,appProperties)',pageSize:'100'}))).json();
       if(found.nextPageToken||!Array.isArray(found.files)||found.files.length>1)throw Error('Неоднозначная запись Drive '+record.id);
       if(found.files.length){const existing=found.files[0];if(existing.appProperties?.caHash!==hash)throw Error('Конфликт содержимого Drive '+record.id);receipt={id:existing.id,hash,verified:false};}
@@ -65,7 +65,7 @@ function createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope,fold
  function start(){
   if(!window.crypto?.subtle||!window.navigator?.locks?.request||typeof window.localStorage?.setItem!=='function')throw Error('Для безопасного автоархива нужны WebCrypto, Web Locks и локальное хранилище');
   if(busy||session)throw Error('Автоархив уже активен');
-  const f=folder(),t=token();if(!f?.id||!t)throw Error('Выберите папку и авторизуйтесь');
+  const f=folder(),t=token();if(typeof f?.id!=='string'||! /^[A-Za-z0-9_-]+$/.test(f.id)||!t)throw Error('Выберите папку и авторизуйтесь');
   session={folder:f.id,token:t};return run();
  }
  return Object.freeze({start,pause,run,active:()=>!!session,busy:()=>busy});
@@ -235,19 +235,19 @@ const GOOGLE_DRIVE_API_KEY = 'AIzaSyDULTclB5ACFehuM6QoLalTel7DR474MzY';
   const autoArchive=createDriveIncrementalArchive({window,fetch,Blob,Date,readEnvelope:()=>{if(!journalState.ready)throw Error('Журнал ещё не прочитан');return driveBuildJournalSnapshot();},folder:()=>driveSelectedFolder,token:()=>driveAccessToken,status:driveSetStatus});
   const onAuto=async()=>{
     if(autoArchive.active()){autoArchive.pause();autoButton.textContent='Включить автоархив Drive';driveSetStatus('Автоархив остановлен. Локальные записи сохранены.');return;}
-    if(autoArchive.busy())return;
+    if(autoArchive.busy()||chooseButton?.disabled||uploadButton?.disabled)return;
     if(!driveSelectedFolder){driveSetStatus('Сначала выберите папку Google Drive.','error');return;}
     if(!window.confirm('Отправлять существующие и новые записи в выбранную папку Google Drive каждые 15 минут в этой сессии?'))return;
     autoButton.disabled=true;
     try{await driveGetAccessToken();autoButton.textContent='Остановить автоархив Drive';await autoArchive.start();}
     catch(e){autoArchive.pause();driveSetStatus('Автоархив не запущен: '+(e?.message||String(e)),'error');}
-    finally{autoButton.disabled=false;if(!autoArchive.active())autoButton.textContent='Включить автоархив Drive';}
+    finally{if(autoButton){autoButton.disabled=false;if(!autoArchive.active())autoButton.textContent='Включить автоархив Drive';}}
   };
   let attached = false;
   let chooseButton = null;
   let uploadButton = null;
   const onChoose = async () => {
-    if(autoArchive.active()||autoArchive.busy()){driveSetStatus('Остановите автоархив перед сменой папки.','error');return;}
+    if(autoArchive.active()||autoArchive.busy()||autoButton?.disabled){driveSetStatus('Остановите автоархив перед сменой папки.','error');return;}
     const button = document.getElementById('driveChooseFolderBtn');
     button.disabled = true;
     try { await driveChooseFolder(); }
