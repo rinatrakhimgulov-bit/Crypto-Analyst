@@ -1,0 +1,37 @@
+name: B7 R2 fixed entries SL TP only
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['.github/workflows/b7-r2-sl-tp-only.yml','tools/research/b7_r2_sl_tp_only.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47157688045
+          github-token: ${{ github.token }}
+          pattern: b7-r2-daily-trend-*
+          path: research_inputs
+      - name: Fetch and verify original candles
+        run: |
+          mkdir -p mtf_data
+          base=https://raw.githubusercontent.com/mestoness/btc-eth-candles-history/9ca04178df06ce649f00779a49e11094fe5b1c70
+          curl --fail --location --retry 2 "$base/BTCUSDT_15.csv" -o mtf_data/BTCUSDT_15.csv
+          curl --fail --location --retry 2 "$base/ETHUSDT_15.csv" -o mtf_data/ETHUSDT_15.csv
+          test "$(git hash-object mtf_data/BTCUSDT_15.csv)" = a9eaa48239571e3e7a26ffb08d3b9a9a4649b5fe
+          test "$(git hash-object mtf_data/ETHUSDT_15.csv)" = 1163af45a11d2b1fcbcea16c2beb0b42addfe7a7
+      - name: Reevaluate to first SL or TP only
+        run: python tools/research/b7_r2_sl_tp_only.py --archive mtf_data --artifacts research_inputs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b7-sl-tp-only
+          path: b7-sl-tp-only.json
