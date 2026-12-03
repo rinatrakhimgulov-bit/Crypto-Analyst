@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {createContextHypothesisEngine} from '../src/analysis/b7-context-hypothesis-engine.mjs';
 import {createB7SmallCore} from '../src/analysis/b7-small-core.mjs';
+import {createB7SmallCoreR3} from '../src/analysis/b7-small-core-r3.mjs';
 import {loadFiveMinute,compareFiveMinute,recordFiveMinute,fiveMinuteFixtures} from './f_five_minute_comparison.mjs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -610,7 +611,11 @@ function decompositionFixtures(){
  console.log('PASS V26 frozen cohort, stop-buffer fixed and reset targets, mirror and missing ATR fixtures');
 }
 // R2 preregistered comparison: identical causal 15m input and frozen V25 outcome.
-if(process.argv.includes('--b7-small-core-replay')){
+if(process.argv.includes('--b7-small-core-replay')||process.argv.includes('--b7-r3-replay')){
+ const variant=process.argv.includes('--b7-r3-replay')?'R3':'R2',flexOnly=process.argv.includes('--r3-flex-only');
+ const suffix=variant==='R2'?'r2':flexOnly?'r3-flex':'r3';
+ const label=variant==='R2'?'F_B7_R2':flexOnly?'F_B7_R3_FLEX':'F_B7_R3';
+ const reportCell=c=>variant==='R2'?c:Object.fromEntries(Object.entries(c).map(([k,v])=>[k.replace(/^r2/,'r3'),v]));
  const windows=[
   {name:'2025 Feb 3–10 UTC',start:Date.UTC(2025,1,3),end:Date.UTC(2025,1,10),role:'DEVELOPMENT_REPEAT'},
   {name:'2025 Aug 4–11 UTC',start:Date.UTC(2025,7,4),end:Date.UTC(2025,7,11),role:'DEVELOPMENT_REPEAT'},
@@ -620,7 +625,7 @@ if(process.argv.includes('--b7-small-core-replay')){
  const cells=[],cases=[],bump=(o,k)=>o[k]=(o[k]??0)+1;
  for(const w of windows)for(const [symbol,rows] of Object.entries(allRows)){
   assert.ok(TFS.every(tf=>upper(rows[tf],w.start+500)>=N&&rows[tf].at(-1)?.closeTs>=w.end+(tf==='15m'?49*STEP['15m']:0)),'coverage '+w.name+' '+symbol);
-  const r1=createContextHypothesisEngine(),r2=createB7SmallCore(),seenLegacy=new Set(),seenReady=new Set(),selectedIds=new Set(),bornIds=new Set(),terminalIds=new Set();let res={},scope=null,busyUntil=0;
+  const r1=createContextHypothesisEngine(),r2=variant==='R2'?createB7SmallCore():createB7SmallCoreR3({expandedFamilies:!flexOnly}),seenLegacy=new Set(),seenReady=new Set(),selectedIds=new Set(),bornIds=new Set(),terminalIds=new Set();let res={},scope=null,busyUntil=0;
   const read=createFourFrameReading(d=>{const x=createReplayCoordinator().analyze(d);res[d.interval]=x;return x;},undefined,MARKET_REGIME_POLICY,null,r2);
   const stats={period:w.name,role:w.role,symbol,cutoffs:0,valid:0,blocked:{},legacy:{},r1:{},r2:{},r2AllReady:{},r2NonOverlap:{},r2ByFamily:{},allReadyByFamily:{},assessments:{},assessmentReasons:{},born:{},terminalReasons:{},peakActive:0,overlapSkips:0};
   const emit=(kind,h,extra={})=>cases.push({period:w.name,role:w.role,symbol,kind,hypothesis:h,...extra});
@@ -642,7 +647,7 @@ if(process.argv.includes('--b7-small-core-replay')){
    for(const x of old.triggered)recordOutcome(stats.r1,outcome(rows['15m'],at,{direction:x.side,invalidation_level:x.stop}));
    const x=h.smallCore;assert.ok(x,'actual browser adapter output');assert.equal(x.decision_authority,'NONE');assert.equal(x.decision,'WAIT');
    bump(stats.assessments,x.assessment);bump(stats.assessmentReasons,x.reason);
-   stats.peakActive=Math.max(stats.peakActive,x.active.length);assert.ok(x.active.length<=4);
+   stats.peakActive=Math.max(stats.peakActive,x.active.length);assert.ok(x.active.length<=(variant==='R2'||flexOnly?4:8));
    for(const q of x.born){assert.ok(!bornIds.has(q.id));bornIds.add(q.id);bump(stats.born,q.family);emit('BORN',q);}
    for(const q of x.ended)terminal(q);
    for(const q of x.active){
@@ -665,13 +670,13 @@ if(process.argv.includes('--b7-small-core-replay')){
   assert.equal(stats.cutoffs,672);assert.ok(stats.valid>0);assert.equal(stats.valid,Object.values(stats.assessments).reduce((a,b)=>a+b,0));
   assert.equal(stats.uniqueBorn,stats.uniqueTerminal+stats.pendingAtEnd,'lifecycle reconciliation');
   assert.equal(stats.uniqueSelected,stats.r2.events??0);assert.equal(stats.uniqueReady,stats.r2AllReady.events??0);
-  cells.push(stats);console.log('F_B7_R2_CELL '+JSON.stringify(stats));
+  cells.push(stats);console.log(label+'_CELL '+JSON.stringify(reportCell(stats)));
  }
  const dev=cells.filter(c=>c.role==='DEVELOPMENT_REPEAT'),sum=(arr,key,metric)=>arr.reduce((n,x)=>n+(x[key][metric]??0),0);
  assert.equal(sum(dev,'legacy','evaluated'),230,'legacy baseline count drift');assert.equal(sum(dev,'legacy','positive'),65,'legacy baseline wins drift');
  assert.equal(sum(dev,'r1','evaluated'),19,'R1 baseline count drift');assert.equal(sum(dev,'r1','positive'),7,'R1 baseline wins drift');
- fs.writeFileSync('f-b7-r2-cases.jsonl',cases.map(x=>JSON.stringify(x)).join('\n')+'\n');
- console.log('F_B7_R2 '+JSON.stringify({protocol:'B7_SMALL_CORE_V1_R2_FIXED_REPLAY',authority:'NONE',source:'BYBIT_ARCHIVE',outcomePolicy:OUTCOME_POLICY,limitations:['conditional event study; not portfolio PnL','new dense weeks predeclared, same historical provider; not independent exchange validation','5m timing unchanged/not tested here','R2 readiness rule and competition frozen before seeing outcomes'],cells}));
+ fs.writeFileSync('f-b7-'+suffix+'-cases.jsonl',cases.map(x=>JSON.stringify(x)).join('\n')+'\n');
+ console.log(label+' '+JSON.stringify({protocol:variant==='R2'?'B7_SMALL_CORE_V1_R2_FIXED_REPLAY':'B7_SMALL_CORE_V2_R3_DEVELOPMENT_REPLAY',variant,suffix,authority:'NONE',source:'BYBIT_ARCHIVE',outcomePolicy:OUTCOME_POLICY,limitations:['conditional event study; not portfolio PnL','new dense weeks predeclared, same historical provider; not independent exchange validation','5m timing unchanged/not tested here',variant==='R2'?'R2 readiness rule and competition frozen before seeing outcomes':'R3 development comparison on previously seen periods; no holdout claim; no 5m'],cells:cells.map(reportCell)}));
  process.exit(0);
 }
 // V25: independent route discovery on previously observed calendar weeks, no promotion.

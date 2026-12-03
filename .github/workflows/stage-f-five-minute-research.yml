@@ -72,6 +72,14 @@ jobs:
           node --test tests/b7-small-core.test.mjs
           node tools/f_full_core_context_replay.mjs mtf_data --b7-small-core-replay > f-b7-r2-report.txt || { cat f-b7-r2-report.txt; exit 1; }
           grep '^F_B7_R2 ' f-b7-r2-report.txt
+      - name: R3 experimental flexibility and expanded family comparison
+        if: env.REPLAY_PROFILE == 'small-core'
+        run: |
+          node --test tests/b7-small-core-r3.test.mjs
+          node tools/f_full_core_context_replay.mjs mtf_data --b7-r3-replay --r3-flex-only > f-b7-r3-flex-report.txt || { cat f-b7-r3-flex-report.txt; exit 1; }
+          grep '^F_B7_R3_FLEX ' f-b7-r3-flex-report.txt
+          node tools/f_full_core_context_replay.mjs mtf_data --b7-r3-replay > f-b7-r3-report.txt || { cat f-b7-r3-report.txt; exit 1; }
+          grep '^F_B7_R3 ' f-b7-r3-report.txt
       - name: V25 independent context-route replay
         if: env.REPLAY_PROFILE == 'baseline'
         run: |
@@ -109,3 +117,7 @@ jobs:
             f-b7-v26-decomposition.jsonl
             f-b7-r2-report.txt
             f-b7-r2-cases.jsonl
+            f-b7-r3-flex-report.txt
+            f-b7-r3-flex-cases.jsonl
+            f-b7-r3-report.txt
+            f-b7-r3-cases.jsonl
