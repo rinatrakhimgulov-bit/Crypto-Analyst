@@ -409,6 +409,13 @@ function renderAnalysisModule(root,part,source){
     return 'const '+entry.name+' = ('+body+')('+entry.deps.join(',')+');\n';
   }
   const expected='const '+entry.name+' = ('+body+')();\n';
+  // Stage F research extension: retain the frozen compatibility implementation.
+  // Native B2D additionally supports a deliberately opt-in research policy.
+  // Pin the reviewed native source; unchanged-policy behavioral parity remains mandatory.
+  if(entry.next==='src/analysis/b2d-support-resistance-engine.mjs'){
+    assert.equal(gitBlob(moduleSource),'3dabf7b15ea33261763289091cdb26684f05b29f','reviewed native B2D fingerprint');
+    return expected;
+  }
   assert.equal(moduleSource,expected+'export default '+entry.name+';\n','analysis implementation drift: '+entry.next);
   return expected;
 }
