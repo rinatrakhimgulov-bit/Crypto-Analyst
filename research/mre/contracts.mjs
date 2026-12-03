@@ -1,6 +1,6 @@
 // Research-only v1. Source versions define independent replay namespaces.
 export const CONTRACT_VERSION = 1;
-export const EVENT_TYPES = Object.freeze(['BOS','CHOCH','SWING_HIGH','SWING_LOW','ZONE_OBSERVED','ZONE_TOUCH','ZONE_DEPARTURE','ZONE_BREAK','ZONE_RECLAIM','STRUCTURE_CHANGED']);
+export const EVENT_TYPES = Object.freeze(['INITIAL_BREAK','BOS','CHOCH','SWING_HIGH','SWING_LOW','ZONE_OBSERVED','ZONE_TOUCH','ZONE_DEPARTURE','ZONE_BREAK','ZONE_RECLAIM','STRUCTURE_CHANGED']);
 const need=(ok,msg)=>{if(!ok)throw new TypeError(msg)};
 const str=(s)=>typeof s==='string'&&s.length>0&&s.length<=512&&s===s.trim();
 const ts=(n)=>Number.isSafeInteger(n)&&n>0;

@@ -6,7 +6,7 @@ const raw=(over={})=>({schemaVersion:1,scope,type:'BOS',sourceModule:'B2C',sourc
 const a=eventV1(raw()),b=eventV1(raw({type:'ZONE_TOUCH',subjectRef:'level-1',occurredAt:120,availableAt:130,parentIds:[a.eventId]}));
 assert.equal(eventV1(raw()).eventId,a.eventId);
 assert.notEqual(eventV1(raw({sourceVersion:'2'})).eventId,a.eventId);
-assert.equal(EVENT_TYPES.length,10);
+assert.equal(EVENT_TYPES.length,11);
 const m=createEventMemory(scope);
 assert.deepEqual(m.append([a,a],110),{inserted:1,duplicates:1,size:1,asOf:110});
 assert.deepEqual(m.append([a],115),{inserted:0,duplicates:1,size:1,asOf:115});

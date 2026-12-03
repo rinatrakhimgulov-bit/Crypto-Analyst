@@ -5,6 +5,7 @@ on:
       - research/pattern-path-2026-12-02
     paths:
       - 'research/mre/**'
+      - 'tools/mre_event_replay.cjs'
       - '.github/workflows/mre-contract-memory.yml'
 permissions:
   contents: read
@@ -17,3 +18,24 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node research/mre/event-memory.test.mjs
+
+      - run: node research/mre/b2-event-adapter.test.mjs
+  replay:
+    needs: contracts
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node tools/pattern_path_pilot.cjs fetch ${{ matrix.symbol }}
+      - run: node tools/mre_event_replay.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mre-events-${{ matrix.symbol }}
+          path: pattern_data/mre-event-replay.json
