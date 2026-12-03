@@ -1378,3 +1378,5 @@ Canonical branch remains `feature/risk-planner-2026-12-03`. Existing runner `too
 ## F V25 (B7 v2 R1) continuation — 2026-12-03
 
 Canonical branch remains `feature/risk-planner-2026-12-03`. Research-only B7 v2 lifecycle module in existing src/analysis, fixtures in tests, replay via existing `tools/f_full_core_context_replay.mjs mtf_data --five-minute --b7-v2-research`. Four independent context routes, frozen barriers, optional candle labels, no production decision authority. V24 succeeded; V25 results pending. Target 55% with gross 2R is aspirational, not established. See F_OUTCOME_REVIEW_2026-12-03.md. Next: review fixtures and development replay, compare against frozen legacy, inspect missing route/context cases before independent validation.
+
+V25 continuation: six lifecycle fixtures passed; compatibility inventory rejected the unregistered new research source. Registered it as a standalone ESM analysis module without production dependencies and included its fixtures in `test:analysis-esm`. No changes to B7 v2 rules. Compatibility rerun and historical outcome review remain pending.

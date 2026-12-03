@@ -185,6 +185,16 @@
       "dependsOn": []
     },
     {
+      "id": "analysis.b7-context-hypothesis-engine",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b7-context-hypothesis-engine.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
       "id": "analysis.causal-evidence-pipeline",
       "layer": "analysis",
       "files": [
