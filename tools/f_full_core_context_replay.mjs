@@ -426,6 +426,23 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
 const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)]))]));
 const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'},{name:'2024 Q3',start:Date.UTC(2024,6,1),end:Date.UTC(2024,9,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2024 Q4',start:Date.UTC(2024,9,1),end:Date.UTC(2025,0,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2025 Jan 10–12',start:Date.UTC(2025,0,10),end:Date.UTC(2025,0,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'},{name:'2025 Jul 10–12',start:Date.UTC(2025,6,10),end:Date.UTC(2025,6,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'}];
+// Run the exact previously reported 155-event cohort first. The compact
+// report precedes the large replay, so evidence survives CI log truncation.
+stoppedPathFixtures();
+const oldDensePeriods=[{name:'2025 Mar 3–10 UTC',start:Date.UTC(2025,2,3),end:Date.UTC(2025,2,10),role:'PREVIOUSLY_EXAMINED'},{name:'2025 Oct 6–13 UTC',start:Date.UTC(2025,9,6),end:Date.UTC(2025,9,13),role:'PREVIOUSLY_EXAMINED'}];
+const oldDense=oldDensePeriods.map(p=>({...p,status:'AVAILABLE',results:Object.entries(allRows).map(([s,rows])=>denseWeek(rows,s,p.start,p.end))}));
+const oldCells=oldDense.flatMap(p=>p.results.map(r=>({name:p.name,symbol:r.symbol,all:r.all,stops:r.stoppedPaths,time:r.timeAudit,inversion:r.inversionAudit.common})));
+const stopCases=oldCells.flatMap(r=>r.stops);
+assert.equal(oldCells.reduce((a,r)=>a+r.all.evaluated,0),155,'V17 cohort drift');
+assert.equal(oldCells.reduce((a,r)=>a+r.all.positive,0),60,'V17 positive count drift');
+assert.equal(stopCases.length,87,'V17 stop count drift');
+assert.equal(stopCases.filter(x=>x.state==='ORIGINAL_TARGET_AFTER_STOP').length,40,'V17 recovery drift');
+const remaining=stopCases.filter(x=>x.state!=='ORIGINAL_TARGET_AFTER_STOP');
+assert.equal(remaining.length,47);
+const summarizePaths=cases=>({n:cases.length,states:cases.reduce((a,x)=>(a[x.state]=(a[x.state]??0)+1,a),{}),endingSide:cases.reduce((a,x)=>(a[x.endingSide]=(a[x.endingSide]??0)+1,a),{}),reverse2RReached:cases.filter(x=>x.reverse2RReachedAfterStop).length,reverseEvaluated:cases.filter(x=>x.reverseTradeStatus==='EVALUATED').length,reverseNetPositive:cases.filter(x=>x.reverseTradeNetR>0).length,reverseNetSumR:cases.reduce((a,x)=>a+(x.reverseTradeNetR??0),0),ambiguous:cases.filter(x=>x.ambiguousStop).length});
+console.log('F_STOP_PATH_SUMMARY '+JSON.stringify({protocol:'F_STOP_PATH_V20',allStops:summarizePaths(stopCases),remaining:summarizePaths(remaining),byType:Object.fromEntries([...new Set(remaining.map(x=>x.type))].map(t=>[t,summarizePaths(remaining.filter(x=>x.type===t))])),byCell:oldCells.map(r=>({name:r.name,symbol:r.symbol,remaining:summarizePaths(r.stops.filter(x=>x.state!=='ORIGINAL_TARGET_AFTER_STOP')),time:r.time.common}))}));
+for(const r of oldCells)for(const x of r.stops)console.log('F_STOP_PATH_CASE '+JSON.stringify({period:r.name,symbol:r.symbol,...x}));
+if(process.argv.includes('--stop-path-only'))process.exit(0);
 const studies=periods.map(p=>{
  const coverage=Object.entries(allRows).flatMap(([symbol,rows])=>TFS.map(tf=>({symbol,tf,first:rows[tf][0]?.ts,last:rows[tf].at(-1)?.closeTs,hasWarmup:upper(rows[tf],p.start+500)>=N})));
  const complete=coverage.every(x=>x.hasWarmup&&x.last>=p.end);
@@ -475,6 +492,40 @@ const targetedExits=exitCases.map(stressExit);
 // ALIGNED is a strict research comparator, never the old production decision.
 // Root-cause diagnostic on fixed V15/V16 weeks, NOT a new trading rule.
 // Compare all candidates without changing admission or original outcomes.
+// Descriptive outcome taxonomy, fixed before examining the 47 paths.
+ // No inference of order within the exit candle; recovery uses subsequent bars.
+function describeStoppedPath(bars,e,o){
+ if(o.status!=='EVALUATED'||!['STOP','STOP_GAP'].includes(o.kind))return null;
+ const step=STEP['15m'],d=e.side==='LONG'?1:-1,dist=d*(o.entry-o.stop),start=upper(bars,o.entryAt);
+ const w=bars.slice(start,start+48);
+ assert.ok(dist>0&&w.length===48&&w.every((b,i)=>b.ts===o.entryAt+i*step&&b.closeTs===b.ts+step));
+ const later=w.filter(b=>b.ts>=o.exitAt),favorable=b=>d===1?b.high:b.low,adverse=b=>d===1?b.low:b.high;
+ const firstTarget=later.find(b=>d*(favorable(b)-o.target)>=0),firstReturn=later.find(b=>d*(favorable(b)-o.entry)>=0),firstReturnClose=later.find(b=>d*(b.close-o.entry)>0);
+ const reverseTarget=o.entry-d*2*dist;
+ const firstOpposite=later.find(b=>d*(adverse(b)-reverseTarget)<=0);
+ const reverse=outcome(bars,e.at,{direction:e.side,invalidation_level:e.stop},'C_REVERSE_EQUAL_RISK');
+ const endR=d*(w.at(-1).close-o.entry)/dist;
+ const state=firstTarget?'ORIGINAL_TARGET_AFTER_STOP':firstReturnClose?'RETURNED_CLOSE_PAST_ENTRY':firstReturn?'RETURNED_INTRABAR_ONLY':!later.length?'NO_POST_STOP_BAR':'NO_RETURN_TO_ENTRY';
+ // Orthogonal observations, not a directional market-regime classifier.
+ return {id:e.id,type:e.type,side:e.side,daily:e.daily,phase:e.phase,observedAt:e.at,entryAt:o.entryAt,stopAt:o.exitAt,entry:o.entry,stop:o.stop,target:o.target,state,ambiguousStop:o.ambiguous,postStopBars:later.length,endR,endingSide:endR>0?'ORIGINAL':endR<0?'OPPOSITE':'AT_ENTRY',reverse2RReachedAfterStop:!!firstOpposite,reverse2RAt:firstOpposite?.closeTs??null,reverseTradeStatus:reverse.status,reverseTradeExit:reverse.kind??null,reverseTradeNetR:reverse.netR??null,recoveryAt:firstReturn?.closeTs??null,recoveryCloseAt:firstReturnClose?.closeTs??null,originalTargetAt:firstTarget?.closeTs??null,postStopMfeR:later.length?Math.max(...later.map(b=>d*(favorable(b)-o.entry)/dist)):null,postStopMaeR:later.length?Math.max(...later.map(b=>-d*(adverse(b)-o.entry)/dist)):null};
+}
+function stoppedPathFixtures(){
+ const s=STEP['15m'],at=1000,e={id:'fixture',side:'LONG',stop:90,at};
+ const bars=Array.from({length:49},(_,i)=>({ts:i*s,closeTs:(i+1)*s,open:100,high:101,low:99,close:100}));
+ bars[1]={...bars[1],low:89,close:95};
+ const o=outcome(bars,at,{direction:'LONG',invalidation_level:90});
+ assert.equal(o.kind,'STOP');
+ assert.equal(describeStoppedPath(bars,e,o).state,'RETURNED_INTRABAR_ONLY');
+ bars[2]={...bars[2],high:121,close:120};
+ assert.equal(describeStoppedPath(bars,e,o).state,'ORIGINAL_TARGET_AFTER_STOP');
+ const down=bars.map((b,i)=>i>1?{...b,open:85,high:89,low:79,close:82}:b);
+ const p=describeStoppedPath(down,e,o);
+ assert.equal(p.state,'NO_RETURN_TO_ENTRY');assert.equal(p.reverse2RReachedAfterStop,true);assert.equal(p.endingSide,'OPPOSITE');
+ const short={...e,side:'SHORT',stop:110},mirror=down.map(b=>({...b,open:200-b.open,high:200-b.low,low:200-b.high,close:200-b.close}));
+ const so=outcome(mirror,at,{direction:'SHORT',invalidation_level:110});
+ const sp=describeStoppedPath(mirror,short,so);
+ assert.equal(sp.state,p.state);assert.equal(sp.endR,p.endR);assert.equal(sp.reverse2RReachedAfterStop,p.reverse2RReachedAfterStop);
+}
 function rootDiagnostic(bars,e,o,stats){
  const d=e.side==='LONG'?1:-1,step=STEP['15m'],first=Math.ceil(e.at/step)*step;
  const i=upper(bars,first),w=bars.slice(i,i+48);
@@ -538,6 +589,7 @@ function denseWeek(rows,symbol,start,end){
  const events=[],seen=new Set();
  stats.timeAudit=timeAudit();
  stats.inversionAudit=inversionAudit();
+ stats.stoppedPaths=[];
  stats.rootCause={sourceType:{},byType:{},missingWindow:0,limitations:['same observed weeks, descriptive post hoc diagnostics only','reference close is not executable','excursions after stop are not realizable profits','no threshold tuning or core change']};
  stats.pairedAdmission={policy:'same current B7 candidate universe; strict Shadow ALIGNED comparator versus contextual admission, neither is production trade decision',shadowStates:{},missingBinding:0,strict:{},contextOnly:{},strictByDaily:{},contextOnlyByDaily:{},cutoffs:{both:0,contextOnly:0,neither:0},sameOutcomePolicy:OUTCOME_POLICY};
  for(let t=start;t<end;t+=step){
@@ -567,7 +619,7 @@ function denseWeek(rows,symbol,start,end){
    seen.add(c.setup_id);
    const evidence=c.evidence??{},confirm=evidence.confirmation_candle,localBar=m.timeframes['15m'].analysis_candles.at(-1),zone=frame15?.b2d?.zones?.find(z=>z.zone_id===evidence.zone_id),br=frame15?.b2c?.events?.find(x=>x.event_id===evidence.breakout_event_id);
    const d=c.direction==='LONG'?1:-1;
-   events.push({at,side:c.direction,daily:c.context.relativeToDaily,phase:h.phase4h,type:c.setup_type,stop:c.invalidation_level,shadow,sparse:t%STEP['4h']===0,reference:h.price,atr:frame15?.regime?.features?.atr??null,
+   events.push({id:c.setup_id,at,side:c.direction,daily:c.context.relativeToDaily,phase:h.phase4h,type:c.setup_type,stop:c.invalidation_level,shadow,sparse:t%STEP['4h']===0,reference:h.price,atr:frame15?.regime?.features?.atr??null,
     correctionCount:Array.isArray(evidence.correction_candles)?evidence.correction_candles.filter(b=>d*(b.close-b.open)<0).length:null,
     confirmationColor:confirm?(d*(confirm.close-confirm.open)>0?'bodyWithDirection':d*(confirm.close-confirm.open)<0?'bodyAgainstDirection':'dojiBody'):null,
     zoneKnownBefore:zone&&Number.isSafeInteger(zone.available_at_ms)?zone.available_at_ms<=localBar.open_time_ms:null,
@@ -580,6 +632,7 @@ function denseWeek(rows,symbol,start,end){
   const o=outcome(rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop});
   recordOutcome(stats.all,o);if(e.sparse)recordOutcome(stats.sparse4h,o);
   rootDiagnostic(rows['15m'],e,o,stats);
+  const stopped=describeStoppedPath(rows['15m'],e,o);if(stopped)stats.stoppedPaths.push(stopped);
   recordInversion(stats.inversionAudit,rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop,setup_type:e.type},o,e.daily);
   recordTime(stats.timeAudit,rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop,setup_type:e.type},o);
   const pa=stats.pairedAdmission;
@@ -600,6 +653,8 @@ function denseWeek(rows,symbol,start,end){
   stats.overlap.evaluated++;stats.overlap.withEarlierOpenEvent+=Number(active.length>0);
   active.push(o.exitAt);stats.overlap.peakConcurrent=Math.max(stats.overlap.peakConcurrent,active.length);
  }
+ assert.equal(stats.stoppedPaths.length,(stats.all.exits?.STOP??0)+(stats.all.exits?.STOP_GAP??0));
+ assert.equal(stats.stoppedPaths.filter(x=>x.state==='ORIGINAL_TARGET_AFTER_STOP').length,Object.values(stats.rootCause.byType).reduce((a,b)=>a+b.stoppedThenTarget,0));
  assert.equal(stats.all.events??0,stats.confirmations-stats.duplicates);
  assert.equal((stats.pairedAdmission.strict.events??0)+(stats.pairedAdmission.contextOnly.events??0)+stats.pairedAdmission.missingBinding,events.length);
  assert.equal(Object.values(stats.pairedAdmission.cutoffs).reduce((a,b)=>a+b,0),stats.admitted);
@@ -611,7 +666,8 @@ function denseWeek(rows,symbol,start,end){
  return stats;
 }
 const densePeriods=[{name:'2025 Mar 3–10 UTC',start:Date.UTC(2025,2,3),end:Date.UTC(2025,2,10),role:'PREVIOUSLY_EXAMINED'},{name:'2025 Oct 6–13 UTC',start:Date.UTC(2025,9,6),end:Date.UTC(2025,9,13),role:'PREVIOUSLY_EXAMINED'},{name:'2025 Jun 2–9 UTC',start:Date.UTC(2025,5,2),end:Date.UTC(2025,5,9),role:'FIXED_NEW_INVERSION_CHECK'},{name:'2025 Nov 3–10 UTC',start:Date.UTC(2025,10,3),end:Date.UTC(2025,10,10),role:'FIXED_NEW_INVERSION_CHECK'}];
-const denseChecks=densePeriods.map(p=>{
+const denseChecks=densePeriods.map((p,index)=>{
+ if(index<2)return oldDense[index];
  const complete=Object.values(allRows).every(rows=>TFS.every(tf=>upper(rows[tf],p.start)>=N&&rows[tf].at(-1).closeTs>=p.end+(tf==='15m'?49*STEP['15m']:0)));
  return {...p,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>denseWeek(rows,s,p.start,p.end)):[]};
 });
