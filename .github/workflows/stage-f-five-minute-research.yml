@@ -6,12 +6,14 @@ on:
       - 'tools/f_five_minute_comparison.mjs'
       - 'tools/f_five_minute_archive.py'
       - '.github/workflows/stage-f-five-minute-research.yml'
+      - 'src/analysis/b7-context-hypothesis-engine.mjs'
+      - 'tests/b7-context-hypothesis-engine.test.mjs'
 permissions:
   contents: read
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,6 +50,14 @@ jobs:
         run: |
           pip install pandas==2.2.3 pyarrow==19.0.1 huggingface-hub==0.30.2
           python tools/f_five_minute_archive.py mtf_data
+      - name: V25 B7 v2 deterministic lifecycle fixtures
+        run: |
+          node --check tools/f_full_core_context_replay.mjs
+          node --test tests/b7-context-hypothesis-engine.test.mjs
+      - name: V25 independent context-route replay
+        run: |
+          node tools/f_full_core_context_replay.mjs mtf_data --five-minute --b7-v2-research > f-b7-v2-report.txt || { cat f-b7-v2-report.txt; exit 1; }
+          grep '^F_B7_V2 ' f-b7-v2-report.txt
       - name: Paired historical research
         run: |
           node tools/f_full_core_context_replay.mjs mtf_data --five-minute > f-five-minute-report.txt
@@ -71,3 +81,5 @@ jobs:
             f-five-minute-holdout.txt
             f-core-case-summary.txt
             f-core-case-audit.jsonl
+            f-b7-v2-report.txt
+            f-b7-v2-cases.jsonl

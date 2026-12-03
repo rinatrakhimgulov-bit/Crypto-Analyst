@@ -1,5 +1,6 @@
 // Stage F preregistered exploratory comparison, NOT production B7 or trade advice.
 import fs from 'node:fs';
+import {createContextHypothesisEngine} from '../src/analysis/b7-context-hypothesis-engine.mjs';
 import {loadFiveMinute,compareFiveMinute,recordFiveMinute,fiveMinuteFixtures} from './f_five_minute_comparison.mjs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -546,6 +547,45 @@ if(coreCaseAudit){
  assert.ok(cells.every(x=>x.path.paired.status==='MATCHED'),'native 5m parent reconciliation');
  fs.writeFileSync('f-core-case-audit.jsonl',cells.map(x=>JSON.stringify(x)).join('\n')+'\n');
  console.log('F_CORE_CASE_AUDIT '+JSON.stringify({protocol:'F_CORE_CASE_V24',source:'BYBIT_ARCHIVE',authority:'NONE',n:cells.length,groups:coreCaseSummary(cells)}));
+ process.exit(0);
+}
+// V25: independent route discovery on previously observed calendar weeks, no promotion.
+if(process.argv.includes('--b7-v2-research')){
+ const windows=[{name:'2025 Feb 3–10 UTC',start:Date.UTC(2025,1,3),end:Date.UTC(2025,1,10)},{name:'2025 Aug 4–11 UTC',start:Date.UTC(2025,7,4),end:Date.UTC(2025,7,11)}];
+ const cells=[],cases=[];
+ for(const window of windows)for(const [symbol,rows] of Object.entries(allRows)){
+  assert.ok(TFS.every(tf=>upper(rows[tf],window.start+500)>=N&&rows[tf].at(-1)?.closeTs>=window.end),'archive coverage');
+  const engine=createContextHypothesisEngine(),seen=new Set();let res={};
+  const read=createFourFrameReading(dataset=>{const x=createReplayCoordinator().analyze(dataset);res[dataset.interval]=x;return x;},undefined,MARKET_REGIME_POLICY);
+  const stats={period:window.name,symbol,cutoffs:0,valid:0,blocked:0,legacy:{},v2:{},byRoute:{},byPattern:{},byRoutePattern:{},byPhase:{},conflicts:0,withoutLegacyConfirmation:0,withoutLegacyConfirmationEvaluated:0,withoutLegacyConfirmationPositive:0,seedCount:0};
+  for(let t=window.start;t<window.end;t+=STEP['15m']){
+   const at=t+1000;stats.cutoffs++;res={};
+   const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N}),h=read(m);
+   if(h.status!=='VALID'){stats.blocked++;engine.observe({scope:symbol,at,status:'BLOCKED'});continue;}
+   stats.valid++;
+   const r=res['15'],bar=m.timeframes['15m'].analysis_candles.at(-1);
+   const legacy=h.localCandidates.filter(x=>x.context.evidenceState==='CURRENT_CONFIRMATION');
+   for(const c of legacy){if(seen.has(c.setup_id))continue;seen.add(c.setup_id);recordOutcome(stats.legacy,outcome(rows['15m'],at,c));}
+   const x=engine.observe({scope:symbol,at,status:'VALID',bar,views:h.frames,global:h.globalTrend,phase:h.phase4h,range:h.rangeContext4h?.active??h.range4h??null,events:r.b2c.events,candleFeatures:r.setups?.latest_candle_features,atr:r.regime?.features?.atr,impulse:r.impulse?.event,avwap:r.anchoredVwap?.anchors??[]});
+   stats.seedCount+=x.born.length;stats.conflicts+=+x.conflict;
+   for(const hyp of x.triggered){
+    const c={direction:hyp.side,invalidation_level:hyp.stop,setup_type:hyp.route};
+    const o=outcome(rows['15m'],at,c);
+    const noLegacy=!legacy.length;
+    recordOutcome(stats.v2,o);recordOutcome(stats.byRoute[hyp.route]??={},o);recordOutcome(stats.byPattern[hyp.formationPattern+'|'+hyp.triggerPattern]??={},o);recordOutcome(stats.byRoutePattern[hyp.route+'|'+hyp.formationPattern+'|'+hyp.triggerPattern]??={},o);recordOutcome(stats.byPhase[h.phase4h]??={},o);
+    stats.withoutLegacyConfirmation+=+noLegacy;stats.withoutLegacyConfirmationEvaluated+=+(noLegacy&&o.status==='EVALUATED');stats.withoutLegacyConfirmationPositive+=+(noLegacy&&o.status==='EVALUATED'&&o.netR>0);
+    const paired=fiveRows&&o.status==='EVALUATED'?compareFiveMinute(fiveRows[symbol],rows['15m'],hyp.side,o):null;
+    cases.push({period:window.name,symbol,hyp,noLegacy,conflict:x.conflict,outcome:o,paired});
+   }
+  }
+  stats.lifecycle=engine.summary();assert.ok(stats.valid>0&&stats.cutoffs===672&&stats.seedCount>0);
+  cells.push(stats);console.log('F_B7_V2_CELL '+JSON.stringify(stats));
+ }
+ assert.equal(cells.length,4);assert.equal(cells.reduce((n,x)=>n+(x.legacy.evaluated??0),0),230,'V23 baseline drift');
+ assert.equal(cells.reduce((n,x)=>n+(x.legacy.positive??0),0),65,'V23 baseline positive drift');
+ assert.equal(cases.length,cells.reduce((n,x)=>n+(x.v2.events??0),0));
+ fs.writeFileSync('f-b7-v2-cases.jsonl',cases.map(x=>JSON.stringify(x)).join('\n')+'\n');
+ console.log('F_B7_V2 '+JSON.stringify({protocol:'F_B7_V2_R1_V25',authority:'NONE',source:'BYBIT_ARCHIVE',role:'DEVELOPMENT_PREVIOUSLY_OBSERVED',cells}));
  process.exit(0);
 }
 // V23: temporal replication of unchanged V22 timing; no tuning or production authority.

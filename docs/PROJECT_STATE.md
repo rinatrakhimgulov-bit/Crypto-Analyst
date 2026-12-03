@@ -1374,3 +1374,7 @@ Stage A diagnostic suite and dynamic socket/timer host extracted, final host com
 ## F V24 research continuation (2026-12-03)
 
 Canonical branch remains `feature/risk-planner-2026-12-03`. Existing runner `tools/f_full_core_context_replay.mjs --five-minute --core-case-audit` captures the fixed 372-case V14 cohort and compares net positive, stopped-then-target, and no-return groups using causal multi-frame evidence; writes `f-core-case-audit.jsonl` and `f-core-case-summary.txt` to the existing five-minute workflow artifact. Pending CI and analysis; no promotion or core changes. See `docs/F_OUTCOME_REVIEW_2026-12-03.md`.
+
+## F V25 (B7 v2 R1) continuation — 2026-12-03
+
+Canonical branch remains `feature/risk-planner-2026-12-03`. Research-only B7 v2 lifecycle module in existing src/analysis, fixtures in tests, replay via existing `tools/f_full_core_context_replay.mjs mtf_data --five-minute --b7-v2-research`. Four independent context routes, frozen barriers, optional candle labels, no production decision authority. V24 succeeded; V25 results pending. Target 55% with gross 2R is aspirational, not established. See F_OUTCOME_REVIEW_2026-12-03.md. Next: review fixtures and development replay, compare against frozen legacy, inspect missing route/context cases before independent validation.
