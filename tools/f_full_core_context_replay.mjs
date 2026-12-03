@@ -32,11 +32,33 @@ function structures(m){const out={};for(const tf of TFS){
  assert.ok(c.events.every(e=>e.available_at_ms<=analysis_as_of_ms));out[tf]={b2c:c};
  }return out;}
 
+// Diagnostic funnel only: unchanged existing B2G zones, no threshold tuning.
+// Each stage counts snapshots with >=1 surviving pair, not numbers of correlated pairs.
+function contactFunnel(m,full,lookback){
+ const at=m.analysis_as_of_ms,bars=m.timeframes['4h'].analysis_candles.slice(-lookback);
+ const from=bars[0].open_time_ms,projection=full.projection,pivots=full.b2c.raw_pivots;
+ const byId=new Map(pivots.map(p=>[p.pivot_id,p]));
+ const recent=pivots.filter(p=>p.source_time_ms>=from&&p.available_at_ms<=at);
+ const zones=projection?.status==='VALID'?(projection.zones??[]).filter(z=>z.visible_from_ms===at&&Number.isSafeInteger(z.evidence_available_at_ms)&&z.evidence_available_at_ms<=at&&Number.isFinite(z.lower_bound)&&Number.isFinite(z.upper_bound)&&z.lower_bound>0&&z.upper_bound>=z.lower_bound&&Array.isArray(z.pivot_ids)):[];
+ const countSide=(a,type)=>a.filter(p=>p.type===type).length;
+ const contacts=z=>z.pivot_ids.map(id=>byId.get(id)).filter(p=>p&&p.source_time_ms>=from&&p.available_at_ms<=at&&p.type===(z.role==='SUPPORT'?'SWING_LOW':'SWING_HIGH')&&p.price>=z.lower_bound&&p.price<=z.upper_bound);
+ const lower=zones.filter(z=>z.role==='SUPPORT').map(z=>({z,c:contacts(z)})),upper=zones.filter(z=>z.role==='RESISTANCE').map(z=>({z,c:contacts(z)}));
+ let disjoint=false,twoPerSide=false,alternate=false,inside=false;
+ for(const a of lower)for(const b of upper){
+  if(a.z.upper_bound>=b.z.lower_bound)continue;disjoint=true;
+  if(new Set(a.c.map(p=>p.source_time_ms)).size<2||new Set(b.c.map(p=>p.source_time_ms)).size<2)continue;twoPerSide=true;
+  const ordered=[...a.c,...b.c].sort((x,y)=>x.source_time_ms-y.source_time_ms),runs=[];
+  for(const p of ordered){if(ordered.some(q=>q.source_time_ms===p.source_time_ms&&q.type!==p.type))continue;if(runs.at(-1)?.type!==p.type)runs.push(p);}
+  if(runs.length<4)continue;alternate=true;
+  if(bars.filter(b=>b.open_time_ms>=runs[0].source_time_ms).every(b=>b.close>=a.z.lower_bound&&b.close<=b.z.upper_bound))inside=true;
+ }
+ return {recentPivotsBothSides:countSide(recent,'SWING_LOW')>=2&&countSide(recent,'SWING_HIGH')>=2,confirmedBothSides:lower.length>0&&upper.length>0,disjoint,twoPerSide,alternate,inside,recentPivots:recent.length,zoneCount:zones.length};
+}
 function study(rows,symbol){
  const start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1);
  let results={};
  const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
- const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
+ const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null;
  const bump=(o,k)=>o[k]=(o[k]||0)+1;
  for(let t=start;t<end;t+=STEP['4h']){
@@ -52,6 +74,18 @@ function study(rows,symbol){
   const a=stats.rangeAudit,reg=results['240'].regime,p=MARKET_REGIME_POLICY,features=reg?.features;
   bump(a.oldRegimes,reg?.regime??'UNAVAILABLE');
   if(features){const w=features.range_width_atr<=p.range_max_width_atr,s=Math.abs(features.ema50_slope_atr)<=p.range_max_ema50_slope_atr,g=Math.abs(features.mid_slow_spread_atr)<=p.range_max_mid_slow_spread_atr;a.widthPass+=+w;a.slopePass+=+s;a.spreadPass+=+g;a.compressionPass+=+(w&&s&&g);a.compressionWithEstablishedStructure+=+(w&&s&&g&&['UP','DOWN'].includes(h.frames['4h'].structure));}
+  const funnel=contactFunnel(m,results['240'],p.range_lookback);
+  for(const key of Object.keys(a.funnel))a.funnel[key]+=+funnel[key];
+  bump(a.recentPivotHistogram,funnel.recentPivots);
+  assert.equal(Boolean(h.range4h),funnel.inside,'range audit must reproduce production context');
+  // Calendar sampling fixed before replay; no choice based on algorithm outputs.
+  // Reviewers should receive only reviewCases, never reviewKey until labels are frozen.
+  const dayUtc=new Date(t).getUTCDate();
+  if(new Date(t).getUTCHours()===12&&(dayUtc===5||dayUtc===20)){
+   const id=symbol+'-'+new Date(t).toISOString().slice(0,10),bars=m.timeframes['4h'].analysis_candles.slice(-36);
+   a.reviewCases.push({id,cutoff:at,tf:'4h',ohlc:bars.map(b=>[b.open_time_ms,b.open,b.high,b.low,b.close])});
+   a.reviewKey.push({id,global:h.globalTrend,phase:h.phase4h,structure:h.frames['4h'].structure,regime:h.frames['4h'].regime,range:h.range4h?{support:h.range4h.support,resistance:h.range4h.resistance}:null,compression:features?{width:features.range_width_atr,slope:features.ema50_slope_atr,spread:features.mid_slow_spread_atr}:null,funnel});
+  }
   if(h.range4h){const z=h.range4h;a.boundedCandidates++;a.localTrendInCandidate+=+['UP','DOWN'].includes(local);bump(a.localPosition,z.relation15m);assert.ok(z.contacts.length>=4&&z.observedFrom===at&&z.contacts.every((x,i)=>x.availableAt<=at&&(!i||x.side!==z.contacts[i-1].side)));assert.ok(m.timeframes['4h'].analysis_candles.filter(c=>c.open_time_ms>=z.firstContactAt).every(c=>c.close>=z.support.lower&&c.close<=z.resistance.upper));if(a.candidateExamples.length<5)a.candidateExamples.push({at,global:h.globalTrend,local,range:z,price:h.price,oldRegime:reg.regime});}
   if(['UP','DOWN'].includes(local)&&['UP','DOWN'].includes(h.globalTrend)&&local!==h.globalTrend)stats.countertrendLocalStates++;
   if(h.phase4h==='RANGE'&&['UP','DOWN'].includes(local))stats.rangeWithLocalTrend++;
@@ -77,4 +111,4 @@ function study(rows,symbol){
 }
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
 const results=['BTCUSDT','ETHUSDT'].map(s=>study(Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)])),s));
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V2_RANGE_AUDIT',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V3_RANGE_FUNNEL',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning','calendar samples for blinded 4H chart review; no reviewer labels yet','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results},null,2));
