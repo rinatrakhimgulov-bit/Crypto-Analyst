@@ -215,6 +215,21 @@ function harness({ googleReady = true, readOnly = false, savedFolder = null, res
  console.log('PASS incremental Drive: persistent retry ID, no repeated upload, new records, expiry, immutable conflict, local retention');
 }
 
+
+{
+ const {readSupabaseJournalForDrive}=require('../src/app/journal/google-drive-backup-controller.cjs');
+ const rows=Array.from({length:12},(_,i)=>({id:'db-'+String(i).padStart(3,'0'),user_id:'owner',record_key:'obs-'+i,record_type:'observation',recorded_at_ms:i,schema_version:1,payload:{id:'obs-'+i,recordType:'observation',schemaVersion:1,capturedAtMs:i}}));
+ let user='owner',countOverride=null,corrupt=false,pages=0;
+ const client={auth:{getUser:async()=>({data:{user:{id:user}}})},from:table=>{
+  assert.equal(table,'journal_records');let head=false,fields='',after=null,limit=Infinity;
+  const q={select:(s,o)=>{fields=s;head=!!o?.head;return q;},eq:(key,value)=>{assert.equal(key,'user_id');assert.equal(value,user);return q;},order:(k,o)=>{assert.equal(k,'id');assert.equal(o.ascending,true);return q;},limit:n=>{limit=n;return q;},gt:(k,v)=>{assert.equal(k,'id');after=v;return q;},then:(resolve)=>{if(head)return resolve({count:countOverride??rows.length,error:null});let data=rows.filter(r=>after===null||r.id>after).slice(0,limit);if(fields==='id')data=data.map(r=>({id:r.id}));else{pages++;if(corrupt)data=data.map(r=>({...r,record_key:'wrong'}));}return resolve({data,error:null});}};return q;}};
+ const read=()=>readSupabaseJournalForDrive(client,e=>assert.equal(e.observations.length,12),'crypto-analyst-journal',1);
+ const out=await read();assert.equal(pages,3);assert.deepEqual(out.observations,rows.map(x=>x.payload));assert.equal(out.followups.length,0);
+ corrupt=true;await assert.rejects(read,/идентичности/);corrupt=false;countOverride=13;await assert.rejects(read,/Неполная/);
+ countOverride=null;user=null;await assert.rejects(read,/сессии/);
+ console.log('PASS Supabase read-only migration: owner scope, pagination, exact count, payload identity, incomplete and unauthenticated rejection');
+}
+
 assert.throws(() => createGoogleDriveBackupController({}), /dependencies incomplete/);
 console.log('PASS Google Drive backup controller: exact legacy parity, OAuth/Picker, folder persistence, explicit upload, read-only guard, error handling and idempotent lifecycle');
 }
