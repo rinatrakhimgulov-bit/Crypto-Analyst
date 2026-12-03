@@ -17,16 +17,22 @@ const N=260,LAG=500,H=16,FEE=.001;
 // A cutoff follows the last close; the already-open candle cannot be entered
 // at its historical open. Use the first subsequent full 15m candle.
 const OUTCOME_POLICY=Object.freeze({version:'F_B7_OUTCOME_V1',horizonBars:48,grossTargetR:2,feeBps:5,slippageBps:5,fundingReserveBps:5});
-function outcome(bars,at,c){
+function outcome(bars,at,c,variant='A_ORIGINAL'){
+ assert.ok(['A_ORIGINAL','B_SWAP_BARRIERS','C_REVERSE_EQUAL_RISK'].includes(variant));
  const p=OUTCOME_POLICY,step=STEP['15m'],first=Math.ceil(at/step)*step;
  const start=upper(bars,first);
  const window=bars.slice(start,start+p.horizonBars);
  if(window.length!==p.horizonBars||window.some((b,i)=>b.ts!==first+i*step||b.closeTs!==b.ts+step))return {status:'MISSING_FUTURE_WINDOW'};
- const entry=window[0].open,stop=c.invalidation_level,d=c.direction==='LONG'?1:-1;
- const distance=d*(entry-stop);
+ const entry=window[0].open,originalStop=c.invalidation_level,originalDirection=c.direction==='LONG'?1:-1;
+ const distance=originalDirection*(entry-originalStop);
+ // Identical eligibility and entry time: no selection based on future returns.
  if(!Number.isFinite(distance)||distance<=0)return {status:'ENTRY_BEYOND_INVALIDATION'};
- const target=entry+d*p.grossTargetR*distance;
- if(!Number.isFinite(target)||target<=0)return {status:'INVALID_TARGET'};
+ const originalTarget=entry+originalDirection*p.grossTargetR*distance;
+ if(!Number.isFinite(originalTarget)||originalTarget<=0)return {status:'INVALID_TARGET'};
+ const d=variant==='A_ORIGINAL'?originalDirection:-originalDirection;
+ const stop=variant==='A_ORIGINAL'?originalStop:variant==='B_SWAP_BARRIERS'?originalTarget:entry-d*distance;
+ const target=variant==='A_ORIGINAL'?originalTarget:variant==='B_SWAP_BARRIERS'?originalStop:entry+d*p.grossTargetR*distance;
+ if(!Number.isFinite(stop)||stop<=0||!Number.isFinite(target)||target<=0||d*(entry-stop)<=0||d*(target-entry)<=0)return {status:'INVALID_REVERSE_BARRIERS'};
  const slip=p.slippageBps/10000,fee=p.feeBps/10000,open=entry*(1+d*slip),stopExec=stop*(1-d*slip),targetExec=target*(1-d*slip);
  const funding=Math.max(open,stopExec,targetExec)*p.fundingReserveBps/10000;
  const risk=d*(open-stopExec)+(open+stopExec)*fee+funding;
@@ -60,6 +66,20 @@ function outcomeFixtures(){
  assert.equal(outcome(base.slice(0,-1),at,long).status,'MISSING_FUTURE_WINDOW');
  assert.equal(outcome(change(1,bar(1,89,91,88,90)),at,long).status,'ENTRY_BEYOND_INVALIDATION');
  assert.equal(outcome(change(1,bar(1,100,110,80,90)),at,short).ambiguous,true);
+ const down=change(1,bar(1,100,101,79,80));
+ const a=outcome(down,at,long),b=outcome(down,at,long,'B_SWAP_BARRIERS'),r=outcome(down,at,long,'C_REVERSE_EQUAL_RISK');
+ assert.equal(a.kind,'STOP');assert.equal(b.kind,'TARGET');assert.equal(r.kind,'TARGET');
+ assert.equal(b.stop,a.target);assert.equal(b.target,a.stop);assert.equal(r.stop,110);assert.equal(r.target,80);
+ assert.ok(b.netR>0&&b.netR<.5&&r.netR>0&&r.netR<2);
+ assert.equal(a.entryAt,b.entryAt);assert.equal(a.entryAt,r.entryAt);
+ const bothReverse=outcome(change(1,bar(1,100,121,89,100)),at,long,'B_SWAP_BARRIERS');
+ assert.equal(bothReverse.kind,'STOP');assert.equal(bothReverse.ambiguous,true);
+ const up=change(1,bar(1,100,121,99,120));
+ assert.equal(outcome(up,at,short,'C_REVERSE_EQUAL_RISK').kind,'TARGET');
+ assert.equal(outcome(up,at,short,'B_SWAP_BARRIERS').kind,'TARGET');
+ assert.equal(outcome(base,at,long,'B_SWAP_BARRIERS').kind,'TIMEOUT');
+ assert.equal(outcome(change(1,bar(1,89,91,88,90)),at,long,'C_REVERSE_EQUAL_RISK').status,'ENTRY_BEYOND_INVALIDATION');
+ assert.equal(outcome(base,at,{direction:'LONG',invalidation_level:40},'C_REVERSE_EQUAL_RISK').status,'INVALID_REVERSE_BARRIERS');
 }
 outcomeFixtures();
 function recordOutcome(bucket,o){
@@ -72,6 +92,36 @@ function recordOutcome(bucket,o){
  bucket.sumR=(bucket.sumR??0)+o.netR;
  bucket.meanR=bucket.sumR/bucket.evaluated;
  bucket.positiveRate=bucket.positive/bucket.evaluated;
+}
+// Pair all variants on the same frozen candidates. Per-variant R is
+// normalized by that variant's modelled stop risk; also retain the common
+// eligible cohort so reverse barriers outside the positive price domain
+// cannot silently make one variant look better. No portfolio return claim.
+function inversionAudit(){return {policy:{...OUTCOME_POLICY,version:'F_B7_INVERSION_V1',variants:{A_ORIGINAL:'original B7 direction and gross 2R target',B_SWAP_BARRIERS:'opposite direction; original TP becomes SL, original SL becomes TP; gross reward/risk 0.5',C_REVERSE_EQUAL_RISK:'opposite direction; mirror original gross stop distance and use gross 2R target'},authority:'NONE'},all:{},byType:{},byOriginalSide:{},byOriginalDaily:{},common:{},pairedWins:{},excluded:{}};}
+function recordInversion(a,bars,at,c,original,daily){
+ const B=outcome(bars,at,c,'B_SWAP_BARRIERS'),C=outcome(bars,at,c,'C_REVERSE_EQUAL_RISK');
+ const variants={A_ORIGINAL:original,B_SWAP_BARRIERS:B,C_REVERSE_EQUAL_RISK:C};
+ const record=(bucket)=>{for(const [k,v] of Object.entries(variants))recordOutcome(bucket[k]??={},v);};
+ record(a.all);
+ record(a.byType[c.setup_type]??={});
+ record(a.byOriginalSide[c.direction]??={});
+ record(a.byOriginalDaily[daily??'UNKNOWN']??={});
+ if(Object.values(variants).every(v=>v.status==='EVALUATED')){
+  assert.equal(original.entryAt,B.entryAt);assert.equal(original.entryAt,C.entryAt);
+  assert.equal(original.entry,B.entry);assert.equal(original.entry,C.entry);
+  assert.equal(original.stop,B.target);assert.equal(original.target,B.stop);
+  record(a.common);
+  for(const [k,v] of Object.entries({B_SWAP_BARRIERS:B,C_REVERSE_EQUAL_RISK:C})){
+   const p=a.pairedWins[k]??={n:0,originalPositive:0,reversePositive:0,bothPositive:0,bothNonPositive:0,reversePositiveOriginalNonPositive:0,sumDeltaR:0};
+   p.n++;p.originalPositive+=Number(original.netR>0);p.reversePositive+=Number(v.netR>0);
+   p.bothPositive+=Number(original.netR>0&&v.netR>0);
+   p.bothNonPositive+=Number(original.netR<=0&&v.netR<=0);
+   p.reversePositiveOriginalNonPositive+=Number(original.netR<=0&&v.netR>0);
+   p.sumDeltaR+=v.netR-original.netR;
+  }
+ }else{
+  const k=Object.values(variants).map(v=>v.status).join('|');a.excluded[k]=(a.excluded[k]??0)+1;
+ }
 }
 function load(dir,symbol,tf){
  const rows=fs.readFileSync(path.join(dir,symbol+'_'+FILE[tf]+'.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(l=>{
@@ -200,6 +250,7 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
  const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D symmetric maximal half ATR windows; research only',greedyCandidates:0,greedyValid:0,valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},mirror:{valid:0,blocked:{},both:0,neither:0,originalOnly:0,mirroredOnly:0,boundaryMismatch:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null,priorRange=null;
  const evaluatedSetupIds=new Set();
+ stats.inversionAudit=inversionAudit();
  stats.outcomeAudit={policy:OUTCOME_POLICY,duplicatesSkipped:0,all:{},byDaily:{},byType:{},bySide:{},byPhase:{},examples:[]};
  stats.scenarioAudit={states:{},currentWithDaily:0,currentAgainstDaily:0,opposingCurrentSnapshots:0,archiveDraftEligible:0,archiveDraftRejected:0};
  stats.hierarchyAudit={globalStates:{},phaseByGlobal:{},dailyChanges:[],same4hChecks:0,frozenBoundaryChecks:0,localOutsideActiveRange:0,localReentriesWithout4hExit:0};
@@ -317,6 +368,7 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
      // after the immutable observation has been obtained.
      const o=outcome(rows['15m'],at,c);
      recordOutcome(audit.all,o);
+     recordInversion(stats.inversionAudit,rows['15m'],at,c,o,c.context.relativeToDaily);
      for(const [key,group] of [['byDaily',c.context.relativeToDaily],['byType',c.setup_type],['bySide',c.direction],['byPhase',h.phase4h]])recordOutcome(audit[key][group]??={},o);
      if(audit.examples.length<3)audit.examples.push({setupId:c.setup_id,availableAt:c.available_at_ms,cutoff:at,side:c.direction,relativeToDaily:c.context.relativeToDaily,...o});
     }
@@ -445,6 +497,7 @@ function denseWeek(rows,symbol,start,end){
  const step=STEP['15m'],read=createFourFrameReading(dataset=>{const result=createReplayCoordinator().analyze(dataset);if(dataset.interval==='15')frame15=result;return result;},undefined,MARKET_REGIME_POLICY);
  const stats={symbol,start,end,cutoffs:0,admitted:0,blocked:{},confirmations:0,duplicates:0,conflictingCutoffs:0,all:{},sparse4h:{},byDaily:{},byType:{},bySide:{},byPhase:{},overlap:{evaluated:0,withEarlierOpenEvent:0,peakConcurrent:0},preEntryInvalidation:{touched:0,untouched:{},unknown:0}};
  const events=[],seen=new Set();
+ stats.inversionAudit=inversionAudit();
  stats.rootCause={sourceType:{},byType:{},missingWindow:0,limitations:['same observed weeks, descriptive post hoc diagnostics only','reference close is not executable','excursions after stop are not realizable profits','no threshold tuning or core change']};
  stats.pairedAdmission={policy:'same current B7 candidate universe; strict Shadow ALIGNED comparator versus contextual admission, neither is production trade decision',shadowStates:{},missingBinding:0,strict:{},contextOnly:{},strictByDaily:{},contextOnlyByDaily:{},cutoffs:{both:0,contextOnly:0,neither:0},sameOutcomePolicy:OUTCOME_POLICY};
  for(let t=start;t<end;t+=step){
@@ -487,6 +540,7 @@ function denseWeek(rows,symbol,start,end){
   const o=outcome(rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop});
   recordOutcome(stats.all,o);if(e.sparse)recordOutcome(stats.sparse4h,o);
   rootDiagnostic(rows['15m'],e,o,stats);
+  recordInversion(stats.inversionAudit,rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop,setup_type:e.type},o,e.daily);
   const pa=stats.pairedAdmission;
   pa.shadowStates[e.shadow]=(pa.shadowStates[e.shadow]??0)+1;
   if(e.shadow==='UNAVAILABLE')pa.missingBinding++;
@@ -515,9 +569,9 @@ function denseWeek(rows,symbol,start,end){
  assert.equal(stats.admitted+Object.values(stats.blocked).reduce((a,b)=>a+b,0),stats.cutoffs);
  return stats;
 }
-const densePeriods=[{name:'2025 Mar 3–10 UTC',start:Date.UTC(2025,2,3),end:Date.UTC(2025,2,10)},{name:'2025 Oct 6–13 UTC',start:Date.UTC(2025,9,6),end:Date.UTC(2025,9,13)}];
+const densePeriods=[{name:'2025 Mar 3–10 UTC',start:Date.UTC(2025,2,3),end:Date.UTC(2025,2,10),role:'PREVIOUSLY_EXAMINED'},{name:'2025 Oct 6–13 UTC',start:Date.UTC(2025,9,6),end:Date.UTC(2025,9,13),role:'PREVIOUSLY_EXAMINED'},{name:'2025 Jun 2–9 UTC',start:Date.UTC(2025,5,2),end:Date.UTC(2025,5,9),role:'FIXED_NEW_INVERSION_CHECK'},{name:'2025 Nov 3–10 UTC',start:Date.UTC(2025,10,3),end:Date.UTC(2025,10,10),role:'FIXED_NEW_INVERSION_CHECK'}];
 const denseChecks=densePeriods.map(p=>{
  const complete=Object.values(allRows).every(rows=>TFS.every(tf=>upper(rows[tf],p.start)>=N&&rows[tf].at(-1).closeTs>=p.end+(tf==='15m'?49*STEP['15m']:0)));
  return {...p,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>denseWeek(rows,s,p.start,p.end)):[]};
 });
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V17_ROOT_CAUSE',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],baselineEvidence:{ref:'architecture/crypto-analyst-v2',shadowBlob:'7c71fce98dda160e066ba9e49bf1f3f298cfdad7',b7Blob:'fb7ba338a1bfd86d8876c6570adf048db1720e2b',coordinatorBlob:'01eee67b7c59dccb482a0437503fcd93715fe2d6',comparison:'strict Shadow ALIGNED subset vs current B7 contextual admission on identical 15m observations; not old app WAIT rate'},denseChecks,targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V18_INVERSION',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],baselineEvidence:{ref:'architecture/crypto-analyst-v2',shadowBlob:'7c71fce98dda160e066ba9e49bf1f3f298cfdad7',b7Blob:'fb7ba338a1bfd86d8876c6570adf048db1720e2b',coordinatorBlob:'01eee67b7c59dccb482a0437503fcd93715fe2d6',comparison:'strict Shadow ALIGNED subset vs current B7 contextual admission on identical 15m observations; not old app WAIT rate'},denseChecks,targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
