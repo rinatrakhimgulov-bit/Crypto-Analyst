@@ -379,29 +379,52 @@ const targetedExits=exitCases.map(stressExit);
 // is analysed by the same production coordinator and hierarchy. The sparse
 // comparison samples the identical observations on 4H boundaries; it is not
 // a different model. All event outcomes are evaluated after observation capture.
+// Paired ablation, NOT a full historical app-version replay. The unchanged
+// B7/Shadow/coordinator blobs were compared to architecture/crypto-analyst-v2.
+// ALIGNED is a strict research comparator, never the old production decision.
 function denseWeek(rows,symbol,start,end){
- const step=STEP['15m'],read=createFourFrameReading(dataset=>createReplayCoordinator().analyze(dataset),undefined,MARKET_REGIME_POLICY);
+ let frame15=null;
+ const step=STEP['15m'],read=createFourFrameReading(dataset=>{const result=createReplayCoordinator().analyze(dataset);if(dataset.interval==='15')frame15=result;return result;},undefined,MARKET_REGIME_POLICY);
  const stats={symbol,start,end,cutoffs:0,admitted:0,blocked:{},confirmations:0,duplicates:0,conflictingCutoffs:0,all:{},sparse4h:{},byDaily:{},byType:{},bySide:{},byPhase:{},overlap:{evaluated:0,withEarlierOpenEvent:0,peakConcurrent:0},preEntryInvalidation:{touched:0,untouched:{},unknown:0}};
  const events=[],seen=new Set();
+ stats.pairedAdmission={policy:'same current B7 candidate universe; strict Shadow ALIGNED comparator versus contextual admission, neither is production trade decision',shadowStates:{},missingBinding:0,strict:{},contextOnly:{},strictByDaily:{},contextOnlyByDaily:{},cutoffs:{both:0,contextOnly:0,neither:0},sameOutcomePolicy:OUTCOME_POLICY};
  for(let t=start;t<end;t+=step){
   const at=t+1000;stats.cutoffs++;
   const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
+  frame15=null;
   const h=read(m);
   if(h.status!=='VALID'){stats.blocked[h.reason]=(stats.blocked[h.reason]??0)+1;continue;}
   stats.admitted++;assert.equal(h.direction,null);assert.equal(h.decision_authority,'NONE');
   const confirmed=h.localCandidates.filter(c=>c.context.evidenceState==='CURRENT_CONFIRMATION');
   stats.conflictingCutoffs+=Number(new Set(confirmed.map(c=>c.direction)).size>1);
-  for(const c of confirmed){
+  const shadow=frame15?.shadowDecision;
+  const byId=new Map();
+  if(shadow?.status==='VALID')for(const s of shadow.decisions??[]){
+   assert.ok(!byId.has(s.setup_id),'duplicate Shadow binding');byId.set(s.setup_id,s);
+  }
+  const pairs=confirmed.map(c=>{
+   const s=byId.get(c.setup_id);
+   if(!s||s.direction!==c.direction||s.setup_status!==c.status||s.available_at_ms!==c.available_at_ms||s.invalidation_level!==c.invalidation_level)return {c,shadow:'UNAVAILABLE'};
+   return {c,shadow:s.shadow_state};
+  });
+  const pa=stats.pairedAdmission,kind=pairs.some(p=>p.shadow==='ALIGNED')?'both':pairs.length?'contextOnly':'neither';
+  pa.cutoffs[kind]++;
+  for(const {c,shadow} of pairs){
    stats.confirmations++;assert.ok(c.fresh&&c.status==='CONFIRMED'&&c.available_at_ms<=at);
    if(seen.has(c.setup_id)){stats.duplicates++;continue;}
    seen.add(c.setup_id);
-   events.push({at,side:c.direction,daily:c.context.relativeToDaily,phase:h.phase4h,type:c.setup_type,stop:c.invalidation_level,sparse:t%STEP['4h']===0});
+   events.push({at,side:c.direction,daily:c.context.relativeToDaily,phase:h.phase4h,type:c.setup_type,stop:c.invalidation_level,shadow,sparse:t%STEP['4h']===0});
   }
  }
  const active=[];
  for(const e of events){
   const o=outcome(rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop});
   recordOutcome(stats.all,o);if(e.sparse)recordOutcome(stats.sparse4h,o);
+  const pa=stats.pairedAdmission;
+  pa.shadowStates[e.shadow]=(pa.shadowStates[e.shadow]??0)+1;
+  if(e.shadow==='UNAVAILABLE')pa.missingBinding++;
+  else if(e.shadow==='ALIGNED'){recordOutcome(pa.strict,o);recordOutcome(pa.strictByDaily[e.daily]??={},o);}
+  else{recordOutcome(pa.contextOnly,o);recordOutcome(pa.contextOnlyByDaily[e.daily]??={},o);}
   for(const [key,group] of [['byDaily',e.daily],['byType',e.type],['bySide',e.side],['byPhase',e.phase]])recordOutcome(stats[key][group]??={},o);
   // The 15m candle open at detection is not available for entry. Its low/high
   // is known by the next-full-bar entry; check a separate conservative
@@ -416,6 +439,10 @@ function denseWeek(rows,symbol,start,end){
   active.push(o.exitAt);stats.overlap.peakConcurrent=Math.max(stats.overlap.peakConcurrent,active.length);
  }
  assert.equal(stats.all.events??0,stats.confirmations-stats.duplicates);
+ assert.equal((stats.pairedAdmission.strict.events??0)+(stats.pairedAdmission.contextOnly.events??0)+stats.pairedAdmission.missingBinding,events.length);
+ assert.equal(Object.values(stats.pairedAdmission.cutoffs).reduce((a,b)=>a+b,0),stats.admitted);
+ // No silent assumption that an unavailable Shadow output was a rejection.
+
  assert.equal((stats.preEntryInvalidation.untouched.events??0)+stats.preEntryInvalidation.touched+stats.preEntryInvalidation.unknown,events.length);
  assert.equal(stats.cutoffs,(end-start)/step);
  assert.equal(stats.admitted+Object.values(stats.blocked).reduce((a,b)=>a+b,0),stats.cutoffs);
@@ -426,4 +453,4 @@ const denseChecks=densePeriods.map(p=>{
  const complete=Object.values(allRows).every(rows=>TFS.every(tf=>upper(rows[tf],p.start)>=N&&rows[tf].at(-1).closeTs>=p.end+(tf==='15m'?49*STEP['15m']:0)));
  return {...p,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>denseWeek(rows,s,p.start,p.end)):[]};
 });
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V15_DENSE_OUTCOMES',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],denseChecks,targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V16_PAIRED_ADMISSION',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],baselineEvidence:{ref:'architecture/crypto-analyst-v2',shadowBlob:'7c71fce98dda160e066ba9e49bf1f3f298cfdad7',b7Blob:'fb7ba338a1bfd86d8876c6570adf048db1720e2b',coordinatorBlob:'01eee67b7c59dccb482a0437503fcd93715fe2d6',comparison:'strict Shadow ALIGNED subset vs current B7 contextual admission on identical 15m observations; not old app WAIT rate'},denseChecks,targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
