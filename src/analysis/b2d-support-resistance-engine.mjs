@@ -41,7 +41,7 @@ const B2DSupportResistanceEngine = (function createB2DSupportResistanceEngine() 
         policy.b2b_same_candle_dual_pivot_policy !== 'EXCLUDE_BOTH_FROM_SEQUENCE_V1') return 'B2D_UPSTREAM_POLICY_BINDING_INVALID';
     if (!isObject(zonePolicy) || typeof zonePolicy.version !== 'string' || !zonePolicy.version.trim() ||
         zonePolicy.instrument_symbol !== symbol || zonePolicy.timeframe !== timeframe ||
-        zonePolicy.cluster_method !== 'MAX_TOTAL_SPAN_V1' ||
+        (zonePolicy.cluster_method !== 'MAX_TOTAL_SPAN_V1' && !(zonePolicy.cluster_method === 'MAXIMAL_SPAN_WINDOWS_RESEARCH_V1' && zonePolicy.version === 'b2d-symmetric-span-research-v1')) ||
         !Number.isFinite(zonePolicy.max_cluster_span_price) || zonePolicy.max_cluster_span_price <= 0 ||
         !Number.isSafeInteger(zonePolicy.min_independent_touches) ||
         zonePolicy.min_independent_touches < 2 || zonePolicy.min_independent_touches > 20) {
@@ -79,10 +79,25 @@ const B2DSupportResistanceEngine = (function createB2DSupportResistanceEngine() 
     const middle = Math.floor(sorted.length / 2);
     return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
   }
-  function clusterMemberships(pivots, role, maxSpan) {
+  function clusterMemberships(pivots, role, maxSpan, method) {
     const sorted = [...pivots].sort((a, b) =>
       a.price - b.price || a.source_time_ms - b.source_time_ms || a.pivot_id.localeCompare(b.pivot_id));
     const clusters = [];
+    // Research-only: enumerate inclusion-maximal price windows, not a greedy partition.
+    // Overlap is intentional; alternative memberships are not independent evidence.
+    // Tiny arithmetic tolerance is relative to span, not absolute price level.
+    if (method === 'MAXIMAL_SPAN_WINDOWS_RESEARCH_V1') {
+      const tolerance = 1e-9 * Math.max(1, maxSpan);
+      let right = 0;
+      for (let left = 0; left < sorted.length; left++) {
+        if (left && sorted[left].price === sorted[left - 1].price) continue;
+        right = Math.max(right, left);
+        while (right + 1 < sorted.length && sorted[right + 1].price - sorted[left].price <= maxSpan + tolerance) right++;
+        if (left && sorted[right].price - sorted[left - 1].price <= maxSpan + tolerance) continue;
+        clusters.push(sorted.slice(left, right + 1));
+      }
+      return clusters.map(cluster => ({cluster, membership_id: cluster.map(p => p.pivot_id).sort().join('|')}));
+    }
     let current = [];
     let minPrice = null;
     for (const pivot of sorted) {
@@ -104,7 +119,7 @@ const B2DSupportResistanceEngine = (function createB2DSupportResistanceEngine() 
     }));
   }
 
-  function buildClusters(pivots, role, maxSpan, minTouches, asOf) {
+  function buildClusters(pivots, role, maxSpan, minTouches, asOf, method) {
     // Reconstruct when each exact cluster membership first became visible.
     // A later pivot can split a prior price-sorted cluster and create a new
     // cluster made entirely from older pivots. Its evidence availability is
@@ -119,7 +134,7 @@ const B2DSupportResistanceEngine = (function createB2DSupportResistanceEngine() 
     const accumulated = [];
     for (const availableAt of [...arrivalGroups.keys()].sort((a, b) => a - b)) {
       accumulated.push(...arrivalGroups.get(availableAt));
-      for (const item of clusterMemberships(accumulated, role, maxSpan)) {
+      for (const item of clusterMemberships(accumulated, role, maxSpan, method)) {
         const touches = new Set(item.cluster.map(p => p.source_time_ms)).size;
         if (touches >= 1 && !firstVisibleByMembership.has(item.membership_id)) {
           firstVisibleByMembership.set(item.membership_id, availableAt);
@@ -129,7 +144,7 @@ const B2DSupportResistanceEngine = (function createB2DSupportResistanceEngine() 
 
     const zones = [];
     const candidates = [];
-    for (const item of clusterMemberships(pivots, role, maxSpan)) {
+    for (const item of clusterMemberships(pivots, role, maxSpan, method)) {
       const cluster = item.cluster;
       const prices = cluster.map(p => p.price);
       const sourceTimes = cluster.map(p => p.source_time_ms);
@@ -301,9 +316,9 @@ const B2DSupportResistanceEngine = (function createB2DSupportResistanceEngine() 
     }
 
     const support = buildClusters(eligible.filter(p => p.type === 'SWING_LOW'), 'SUPPORT',
-      zonePolicy.max_cluster_span_price, zonePolicy.min_independent_touches, asOf);
+      zonePolicy.max_cluster_span_price, zonePolicy.min_independent_touches, asOf, zonePolicy.cluster_method);
     const resistance = buildClusters(eligible.filter(p => p.type === 'SWING_HIGH'), 'RESISTANCE',
-      zonePolicy.max_cluster_span_price, zonePolicy.min_independent_touches, asOf);
+      zonePolicy.max_cluster_span_price, zonePolicy.min_independent_touches, asOf, zonePolicy.cluster_method);
     const zones = [...support.zones, ...resistance.zones].sort((a, b) =>
       a.role.localeCompare(b.role) || a.lower_bound - b.lower_bound || a.zone_id.localeCompare(b.zone_id));
     const candidates = [...support.candidates, ...resistance.candidates].sort((a, b) =>

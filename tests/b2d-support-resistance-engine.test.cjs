@@ -534,3 +534,19 @@ run('cluster identity changes when exact pivot membership changes', () => {
   ]));
   assert.notEqual(first.zones[0].zone_id, second.zones[0].zone_id);
 });
+
+// Research policy is tested directly against the native engine, not the frozen legacy API.
+run('symmetric maximal windows preserve all overlapping memberships under reflection', () => {
+  const native=require('../src/analysis/b2d-support-resistance-engine.mjs').default;
+  const research={version:'b2d-symmetric-span-research-v1',cluster_method:'MAXIMAL_SPAN_WINDOWS_RESEARCH_V1'};
+  const values=[90,91,92,93,94];
+  const original=values.map((v,i)=>pivot('p'+i,'SWING_LOW',v,i,i+1));
+  const reflected=values.map((v,i)=>pivot('p'+i,'SWING_HIGH',200-v,i,i+1));
+  const a=native.analyze(fixture(original,{zonePolicy:research})),b=native.analyze(fixture(reflected,{zonePolicy:research}));
+  assert.equal(a.status,'VALID');assert.equal(b.status,'VALID');
+  assert.deepEqual(a.zones.map(z=>[z.lower_bound,z.upper_bound]),[[90,92],[91,93],[92,94]]);
+  const project=(r,mirror)=>r.zones.map(z=>({members:z.pivot_ids.join(','),low:mirror?200-z.upper_bound:z.lower_bound,high:mirror?200-z.lower_bound:z.upper_bound,available:z.available_at_ms,visible:z.first_visible_at_ms})).sort((x,y)=>x.members.localeCompare(y.members));
+  assert.deepEqual(project(a,false),project(b,true));
+  assert.ok(a.zones.every(z=>z.first_visible_at_ms>=z.available_at_ms&&z.cluster_span_price<=2));
+  const invalid=native.analyze(fixture(original,{zonePolicy:{cluster_method:research.cluster_method}}));assert.equal(invalid.status,'INVALID');
+});
