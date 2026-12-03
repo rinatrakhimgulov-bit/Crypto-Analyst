@@ -3,8 +3,10 @@ on:
   push:
     branches:
       - feature/timeframe-15m-2026-12-02
+      - feature/risk-planner-2026-12-03
     paths:
       - 'tools/mtf_15m_integration.mjs'
+      - 'tools/f_trend_context.mjs'
       - 'tools/mtf_15m_zone_sequence.cjs'
       - 'src/data/b1-mtf-engine.mjs'
       - '.github/workflows/mtf-15m-integration.yml'
