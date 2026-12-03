@@ -16,15 +16,18 @@ function group(t){if(parentOk.has(t))return parentOk.get(t);const p=parents.get(
 for(let t=START;t<END;t+=Q){const s=group(t);coverage[s.toLowerCase()]++;}
 const core=createSequentialCore(),entries=[];let priorMatched=false;const contexts=new Map(decisions.map(x=>[x.bar.close_time_ms,x]));
 // Historical integrity preflight checks OHLC source agreement. Trading signals themselves see only closed bars.
+// At each boundary the new bar's open is BEFORE the previous closed bar becomes available (+1000 ms).
+// This prevents a just-closed candle from retrospectively cancelling an entry at its closing timestamp.
 for(let t=START;t<END;t+=M){
- const b=bars[index.get(t)],g=group(Math.floor(t/Q)*Q);
- if(g!=='MATCHED'||!b){if(priorMatched)core.block(symbol,t,'ARCHIVE_'+g);priorMatched=false;continue;}
- if(!priorMatched){const p=contexts.get(t);if(p&&group(t-Q)==='MATCHED')core.observe15(p);}
- priorMatched=true;
- const trade=core.open(symbol,{ts:t,open:b.open});if(trade)entries.push(trade);
- const close=t+M,at=close+1000;
- if(close%Q===0&&contexts.has(close))core.observe15(contexts.get(close));
- core.close5(symbol,b,at);
+ const b=bars[index.get(t)],g=group(Math.floor(t/Q)*Q),matched=g==='MATCHED'&&Boolean(b);
+ if(matched&&priorMatched){const trade=core.open(symbol,{ts:t,open:b.open});if(trade)entries.push(trade);}
+ const previous=bars[index.get(t-M)],at=t+1000;
+ if(priorMatched&&previous){
+  if(t%Q===0&&contexts.has(t))core.observe15(contexts.get(t));
+  core.close5(symbol,previous,at);
+ }else if(matched){const p=contexts.get(t);if(p&&group(t-Q)==='MATCHED')core.observe15(p);}
+ if(!matched&&priorMatched)core.block(symbol,at,'ARCHIVE_'+g);
+ priorMatched=matched;
 }
 // Both research arms evaluated with native 5M and identical 2R/SL-only exit policy.
 function outcome(o){
