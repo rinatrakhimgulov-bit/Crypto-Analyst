@@ -1,0 +1,31 @@
+name: MRE continuation route research
+on:
+  push:
+    branches:
+      - research/pattern-path-2026-12-02
+    paths:
+      - 'research/mre/continuation-route*'
+      - 'tools/mre_continuation_replay.cjs'
+      - '.github/workflows/mre-continuation.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node research/mre/continuation-route.test.mjs
+      - run: node tools/pattern_path_pilot.cjs fetch ${{ matrix.symbol }}
+      - run: node tools/mre_continuation_replay.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mre-continuation-${{ matrix.symbol }}
+          path: pattern_data/mre-continuation-replay.json
