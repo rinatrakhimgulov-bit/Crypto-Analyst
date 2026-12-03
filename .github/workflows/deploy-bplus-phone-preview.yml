@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cb77eff17c003abaf59010eeace9b6bd690e19bc
+          ref: 083d67f5fddb27fbf4496a382b6c9e22b88256e2
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -27,13 +27,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: crypto-analyst-browser-verified-phone
-          run-id: 46933439353
+          run-id: 46935194996
           github-token: ${{ github.token }}
           path: verified
       - run: npm ci --no-audit --no-fund
       - name: Verify accepted isolated preview and provenance
         run: |
-          node -e "const assert=require('node:assert/strict');const fs=require('node:fs');const m=require('./tools/build-bplus-esm.cjs').verifyEsmArtifact('verified/bplus-esm-phone.html',['src/app/browser-entry.mjs','src/app/scanner/scanner-ui-controller.cjs']);const a=JSON.parse(fs.readFileSync('verified/bplus-browser-acceptance.json'));assert.equal(a.commit,'cb77eff17c003abaf59010eeace9b6bd690e19bc');assert.equal(a.workflowRun,'46933439353');assert.equal(a.htmlSha256,m.htmlSha256);assert.equal(m.profile,'phone');for(const key of ['architecture','chromium','webkit'])assert.equal(a[key],'passed');"
+          node -e "const assert=require('node:assert/strict');const fs=require('node:fs');const m=require('./tools/build-bplus-esm.cjs').verifyEsmArtifact('verified/bplus-esm-phone.html',['src/app/browser-entry.mjs','src/app/scanner/scanner-ui-controller.cjs']);const a=JSON.parse(fs.readFileSync('verified/bplus-browser-acceptance.json'));assert.equal(a.commit,'083d67f5fddb27fbf4496a382b6c9e22b88256e2');assert.equal(a.workflowRun,'46935194996');assert.equal(a.htmlSha256,m.htmlSha256);assert.equal(m.profile,'phone');for(const key of ['architecture','chromium','webkit'])assert.equal(a[key],'passed');"
           grep -q 'bplus-esm-phone-candidate' verified/bplus-esm-phone.html
       - name: Preserve existing Pages routes and add phone preview
         run: |
@@ -47,7 +47,7 @@ jobs:
           cp site/preview/stage-b/index.html site/preview/pr-115/index.html
           cp verified/bplus-esm-phone.html site/preview/bplus/index.html
           sha256sum site/preview/bplus/index.html
-          printf '%s\n' 'cb77eff17c003abaf59010eeace9b6bd690e19bc' > site/preview/bplus/build.txt
+          printf '%s\n' '083d67f5fddb27fbf4496a382b6c9e22b88256e2' > site/preview/bplus/build.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
