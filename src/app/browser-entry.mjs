@@ -205,8 +205,8 @@ export function startBrowserApp(window, options){
       cloudPanel.insertBefore(label,cloudPanel.querySelector('.cloud-auth-actions'));
       const meta=cloudPanel.querySelector('.meta');if(meta)meta.textContent='Отметьте согласие и нажмите «Сохранить журнал в Supabase». Локальные записи сохраняются. Автоотправка работает при открытом приложении.';
     }
-    for(const panel of [cloudPanel,drivePanel]){if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}}
-    const hint=document.createElement('p');hint.id='previewJournalLocalHint';hint.className='note-box';hint.textContent='Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Google Drive в этой версии отключён.';
+    for(const panel of [cloudPanel,...(options.drive?[]:[drivePanel])]){if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}}
+    const hint=document.createElement('p');hint.id='previewJournalLocalHint';hint.className='note-box';hint.textContent=options.drive?'Google Drive: выберите папку, разрешите автоархив или перенос. Старые файлы и локальные записи не удаляются.':'Резервная копия: сохраните наблюдение, затем нажмите «Экспорт JSON» в журнале. Google Drive в этой версии отключён.';
     note.after(hint);
     const enable=document.createElement('button');enable.type='button';enable.id='previewCloudEnableBtn';enable.className='btn';enable.textContent='Подключить Supabase';hint.after(enable);
     const status=document.createElement('p');status.id='previewCloudConnectStatus';status.className='note-box';status.textContent='Облачная отправка выключена, пока вы не подключите её.';enable.after(status);
@@ -240,4 +240,4 @@ export function startBrowserApp(window, options){
   }
   return Object.freeze({applicationBootstrap,chart,state,journalState});
 }
-startBrowserApp(window,{visual:__CA_VISUAL__,scanner:__CA_SCANNER__,isolated:__CA_ISOLATED__});
+startBrowserApp(window,{visual:__CA_VISUAL__,scanner:__CA_SCANNER__,isolated:__CA_ISOLATED__,drive:__CA_DRIVE__});
