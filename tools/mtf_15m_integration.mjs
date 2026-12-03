@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createFourFrameReading} from '../src/app/ui/mtf-read-only-controller.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
 import { B1MtfEngine } from '../src/data/b1-mtf-engine.mjs';
 import { B1DataContract } from '../src/data/b1-data-contract.mjs';
@@ -73,7 +74,12 @@ function describe(m, trendContext=createTrendContext()){
  const relation=hourly==='UNESTABLISHED'||local==='UNESTABLISHED'?'UNESTABLISHED':hourly===local?'ALIGNED_WITH_1H':'COUNTER_TO_1H';
  const projected=projectZones(m,results);
  const trend=trendContext.analyze(m,results);
- return {status:'VALID',symbol:m.symbol,cutoff:at,spreadMs:m.provider_time_spread_ms,structure,localRelation:relation,trend,projected,projectionCounts:Object.fromEntries(['1d','4h','1h'].map(tf=>[tf,projected.filter(z=>z.source_timeframe===tf).length])),decision_authority:'NONE'};
+ const reading=createFourFrameReading(d=>results[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]])(m);
+ assert.equal(reading.status,'VALID',JSON.stringify(reading));
+ assert.equal(reading.globalTrend,structure['1d'].state);assert.equal(reading.direction,null);
+ for(const tf of TFS){const v=reading.frames[tf];assert.equal(v.structure,structure[tf].state);for(const z of [v.nearestSupport,v.nearestResistance].filter(Boolean)){assert.ok(results[tf].projection.zones.some(x=>x.id===z.id&&x.lower_bound===z.lower&&x.upper_bound===z.upper));}for(const ray of v.rays)assert.ok(results[tf].trendlines.current_lines.some(x=>x.line_id===ray.id));}
+ assert.equal(reading.localCandidates.length,results['15m'].setups.setup_candidates.length);
+ return {status:'VALID',symbol:m.symbol,cutoff:at,spreadMs:m.provider_time_spread_ms,structure,localRelation:relation,trend,reading,projected,projectionCounts:Object.fromEntries(['1d','4h','1h'].map(tf=>[tf,projected.filter(z=>z.source_timeframe===tf).length])),decision_authority:'NONE'};
 }
 function dataset(tf,t,symbol='BTC',repeat=false){
  const step=STEP[tf],boundary=Math.floor((t-lag)/step)*step;
@@ -82,6 +88,22 @@ function dataset(tf,t,symbol='BTC',repeat=false){
  const forming={...rows.at(-1),ts:boundary,closeTs:boundary+step,confirmed:false,rawIndex:0};
  return B1DataContract.fromOkxSnapshot({provider_id:'okx-v5-rest',venue:'okx',market_type:'linear_perpetual',provider_symbol:symbol+'-USDT-SWAP',canonical_symbol:symbol+'/USDT',timeframe:tf,analysis_as_of_ms:t,closed_cutoff_ms:t,provider_server_time_ms:t,received_at_ms:t+100,raw_row_count:265,requested_count:265,closed:rows,forming,ticker:{price:forming.close,provider_event_time_ms:t},normalizer_version:'okx-rest-v1'});
 }
+function hierarchyFixtures(m){
+ // Independent semantic expectations, not performance or a synthetic trading strategy.
+ const clone=structuredClone(m),at=clone.analysis_as_of_ms;
+ const views={};
+ for(const tf of TFS){const s=clone.timeframes[tf].snapshot,meta={status:'VALID',symbol:s.canonical_symbol,timeframe:tf,snapshot_id:s.snapshot_id,analysis_as_of_ms:at};const bar=clone.timeframes[tf].analysis_candles.at(-1);
+ views[tf]={status:'VALID',b2c:{...meta,structure_state:tf==='1d'?'DOWN':'UP',events:[{event_type:tf==='1d'?'INITIAL_BEARISH_BREAK':'INITIAL_BULLISH_BREAK',event_id:tf+'-break',direction:tf==='1d'?'BEARISH':'BULLISH',transition:true,confirmation_method:'CLOSED_CANDLE_CLOSE',available_at_ms:bar.close_time_ms+500,breaking_candle_close_time_ms:bar.close_time_ms}]},regime:{...meta,regime:tf==='4h'?'RANGE':'UPTREND'},projection:{...meta,zones:[{id:tf+'-r',role:'RESISTANCE',lower_bound:200,upper_bound:201,visible_from_ms:at,evidence_available_at_ms:at}]},trendlines:{...meta,current_lines:[]},setups:{...meta,setup_candidates:tf==='15m'?[{setup_id:'local-long',direction:'LONG',status:'CONFIRMED',available_at_ms:bar.close_time_ms+500,invalidation_level:90},{setup_id:'local-short',direction:'SHORT',status:'PENDING',available_at_ms:bar.close_time_ms+500}]:[]}};
+ }
+ const read=createFourFrameReading(d=>views[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]]);
+ let r=read(clone);assert.equal(r.status,'VALID');assert.equal(r.globalTrend,'DOWN');assert.equal(r.phase4h,'RANGE');assert.equal(r.localCandidates[0].relativeToDaily,'AGAINST_DAILY');assert.equal(r.localCandidates[1].relativeToDaily,'WITH_DAILY');assert.equal(r.localCandidates.length,2);assert.equal(r.frames['1h'].nearestResistance.id,'1h-r');assert.equal(r.direction,null);
+ views['15m'].b2c.structure_state='DOWN';r=read(clone);assert.equal(r.globalTrend,'DOWN');assert.equal(r.frames['15m'].structure,'DOWN');
+ const wrong=structuredClone(clone);wrong.timeframes['15m'].snapshot.canonical_symbol='ETH/USDT';assert.equal(read(wrong).status,'BLOCKED');
+ views['15m'].setups.setup_candidates.push({setup_id:'future',direction:'LONG',status:'CONFIRMED',available_at_ms:at+1});assert.equal(read(clone).localCandidates.length,2);
+ views['1d'].b2c.structure_state='UP';assert.equal(read(clone).reason,'DAILY_SAME_BAR_CONFLICT');
+ views['1d'].b2c.events[0].direction='BULLISH';views['1d'].b2c.events[0].event_type='INITIAL_BULLISH_BREAK';r=createFourFrameReading(d=>views[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]])(clone);assert.equal(r.globalTrend,'UP');assert.equal(r.localCandidates[1].relativeToDaily,'AGAINST_DAILY');
+ console.log('PASS semantic fixtures: range with local trend, both countertrend directions, level identity, daily memory, future candidate and cross-instrument rejection');
+}
 function selftest(){
  console.log('PASS Stage F trend-context synthetic checks:',trendSelftest());
  const at=Date.UTC(2025,0,1,12,5,0),now=at+1500;
@@ -89,6 +111,7 @@ function selftest(){
  const legacy=B1MtfEngine.assemble(source,now,{...options,include15m:false});
  assert.equal(legacy.status,'VALID',JSON.stringify(legacy.reasons));assert.deepEqual(legacy.required_timeframes,TFS.slice(0,3));
  const all=B1MtfEngine.assemble(source,now,options);
+ hierarchyFixtures(all);
  const result=describe(all);assert.equal(result.status,'VALID',JSON.stringify(result));assert.equal(result.cutoff,at);assert.equal(result.spreadMs,300);
  assert.equal(result.trend.status,'VALID',JSON.stringify(result.trend));
  assert.equal(result.trend.decision_authority,'NONE');
@@ -99,6 +122,7 @@ function selftest(){
  const projected=describe(B1MtfEngine.assemble(repeated,now,options));
  assert.equal(projected.status,'VALID');assert.equal(projected.trend.status,'VALID',JSON.stringify(projected.trend));assert.ok(projected.projected.length>=6,'non-vacuous projected zones');
  for(const tf of TFS.slice(0,3))assert.ok(projected.projectionCounts[tf]>=2,tf+' non-vacuous support/resistance');
+ assert.ok(TFS.slice(0,3).every(tf=>projected.reading.frames[tf].nearestSupport||projected.reading.frames[tf].nearestResistance),'non-vacuous level reading');
  for(const z of projected.projected){assert.equal(z.visible_from_ms,at);assert.equal(z.target_timeframe,'15m');assert.equal(z.decision_authority,'NONE');assert.ok(z.distancePct>=0);assert.ok(z.visible_from_ms>projected.structure['15m'].lastClose);}
  console.log('PASS actual B2 coordinator on all four timeframes and higher-timeframe level projection',JSON.stringify({structure:projected.structure,projectionCounts:projected.projectionCounts,projected:projected.projected.length}));
  const missing={...source};delete missing['15m'];
