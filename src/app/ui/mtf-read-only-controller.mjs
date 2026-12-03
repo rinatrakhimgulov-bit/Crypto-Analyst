@@ -1,5 +1,6 @@
 import B2D from '../../analysis/b2d-support-resistance-engine.mjs';
 import {createContextHypothesisEngine} from '../../analysis/b7-context-hypothesis-engine.mjs';
+import {createB7SmallCore} from '../../analysis/b7-small-core.mjs';
 import { B2_POLICY_D } from '../analysis/b2-policies.mjs';
 
 // A bounded-range observation is a composition of existing confirmed zones and their pivots.
@@ -108,7 +109,7 @@ export function createB7PreviewObserver(){
  }
  return Object.freeze({observe,reset});
 }
-export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b7Observer=null){
+export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b7Observer=null,smallCore=null){
  const tfs=['1d','4h','1h','15m'],step={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000},memory=new Map();
  const blocked=reason=>{b7Observer?.reset();return {status:'BLOCKED',reason,direction:null,decision_authority:'NONE'};};
  const stateOk=s=>['UP','DOWN','UNESTABLISHED'].includes(s);
@@ -167,8 +168,9 @@ export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b
    }
   }
   const b7Preview=b7Observer?.observe({scope:key,at,status:'VALID',bar:local.bar,views,global,phase,range:rangeContext4h?.active??range4h??null,events:local.r.b2c.events,candleFeatures:setups?.latest_candle_features,atr:local.r.regime?.features?.atr,impulse:local.r.impulse?.event,avwap:local.r.anchoredVwap?.anchors??[]});
+  const small=smallCore?.observe({scope:key,at,status:'VALID',bar:local.bar,views,global,phase,range:rangeContext4h?.active??null,events:local.r.b2c.events,candleFeatures:setups?.latest_candle_features});
   memory.set(key,{at,day,global,evidence,fingerprint,rangeContext4h});
-  return {status:'VALID',...(b7Observer?{b7Preview}:{}),scope:key,analysis_as_of_ms:at,globalTrend:global,globalEvidence:evidence,globalQuality:quality,phase4h:phase,range4h,rangeCandidate4h,rangeContext4h,price,frames:views,profiles,localCandidates:candidates,scenarioSummary,localSetupStatus:setups?.status??'UNAVAILABLE',direction:null,decision_authority:'NONE'};
+  return {status:'VALID',...(b7Observer?{b7Preview}:{}),...(smallCore?{smallCore:small}:{}),scope:key,analysis_as_of_ms:at,globalTrend:global,globalEvidence:evidence,globalQuality:quality,phase4h:phase,range4h,rangeCandidate4h,rangeContext4h,price,frames:views,profiles,localCandidates:candidates,scenarioSummary,localSetupStatus:setups?.status??'UNAVAILABLE',direction:null,decision_authority:'NONE'};
  };
 }
 
@@ -235,8 +237,9 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
     // Read-only, on-demand MTF observation. Not a calibrated live decision gate.
     const mtfReadOnlyCoordinator=B1MtfEngine.createCoordinator();
     const MTF_DIAGNOSTIC_SPREAD_MS=2000;
-    const b7Observer=createB7PreviewObserver();
-    const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b7Observer):null;
+    const b7Observer=createB7PreviewObserver(),smallCore=createB7SmallCore();
+    const scopeFor=symbol=>JSON.stringify(['okx-v5-rest','okx','linear_perpetual',symbol.replace(/USDT$/,'/USDT')]);
+    const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b7Observer,smallCore):null;
     let mtfReadOnlyExpiry=null,mtfReadOnlyGeneration=0,fiveAbort=null;
     const fiveWatch=createFiveMinuteWatch();
     function setMtfReadOnlyText(text){
@@ -290,7 +293,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
         if(current!==mtfReadOnlyGeneration||run.superseded||state.symbol!==symbol)return;
         if(readFour){
           const h=readFour(run.result);
-          if(h.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+h.reason);renderMtfProfiles(null,'Нет данных MTF');return h;}
+          if(h.status!=='VALID'){smallCore.block(scopeFor(symbol),'MTF_'+h.reason);setMtfReadOnlyText('Нет допуска · '+h.reason);renderMtfProfiles(null,'Нет данных MTF');return h;}
           let five=null;
           if(typeof fetchFiveMinute==='function'){
             const abort=new AbortController();fiveAbort=abort;
@@ -309,6 +312,18 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
           const rel={WITH:'по структуре',AGAINST:'против структуры',UNKNOWN:'не определено'};
           rows.push({k:'15M · сценарии B7',v:'Новых подтверждений: '+h.scenarioSummary.currentConfirmed+' · ожидают: '+h.scenarioSummary.pending+(h.scenarioSummary.opposingCurrentDirections?' · встречные подтверждения, выбор не выполнен':'')});
           for(const x of h.localCandidates.filter(x=>x.fresh||x.status==='PENDING'))rows.push({k:x.direction+' · '+x.setup_type,v:evidenceLabels[x.context.evidenceState]+' · 1D '+rel[x.context.relativeToDaily]+' · 4H '+rel[x.context.relativeTo4h]+' · 1H '+rel[x.context.relativeTo1h]+' · 15M '+rel[x.context.relativeTo15m]+(Number.isFinite(x.invalidation_level)?' · уровень отмены '+fmtPrice(x.invalidation_level):'')});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
+          const sm=h.smallCore;
+          if(sm){
+            const status={DOMINANT:'Доминирующая исследовательская гипотеза',CONFLICT:'Конфликт · WAIT',INSUFFICIENT:'Недостаточно подтверждений · WAIT',BLOCKED:'Нет допуска · WAIT'};
+            const family={PULLBACK:'Завершение коррекции',RANGE_REJECTION:'Отбой от диапазона'};
+            const lifecycle={WATCHING:'Наблюдение',FORMING:'Формирование',CANDIDATE:'Кандидат',READY:'Готовность к исследованию',INVALIDATED:'Отменён',EXPIRED:'Истёк'};
+            rows.push({k:'B7 Small Core v1 · R2',v:status[sm.assessment]+' · '+sm.reason+(sm.selected?' · '+sm.selected.side+' '+family[sm.selected.family]:'')});
+            for(const q of [...sm.active,...sm.ended]){
+              rows.push({k:'R2 · '+q.side+' · '+family[q.family],v:lifecycle[q.status]+' · отмена '+fmtPrice(q.invalidation.price)+' · '+q.trace.length+' событий'});
+              rows.push({k:'R2 · история',v:q.trace.map(t=>lifecycle[t.status]+' @ '+(t.at===null?'нет среза':fmtUtc(t.at))+' · '+t.reason).join(' → ')});
+            }
+            rows.push({k:'R2 · ограничения',v:'Память в текущей сессии, отдельно по инструментам. Обновляйте MTF после закрытия 15M. Без вероятностей, сделок и передачи в калькулятор; R1 сохранён для сравнения.'});
+          }
           const v2=h.b7Preview;
           if(v2){
             const routeLabels={PULLBACK:'Завершение коррекции',RANGE_REJECTION:'Отбой от границы боковика',RANGE_BREAK_HOLD:'Пробой и удержание',LOCAL_REVERSAL:'Локальный разворот'};
@@ -348,7 +363,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
         renderMtfProfiles(c.profiles);
         mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
         return c;
-      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol){b7Observer.reset();setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));renderMtfProfiles(null,'Нет данных MTF');}}
+      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol){b7Observer.reset();smallCore.block(scopeFor(symbol),'MTF_TRANSPORT_FAILURE');setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));renderMtfProfiles(null,'Нет данных MTF');}}
       finally{if(current===mtfReadOnlyGeneration&&btn)btn.disabled=false;}
     }
 

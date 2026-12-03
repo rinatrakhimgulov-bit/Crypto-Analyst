@@ -1409,7 +1409,8 @@
         "core.market-format",
         "analysis.b2d-support-resistance-engine",
         "application.b2-policies",
-        "analysis.b7-context-hypothesis-engine"
+        "analysis.b7-context-hypothesis-engine",
+        "analysis.b7-small-core"
       ]
     },
     {
@@ -1714,6 +1715,17 @@
       "dependsOn": [
         "core.manual-risk-planner"
       ]
+    },
+    {
+      "id": "analysis.b7-small-core",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b7-small-core-policy.mjs",
+        "src/analysis/b7-small-core.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
     }
   ]
 }

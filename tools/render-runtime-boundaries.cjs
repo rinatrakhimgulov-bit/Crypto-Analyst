@@ -57,7 +57,7 @@ function createRuntimeBoundaryRenderer(root){
     const frozen='export function '+d.name+'({'+d.args+'}){\n'+body+extra+'\n    return Object.freeze({'+d.methods+'});\n}\n';
     if(d.id==='ui.mtf-read-only-controller'){
       // Stage F native ESM extension. The frozen compatibility artifact deliberately retains the exact legacy implementation.
-      assert.equal(gitBlob(source),'a898a3b52492a1fe19aff034506fdf992764041d','reviewed Stage F MTF controller + read-only B7 R1 source fingerprint');
+      assert.equal(gitBlob(source),'999eaf793be791999058de08fb7d49436b606073','reviewed Stage F MTF controller + read-only B7 R1/R2 source fingerprint');
       return frozen.slice('export '.length);
     }
     assert.equal(source,frozen,'runtime body parity '+d.file);

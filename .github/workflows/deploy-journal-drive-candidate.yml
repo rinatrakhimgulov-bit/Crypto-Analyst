@@ -124,6 +124,8 @@ jobs:
         with:
           path: site
   deploy:
+    # Research commits build and test without replacing the accepted R1 Pages preview.
+    if: github.ref_name != 'feature/b7-decision-core-2026-12-03' || github.event_name == 'workflow_dispatch'
     needs: assemble
     permissions:
       contents: read
