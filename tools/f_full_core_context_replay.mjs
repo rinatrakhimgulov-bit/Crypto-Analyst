@@ -88,6 +88,38 @@ function existingChannelComparison(m,full,price){
  const ranges=horizontal.map(z=>({id:z.pattern_id,support:z.support_price_at_cutoff,resistance:z.resistance_price_at_cutoff,position:price<z.support_price_at_cutoff?'BELOW':price>z.resistance_price_at_cutoff?'ABOVE':'INSIDE',visibleAt:z.visible_at_ms}));
  return {status:'VALID',state,categories,ranges,broken:r.channels.filter(z=>z.current_state.startsWith('CLOSE_BREAK')).length,formations:r.formations.length};
 }
+// Metamorphic test: reflect price about an arbitrary fixed positive constant.
+// This is synthetic research data, never a market forecast. Both raw swing roles
+// and channel directions should exchange; ATR and candle distances are unchanged.
+function mirroredRangeCheck(input,m,full,price,symbol){
+ const K=symbol==='BTCUSDT'?1000000:100000;
+ const reflected=Object.fromEntries(Object.entries(input).map(([tf,ds])=>[tf,{...ds,allCandles:ds.allCandles.map(b=>({...b,open:K-b.open,high:K-b.low,low:K-b.high,close:K-b.close,turnover:K*b.volume-b.turnover}))}]));
+ const at=m.analysis_as_of_ms;
+ const mirrored=B1MtfEngine.assemble(reflected,at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
+ if(mirrored.status!=='VALID')return {status:'BLOCKED',reason:'MIRROR_B1_'+mirrored.status};
+ const e=mirrored.timeframes['4h'],s=e.snapshot,q=e.quality_report,tf='4h';
+ const a=A.analyze({snapshot:s,quality_report:q,timeframe:tf,analysis_as_of_ms:at,policy:B2_POLICY_A});
+ if(a.status!=='VALID')return {status:'BLOCKED',reason:'MIRROR_A_'+a.status};
+ const b=B.analyze({b2a_result:a,policy:B2_POLICY_B});
+ if(b.status!=='VALID')return {status:'BLOCKED',reason:'MIRROR_B_'+b.status};
+ const cc=C.analyze({snapshot:s,quality_report:q,timeframe:tf,analysis_as_of_ms:at,b2a_result:a,b2b_result:b,policy:B2_POLICY_C});
+ if(cc.status!=='VALID')return {status:'BLOCKED',reason:'MIRROR_C_'+cc.status};
+ const alt=volatilityZoneComparison(mirrored,{b2c:cc,regime:full.regime},K-price);
+ return {...alt,K};
+}
+// Provisional labels by the same assistant from raw 36-bar ASCII OHLC charts,
+// before inspecting the model outputs for these Q2 cases. NOT independent truth.
+// RANGE = repeated horizontal oscillation in the current phase; UNCERTAIN =
+// plausible short consolidation but unclear boundaries; OTHER = clear directional
+// leg or transition. No forced binary labels.
+const visualReview=Object.freeze({
+ 'BTCUSDT-2024-04-05':'OTHER','BTCUSDT-2024-04-20':'UNCERTAIN',
+ 'BTCUSDT-2024-05-05':'OTHER','BTCUSDT-2024-05-20':'UNCERTAIN',
+ 'BTCUSDT-2024-06-05':'OTHER','BTCUSDT-2024-06-20':'OTHER',
+ 'ETHUSDT-2024-04-05':'OTHER','ETHUSDT-2024-04-20':'UNCERTAIN',
+ 'ETHUSDT-2024-05-05':'OTHER','ETHUSDT-2024-05-20':'UNCERTAIN',
+ 'ETHUSDT-2024-06-05':'RANGE','ETHUSDT-2024-06-20':'OTHER'
+});
 function study(rows,symbol,start,end){
  // Evaluate a frozen range independently of subsequent moving zone membership.
  // This counts observed episodes, not trades or successful price predictions.
@@ -98,18 +130,20 @@ function study(rows,symbol,start,end){
   const local=h.frames['15m'].structure, parent=h.frames['4h'].close;
   if(episode&&(parent<episode.lower||parent>episode.upper)){
    closeEpisode(parent<episode.lower?'CLOSE_BELOW':'CLOSE_ABOVE',at);
+   return; // A confirmed exit cannot also open a different range on the same observation.
   }
   if(!episode&&candidate){episode={startAt:at,lower:candidate.support.lower,upper:candidate.resistance.upper,globalAtStart:h.globalTrend,snapshots:0,localUp:0,localDown:0,localUnknown:0,globalChanged:false,missingCandidateSnapshots:0};}
   if(episode){episode.snapshots++;episode.localUp+=+(local==='UP');episode.localDown+=+(local==='DOWN');episode.localUnknown+=+(!['UP','DOWN'].includes(local));episode.globalChanged||=h.globalTrend!==episode.globalAtStart;episode.missingCandidateSnapshots+=+(!candidate);}
  };
  let results={};
  const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
- const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D half ATR diagnostic; uncalibrated',valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
+ const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[],funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},recentPivotHistogram:{},alternative:{policy:'B2D half ATR diagnostic; uncalibrated',valid:0,blocked:{},funnel:{recentPivotsBothSides:0,confirmedBothSides:0,disjoint:0,twoPerSide:0,alternate:0,inside:0},examples:[]},channels:{policy:'existing B2I fixture geometry; diagnostic only',valid:0,blocked:{},states:{},horizontalAny:0,horizontalUnambiguous:0,rangeZoneAgreement:0,rangeZoneConflict:0,examples:[]},mirror:{valid:0,blocked:{},both:0,neither:0,originalOnly:0,mirroredOnly:0,boundaryMismatch:0,examples:[]},reviewCases:[],reviewKey:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null;
  const bump=(o,k)=>o[k]=(o[k]||0)+1;
  for(let t=start;t<end;t+=STEP['4h']){
   const at=t+1000;stats.cutoffs++;results={};
-  const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
+  const input=datasets(rows,symbol,at);
+  const m=B1MtfEngine.assemble(input,at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
   const h=read(m);
   if(h.status!=='VALID'){bump(stats.blocked,h.reason);closeEpisode('DATA_NOT_ADMITTED',at);continue;}
   stats.admitted++;assert.equal(h.direction,null);assert.equal(h.decision_authority,'NONE');assert.equal(h.analysis_as_of_ms,at);stats.scopeChecks++;
@@ -127,6 +161,14 @@ function study(rows,symbol,start,end){
   const alt=volatilityZoneComparison(m,results['240'],h.price);
   if(alt.status==='VALID'){a.alternative.valid++;for(const key of Object.keys(a.alternative.funnel))a.alternative.funnel[key]+=+alt.funnel[key];if(alt.candidate&&a.alternative.examples.length<5)a.alternative.examples.push({at,span:alt.span,candidate:alt.candidate});}
   else bump(a.alternative.blocked,alt.status);
+  const mirror=mirroredRangeCheck(input,m,results['240'],h.price,symbol),ms=a.mirror;
+  if(alt.status==='VALID'&&mirror.status==='VALID'){
+   ms.valid++;
+   const x=alt.candidate,y=mirror.candidate;
+   const kind=x&&y?'both':x?'originalOnly':y?'mirroredOnly':'neither';ms[kind]++;
+   if(x&&y){const tol=1e-6;ms.boundaryMismatch+=+(Math.abs(x.support.lower-(mirror.K-y.resistance.upper))>tol||Math.abs(x.resistance.upper-(mirror.K-y.support.lower))>tol);}
+   if((kind==='originalOnly'||kind==='mirroredOnly')&&ms.examples.length<8)ms.examples.push({at,kind,original:x?{lower:x.support.lower,upper:x.resistance.upper}:null,reflected:y?{lower:mirror.K-y.resistance.upper,upper:mirror.K-y.support.lower}:null});
+  }else bump(ms.blocked,mirror.reason??mirror.status);
   updateEpisode(alt.candidate??null,at,h);
   const ch=existingChannelComparison(m,results['240'],h.price),cs=a.channels;
   if(ch.status==='VALID'){
@@ -164,6 +206,7 @@ function study(rows,symbol,start,end){
  }
  assert.ok(stats.admitted>0&&stats.levelChecks>0&&stats.sameDayChecks>0,'vacuous study');
  closeEpisode('END_OF_PERIOD',end);
+ stats.rangeAudit.visualReview=stats.rangeAudit.reviewKey.filter(x=>Object.hasOwn(visualReview,x.id)).map(x=>({id:x.id,label:visualReview[x.id],original:Boolean(x.range),alternative:Boolean(x.alternativeRange),channel:x.channelState}));
  stats.rangeAudit.frozenEpisodes={count:episodes.length,bothLocalDirections:episodes.filter(x=>x.localUp>0&&x.localDown>0).length,globalChanges:episodes.filter(x=>x.globalChanged).length,endReasons:episodes.reduce((a,x)=>(bump(a,x.endReason),a),{}),episodes};
  return stats;
 }
@@ -177,4 +220,4 @@ const studies=periods.map(p=>{
 });
 assert.equal(studies[0].status,'AVAILABLE');
 const results=studies[0].results;
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V6_FROZEN_EPISODES',period:'2024 Q1 development; Q2 temporal check if covered',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','one predeclared 0.5 ATR span experiment using existing B2D; no production change; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','calendar samples for blinded 4H chart review; no reviewer labels yet','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results,temporalCheck:studies[1]},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V7_MIRROR_AND_VISUAL_REVIEW',period:'2024 Q1 development; Q2 temporal check if covered',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','no PnL or strategy tuning','one predeclared 0.5 ATR span experiment using existing B2D; no production change; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results,temporalCheck:studies[1]},null,2));
