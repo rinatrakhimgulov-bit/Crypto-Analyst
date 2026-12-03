@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createFourFrameReading,readBoundedRange,advanceRangeContext,describe4hPhase} from '../src/app/ui/mtf-read-only-controller.mjs';
+import {createFourFrameReading,readBoundedRange,advanceRangeContext,describe4hPhase,describeScenarioContext} from '../src/app/ui/mtf-read-only-controller.mjs';
 import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
 import MtfReadOnlyContext from '../src/analysis/mtf-read-only-context.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
@@ -108,6 +108,20 @@ function hierarchyFixtures(m){
  views['1d'].b2c.events[0].direction='BULLISH';views['1d'].b2c.events[0].event_type='INITIAL_BULLISH_BREAK';r=createFourFrameReading(d=>views[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]])(clone);assert.equal(r.globalTrend,'UP');assert.equal(r.localCandidates[1].relativeToDaily,'AGAINST_DAILY');
  console.log('PASS semantic fixtures: range with local trend, both countertrend directions, level identity, daily memory, future candidate and cross-instrument rejection');
 }
+function scenarioContextFixtures(){
+ const at=10000,views={'4h':{structure:'UP'},'1h':{structure:'DOWN'},'15m':{structure:'UP',closedAt:9500}};
+ const c={direction:'LONG',status:'CONFIRMED',available_at_ms:9500,invalidation_level:90};
+ const read=(x=c,p=100)=>describeScenarioContext(x,views,'DOWN','BOUNDED_RANGE_CANDIDATE',p,at);
+ const a=read();assert.equal(a.evidenceState,'CURRENT_CONFIRMATION');assert.equal(a.relativeToDaily,'AGAINST');assert.equal(a.relativeTo4h,'WITH');assert.equal(a.relativeTo1h,'AGAINST');assert.equal(a.relativeTo15m,'WITH');assert.equal(a.decision_authority,'NONE');
+ assert.equal(read({...c,status:'PENDING',invalidation_level:null}).evidenceState,'PENDING_CONFIRMATION');
+ assert.equal(read({...c,available_at_ms:9499}).evidenceState,'PAST_CONFIRMATION');
+ assert.equal(read(c,90).evidenceState,'PRICE_AT_OR_BEYOND_INVALIDATION');
+ assert.equal(read({...c,invalidation_level:null}).evidenceState,'NO_VALID_INVALIDATION');
+ assert.equal(read({...c,direction:'SHORT',invalidation_level:110},110).evidenceState,'PRICE_AT_OR_BEYOND_INVALIDATION');
+ assert.equal(read({...c,direction:'SHORT',invalidation_level:110}).relativeToDaily,'WITH');
+ assert.equal(c.status,'CONFIRMED','B7 source candidate must remain unchanged');
+ console.log('PASS descriptive scenario context: preserve direction, pending and stale evidence, both invalidation sides, no entry authority');
+}
 function rangeLifecycleFixtures(){
  const step=14400000,bar=(i,close)=>({close_time_ms:i*step,close});
  const candidate={support:{lower:90,upper:92},resistance:{lower:108,upper:110},contacts:[],observedFrom:step+500,decision_authority:'NONE'};
@@ -146,6 +160,7 @@ function rangeFixtures(){
 function selftest(){
  rangeFixtures();
  rangeLifecycleFixtures();
+ scenarioContextFixtures();
  console.log('PASS Stage F trend-context synthetic checks:',trendSelftest());
  const at=Date.UTC(2025,0,1,12,5,0),now=at+1500;
  const source=Object.fromEntries(TFS.map((tf,i)=>[tf,dataset(tf,at+i*100)]));
