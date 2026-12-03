@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createFourFrameReading} from '../src/app/ui/mtf-read-only-controller.mjs';
+import {createFourFrameReading,readBoundedRange} from '../src/app/ui/mtf-read-only-controller.mjs';
 import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
 import MtfReadOnlyContext from '../src/analysis/mtf-read-only-context.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
@@ -7,7 +7,7 @@ import { B1MtfEngine } from '../src/data/b1-mtf-engine.mjs';
 import { B1DataContract } from '../src/data/b1-data-contract.mjs';
 import { B1_QUALITY_POLICY } from '../src/data/b1-quality-validator.mjs';
 import OkxRestAdapter from '../src/data/okx-rest-adapter.mjs';
-import { B2_POLICY_A, B2_POLICY_B, B2_POLICY_C } from '../src/app/analysis/b2-policies.mjs';
+import { B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, MARKET_REGIME_POLICY } from '../src/app/analysis/b2-policies.mjs';
 import A from '../src/analysis/b2-causal-swing-engine.mjs';
 import B from '../src/analysis/b2b-swing-sequence-engine.mjs';
 import C from '../src/analysis/b2c-swing-structure-engine.mjs';
@@ -76,7 +76,7 @@ function describe(m, trendContext=createTrendContext()){
  const relation=hourly==='UNESTABLISHED'||local==='UNESTABLISHED'?'UNESTABLISHED':hourly===local?'ALIGNED_WITH_1H':'COUNTER_TO_1H';
  const projected=projectZones(m,results);
  const trend=trendContext.analyze(m,results);
- const reading=createFourFrameReading(d=>results[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]],EventAnchoredProfileEngine)(m);
+ const reading=createFourFrameReading(d=>results[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]],EventAnchoredProfileEngine,MARKET_REGIME_POLICY)(m);
  assert.equal(reading.status,'VALID',JSON.stringify(reading));
  assert.equal(reading.globalTrend,structure['1d'].state);assert.equal(reading.direction,null);assert.equal(reading.profiles.length,2);for(const p of reading.profiles)assert.ok(['VALID','UNAVAILABLE'].includes(p.status));
  const parentTfs=TFS.slice(0,3),parentTimes=parentTfs.map(tf=>m.timeframes[tf].provider_time_ms);
@@ -108,7 +108,24 @@ function hierarchyFixtures(m){
  views['1d'].b2c.events[0].direction='BULLISH';views['1d'].b2c.events[0].event_type='INITIAL_BULLISH_BREAK';r=createFourFrameReading(d=>views[({'D':'1d','240':'4h','60':'1h','15':'15m'})[d.interval]])(clone);assert.equal(r.globalTrend,'UP');assert.equal(r.localCandidates[1].relativeToDaily,'AGAINST_DAILY');
  console.log('PASS semantic fixtures: range with local trend, both countertrend directions, level identity, daily memory, future candidate and cross-instrument rejection');
 }
+function rangeFixtures(){
+ const step=14400000,start=Date.UTC(2025,0,1),at=start+20*step+1000;
+ const bars=Array.from({length:20},(_,i)=>({open_time_ms:start+i*step,close:100}));
+ const pivots=[2,5,9,13].map((i,j)=>({pivot_id:'p'+j,type:j%2?'SWING_HIGH':'SWING_LOW',price:j%2?110:90,source_time_ms:start+i*step,available_at_ms:start+(i+3)*step+500}));
+ const zone=(id,role,price,ids)=>({id,role,lower_bound:price,upper_bound:price,pivot_ids:ids,evidence_available_at_ms:Math.max(...pivots.filter(p=>ids.includes(p.pivot_id)).map(p=>p.available_at_ms)),visible_from_ms:at});
+ const frame={s:{snapshot_id:'s'},e:{analysis_candles:bars},r:{b2c:{raw_pivots:pivots},projection:{status:'VALID',snapshot_id:'s',analysis_as_of_ms:at,zones:[zone('s','SUPPORT',90,['p0','p2']),zone('r','RESISTANCE',110,['p1','p3'])]}}};
+ const read=(f=frame,price=100)=>readBoundedRange(f,20,at,price);
+ assert.equal(read().contacts.length,4);assert.equal(read().relation15m,'INSIDE');assert.equal(read(frame,90).relation15m,'AT_SUPPORT');assert.equal(read(frame,110).relation15m,'AT_RESISTANCE');assert.equal(read(frame,111).relation15m,'ABOVE');assert.equal(read(frame,89).relation15m,'BELOW');
+ const broken=structuredClone(frame);broken.e.analysis_candles[18].close=111;assert.equal(read(broken),null);
+ const future=structuredClone(frame);future.r.b2c.raw_pivots[3].available_at_ms=at+1;assert.equal(read(future),null);
+ const stale=structuredClone(frame);stale.r.projection.zones[0].visible_from_ms=at-1;assert.equal(read(stale),null);
+ const ambiguity=structuredClone(frame);ambiguity.r.b2c.raw_pivots[1].source_time_ms=ambiguity.r.b2c.raw_pivots[0].source_time_ms;assert.equal(read(ambiguity),null);
+ const oneTouch=structuredClone(frame);oneTouch.r.projection.zones[1].pivot_ids=['p1'];assert.equal(read(oneTouch),null);
+ const mismatch=structuredClone(frame);mismatch.r.projection.snapshot_id='other';assert.equal(read(mismatch),null);
+ console.log('PASS bounded range fixtures: 12 checks (alternation, boundaries, breakout, future, ambiguity, scope)');
+}
 function selftest(){
+ rangeFixtures();
  console.log('PASS Stage F trend-context synthetic checks:',trendSelftest());
  const at=Date.UTC(2025,0,1,12,5,0),now=at+1500;
  const source=Object.fromEntries(TFS.map((tf,i)=>[tf,dataset(tf,at+i*100)]));
