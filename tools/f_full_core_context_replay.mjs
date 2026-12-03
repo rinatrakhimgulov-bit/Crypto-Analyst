@@ -23,7 +23,8 @@ const N=260,LAG=500,H=16,FEE=.001;
 // A cutoff follows the last close; the already-open candle cannot be entered
 // at its historical open. Use the first subsequent full 15m candle.
 const OUTCOME_POLICY=Object.freeze({version:'F_B7_OUTCOME_V1',horizonBars:48,grossTargetR:2,feeBps:5,slippageBps:5,fundingReserveBps:5});
-function outcome(bars,at,c,variant='A_ORIGINAL',horizonBars=OUTCOME_POLICY.horizonBars,fundingReserveBps=OUTCOME_POLICY.fundingReserveBps){
+function outcome(bars,at,c,variant='A_ORIGINAL',horizonBars=OUTCOME_POLICY.horizonBars,fundingReserveBps=OUTCOME_POLICY.fundingReserveBps,fixedTarget=null){
+ assert.ok(fixedTarget===null||(variant==='A_ORIGINAL'&&Number.isFinite(fixedTarget)&&fixedTarget>0),'fixed target is only an explicit original-direction diagnostic');
  assert.ok([24,48,96,192].includes(horizonBars)&&Number.isFinite(fundingReserveBps)&&fundingReserveBps>=0);
  assert.ok(['A_ORIGINAL','B_SWAP_BARRIERS','C_REVERSE_EQUAL_RISK'].includes(variant));
  const p={...OUTCOME_POLICY,horizonBars,fundingReserveBps},step=STEP['15m'],first=Math.ceil(at/step)*step;
@@ -34,7 +35,7 @@ function outcome(bars,at,c,variant='A_ORIGINAL',horizonBars=OUTCOME_POLICY.horiz
  const distance=originalDirection*(entry-originalStop);
  // Identical eligibility and entry time: no selection based on future returns.
  if(!Number.isFinite(distance)||distance<=0)return {status:'ENTRY_BEYOND_INVALIDATION'};
- const originalTarget=entry+originalDirection*p.grossTargetR*distance;
+ const originalTarget=fixedTarget??entry+originalDirection*p.grossTargetR*distance;
  if(!Number.isFinite(originalTarget)||originalTarget<=0)return {status:'INVALID_TARGET'};
  const d=variant==='A_ORIGINAL'?originalDirection:-originalDirection;
  const stop=variant==='A_ORIGINAL'?originalStop:variant==='B_SWAP_BARRIERS'?originalTarget:entry-d*distance;
@@ -549,15 +550,75 @@ if(coreCaseAudit){
  console.log('F_CORE_CASE_AUDIT '+JSON.stringify({protocol:'F_CORE_CASE_V24',source:'BYBIT_ARCHIVE',authority:'NONE',n:cells.length,groups:coreCaseSummary(cells)}));
  process.exit(0);
 }
+// V26: paired diagnostics only. Freeze each R1 or legacy observation, entry
+// latency and 12h horizon. ATR and stop are from the decision-time snapshot.
+const decomposeV26=process.argv.includes('--b7-v2-decomposition');
+function riskDecomposition(bars,at,c,base,atr,reference,paired){
+ if(base.status!=='EVALUATED')return {status:base.status};
+ const d=c.direction==='LONG'?1:-1,first=upper(bars,base.entryAt),window=bars.slice(first,first+48);
+ assert.equal(window.length,48);assert.ok(window.every((b,i)=>b.ts===base.entryAt+i*STEP['15m']&&b.closeTs===b.ts+STEP['15m']));
+ const label={directionClosePct:Object.fromEntries([1,4,16,24,48].map(n=>[n,100*d*(window[n-1].close-base.entry)/base.entry])),
+  mfePct:100*Math.max(0,...window.map(b=>d===1?b.high-base.entry:base.entry-b.low))/base.entry,
+  maePct:100*Math.max(0,...window.map(b=>d===1?base.entry-b.low:b.high-base.entry))/base.entry,
+  postStop:describeStoppedPath(bars,{id:c.setup_id??null,at,side:c.direction,type:c.setup_type,stop:c.invalidation_level},base)?.state??null,
+  atr:Number.isFinite(atr)&&atr>0?atr:null,reference,referenceStopATR:Number.isFinite(atr)&&atr>0?d*(reference-base.stop)/atr:null};
+ const variants={original:base};
+ const eligible=Number.isFinite(atr)&&atr>0&&Number.isFinite(reference)&&reference>0;
+ for(const [name,stop,fixed] of [
+  ['atr1_5_ref_2R',reference-d*1.5*atr,null],
+  ['structural_plus_0_5ATR_2R',base.stop-d*.5*atr,null],
+  ['structural_plus_0_5ATR_fixedTP',base.stop-d*.5*atr,base.target]
+ ]){
+  if(!eligible||!Number.isFinite(stop)||stop<=0||d*(reference-stop)<=0){variants[name]={status:'UNAVAILABLE_REFERENCE_RISK'};continue;}
+  const o=outcome(bars,at,{...c,invalidation_level:stop},'A_ORIGINAL',48,OUTCOME_POLICY.fundingReserveBps,fixed);
+  if(o.status==='EVALUATED'){assert.equal(o.entryAt,base.entryAt);assert.equal(o.entry,base.entry);}
+  variants[name]=o;
+ }
+ return {status:'EVALUATED',label,variants,timing5m:paired??null};
+}
+function recordDecomposition(bucket,x){
+ bucket.events=(bucket.events??0)+1;
+ bucket.statuses??={};bucket.statuses[x.status]=(bucket.statuses[x.status]??0)+1;
+ if(x.status!=='EVALUATED')return;
+ bucket.n=(bucket.n??0)+1;bucket.direction??={};bucket.path??={};bucket.mfeSumPct=(bucket.mfeSumPct??0)+x.label.mfePct;bucket.maeSumPct=(bucket.maeSumPct??0)+x.label.maePct;
+ for(const [n,p] of Object.entries(x.label.directionClosePct)){const a=bucket.direction[n]??={positive:0,negative:0,flat:0,sumPct:0};a[p>0?'positive':p<0?'negative':'flat']++;a.sumPct+=p;}
+ const path=x.label.postStop??'NO_STOP';bucket.path[path]=(bucket.path[path]??0)+1;
+ bucket.models??={};for(const [k,o] of Object.entries(x.variants)){
+  const a=bucket.models[k]??={all:{},pairedOriginal:{},pairedVariant:{},pairedN:0,deltaSumR:0};
+  recordOutcome(a.all,o);
+  if(o.status==='EVALUATED'){a.pairedN++;a.deltaSumR+=o.netR-x.variants.original.netR;recordOutcome(a.pairedOriginal,x.variants.original);recordOutcome(a.pairedVariant,o);}
+ }
+ if(x.timing5m)recordFiveMinute(bucket.timing5m??={},x.timing5m,x.variants.original);
+}
+function decompositionFixtures(){
+ const at=1000,step=STEP['15m'],bars=Array.from({length:49},(_,i)=>({ts:i*step,closeTs:(i+1)*step,open:100,high:101,low:99,close:100}));
+ bars[1]={...bars[1],low:94,high:101,close:100};
+ bars[2]={...bars[2],high:111,close:110};
+ const c={direction:'LONG',invalidation_level:95,setup_type:'FIXTURE'};
+ const original=outcome(bars,at,c);assert.equal(original.kind,'STOP');
+ const x=riskDecomposition(bars,at,c,original,4,100,null);
+ assert.equal(x.label.postStop,'ORIGINAL_TARGET_AFTER_STOP');
+ const a=x.variants.structural_plus_0_5ATR_fixedTP,b=x.variants.structural_plus_0_5ATR_2R;
+ assert.equal(a.stop,93);assert.equal(a.target,110);assert.equal(a.kind,'TARGET');
+ assert.equal(b.target,114);assert.equal(b.kind,'TIMEOUT');
+ const short=bars.map(q=>({...q,open:200-q.open,high:200-q.low,low:200-q.high,close:200-q.close}));
+ const cs={direction:'SHORT',invalidation_level:105,setup_type:'FIXTURE'},os=outcome(short,at,cs),xs=riskDecomposition(short,at,cs,os,4,100,null);
+ assert.equal(xs.variants.structural_plus_0_5ATR_fixedTP.stop,107);assert.equal(xs.variants.structural_plus_0_5ATR_fixedTP.target,90);assert.equal(xs.variants.structural_plus_0_5ATR_fixedTP.kind,'TARGET');
+ const missing=riskDecomposition(bars,at,c,original,null,100,null);assert.equal(missing.variants.atr1_5_ref_2R.status,'UNAVAILABLE_REFERENCE_RISK');
+ const stats={};recordDecomposition(stats,x);recordDecomposition(stats,missing);assert.equal(stats.n,2);assert.equal(stats.models.structural_plus_0_5ATR_fixedTP.pairedN,1);
+ console.log('PASS V26 frozen cohort, stop-buffer fixed and reset targets, mirror and missing ATR fixtures');
+}
 // V25: independent route discovery on previously observed calendar weeks, no promotion.
 if(process.argv.includes('--b7-v2-research')){
  const windows=[{name:'2025 Feb 3–10 UTC',start:Date.UTC(2025,1,3),end:Date.UTC(2025,1,10)},{name:'2025 Aug 4–11 UTC',start:Date.UTC(2025,7,4),end:Date.UTC(2025,7,11)}];
- const cells=[],cases=[];
+ const cells=[],cases=[],decompositionCases=[];
+ if(decomposeV26)decompositionFixtures();
  for(const window of windows)for(const [symbol,rows] of Object.entries(allRows)){
   assert.ok(TFS.every(tf=>upper(rows[tf],window.start+500)>=N&&rows[tf].at(-1)?.closeTs>=window.end),'archive coverage');
   const engine=createContextHypothesisEngine(),seen=new Set();let res={};
   const read=createFourFrameReading(dataset=>{const x=createReplayCoordinator().analyze(dataset);res[dataset.interval]=x;return x;},undefined,MARKET_REGIME_POLICY);
   const stats={period:window.name,symbol,cutoffs:0,valid:0,blocked:0,legacy:{},v2:{},byRoute:{},byPattern:{},byRoutePattern:{},byPhase:{},conflicts:0,withoutLegacyConfirmation:0,withoutLegacyConfirmationEvaluated:0,withoutLegacyConfirmationPositive:0,seedCount:0};
+  const diagnostic={legacy:{},v2:{},legacyByType:{},v2ByRoute:{},v2ByPattern:{}};
   for(let t=window.start;t<window.end;t+=STEP['15m']){
    const at=t+1000;stats.cutoffs++;res={};
    const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N}),h=read(m);
@@ -565,7 +626,16 @@ if(process.argv.includes('--b7-v2-research')){
    stats.valid++;
    const r=res['15'],bar=m.timeframes['15m'].analysis_candles.at(-1);
    const legacy=h.localCandidates.filter(x=>x.context.evidenceState==='CURRENT_CONFIRMATION');
-   for(const c of legacy){if(seen.has(c.setup_id))continue;seen.add(c.setup_id);recordOutcome(stats.legacy,outcome(rows['15m'],at,c));}
+   for(const c of legacy){
+    if(seen.has(c.setup_id))continue;seen.add(c.setup_id);
+    const original=outcome(rows['15m'],at,c);recordOutcome(stats.legacy,original);
+    if(decomposeV26){
+     const paired=fiveRows&&original.status==='EVALUATED'?compareFiveMinute(fiveRows[symbol],rows['15m'],c.direction,original):null;
+     const x=riskDecomposition(rows['15m'],at,c,original,r.regime?.features?.atr,bar.close,paired);
+     recordDecomposition(diagnostic.legacy,x);recordDecomposition(diagnostic.legacyByType[c.setup_type]??={},x);
+     decompositionCases.push({period:window.name,symbol,source:'LEGACY',id:c.setup_id,type:c.setup_type,side:c.direction,at,diagnostic:x});
+    }
+   }
    const x=engine.observe({scope:symbol,at,status:'VALID',bar,views:h.frames,global:h.globalTrend,phase:h.phase4h,range:h.rangeContext4h?.active??h.range4h??null,events:r.b2c.events,candleFeatures:r.setups?.latest_candle_features,atr:r.regime?.features?.atr,impulse:r.impulse?.event,avwap:r.anchoredVwap?.anchors??[]});
    stats.seedCount+=x.born.length;stats.conflicts+=+x.conflict;
    for(const hyp of x.triggered){
@@ -576,16 +646,27 @@ if(process.argv.includes('--b7-v2-research')){
     stats.withoutLegacyConfirmation+=+noLegacy;stats.withoutLegacyConfirmationEvaluated+=+(noLegacy&&o.status==='EVALUATED');stats.withoutLegacyConfirmationPositive+=+(noLegacy&&o.status==='EVALUATED'&&o.netR>0);
     const paired=fiveRows&&o.status==='EVALUATED'?compareFiveMinute(fiveRows[symbol],rows['15m'],hyp.side,o):null;
     cases.push({period:window.name,symbol,hyp,noLegacy,conflict:x.conflict,outcome:o,paired});
+    if(decomposeV26){
+     const z=riskDecomposition(rows['15m'],at,c,o,r.regime?.features?.atr,bar.close,paired);
+     recordDecomposition(diagnostic.v2,z);recordDecomposition(diagnostic.v2ByRoute[hyp.route]??={},z);recordDecomposition(diagnostic.v2ByPattern[hyp.formationPattern+'|'+hyp.triggerPattern]??={},z);
+     decompositionCases.push({period:window.name,symbol,source:'V2_R1',id:hyp.id,type:hyp.route,side:hyp.side,at,diagnostic:z});
+    }
    }
   }
   stats.lifecycle=engine.summary();assert.ok(stats.valid>0&&stats.cutoffs===672&&stats.seedCount>0);
+  if(decomposeV26){assert.equal(diagnostic.legacy.n??0,stats.legacy.evaluated??0);assert.equal(diagnostic.v2.n??0,stats.v2.evaluated??0);stats.decomposition=diagnostic;}
   cells.push(stats);console.log('F_B7_V2_CELL '+JSON.stringify(stats));
  }
  assert.equal(cells.length,4);assert.equal(cells.reduce((n,x)=>n+(x.legacy.evaluated??0),0),230,'V23 baseline drift');
  assert.equal(cells.reduce((n,x)=>n+(x.legacy.positive??0),0),65,'V23 baseline positive drift');
  assert.equal(cases.length,cells.reduce((n,x)=>n+(x.v2.events??0),0));
  fs.writeFileSync('f-b7-v2-cases.jsonl',cases.map(x=>JSON.stringify(x)).join('\n')+'\n');
- console.log('F_B7_V2 '+JSON.stringify({protocol:'F_B7_V2_R1_V25',authority:'NONE',source:'BYBIT_ARCHIVE',role:'DEVELOPMENT_PREVIOUSLY_OBSERVED',cells}));
+ const baselineCells=cells.map(({decomposition,...cell})=>cell);
+ console.log('F_B7_V2 '+JSON.stringify({protocol:'F_B7_V2_R1_V25',authority:'NONE',source:'BYBIT_ARCHIVE',role:'DEVELOPMENT_PREVIOUSLY_OBSERVED',cells:baselineCells}));
+ if(decomposeV26){
+  fs.writeFileSync('f-b7-v26-decomposition.jsonl',decompositionCases.map(x=>JSON.stringify(x)).join('\n')+'\n');
+  console.log('F_B7_V26 '+JSON.stringify({protocol:'F_B7_V26_PAIRED_RISK_DIAGNOSTIC',authority:'NONE',source:'BYBIT_ARCHIVE',role:'DEVELOPMENT_PREVIOUSLY_OBSERVED',cells:cells.map(x=>({period:x.period,symbol:x.symbol,diagnostic:x.decomposition}))}));
+ }
  process.exit(0);
 }
 // V23: temporal replication of unchanged V22 timing; no tuning or production authority.
