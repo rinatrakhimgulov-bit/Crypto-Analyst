@@ -1,5 +1,6 @@
 // Stage F preregistered exploratory comparison, NOT production B7 or trade advice.
 import fs from 'node:fs';
+import {loadFiveMinute,compareFiveMinute,recordFiveMinute,fiveMinuteFixtures} from './f_five_minute_comparison.mjs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { B1MtfEngine } from '../src/data/b1-mtf-engine.mjs';
@@ -290,6 +291,7 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
  stats.timeAudit=timeAudit();
  stats.inversionAudit=inversionAudit();
  stats.lossPaths=[];
+ stats.fiveMinuteAudit={};
  stats.outcomeAudit={policy:OUTCOME_POLICY,duplicatesSkipped:0,all:{},byDaily:{},byType:{},bySide:{},byPhase:{},examples:[]};
  stats.scenarioAudit={states:{},currentWithDaily:0,currentAgainstDaily:0,opposingCurrentSnapshots:0,archiveDraftEligible:0,archiveDraftRejected:0};
  stats.hierarchyAudit={globalStates:{},phaseByGlobal:{},dailyChanges:[],same4hChecks:0,frozenBoundaryChecks:0,localOutsideActiveRange:0,localReentriesWithout4hExit:0};
@@ -407,6 +409,7 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
      // after the immutable observation has been obtained.
      const o=outcome(rows['15m'],at,c);
      recordOutcome(audit.all,o);
+     if(fiveRows&&o.status==='EVALUATED')recordFiveMinute(stats.fiveMinuteAudit,compareFiveMinute(fiveRows[symbol],rows['15m'],c.direction,o),o);
      recordInversion(stats.inversionAudit,rows['15m'],at,c,o,c.context.relativeToDaily);
      recordTime(stats.timeAudit,rows['15m'],at,c,o);
      if(o.status==='EVALUATED'&&o.netR<=0){
@@ -435,6 +438,8 @@ function study(rows,symbol,start,end,cadence=STEP['4h']){
 }
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
 const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)]))]));
+const fiveRows=process.argv.includes('--five-minute')?Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>[s,loadFiveMinute(path.join(dir,s+'_5.csv'))])):null;
+if(fiveRows)fiveMinuteFixtures();
 const periods=[{name:'2024 Q1',start:Date.UTC(2024,0,1),end:Date.UTC(2024,3,1),role:'DEVELOPMENT'},{name:'2024 Q2',start:Date.UTC(2024,3,1),end:Date.UTC(2024,6,1),role:'PREDECLARED_TEMPORAL_CHECK'},{name:'2024 Q3',start:Date.UTC(2024,6,1),end:Date.UTC(2024,9,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2024 Q4',start:Date.UTC(2024,9,1),end:Date.UTC(2025,0,1),role:'UNSEEN_TEMPORAL_CHECK'},{name:'2025 Jan 10–12',start:Date.UTC(2025,0,10),end:Date.UTC(2025,0,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'},{name:'2025 Jul 10–12',start:Date.UTC(2025,6,10),end:Date.UTC(2025,6,12),cadence:STEP['15m'],role:'FIXED_INTRADAY_CHECK'}];
 // Run the exact previously reported 155-event cohort first. The compact
 // report precedes the large replay, so evidence survives CI log truncation.
@@ -459,6 +464,9 @@ const studies=periods.map(p=>{
  return {...p,coverage,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>study(rows,s,p.start,p.end,p.cadence??STEP['4h'])):[]};
 });
 assert.equal(studies[0].status,'AVAILABLE');
+if(fiveRows){
+ console.log('F_5M_PAIRED '+JSON.stringify({protocol:'F_5M_V22',cells:studies.flatMap(p=>p.results.map(r=>({period:p.name,symbol:r.symbol,all:r.outcomeAudit.all,comparison:r.fiveMinuteAudit})))}));
+}
 const originalCells=studies.flatMap(p=>p.results.map(r=>({period:p.name,symbol:r.symbol,all:r.outcomeAudit.all,losses:r.lossPaths})));
 const originalLosses=originalCells.flatMap(r=>r.losses);
 assert.equal(originalCells.reduce((a,r)=>a+(r.all.evaluated??0),0),372,'V14 baseline cohort drift');
