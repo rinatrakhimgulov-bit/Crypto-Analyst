@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { B1MtfEngine } from '../src/data/b1-mtf-engine.mjs';
-import { B2_POLICY_A,B2_POLICY_B,B2_POLICY_C } from '../src/app/analysis/b2-policies.mjs';
+import { B2_POLICY_A,B2_POLICY_B,B2_POLICY_C,MARKET_REGIME_POLICY } from '../src/app/analysis/b2-policies.mjs';
 import A from '../src/analysis/b2-causal-swing-engine.mjs';
 import B from '../src/analysis/b2b-swing-sequence-engine.mjs';
 import C from '../src/analysis/b2c-swing-structure-engine.mjs';
@@ -35,8 +35,8 @@ function structures(m){const out={};for(const tf of TFS){
 function study(rows,symbol){
  const start=Date.UTC(2024,0,1),end=Date.UTC(2024,3,1);
  let results={};
- const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;});
- const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
+ const read=createFourFrameReading(dataset=>{const full=createReplayCoordinator().analyze(dataset);results[dataset.interval]=full;return full;},undefined,MARKET_REGIME_POLICY);
+ const stats={symbol,cutoffs:0,admitted:0,blocked:{},sameDayChecks:0,scopeChecks:0,levelChecks:0,rayChecks:0,setupChecks:0,phases:{},countertrendLocalStates:0,rangeWithLocalTrend:0,rangeAudit:{oldRegimes:{},widthPass:0,slopePass:0,spreadPass:0,compressionPass:0,compressionWithEstablishedStructure:0,boundedCandidates:0,localTrendInCandidate:0,localPosition:{},candidateExamples:[]},localCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},freshLocalCandidates:{LONG:0,SHORT:0,WITH_DAILY:0,AGAINST_DAILY:0,UNKNOWN:0},levelCoverage:{},rayCoverage:{},samples:[]};
  let prior=null;
  const bump=(o,k)=>o[k]=(o[k]||0)+1;
  for(let t=start;t<end;t+=STEP['4h']){
@@ -49,6 +49,10 @@ function study(rows,symbol){
   if(prior&&prior.day===day){assert.equal(h.globalTrend,prior.global);stats.sameDayChecks++;}
   prior={day,global:h.globalTrend};bump(stats.phases,h.phase4h);
   const local=h.frames['15m'].structure;
+  const a=stats.rangeAudit,reg=results['240'].regime,p=MARKET_REGIME_POLICY,features=reg?.features;
+  bump(a.oldRegimes,reg?.regime??'UNAVAILABLE');
+  if(features){const w=features.range_width_atr<=p.range_max_width_atr,s=Math.abs(features.ema50_slope_atr)<=p.range_max_ema50_slope_atr,g=Math.abs(features.mid_slow_spread_atr)<=p.range_max_mid_slow_spread_atr;a.widthPass+=+w;a.slopePass+=+s;a.spreadPass+=+g;a.compressionPass+=+(w&&s&&g);a.compressionWithEstablishedStructure+=+(w&&s&&g&&['UP','DOWN'].includes(h.frames['4h'].structure));}
+  if(h.range4h){const z=h.range4h;a.boundedCandidates++;a.localTrendInCandidate+=+['UP','DOWN'].includes(local);bump(a.localPosition,z.relation15m);assert.ok(z.contacts.length>=4&&z.observedFrom===at&&z.contacts.every((x,i)=>x.availableAt<=at&&(!i||x.side!==z.contacts[i-1].side)));assert.ok(m.timeframes['4h'].analysis_candles.filter(c=>c.open_time_ms>=z.firstContactAt).every(c=>c.close>=z.support.lower&&c.close<=z.resistance.upper));if(a.candidateExamples.length<5)a.candidateExamples.push({at,global:h.globalTrend,local,range:z,price:h.price,oldRegime:reg.regime});}
   if(['UP','DOWN'].includes(local)&&['UP','DOWN'].includes(h.globalTrend)&&local!==h.globalTrend)stats.countertrendLocalStates++;
   if(h.phase4h==='RANGE'&&['UP','DOWN'].includes(local))stats.rangeWithLocalTrend++;
   for(const tf of TFS){
@@ -73,4 +77,4 @@ function study(rows,symbol){
 }
 const dir=process.argv[2];if(!dir)throw Error('verified archive required');
 const results=['BTCUSDT','ETHUSDT'].map(s=>study(Object.fromEntries(TFS.map(tf=>[tf,load(dir,s,tf)])),s));
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V1',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning'],results},null,2));
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V2_RANGE_AUDIT',period:'2024 Q1',cadence:'4h observations of 4 frames, not all 15m closes',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','previously studied period; not holdout','no PnL or strategy tuning','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],results},null,2));
