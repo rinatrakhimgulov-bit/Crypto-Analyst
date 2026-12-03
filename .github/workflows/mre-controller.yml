@@ -1,0 +1,32 @@
+name: MRE route controller research
+on:
+  push:
+    branches:
+      - research/pattern-path-2026-12-02
+    paths:
+      - 'research/mre/route-controller*'
+      - 'research/mre/reversal-route*'
+      - 'tools/mre_controller_replay.cjs'
+      - '.github/workflows/mre-controller.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, SOLUSDT]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node research/mre/route-controller.test.mjs
+      - run: node tools/pattern_path_pilot.cjs fetch ${{ matrix.symbol }}
+      - run: node tools/mre_controller_replay.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mre-controller-${{ matrix.symbol }}
+          path: pattern_data/mre-controller-replay.json
