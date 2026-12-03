@@ -5,6 +5,9 @@ on:
       - research/pattern-path-2026-12-02
     paths:
       - 'research/mre/route-controller*'
+      - 'research/mre/route-policy*'
+      - 'research/mre/continuation-ablation.mjs'
+      - 'tools/mre_policy_replay.cjs'
       - 'research/mre/reversal-route*'
       - 'tools/mre_controller_replay.cjs'
       - '.github/workflows/mre-controller.yml'
@@ -24,9 +27,10 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node research/mre/route-controller.test.mjs
+      - run: node research/mre/route-policy.test.mjs
       - run: node tools/pattern_path_pilot.cjs fetch ${{ matrix.symbol }}
-      - run: node tools/mre_controller_replay.cjs
+      - run: node tools/mre_policy_replay.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: mre-controller-${{ matrix.symbol }}
-          path: pattern_data/mre-controller-replay.json
+          name: mre-policy-${{ matrix.symbol }}
+          path: pattern_data/mre-policy-replay.json

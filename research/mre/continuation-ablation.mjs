@@ -10,7 +10,9 @@ export const PROFILES=Object.freeze({
  EXACT_COMPOSITE:Object.freeze({bufferATR:0,sameBar:true}),
  BUFFER_COMPOSITE:Object.freeze({bufferATR:0.25,sameBar:true})
 });
-export function createContinuation(symbol,profile){
+export function createContinuation(symbol,profile,options={maxBars:24}){
+ need(options&&Object.keys(options).length===1&&Number.isSafeInteger(options.maxBars)&&options.maxBars>=4&&options.maxBars<=48,'continuation horizon');
+ const maxAge=options.maxBars*STEP;
  need(Object.hasOwn(PROFILES,profile),'unknown frozen profile');
  const policy=PROFILES[profile];
  let last=null,previous=null,route=null;
@@ -34,7 +36,7 @@ export function createContinuation(symbol,profile){
    const opposite=f.events.find(e=>e.type==='CHOCH'&&dir(e.direction)===-route.dir);
    if(opposite)end('INVALIDATED','OPPOSITE_CHOCH',[opposite.eventId]);
    else if(dir(f.structure)!==route.dir)end('INVALIDATED','STRUCTURE_LOST');
-   else if(f.asOf-route.started>=MAX_AGE)end('EXPIRED','HORIZON');
+   else if(f.asOf-route.started>=maxAge)end('EXPIRED','HORIZON');
    else if(route.dir*(f.close-route.level)<-route.buffer)end('INVALIDATED','CLOSE_BEYOND_FROZEN_LEVEL');
    else if(route.stage==='BOS_OBSERVED'){
     if(previous!==null&&route.dir*(f.close-previous)<0){

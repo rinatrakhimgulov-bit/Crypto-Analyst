@@ -3,7 +3,9 @@ export const VERSION='reversal-acceptance-v1';
 export const POLICY=Object.freeze({maxBars:12,stepMs:14400000});
 const dir=s=>s==='UP'?1:s==='DOWN'?-1:0;
 const need=(ok,msg)=>{if(!ok)throw Error(msg)};
-export function createReversal(symbol){
+export function createReversal(symbol,options={maxBars:12,detailEveryBars:1}){
+ need(options&&Object.keys(options).length===2&&Number.isSafeInteger(options.maxBars)&&options.maxBars>=2&&options.maxBars<=24&&Number.isSafeInteger(options.detailEveryBars)&&options.detailEveryBars>=1&&options.detailEveryBars<=4&&options.detailEveryBars<options.maxBars,'reversal settings');
+ const maxBars=options.maxBars,detailEveryBars=options.detailEveryBars;
  let active=null,last=null;
  function step(f,ask){
   need(f.symbol===symbol&&Number.isSafeInteger(f.asOf)&&f.asOf>0&&typeof f.valid==='boolean','invalid frame');
@@ -23,9 +25,9 @@ export function createReversal(symbol){
    const opposite=f.events.find(e=>e.type==='CHOCH'&&dir(e.direction)===-active.dir);
    if(opposite)end('INVALIDATED','OPPOSITE_CHOCH',[opposite.eventId]);
    else if(dir(f.structure)!==active.dir)end('INVALIDATED','STRUCTURE_LOST');
-   else if(f.asOf-active.started>=POLICY.maxBars*POLICY.stepMs)end('EXPIRED','HORIZON');
+   else if(f.asOf-active.started>=maxBars*POLICY.stepMs)end('EXPIRED','HORIZON');
    else if(active.dir*(f.close-active.level)<0)end('INVALIDATED','RECLAIM_OF_BROKEN_LEVEL');
-   else{
+   else if(((f.asOf-active.started)/POLICY.stepMs)%detailEveryBars===0){
     // Only on a strictly later closed 4H observation; never infer intrabar ordering.
     const q={module:'B2C',symbol,timeframe:'1h',asOf:f.asOf,since:active.started,routeId:active.id};
     let a;try{a=ask(q)}catch(e){a={status:'BLOCKED',reason:'REQUEST_ERROR'}}
