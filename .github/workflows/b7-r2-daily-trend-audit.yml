@@ -1,0 +1,159 @@
+name: B7 R2 daily trend only decision audit
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['.github/workflows/b7-r2-daily-trend-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    env:
+      RESEARCH_SYMBOL: ${{ matrix.symbol }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2b24888606d844873d156c0862f7f11db2333eec'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get pinned original archives
+        run: |
+          mkdir -p mtf_data
+          base=https://raw.githubusercontent.com/mestoness/btc-eth-candles-history/9ca04178df06ce649f00779a49e11094fe5b1c70
+          while read -r sha name; do
+            curl --fail --location --retry 2 --max-time 120 "$base/$name" -o "mtf_data/$name"
+            actual="$(git hash-object "mtf_data/$name")"
+            if [ "$actual" != "$sha" ]; then
+              echo "Archive hash mismatch: $name expected=$sha actual=$actual" >&2
+              exit 1
+            fi
+            echo "Verified $name $actual"
+          done <<'EOF'
+          23de24d2530ec17b546528107d6cc09406bfee9b BTCUSDT_D.csv
+          f3b0bfa1fa36611c9bf93ade8d0b4c06958fd125 ETHUSDT_D.csv
+          1628d548488c28bacb7c237383895f46e4571831 BTCUSDT_240.csv
+          538a834150c6c6c01df402ecd0f2ec2c3d57f55d ETHUSDT_240.csv
+          5c552f546d4e5fabb7be756d855db8f879059731 BTCUSDT_60.csv
+          1d2b005987c3a07e5f3dd4ab0eda69fb8c308bbb ETHUSDT_60.csv
+          a9eaa48239571e3e7a26ffb08d3b9a9a4649b5fe BTCUSDT_15.csv
+          1163af45a11d2b1fcbcea16c2beb0b42addfe7a7 ETHUSDT_15.csv
+          EOF
+      - name: Frozen code and lifecycle checks
+        run: |
+          test "$(git rev-parse HEAD)" = "2b24888606d844873d156c0862f7f11db2333eec"
+          node --test tests/b7-small-core.test.mjs tests/b7-context-hypothesis-engine.test.mjs
+      - name: Temporary research variant, only established daily direction
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('src/analysis/b7-small-core.mjs')
+          s=p.read_text()
+          def replace(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b)
+          replace('const born=[],ended=[];', 'const born=[],ended=[],directionRejected=[];const globalAllowed=sideOf(x.global);')
+          replace("const kill=(d===1?", "const kill=globalAllowed!==h.side?'DAILY_DIRECTION_NOT_ADMITTED':(d===1?")
+          replace('const seed=policy.seed(p,x,side);if(!seed)continue;', "const seed=policy.seed(p,x,side);if(!seed)continue;if(side!==globalAllowed){directionRejected.push({family,side,zone:seed.zone.id,reason:globalAllowed?'COUNTER_DAILY_TREND':'DAILY_UNESTABLISHED'});continue;}")
+          replace('selected,newSelection,born,ended});','selected,newSelection,born,ended,globalAllowed,directionRejected});')
+          p.write_text(s)
+          t=Path('tests/b7-small-core.test.mjs').read_text()
+          t=t[:t.index("test('distinct lifecycle")]
+          t+="""
+          test('daily UP permits LONG; daily DOWN rejects otherwise valid LONG; unknown waits',()=>{
+           const e=createB7SmallCore();formed(e);const b=e.observe(mk(4,98,102,97,101,{local:'UP'}));assert.equal(b.globalAllowed,'LONG');const c=e.observe(mk(5,101,104,100,103,{local:'UP'}));assert.equal(c.selected.side,'LONG');
+           for(const global of ['DOWN','UNESTABLISHED']){
+            const f=createB7SmallCore();f.observe(mk(1,100,101,99,100,{global}));const r=f.observe(mk(2,100,101,95,96,{global}));assert.equal(r.born.length,0);assert.equal(r.directionRejected[0].side,'LONG');assert.equal(r.selected,null);
+           }
+           const g=createB7SmallCore();formed(g);const q=g.observe(mk(4,98,102,97,101,{global:'DOWN',local:'UP'}));assert.equal(q.ended[0].trace.at(-1).reason,'DAILY_DIRECTION_NOT_ADMITTED');
+           const m=(i,o,h,l,c,extra={})=>mk(i,200-o,200-l,200-h,200-c,{global:'DOWN',parent:'DOWN',hour:'UP',local:'DOWN',...extra});
+           const adjust=x=>({...x,views:{...x.views,'1h':{...x.views['1h'],nearestResistance:{id:'r',lower:104,upper:105}}}});
+           const z=createB7SmallCore();z.observe(adjust(m(1,100,101,99,100)));z.observe(adjust(m(2,100,101,95,96)));z.observe(adjust(m(3,96,99,95.5,98,{events:[event(3,'SHORT')]})));z.observe(adjust(m(4,98,102,97,101)));assert.equal(z.observe(adjust(m(5,101,104,100,103))).selected.side,'SHORT');
+          });
+          """
+          Path('tests/b7-daily-trend-experiment.test.mjs').write_text(t)
+          PY
+          node --check src/analysis/b7-small-core.mjs
+          node --test tests/b7-daily-trend-experiment.test.mjs
+      - name: Extend research harness only, continuous 365 days
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('tools/f_full_core_context_replay.mjs')
+          s=p.read_text()
+          def replace(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b)
+          start=s.index(' const windows=[',s.index("if(process.argv.includes('--b7-small-core-replay'))"))
+          end=s.index(' const cells=[],cases=[]',start)
+          s=s[:start]+""" const windows=[{name:'2024-10-01 through 2025-10-01 UTC (exclusive)',start:Date.UTC(2024,9,1),end:Date.UTC(2025,9,1),role:'CONTINUOUS_DEVELOPMENT_AND_NEW_HISTORY'}];
+          """+s[end:]
+          replace("const allRows=Object.fromEntries(['BTCUSDT','ETHUSDT'].map(s=>","const allRows=Object.fromEntries([process.env.RESEARCH_SYMBOL].map(s=>")
+          replace("assert.equal(stats.cutoffs,672);assert.ok(stats.valid>0);","assert.equal(stats.cutoffs,35040);assert.ok(stats.valid>0);")
+          a=s.index(" const dev=cells.filter(c=>c.role==='DEVELOPMENT_REPEAT')")
+          b=s.index(" fs.writeFileSync('f-b7-r2-cases.jsonl'",a)
+          s=s[:a]+s[b:]
+          replace("emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap});","""const first=Number.isFinite(o.entryAt)?o.entryAt:Math.ceil(h.analysis_as_of_ms/STEP['15m'])*STEP['15m'];
+              const future=rows['15m'].slice(upper(rows['15m'],first),upper(rows['15m'],first)+96).map(b=>({openAt:b.ts,closeAt:b.closeTs,open:b.open,high:b.high,low:b.low,close:b.close}));
+              emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap,future24h:future});""")
+          replace("'new dense weeks predeclared, same historical provider; not independent exchange validation'","'continuous year includes previously studied periods; same provider; not independent holdout or exchange validation'")
+          replace("const cells=[],cases=[],bump=(o,k)=>o[k]=(o[k]??0)+1;","const cells=[],cases=[],decisionRows=[],bump=(o,k)=>o[k]=(o[k]??0)+1;")
+          replace("bump(stats.blocked,h.reason);r1.observe({scope:symbol,at,status:'BLOCKED'});","bump(stats.blocked,h.reason);decisionRows.push({symbol,at,status:'BLOCKED',reason:h.reason});r1.observe({scope:symbol,at,status:'BLOCKED'});")
+          replace("bump(stats.assessments,x.assessment);bump(stats.assessmentReasons,x.reason);","""bump(stats.assessments,x.assessment);bump(stats.assessmentReasons,x.reason);
+              const compactFrames=Object.fromEntries(Object.entries(h.frames).map(([tf,f])=>[tf,{structure:f.structure,closedAt:f.closedAt,nearestSupport:f.nearestSupport,nearestResistance:f.nearestResistance}]));
+              const currentEvents=r.b2c.events.filter(e=>e.breaking_candle_close_time_ms===bar.close_time_ms&&e.available_at_ms<=h.analysis_as_of_ms);
+              decisionRows.push({symbol,at:h.analysis_as_of_ms,status:'VALID',global:h.globalTrend,phase:h.phase4h,frames:compactFrames,bar,events:currentEvents,assessment:x.assessment,reason:x.reason,globalAllowed:x.globalAllowed??null,rejected:x.directionRejected??[],active:x.active.map(q=>({id:q.id,family:q.family,side:q.side,status:q.status,last:q.trace.at(-1)})),ended:x.ended.map(q=>({id:q.id,reason:q.trace.at(-1)?.reason})),selected:x.selected?.id??null,newSelection:x.newSelection});
+              if(x.newSelection)assert.equal(x.selected.side,h.globalTrend==='UP'?'LONG':h.globalTrend==='DOWN'?'SHORT':null);
+          """)
+          replace("emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap,future24h:future});","""const postExit=o.status==='EVALUATED'?rows['15m'].slice(upper(rows['15m'],o.exitAt),upper(rows['15m'],o.exitAt)+96).map(b=>({openAt:b.ts,closeAt:b.closeTs,open:b.open,high:b.high,low:b.low,close:b.close})):[];
+              emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap,context:{global:h.globalTrend,phase:h.phase4h,frames:compactFrames,events:currentEvents},future24h:future,postExit24h:postExit,postExitCoverageComplete:postExit.length===96&&postExit.every((b,i)=>b.openAt===o.exitAt+i*STEP['15m'])});""")
+          replace("fs.writeFileSync('f-b7-r2-cases.jsonl',","fs.writeFileSync('f-b7-r2-daily-decisions.jsonl',decisionRows.map(x=>JSON.stringify(x)).join('\\n')+'\\n');\n fs.writeFileSync('f-b7-r2-cases.jsonl',")
+          replace("protocol:'B7_SMALL_CORE_V1_R2_FIXED_REPLAY'","protocol:'B7_R2_DAILY_TREND_ONLY_RESEARCH'")
+          p.write_text(s)
+          PY
+          node --check tools/f_full_core_context_replay.mjs
+          git diff --stat
+          test "$(git diff --name-only | sort | paste -sd, -)" = "src/analysis/b7-small-core.mjs,tools/f_full_core_context_replay.mjs"
+      - name: Replay trend-only experimental R2 on identical yearly cutoffs
+        run: |
+          node tools/f_full_core_context_replay.mjs mtf_data --b7-small-core-replay > f-b7-r2-report.txt || { tail -100 f-b7-r2-report.txt; exit 1; }
+          grep '^F_B7_R2 ' f-b7-r2-report.txt
+      - name: Summarize direction and month; retain complete cases
+        run: |
+          python - <<'PY'
+          import json, collections, datetime
+          rows=[json.loads(l) for l in open('f-b7-r2-cases.jsonl') if l.strip()]
+          groups=collections.defaultdict(list)
+          for r in rows:
+              if r['kind']!='FIRST_SELECTION': continue
+              h=r['hypothesis']; o=r['outcome']
+              month=datetime.datetime.fromtimestamp(h['reported_at']/1000,datetime.timezone.utc).strftime('%Y-%m')
+              for k in ('ALL',h['side'],h['family'],month): groups[k].append(o)
+          stats={}
+          for k,v in sorted(groups.items()):
+              e=[o for o in v if o['status']=='EVALUATED']
+              stats[k]={'selected':len(v),'evaluated':len(e),'positive':sum(o['netR']>0 for o in e),'sumR':sum(o['netR'] for o in e),'meanR':sum(o['netR'] for o in e)/len(e) if e else None,'exits':dict(collections.Counter(o['kind'] for o in e))}
+          print('F_B7_YEAR_GROUPS '+json.dumps(stats))
+          with open('f-b7-r2-year-groups.json','w') as f: json.dump(stats,f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b7-r2-daily-trend-${{ matrix.symbol }}
+          path: |
+            f-b7-r2-report.txt
+            f-b7-r2-cases.jsonl
+            f-b7-r2-year-groups.json
+            f-b7-r2-daily-decisions.jsonl
