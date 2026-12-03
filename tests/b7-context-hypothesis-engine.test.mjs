@@ -33,3 +33,11 @@ test('short is symmetric and candle tags are not a gate',()=>{
  const m=(i,o,h,l,c)=>{const a=mk(i,o,h,l,c);return {...a,global:'DOWN',bar:flip(a.bar),views:{'4h':{structure:'DOWN'},'1h':{structure:'UP',nearestResistance:{id:'r',lower:104,upper:105}},'15m':{structure:'UP'}},candleFeatures:{status:'VALID',bearish_engulfing:true}};};
  const e=createContextHypothesisEngine();e.observe(m(1,100,101,99,100));e.observe(m(2,100,101,95,96));e.observe(m(3,96,99,95.5,98));const x=e.observe(m(4,98,102,97,101));assert.equal(x.triggered[0].side,'SHORT');assert.equal(x.triggered[0].triggerPattern,'WITH');
 });
+
+import {createB7PreviewObserver} from '../src/app/ui/mtf-read-only-controller.mjs';
+test('R1 browser adapter: repeat, gap, scope, revision and no trading authority',()=>{
+ const e=createB7PreviewObserver(),a=mk(1,100,101,99,100);assert.equal(e.observe(a).warmingUp,true);assert.equal(e.observe({...a,at:a.at+1000}).repeated,true);
+ const b=mk(2,100,101,95,96);assert.equal(e.observe(b).active[0].route,'PULLBACK');assert.equal(e.observe({...b,at:b.at+1000}).active.length,1);
+ assert.equal(e.observe(mk(3,96,99,95.5,98)).active[0].status,'FORMING');const c=mk(4,98,102,97,101);const x=e.observe(c);assert.equal(x.triggered.length,1);assert.equal(x.decision_authority,'NONE');assert.equal(e.observe({...c,at:c.at+1000}).triggered[0].id,x.triggered[0].id);
+ assert.equal(e.observe({...c,at:c.at+2000,bar:{...c.bar,high:103}}).reason,'CLOSED_BAR_REVISION');assert.equal(e.observe(mk(5,101,103,100,102)).warmingUp,true);assert.equal(e.observe(mk(7,101,103,100,102)).warmingUp,true);assert.equal(e.observe(mk(8,101,103,100,102,{scope:'ETH'})).active.length,0);assert.equal(e.observe({status:'BLOCKED'}).status,'BLOCKED');
+});

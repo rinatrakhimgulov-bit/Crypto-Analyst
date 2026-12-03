@@ -58,34 +58,7 @@ No change to R1 scenario rules or legacy B7. Repeat V25's four development cells
 
 ## V24 individual-case secondary audit — 2026-12-03
 
-Downloaded and inspected actual artifact 15725822846 (run 47113977225), all 372 JSONL records, 100 net positives. Use only `pre.frames` for pre-entry features; `baseline.netR > 0` for outcome, not the subsequent path as a predictor. Assert observation timestamp and latest 15m close <= observation. This is post-hoc descriptive analysis of the already examined cohort, not new independent evidence. No threshold selection or rule change.
-
-### Candle tags at current confirmation
-
-Use pre.frames['15m'].candleFeatures. WITH means hammer/bullish_engulfing for LONG or shooting_star/bearish_engulfing for SHORT. Multiple same-direction tags are their own groups. OPPOSITE only when no WITH tag and at least one opposite tag; NONE otherwise. Doji is separate and not a directional tag. Columns n / positive / mean net R:
-
-| Tag | n | positive | mean R |
-|---|---:|---:|---:|
-| hammer only | 28 | 10 | -0.323 |
-| bullish_engulfing only | 122 | 41 | -0.265 |
-| hammer + bullish_engulfing | 5 | 1 | -0.543 |
-| shooting_star only | 24 | 6 | -0.467 |
-| bearish_engulfing only | 81 | 15 | -0.584 |
-| shooting_star + bearish_engulfing | 2 | 0 | -1.000 |
-| NONE | 102 | 23 | -0.546 |
-| OPPOSITE | 8 | 4 | -0.344 |
-
-All 212 legacy continuation events required WITH by construction (61 positive); cannot infer incremental candle value there. Breakout/retest: WITH 10/37, -0.519R vs NONE 16/75, -0.588R (OPPOSITE 3/5, -0.186R); false breakout reclaim: WITH 2/13, -0.726R vs NONE 7/27, -0.429R (OPPOSITE 1/3, -0.608R). Different route populations, side mix and selection bias prevent causal interpretation. Eight opposite tags are not evidence of profitable contrarian candles.
-
-### Other context
-
-15m volume.activity HIGH 29/116 (-0.498R), LOW 34/116 (-0.382R), NORMAL 37/140 (-0.436R). 15m squeeze.state EXPANSION 62/236 (-0.439R), SQUEEZE 38/136 (-0.438R). AVWAP classification: compare current 15m observation price against every anchor value in the indicated frame, with sign of candidate direction, only anchors already known at observation; ALL_WITH if all differences >0, ALL_AGAINST if all <0, MIXED otherwise. 15m ALL_WITH 56/199 (-0.405R), MIXED 41/161 (-0.475R), ALL_AGAINST 3/12 (-0.494R). 1h ALL_WITH 50/162 (-0.356R), ALL_AGAINST 8/26 (-0.330R), MIXED 42/184 (-0.526R). These simple state splits alone do not rescue B7. Presence of volume/squeeze/AVWAP differs from evidence of utility.
-
-### Contextual counterexample replicated descriptively across symbols
-
-Legacy continuation (local B7) relative to established 4h structure, not the 4h-vs-1d phase: WITH 19/88 (-0.517R), AGAINST 42/124 (-0.245R). BTC WITH 11/52 (-0.539R) vs AGAINST 22/64 (-0.243R); ETH WITH 8/36 (-0.486R) vs AGAINST 20/60 (-0.248R). All negative. Do not select countertrend as a trading rule: sample is conditional on weak legacy B7, symbols/time windows overlap, and R1 routes differ. It does support testing correction-direction scenarios separately from parent-trend continuation rather than universal higher-TF veto. Legacy correction candle count: one 20/70 (-0.315R), two 32/113 (-0.381R), three 9/29 (-0.373R); simply requiring more opposite-color candles is not supported as a sufficient improvement. True structural correction still needs investigation.
-
-Next: V25/V26 on their frozen development cohort; both route replay steps passed at check, numerical reports unavailable while full CI jobs run. Keep rules and code unchanged until reports are reviewed; no duplicate workflow required for this documentation-only audit.
+RETRACTED: individual-case splits were not verified from raw artifact 15725822846; do not use those numbers. Verified aggregate logs are retained above. Recompute from raw data before drawing conclusions.
 
 ## Dedicated B7 decision core — research charter (2026-12-03)
 
@@ -101,3 +74,6 @@ Proposed internal responsibilities (design contract, not implemented yet):
 6. Evaluation: event-level and non-overlapping portfolio-style diagnostics kept separate; compare legacy, R1, selection policies and matched no-signal examples. Report net mean R, hit rate, coverage, uncertainty, drawdown when a sequential simulation is defined, and per-symbol/phase results. Hold out new periods and instruments; account for correlated events and multiple testing. 55% and gross 2R are development goals, not established performance or justification for tuning on the holdout.
 
 First gate: read the actual V25/V26 numeric reports from the original CI runs before changing rules. V24 results are prior evidence, not R1 results. If routes are inadequate, investigate all admitted market states, including no-signal states, using outcome labels for research only and reconstructing pre-event features without lookahead. Do not select only profitable moves. Test distinct scenario families and matched controls on future/held-out data. Preserve old B7, current R1 and V26 protocols as baselines. No production promotion before user-approved evidence gate.
+
+## Verified V25/V26 numeric summary
+Runs 47119483590 and 47120665680 completed successfully. Legacy 230/65 positive, -101.951501R. R1 19/7, -6.521663R; delayed native 5M 17/7, -4.263613R. R1 route PULLBACK 9/3 -2.99552R, RANGE_REJECTION 6/4 -0.24746R, RANGE_BREAK_HOLD 1/0 -1R, LOCAL_REVERSAL 3/0 -2.27868R. Trigger candle WITH 6/5 +1.72716R (post-hoc, tiny sample; not proof). R1 ATR1.5 19/7 -4.49341R. No positive overall expectancy, no independent validation. Read-only R1 preview is a research baseline, not admitted for final trading decisions.

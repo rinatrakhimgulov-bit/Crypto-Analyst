@@ -4,7 +4,7 @@ const {verifyEsmArtifact}=require('../tools/build-bplus-esm.cjs');
 const root=path.resolve(__dirname,'..');
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
 const core=path.join(root,'dist/bplus-esm-core.html'),phone=path.join(root,'dist/bplus-esm-phone.html');
-const required=['src/app/browser-entry.mjs','src/data/okx-rest-adapter.mjs'];
+const required=['src/app/browser-entry.mjs','src/data/okx-rest-adapter.mjs','src/analysis/b7-context-hypothesis-engine.mjs'];
 for(const profile of ['core','scanner','phone','phone-drive','phone-drive-migration']){
  const meta=verifyEsmArtifact(path.join(root,'dist/bplus-esm-'+profile+'.html'),required);
  assert.ok(meta.assemblyInputs['src/app/index.template.html']);
@@ -14,6 +14,7 @@ for(const profile of ['core','scanner','phone','phone-drive','phone-drive-migrat
  assert.equal(Object.hasOwn(meta.assemblyInputs,'src/app/scanner/scanner.css'),profile!=='core');
 }
 const driveHtml=fs.readFileSync(path.join(root,'dist/bplus-esm-phone-drive.html'),'utf8');
+for(const tf of ['5','15','60','240','D'])assert.ok(driveHtml.includes('data-tf="'+tf+'"'),'missing timeframe '+tf);
 assert.ok(driveHtml.includes('<script src="https://accounts.google.com/gsi/client"></script>'));
 assert.ok(driveHtml.includes('<script src="https://apis.google.com/js/api.js"></script>'));
 assert.ok(!driveHtml.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>'));

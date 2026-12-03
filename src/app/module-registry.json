@@ -1408,7 +1408,8 @@
         "ui.connection-view",
         "core.market-format",
         "analysis.b2d-support-resistance-engine",
-        "application.b2-policies"
+        "application.b2-policies",
+        "analysis.b7-context-hypothesis-engine"
       ]
     },
     {

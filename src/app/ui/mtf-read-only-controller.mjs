@@ -1,4 +1,5 @@
 import B2D from '../../analysis/b2d-support-resistance-engine.mjs';
+import {createContextHypothesisEngine} from '../../analysis/b7-context-hypothesis-engine.mjs';
 import { B2_POLICY_D } from '../analysis/b2-policies.mjs';
 
 // A bounded-range observation is a composition of existing confirmed zones and their pivots.
@@ -82,9 +83,34 @@ export function describeScenarioContext(candidate,views,global,phase,price,at){
  const evidenceState=candidate.status==='PENDING'?'PENDING_CONFIRMATION':beyond?'PRICE_AT_OR_BEYOND_INVALIDATION':!boundary?'NO_VALID_INVALIDATION':fresh?'CURRENT_CONFIRMATION':'PAST_CONFIRMATION';
  return {evidenceState,relativeToDaily:relative(global),relativeTo4h:relative(views['4h'].structure),relativeTo1h:relative(views['1h'].structure),relativeTo15m:relative(views['15m'].structure),phase4h:phase,referencePrice:price,referenceAt:views['15m'].closedAt,observedAt:at,decision_authority:'NONE'};
 }
-export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy){
+// R1 browser observation only. Do not reconstruct historical hypotheses from current geometry.
+export function createB7PreviewObserver(){
+ let engine=null,key=null,last=null;
+ const blocked=reason=>({status:'BLOCKED',reason,active:[],triggered:[],ended:[],decision_authority:'NONE'});
+ function reset(){engine=null;key=null;last=null;}
+ function observe(input){
+  if(input?.status!=='VALID'||typeof input.scope!=='string'||!Number.isSafeInteger(input.at)||!Number.isSafeInteger(input.bar?.close_time_ms)){reset();return blocked('QUALITY_OR_SCOPE');}
+  const b=input.bar,fingerprint=JSON.stringify([b.open_time_ms,b.close_time_ms,b.open,b.high,b.low,b.close]);
+  if(input.scope!==key){reset();key=input.scope;engine=createContextHypothesisEngine();}
+  if(last&&input.at<last.at){reset();return blocked('OUT_OF_ORDER');}
+  if(last&&b.close_time_ms===last.closed){
+   if(last.fingerprint!==fingerprint){reset();return blocked('CLOSED_BAR_REVISION');}
+   return {...JSON.parse(JSON.stringify(last.value)),repeated:true};
+  }
+  const gap=last&&b.close_time_ms!==last.closed+900000;
+  try{
+   const value=engine.observe(input);
+   if(value.status!=='VALID'){reset();return blocked('HYPOTHESIS_INPUT');}
+   const result={...value,observedAt:input.at,closedAt:b.close_time_ms,warmingUp:!last||Boolean(gap),repeated:false};
+   last={at:input.at,closed:b.close_time_ms,fingerprint,value:JSON.parse(JSON.stringify(result))};
+   return result;
+  }catch(error){reset();return blocked(String(error?.message||error).slice(0,100));}
+ }
+ return Object.freeze({observe,reset});
+}
+export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b7Observer=null){
  const tfs=['1d','4h','1h','15m'],step={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000},memory=new Map();
- const blocked=reason=>({status:'BLOCKED',reason,direction:null,decision_authority:'NONE'});
+ const blocked=reason=>{b7Observer?.reset();return {status:'BLOCKED',reason,direction:null,decision_authority:'NONE'};};
  const stateOk=s=>['UP','DOWN','UNESTABLISHED'].includes(s);
  const bind=(x,s,tf,at)=>x?.status==='VALID'&&x.snapshot_id===s.snapshot_id&&x.symbol===s.canonical_symbol&&x.timeframe===tf&&x.analysis_as_of_ms===at;
  return function read(m){
@@ -140,8 +166,9 @@ export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy){
     const p=profileEngine.analyze({parent,lower,anchor});profiles.push(p.status==='VALID'?{...p,analysis_as_of_ms:at,decision_authority:'NONE'}:unavailable(p.reason));
    }
   }
+  const b7Preview=b7Observer?.observe({scope:key,at,status:'VALID',bar:local.bar,views,global,phase,range:rangeContext4h?.active??range4h??null,events:local.r.b2c.events,candleFeatures:setups?.latest_candle_features,atr:local.r.regime?.features?.atr,impulse:local.r.impulse?.event,avwap:local.r.anchoredVwap?.anchors??[]});
   memory.set(key,{at,day,global,evidence,fingerprint,rangeContext4h});
-  return {status:'VALID',scope:key,analysis_as_of_ms:at,globalTrend:global,globalEvidence:evidence,globalQuality:quality,phase4h:phase,range4h,rangeCandidate4h,rangeContext4h,price,frames:views,profiles,localCandidates:candidates,scenarioSummary,localSetupStatus:setups?.status??'UNAVAILABLE',direction:null,decision_authority:'NONE'};
+  return {status:'VALID',...(b7Observer?{b7Preview}:{}),scope:key,analysis_as_of_ms:at,globalTrend:global,globalEvidence:evidence,globalQuality:quality,phase4h:phase,range4h,rangeCandidate4h,rangeContext4h,price,frames:views,profiles,localCandidates:candidates,scenarioSummary,localSetupStatus:setups?.status??'UNAVAILABLE',direction:null,decision_authority:'NONE'};
  };
 }
 
@@ -208,7 +235,8 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
     // Read-only, on-demand MTF observation. Not a calibrated live decision gate.
     const mtfReadOnlyCoordinator=B1MtfEngine.createCoordinator();
     const MTF_DIAGNOSTIC_SPREAD_MS=2000;
-    const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame,profileEngine,regimePolicy):null;
+    const b7Observer=createB7PreviewObserver();
+    const readFour=include15m&&typeof analyzeFrame==='function'?createFourFrameReading(analyzeFrame,profileEngine,regimePolicy,b7Observer):null;
     let mtfReadOnlyExpiry=null,mtfReadOnlyGeneration=0,fiveAbort=null;
     const fiveWatch=createFiveMinuteWatch();
     function setMtfReadOnlyText(text){
@@ -281,6 +309,17 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
           const rel={WITH:'по структуре',AGAINST:'против структуры',UNKNOWN:'не определено'};
           rows.push({k:'15M · сценарии B7',v:'Новых подтверждений: '+h.scenarioSummary.currentConfirmed+' · ожидают: '+h.scenarioSummary.pending+(h.scenarioSummary.opposingCurrentDirections?' · встречные подтверждения, выбор не выполнен':'')});
           for(const x of h.localCandidates.filter(x=>x.fresh||x.status==='PENDING'))rows.push({k:x.direction+' · '+x.setup_type,v:evidenceLabels[x.context.evidenceState]+' · 1D '+rel[x.context.relativeToDaily]+' · 4H '+rel[x.context.relativeTo4h]+' · 1H '+rel[x.context.relativeTo1h]+' · 15M '+rel[x.context.relativeTo15m]+(Number.isFinite(x.invalidation_level)?' · уровень отмены '+fmtPrice(x.invalidation_level):'')});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
+          const v2=h.b7Preview;
+          if(v2){
+            const routeLabels={PULLBACK:'Завершение коррекции',RANGE_REJECTION:'Отбой от границы боковика',RANGE_BREAK_HOLD:'Пробой и удержание',LOCAL_REVERSAL:'Локальный разворот'};
+            const stateLabels={WATCHING:'Наблюдение',FORMING:'Формируется',TRIGGERED:'Исследовательское подтверждение',INVALIDATED:'Отменён',EXPIRED:'Истёк'};
+            const patternLabels={WITH:'по направлению',AGAINST:'против направления',NONE:'нет',UNKNOWN:'нет данных'};
+            rows.push({k:'B7 v2 · R1 · исследование',v:v2.status!=='VALID'?'Нет допуска · '+v2.reason:v2.warmingUp?'Начальное наблюдение · нужна следующая закрытая 15M свеча':'Активных: '+v2.active.length+' · подтверждений: '+v2.triggered.length+(v2.conflict?' · встречные гипотезы':'')});
+            if(v2.status==='VALID'){
+              for(const x of [...v2.active,...v2.triggered,...v2.ended.filter(x=>x.status!=='TRIGGERED')])rows.push({k:'B7 v2 · '+x.side+' · '+(routeLabels[x.route]??x.route),v:(stateLabels[x.status]??x.status)+' · отмена '+fmtPrice(x.stop)+' · свечной паттерн '+(patternLabels[x.triggerPattern??x.formationPattern??x.seedPattern]??'нет данных')+' · '+(x.trace.at(-1)?.reason??'')});
+              rows.push({k:'B7 v2 · режим',v:'Повторяйте MTF после закрытия каждой 15M свечи. При разрыве гипотезы сбрасываются. Не торговый сигнал; вероятность не калибрована.'});
+            }
+          }
           if(five){
             const labels={WAITING_FULL_5M_BAR:'ожидание полной свечи после обнаружения',PRICE_WITH_SCENARIO:'цена движется в сторону сценария',PRICE_AGAINST_SCENARIO:'цена движется против сценария',PRICE_UNCHANGED:'цена на исходном уровне',INVALIDATION_TOUCHED:'уровень отмены затронут',HISTORY_GAP:'нет непрерывной истории'};
             rows.push({k:'5M · наблюдение за сценарием',v:five.status==='VALID'?'Закрытие '+fmtPrice(five.lastClose)+' · '+fmtUtc(five.lastClosedAt)+' · повторите MTF для наблюдения':'Нет допуска · '+five.reason});
@@ -309,7 +348,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
         renderMtfProfiles(c.profiles);
         mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
         return c;
-      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol){setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));renderMtfProfiles(null,'Нет данных MTF');}}
+      }catch(error){if(current===mtfReadOnlyGeneration&&state.symbol===symbol){b7Observer.reset();setMtfReadOnlyText('Не удалось получить MTF · '+String(error?.message||error).slice(0,200));renderMtfProfiles(null,'Нет данных MTF');}}
       finally{if(current===mtfReadOnlyGeneration&&btn)btn.disabled=false;}
     }
 
@@ -328,6 +367,7 @@ export function createMtfReadOnlyController({document,state,onScenarioDraft,fetc
       if(!attachedButton)return false;
       attachedButton.removeEventListener('click',runMtfReadOnlyObservation);
       attachedButton=null;
+      b7Observer.reset();
       resetMtfReadOnly();
       return true;
     }
