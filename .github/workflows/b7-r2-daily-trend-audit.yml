@@ -119,7 +119,7 @@ jobs:
           """)
           replace("emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap,future24h:future});","""const postExit=o.status==='EVALUATED'?rows['15m'].slice(upper(rows['15m'],o.exitAt),upper(rows['15m'],o.exitAt)+96).map(b=>({openAt:b.ts,closeAt:b.closeTs,open:b.open,high:b.high,low:b.low,close:b.close})):[];
               emit('FIRST_SELECTION',q,{assessment:x.assessment,outcome:o,admittedNonOverlap,context:{global:h.globalTrend,phase:h.phase4h,frames:compactFrames,events:currentEvents},future24h:future,postExit24h:postExit,postExitCoverageComplete:postExit.length===96&&postExit.every((b,i)=>b.openAt===o.exitAt+i*STEP['15m'])});""")
-          replace("fs.writeFileSync('f-b7-r2-cases.jsonl',","fs.writeFileSync('f-b7-r2-daily-decisions.jsonl',decisionRows.map(x=>JSON.stringify(x)).join('\\n')+'\\n');\n fs.writeFileSync('f-b7-r2-cases.jsonl',")
+          replace("fs.writeFileSync('f-b7-r2-cases.jsonl',","fs.writeFileSync('f-b7-r2-daily-decisions.jsonl',decisionRows.map(x=>JSON.stringify(x)).join(String.fromCharCode(10))+String.fromCharCode(10)); fs.writeFileSync('f-b7-r2-cases.jsonl',")
           replace("protocol:'B7_SMALL_CORE_V1_R2_FIXED_REPLAY'","protocol:'B7_R2_DAILY_TREND_ONLY_RESEARCH'")
           p.write_text(s)
           PY
