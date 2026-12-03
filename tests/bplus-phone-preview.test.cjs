@@ -40,6 +40,16 @@ const html=fs.readFileSync(process.env.CA_TEST_HTML||'dist/bplus-phone-preview.h
     assert.equal(await page.locator('#previewCloudEnableBtn').count(),1);
     assert.equal(await page.locator('#cloudAuthPanel').getAttribute('aria-hidden'),'true');
     assert.match(await page.locator('#previewCloudConnectStatus').textContent(),/выключена/);
+    if(html.includes('manualRiskPlanner')){
+      await page.evaluate(()=>{document.getElementById('manualRiskPlanner').open=true;});
+      const input={balance:1000,riskPct:1,maxRiskPct:1,entry:100,stop:95,target:110,leverage:2,maxLeverage:3,marginPct:100,feeBps:0,slippageBps:0,fundingBps:0,qtyStep:.01};
+      await page.evaluate(values=>{for(const [key,value] of Object.entries(values))document.getElementById('manualRisk_'+key).value=String(value);document.querySelector('#manualRiskPlanner form').requestSubmit();},input);
+      assert.match(await page.locator('#manualRiskOutput').textContent(),/Количество: 2\b/);
+      assert.match(await page.locator('#manualRiskOutput').textContent(),/Расчётный убыток при стопе: 10 USDT/);
+      await page.evaluate(()=>{document.getElementById('manualRisk_riskPct').value='2';document.querySelector('#manualRiskPlanner form').requestSubmit();});
+      assert.match(await page.locator('#manualRiskOutput').textContent(),/Нет расчёта/);
+      console.log('PASS manual risk planner in isolated phone build');
+    }
   }
   assert.ok(requests.every(x=>!/supabase|googleapis|accounts.google.com|gstatic/i.test(x)),JSON.stringify(requests));
   assert.deepEqual(errors,[]);

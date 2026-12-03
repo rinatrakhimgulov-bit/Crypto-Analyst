@@ -44,6 +44,7 @@ import { B1QualityValidator, B1_QUALITY_POLICY } from '../data/b1-quality-valida
 import { B1MtfEngine } from '../data/b1-mtf-engine.mjs';
 import { installB1SelfTests } from '../research/b1-self-tests.mjs';
 import { B2_POLICY_A, B2_POLICY_B, B2_POLICY_C, B2_POLICY_D, B2_POLICY_E, B7_POLICY, B2_POLICY_G, medianB2, MARKET_REGIME_POLICY, B2D_ZONE_CONTEXT_POLICY, B2E_BREAKOUT_QUALITY_POLICY, MARKET_IMPULSE_POLICY } from './analysis/b2-policies.mjs';
+import { mountManualRiskPlanner } from './ui/manual-risk-planner.mjs';
 import { fmtPrice, fmtUtc } from '../core/market-format.mjs';
 import { createBrowserTransportHost } from './runtime/browser-transport-host.mjs';
 import { createConnectionView } from './ui/connection-view.mjs';
@@ -191,6 +192,7 @@ export function startBrowserApp(window, options){
     }
   }
   if(options.isolated){
+    mountManualRiskPlanner(document);
     const badge=document.querySelector('.ca-brandbar .badge');if(badge)badge.textContent='ТЕСТОВАЯ ВЕРСИЯ · ОТДЕЛЬНЫЙ ЖУРНАЛ';
     const note=document.createElement('p');note.className='note-box';note.textContent='Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.';
     document.getElementById('journalCard').prepend(note);

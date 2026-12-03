@@ -6,6 +6,7 @@ on:
       - architecture/modular-core-2026-12-01
       - feature/scanner-events-only-2026-12-02
       - feature/timeframe-15m-2026-12-02
+      - feature/risk-planner-2026-12-03
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +19,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: npm run validate:architecture
+      - run: node tests/manual-risk-planner.test.mjs
       - run: node tools/mtf_15m_integration.mjs
       - run: npm run test:architecture
       - run: node tests/bplus-compat-build.test.cjs

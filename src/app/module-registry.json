@@ -1676,7 +1676,30 @@
         "scanner.scan-analyzer",
         "scanner.runtime-factory",
         "ui.scanner-controller",
-        "data.scanner-starter-markets"
+        "data.scanner-starter-markets",
+        "ui.manual-risk-planner"
+      ]
+    },
+    {
+      "id": "core.manual-risk-planner",
+      "layer": "core",
+      "files": [
+        "src/core/manual-risk-planner.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
+    },
+    {
+      "id": "ui.manual-risk-planner",
+      "layer": "ui",
+      "files": [
+        "src/app/ui/manual-risk-planner.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "core.manual-risk-planner"
       ]
     }
   ]
