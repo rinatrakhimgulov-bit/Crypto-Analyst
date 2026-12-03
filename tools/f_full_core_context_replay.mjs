@@ -375,4 +375,55 @@ function stressExit(c){
  assert.equal(stats.exitObservedAt,c.end-1000);return stats;
 }
 const targetedExits=exitCases.map(stressExit);
-console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V14_CONDITIONAL_OUTCOMES',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
+// Two calendar weeks fixed before inspecting V14 outcomes. Every 15m close
+// is analysed by the same production coordinator and hierarchy. The sparse
+// comparison samples the identical observations on 4H boundaries; it is not
+// a different model. All event outcomes are evaluated after observation capture.
+function denseWeek(rows,symbol,start,end){
+ const step=STEP['15m'],read=createFourFrameReading(dataset=>createReplayCoordinator().analyze(dataset),undefined,MARKET_REGIME_POLICY);
+ const stats={symbol,start,end,cutoffs:0,admitted:0,blocked:{},confirmations:0,duplicates:0,conflictingCutoffs:0,all:{},sparse4h:{},byDaily:{},byType:{},bySide:{},byPhase:{},overlap:{evaluated:0,withEarlierOpenEvent:0,peakConcurrent:0},preEntryInvalidation:{touched:0,untouched:{},unknown:0}};
+ const events=[],seen=new Set();
+ for(let t=start;t<end;t+=step){
+  const at=t+1000;stats.cutoffs++;
+  const m=B1MtfEngine.assemble(datasets(rows,symbol,at),at+500,{include15m:true,maxProviderTimeSpreadMs:300,closedCandleCount:N});
+  const h=read(m);
+  if(h.status!=='VALID'){stats.blocked[h.reason]=(stats.blocked[h.reason]??0)+1;continue;}
+  stats.admitted++;assert.equal(h.direction,null);assert.equal(h.decision_authority,'NONE');
+  const confirmed=h.localCandidates.filter(c=>c.context.evidenceState==='CURRENT_CONFIRMATION');
+  stats.conflictingCutoffs+=Number(new Set(confirmed.map(c=>c.direction)).size>1);
+  for(const c of confirmed){
+   stats.confirmations++;assert.ok(c.fresh&&c.status==='CONFIRMED'&&c.available_at_ms<=at);
+   if(seen.has(c.setup_id)){stats.duplicates++;continue;}
+   seen.add(c.setup_id);
+   events.push({at,side:c.direction,daily:c.context.relativeToDaily,phase:h.phase4h,type:c.setup_type,stop:c.invalidation_level,sparse:t%STEP['4h']===0});
+  }
+ }
+ const active=[];
+ for(const e of events){
+  const o=outcome(rows['15m'],e.at,{direction:e.side,invalidation_level:e.stop});
+  recordOutcome(stats.all,o);if(e.sparse)recordOutcome(stats.sparse4h,o);
+  for(const [key,group] of [['byDaily',e.daily],['byType',e.type],['bySide',e.side],['byPhase',e.phase]])recordOutcome(stats[key][group]??={},o);
+  // The 15m candle open at detection is not available for entry. Its low/high
+  // is known by the next-full-bar entry; check a separate conservative
+  // sensitivity subset without changing V14 results or selecting a strategy.
+  const first=Math.ceil(e.at/step)*step,previous=rows['15m'][upper(rows['15m'],first)-1];
+  if(!previous||previous.ts!==first-step||previous.closeTs!==first)stats.preEntryInvalidation.unknown++;
+  else if(e.side==='LONG'?previous.low<=e.stop:previous.high>=e.stop)stats.preEntryInvalidation.touched++;
+  else recordOutcome(stats.preEntryInvalidation.untouched,o);
+  if(o.status!=='EVALUATED')continue;
+  for(let i=active.length-1;i>=0;i--)if(active[i]<=o.entryAt)active.splice(i,1);
+  stats.overlap.evaluated++;stats.overlap.withEarlierOpenEvent+=Number(active.length>0);
+  active.push(o.exitAt);stats.overlap.peakConcurrent=Math.max(stats.overlap.peakConcurrent,active.length);
+ }
+ assert.equal(stats.all.events??0,stats.confirmations-stats.duplicates);
+ assert.equal((stats.preEntryInvalidation.untouched.events??0)+stats.preEntryInvalidation.touched+stats.preEntryInvalidation.unknown,events.length);
+ assert.equal(stats.cutoffs,(end-start)/step);
+ assert.equal(stats.admitted+Object.values(stats.blocked).reduce((a,b)=>a+b,0),stats.cutoffs);
+ return stats;
+}
+const densePeriods=[{name:'2025 Mar 3–10 UTC',start:Date.UTC(2025,2,3),end:Date.UTC(2025,2,10)},{name:'2025 Oct 6–13 UTC',start:Date.UTC(2025,9,6),end:Date.UTC(2025,9,13)}];
+const denseChecks=densePeriods.map(p=>{
+ const complete=Object.values(allRows).every(rows=>TFS.every(tf=>upper(rows[tf],p.start)>=N&&rows[tf].at(-1).closeTs>=p.end+(tf==='15m'?49*STEP['15m']:0)));
+ return {...p,status:complete?'AVAILABLE':'INSUFFICIENT_ARCHIVE',results:complete?Object.entries(allRows).map(([s,rows])=>denseWeek(rows,s,p.start,p.end)):[]};
+});
+console.log(JSON.stringify({protocol:'F_CONTEXT_FULL_CORE_V15_DENSE_OUTCOMES',period:'2024 Q1/Q2 comparison, Q3/Q4 unseen chronological evaluation; fixed Jan/Jul 2025 15m windows',cadence:'4h for quarters; 15m for fixed intraday windows',authority:'NONE',limitations:['source parity and semantic invariants, not independent human ground truth','B7 candidate appearances include repeats; not trade counts','Q1 previously studied; Q2 fixed chronological check only if archive covers it; not independent external validation','frozen candidate boundaries retained until 4H close exits or data invalid; no new trading policy','conditional event outcomes only; sparse quarterly sampling misses intervening 15m confirmations; fixed intraday windows are small; overlapping events are not independent, not portfolio PnL; no strategy tuning','gross 2R target from next full 15m open; B7 invalidation fixed; 48 bars, stop-first ambiguous candles, adverse opening gaps; hypothetical costs 5 bps each side fee and slippage plus 5 bps funding reserve; not actual exchange fills or funding; future OHLC used only after frozen observation','same half ATR span; compare legacy greedy clusters and native opt-in maximal windows; no production policy change; overlapping memberships are dependent; not calibrated','existing B2I fixture policy tested unchanged for horizontal/sloped geometry, no trading authority','provisional same-assistant visual labels from Q2 raw OHLC before case-output comparison, not independent truth','synthetic affine reflection tests directional geometry and clustering; not actual price history','no range re-entry on the same cutoff as a confirmed close exit','range candidates are geometric observations, not independently labelled ranges; 20 existing policy bars, four alternating confirmed contacts'],denseChecks,targetedExits,results,temporalCheck:studies[1],additionalChecks:studies.slice(2).map(p=>({...p,results:p.results.map(r=>({...r,samples:[],rangeAudit:{...r.rangeAudit,reviewCases:[],reviewKey:[],candidateExamples:[],alternative:{...r.rangeAudit.alternative,examples:[]},channels:{...r.rangeAudit.channels,examples:[]}}}))}))},null,2));
