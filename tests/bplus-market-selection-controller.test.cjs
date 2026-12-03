@@ -36,3 +36,6 @@ function setup(okxPreview=false){
 assert.throws(()=>createMarketSelectionController({}),/MARKET_SELECTION_DEPS/);
 assert.throws(()=>createMarketSelectionController({state:{symbol:'BTCUSDT',interval:'240'},chart:{resetView(){}},resetStageBMtf(){},loadAndAnalyze(){},okxPreview:true}),/MARKET_SELECTION_DEPS/);
 console.log('PASS market selection controller: identity, timeframe, MTF reset scope, OKX/Bybit transport routing and fail-closed dependencies');
+
+{const {state,controller,events}=setup(true);assert.equal(controller.select('BTCUSDT','5'),true);assert.equal(state.interval,'5');assert.deepEqual(events,['chart.reset',['load',true],['okx.start','BTCUSDT','5']]);}
+{const {controller}=setup(false);assert.equal(controller.select('BTCUSDT','5'),false);}

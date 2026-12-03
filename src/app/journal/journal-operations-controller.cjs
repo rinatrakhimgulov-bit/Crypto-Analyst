@@ -29,6 +29,7 @@ function createJournalOperationsController(deps = {}) {
   }
 
   function canCapture() {
+    if (state.interval === '5') return false; // chart-only, not an admitted journal/decision timeframe
     const cached = state.snapshotsByKey.get(makeKey(state.symbol, state.interval));
     const dataset = cached && cached.dataset;
     const report = dataset && dataset.qualityReport;

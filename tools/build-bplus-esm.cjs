@@ -98,7 +98,7 @@ async function renderEsm(profile,rootDir=root){
  const js=result.outputFiles[0].text;assert.ok(!/<\/script/i.test(js),'unsafe inline script boundary');
  let html=read('src/app/index.template.html');
  const replace=(from,to)=>{assert.equal(html.split(from).length,2,'HTML assembly boundary '+from);html=html.replace(from,()=>to);};
- replace('<button type="button" data-tf="60">1H</button>','<button type="button" data-tf="15">15M</button>\n          <button type="button" data-tf="60">1H</button>');
+ replace('<button type="button" data-tf="60">1H</button>','<button type="button" data-tf="5">5M</button>\n          <button type="button" data-tf="15">15M</button>\n          <button type="button" data-tf="60">1H</button>');
  for(const slot of ['pwa-manifest','tabs-bootstrap','dashboard-bootstrap'])replace('<script>@@CA_SLOT_'+slot+'@@</script>','');
  replace('@@CA_SLOT_workspace-style@@',read('src/app/ui/workspace.css'));
  replace('@@CA_SLOT_application@@',js);

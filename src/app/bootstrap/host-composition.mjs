@@ -35,7 +35,7 @@ export function createApplicationHost({window,document,journalState,journalCaptu
     const applicationBootstrap=createApplicationBootstrap({
       document,window,state,chart,makeKey,okxPreview:OKX_PREVIEW,okxTicker,bybitWsClient:BybitWsClient,
       stageBMtfController,loadAndAnalyze,freshLiveTicker,renderLivePrice,scheduleLiveRestReconciliation,
-      intervalToMs:(interval)=>BybitAdapter.intervalToMs(interval),
+      intervalToMs:(interval)=>OKX_PREVIEW&&interval==='5'?300000:BybitAdapter.intervalToMs(interval),
       createMarketSelectionController,createMarketLifecycleController,createBybitLiveHooksController,bybitHooks:{onStatus:()=>{renderConnStatus();renderLivePrice();},onRecovered:(_reason,syncMeta)=>loadAndAnalyze(false,syncMeta),onTicker:handleLiveTicker,onKline:handleLiveKline},
       createApplicationStartupController,initializeAuth:()=>journalAuthController.initialize(),initializeJournal:journalInitialize,onJournalError:error=>journalSetStatus(error?.message||String(error),'error'),startPeriodicPoll,stopPeriodicPoll,
       createOkxLiveTickController,createChartControlsController

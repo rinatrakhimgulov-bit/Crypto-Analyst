@@ -45,7 +45,7 @@ function create({onTick,onStatus,now=Date.now,Socket=WebSocket}){
    if(socket.readyState===1&&t-lastMessage>15000&&t-lastPing>10000){try{socket.send('ping');lastPing=t;}catch{failed();}}
   },1000);
  }
- function start(s,tf){stop();if(!/^[A-Z0-9]+USDT$/.test(s)||!['15','60','240','D'].includes(tf))return;symbol=s;interval=tf;attempt=0;connect();}
+ function start(s,tf){stop();if(!/^[A-Z0-9]+USDT$/.test(s)||!['5','15','60','240','D'].includes(tf))return;symbol=s;interval=tf;attempt=0;connect();}
  return Object.freeze({start,stop,fresh,status:()=>phase});
 }
 return Object.freeze({create,URL,FRESH});

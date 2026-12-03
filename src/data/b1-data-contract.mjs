@@ -4,7 +4,7 @@ import { B1_FINALITY_SAFETY_LAG_MS } from './bybit-rest-adapter.mjs';
     const B1DataContract = (() => {
       const VERSION = '1.1.0';
       const NORMALIZER_VERSION = 'bybit-rest-v1';
-      const TIMEFRAME_MAP = { '15': '15m', '60': '1h', '240': '4h', D: '1d' };
+      const TIMEFRAME_MAP = { '5': '5m', '15': '15m', '60': '1h', '240': '4h', D: '1d' };
 
       function canonicalSymbol(providerSymbol) {
         const value = String(providerSymbol || '').toUpperCase();
@@ -125,6 +125,7 @@ import { B1_FINALITY_SAFETY_LAG_MS } from './bybit-rest-adapter.mjs';
 
         const provider = dataset.provider || {provider_id:'bybit-v5-rest',venue:'bybit',provider_symbol:dataset.symbol,host:dataset.hostUsed,time_source:dataset.timeSource||'unknown'};
         if (!providerSpec(provider)) throw Error('PROVIDER_SPEC_INVALID');
+        if (timeframe === '5m' && provider.provider_id !== 'okx-v5-rest') throw Error('5M_OKX_ONLY');
         const all = dataset.allCandles.map(c => toCanonicalCandle(c, dataset, timeframe));
         const closed = all.filter(c => c.closed_state === 'CONFIRMED' || c.closed_state === 'TIME_DERIVED');
         const openCandles = all.filter(c => c.closed_state === 'OPEN');
