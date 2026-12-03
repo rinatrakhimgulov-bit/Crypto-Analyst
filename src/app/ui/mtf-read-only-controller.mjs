@@ -44,20 +44,31 @@ export function readSymmetricRange(frame,lookback,at,localPrice){
 // If a session skips observations, verify every intervening CLOSED 4H candle.
 export function advanceRangeContext(previous,candidate,bars,at,price){
  const step=14400000,last=bars?.at(-1)?.close_time_ms;
- const empty=(reason,exitAt=null)=>({active:null,reason,lastClosedAt:last??null,exitAt});
+ const empty=(reason,exitAt=null,holdUntil=null)=>({active:null,reason,lastClosedAt:last??null,exitAt,holdUntil});
  if(!Number.isSafeInteger(last)||last>at)return empty('DATA_UNAVAILABLE');
  if(previous?.lastClosedAt>last)return empty('OUT_OF_ORDER');
- if(previous?.exitAt===last)return empty(previous.reason,last);
+ if(previous?.holdUntil===last||previous?.exitAt===last)return empty(previous.reason,previous.exitAt,last);
  let active=previous?.active??null;
  if(active){
   const from=previous.lastClosedAt,newBars=bars.filter(b=>b.close_time_ms>from);
-  if(!Number.isSafeInteger(from)||newBars.length!==(last-from)/step||newBars.some((b,i)=>b.close_time_ms!==from+(i+1)*step||!Number.isFinite(b.close)))return empty('HISTORY_GAP');
+  if(!Number.isSafeInteger(from)||newBars.length!==(last-from)/step||newBars.some((b,i)=>b.close_time_ms!==from+(i+1)*step||!Number.isFinite(b.close)))return empty('HISTORY_GAP',null,last);
   const exit=newBars.find(b=>b.close<active.support.lower||b.close>active.resistance.upper);
-  if(exit)return empty(exit.close<active.support.lower?'CLOSE_BELOW':'CLOSE_ABOVE',exit.close_time_ms===last?last:exit.close_time_ms);
+  if(exit)return empty(exit.close<active.support.lower?'CLOSE_BELOW':'CLOSE_ABOVE',exit.close_time_ms,last);
  }else if(candidate)active={...candidate};
  if(!active)return empty('NO_CONFIRMED_GEOMETRY');
  const relation=price<active.support.lower?'BELOW':price>active.resistance.upper?'ABOVE':price<=active.support.upper?'AT_SUPPORT':price>=active.resistance.lower?'AT_RESISTANCE':'INSIDE';
  return {active:{...active,relation15m:relation,checkedAt:at,decision_authority:'NONE'},reason:'ACTIVE',lastClosedAt:last,exitAt:null};
+}
+// Context is descriptive, not a directional gate. Do not mask a freshly
+// observed exit with a second, overlapping geometric candidate.
+export function describe4hPhase(global,frame,context,legacyRange){
+ if(context?.reason==='CLOSE_ABOVE')return 'RANGE_EXIT_UP';
+ if(context?.reason==='CLOSE_BELOW')return 'RANGE_EXIT_DOWN';
+ if(['HISTORY_GAP','DATA_UNAVAILABLE','OUT_OF_ORDER'].includes(context?.reason))return 'UNESTABLISHED';
+ if(frame.regime==='RANGE')return 'RANGE';
+ if(context?.active||legacyRange)return 'BOUNDED_RANGE_CANDIDATE';
+ if(global==='UNESTABLISHED'||frame.structure==='UNESTABLISHED')return 'UNESTABLISHED';
+ return frame.structure===global?'WITH_DAILY':'AGAINST_DAILY';
 }
 export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy){
  const tfs=['1d','4h','1h','15m'],step={'1d':86400000,'4h':14400000,'1h':3600000,'15m':900000},memory=new Map();
@@ -100,7 +111,7 @@ export function createFourFrameReading(analyzeFrame,profileEngine,regimePolicy){
    const structure=r.b2c.structure_state;
    views[tf]={structure,regime,close:bar.close,closedAt:bar.close_time_ms,nearestSupport:near('SUPPORT'),nearestResistance:near('RESISTANCE'),zoneStatus:projection?.status??'UNAVAILABLE',rays,rayStatus:r.trendlines?.status??'UNAVAILABLE',lastEvent:r.b2c.events.at(-1)?.event_type??null};
   }
-  const h4=views['4h'],range4h=readBoundedRange(frames['4h'],regimePolicy?.range_lookback,at,price),rangeCandidate4h=readSymmetricRange(frames['4h'],regimePolicy?.range_lookback,at,price),rangeContext4h=advanceRangeContext(old?.rangeContext4h,rangeCandidate4h,frames['4h'].e.analysis_candles,at,price),phase=h4.regime==='RANGE'?'RANGE':rangeContext4h.active||range4h?'BOUNDED_RANGE_CANDIDATE':global==='UNESTABLISHED'||h4.structure==='UNESTABLISHED'?'UNESTABLISHED':h4.structure===global?'WITH_DAILY':'AGAINST_DAILY';
+  const h4=views['4h'],range4h=readBoundedRange(frames['4h'],regimePolicy?.range_lookback,at,price),rangeCandidate4h=readSymmetricRange(frames['4h'],regimePolicy?.range_lookback,at,price),rangeContext4h=advanceRangeContext(old?.rangeContext4h,rangeCandidate4h,frames['4h'].e.analysis_candles,at,price),phase=describe4hPhase(global,h4,rangeContext4h,range4h);
   const local=frames['15m'],setups=local.r.setups;
   const candidates=bind(setups,local.s,'15m',at)&&Array.isArray(setups.setup_candidates)?setups.setup_candidates.filter(x=>['LONG','SHORT'].includes(x.direction)&&['CONFIRMED','PENDING'].includes(x.status)&&Number.isSafeInteger(x.available_at_ms)&&x.available_at_ms<=at).map(x=>({...x,relativeToDaily:global==='UNESTABLISHED'?'UNKNOWN':(x.direction==='LONG'?'UP':'DOWN')===global?'WITH_DAILY':'AGAINST_DAILY',fresh:x.available_at_ms>=local.bar.close_time_ms,decision_authority:'NONE'})):[];
   const profiles=[];
@@ -162,10 +173,10 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
           const h=readFour(run.result);
           if(h.status!=='VALID'){setMtfReadOnlyText('Нет допуска · '+h.reason);renderMtfProfiles(null,'Нет данных MTF');return h;}
           const label={UP:'Вверх',DOWN:'Вниз',UNESTABLISHED:'Не определена'};
-          const phase={RANGE:'Боковое движение',BOUNDED_RANGE_CANDIDATE:'Возможный боковик по уровням',WITH_DAILY:'По дневной структуре',AGAINST_DAILY:'Против дневной структуры',UNESTABLISHED:'Не определена'};
+          const phase={RANGE_EXIT_UP:'Выход из диапазона вверх',RANGE_EXIT_DOWN:'Выход из диапазона вниз',RANGE:'Боковое движение',BOUNDED_RANGE_CANDIDATE:'Возможный боковик по уровням',WITH_DAILY:'По дневной структуре',AGAINST_DAILY:'Против дневной структуры',UNESTABLISHED:'Не определена'};
           setMtfReadOnlyText('1D '+label[h.globalTrend]+' · 4H '+phase[h.phase4h]+' · 1H '+label[h.frames['1h'].structure]+' · 15M '+label[h.frames['15m'].structure]+' · '+fmtUtc(h.analysis_as_of_ms)+' · только анализ');
           const list=document.getElementById('mtfProfileList');if(list){const rows=[];for(const [tf,v] of Object.entries(h.frames)){const zone=z=>z?fmtPrice(z.lower)+'–'+fmtPrice(z.upper)+' · '+z.relation:'нет подтверждённой зоны';rows.push({k:tf.toUpperCase()+' · структура / режим',v:label[v.structure]+' / '+v.regime},{k:'Поддержка / сопротивление',v:zone(v.nearestSupport)+' / '+zone(v.nearestResistance)},{k:'Активные лучи (последняя свеча '+tf+')',v:v.rays.map(l=>l.type+' '+fmtPrice(l.priceAtParentBar)).join(' · ')||'Нет доступных лучей'});}
-          if(h.rangeContext4h?.active||h.range4h){const z=h.rangeContext4h?.active??h.range4h;rows.push({k:'4H · границы возможного боковика',v:fmtPrice(z.support.lower)+'–'+fmtPrice(z.resistance.upper)+' · '+z.contacts.length+' чередующихся контактов · 15M '+z.relation15m+(h.rangeContext4h?.active?' · фиксированы с '+fmtUtc(z.observedFrom):'')});}else if(['CLOSE_ABOVE','CLOSE_BELOW','HISTORY_GAP'].includes(h.rangeContext4h?.reason))rows.push({k:'4H · диапазон завершён',v:h.rangeContext4h.reason});
+          if(h.rangeContext4h?.active||(['RANGE','BOUNDED_RANGE_CANDIDATE'].includes(h.phase4h)&&h.range4h)){const z=h.rangeContext4h?.active??h.range4h;rows.push({k:'4H · границы возможного боковика',v:fmtPrice(z.support.lower)+'–'+fmtPrice(z.resistance.upper)+' · '+z.contacts.length+' чередующихся контактов · 15M '+z.relation15m+(h.rangeContext4h?.active?' · фиксированы с '+fmtUtc(z.observedFrom):'')});}else if(['CLOSE_ABOVE','CLOSE_BELOW','HISTORY_GAP'].includes(h.rangeContext4h?.reason))rows.push({k:'4H · диапазон завершён',v:h.rangeContext4h.reason});
           rows.push({k:'15M · сценарии B7',v:h.localCandidates.filter(x=>x.fresh).map(x=>x.direction+' · '+x.status+' · '+x.relativeToDaily+' · '+x.setup_type).join(' / ')||'Нет нового сценария'});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
           renderMtfProfiles(h.profiles.length?h.profiles:null,'Нет допуска профилей MTF',rows);}
           mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);

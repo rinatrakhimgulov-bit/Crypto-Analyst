@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createFourFrameReading,readBoundedRange,advanceRangeContext} from '../src/app/ui/mtf-read-only-controller.mjs';
+import {createFourFrameReading,readBoundedRange,advanceRangeContext,describe4hPhase} from '../src/app/ui/mtf-read-only-controller.mjs';
 import EventAnchoredProfileEngine from '../src/analysis/event-anchored-profile-engine.mjs';
 import MtfReadOnlyContext from '../src/analysis/mtf-read-only-context.mjs';
 import { createTrendContext, selftest as trendSelftest } from './f_trend_context.mjs';
@@ -114,11 +114,17 @@ function rangeLifecycleFixtures(){
  let s=advanceRangeContext(null,candidate,[bar(1,100)],step+500,100);assert.equal(s.reason,'ACTIVE');
  const moved={...candidate,support:{lower:95,upper:96}};
  s=advanceRangeContext(s,moved,[bar(1,100),bar(2,101)],2*step+500,91);assert.equal(s.active.support.lower,90);assert.equal(s.active.relation15m,'AT_SUPPORT');
- s=advanceRangeContext(s,null,[bar(1,100),bar(2,101),bar(3,111),bar(4,100)],4*step+500,100);assert.equal(s.reason,'CLOSE_ABOVE');assert.equal(s.active,null);
+ s=advanceRangeContext(s,null,[bar(1,100),bar(2,101),bar(3,111),bar(4,100)],4*step+500,100);assert.equal(s.reason,'CLOSE_ABOVE');assert.equal(s.active,null);assert.equal(s.exitAt,3*step);assert.equal(s.holdUntil,4*step);
+ assert.equal(advanceRangeContext(s,moved,[bar(4,100)],4*step+600,100).active,null,'no same-4H reentry after delayed exit detection');
+ assert.equal(describe4hPhase('DOWN',{regime:'RANGE',structure:'UP'},s,moved),'RANGE_EXIT_UP','fresh exit is not masked by another range');
  const again=advanceRangeContext(null,candidate,[bar(1,100)],step+500,100);
  const exit=advanceRangeContext(again,moved,[bar(1,100),bar(2,89)],2*step+500,89);assert.equal(exit.reason,'CLOSE_BELOW');assert.equal(exit.active,null);
  assert.equal(advanceRangeContext(exit,moved,[bar(2,89)],2*step+600,89).active,null);
- assert.equal(advanceRangeContext(again,null,[bar(3,100)],3*step+500,100).reason,'HISTORY_GAP');
+ const gap=advanceRangeContext(again,null,[bar(3,100)],3*step+500,100);assert.equal(gap.reason,'HISTORY_GAP');
+ assert.equal(advanceRangeContext(gap,moved,[bar(3,100)],3*step+600,100).active,null);
+ assert.equal(describe4hPhase('UP',{regime:'RANGE',structure:'DOWN'},gap,moved),'UNESTABLISHED');
+ assert.equal(describe4hPhase('UP',{regime:'UPTREND',structure:'UP'},exit,moved),'RANGE_EXIT_DOWN');
+ assert.equal(describe4hPhase('DOWN',{regime:'UPTREND',structure:'UP'},{reason:'NO_CONFIRMED_GEOMETRY'},null),'AGAINST_DAILY');
  console.log('PASS frozen range lifecycle: no boundary drift, both exits, intervening candles, no same-bar reentry, missing history');
 }
 function rangeFixtures(){
