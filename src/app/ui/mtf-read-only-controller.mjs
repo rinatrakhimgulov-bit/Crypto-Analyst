@@ -34,7 +34,7 @@ export function createFourFrameReading(analyzeFrame){
   for(const tf of tfs){
    const {s,r,bar}=frames[tf],projection=r.projection,regime=bind(r.regime,s,tf,at)?r.regime.regime:'UNKNOWN';
    const zones=bind(projection,s,tf,at)&&Array.isArray(projection.zones)?projection.zones.filter(z=>['SUPPORT','RESISTANCE'].includes(z.role)&&Number.isFinite(z.lower_bound)&&Number.isFinite(z.upper_bound)&&z.lower_bound>0&&z.upper_bound>=z.lower_bound&&z.visible_from_ms===at&&Number.isSafeInteger(z.evidence_available_at_ms)&&z.evidence_available_at_ms<=at).map(z=>({id:z.id,role:z.role,lower:z.lower_bound,upper:z.upper_bound,visibleFrom:at,relation:price<z.lower_bound?'BELOW':price>z.upper_bound?'ABOVE':'INSIDE'})):[];
-   const near=(role)=>zones.filter(z=>z.role===role&&(z.relation==='INSIDE'||(role==='SUPPORT'?z.relation==='ABOVE':z.relation==='BELOW'))).sort((a,b)=>Math.min(Math.abs(price-a.lower),Math.abs(price-a.upper))-Math.min(Math.abs(price-b.lower),Math.abs(price-b.upper)))[0]??null;
+   const near=(role)=>zones.filter(z=>z.role===role&&(z.relation==='INSIDE'||(role==='SUPPORT'?z.relation==='ABOVE':z.relation==='BELOW'))).sort((a,b)=>Math.max(a.lower-price,price-a.upper,0)-Math.max(b.lower-price,price-b.upper,0)||String(a.id).localeCompare(String(b.id)))[0]??null;
    const rays=bind(r.trendlines,s,tf,at)&&Array.isArray(r.trendlines.current_lines)?r.trendlines.current_lines.filter(l=>l.input_snapshot_id===s.snapshot_id&&l.symbol===s.canonical_symbol&&l.timeframe===tf&&Number.isSafeInteger(l.available_at_ms)&&l.available_at_ms<=at&&l.anchor_source_times_ms?.length===2&&l.anchor_source_times_ms[1]<=bar.open_time_ms&&Number.isFinite(l.anchor_price_2)&&Number.isFinite(l.slope_per_bar)).map(l=>({id:l.line_id,type:l.type,state:l.state,anchorTimes:l.anchor_source_times_ms.slice(),anchorPrices:[l.anchor_price_1,l.anchor_price_2],priceAtParentBar:l.anchor_price_2+l.slope_per_bar*(bar.open_time_ms-l.anchor_source_times_ms[1])/step[tf],asOfBar:bar.close_time_ms})).filter(l=>Number.isFinite(l.priceAtParentBar)&&l.priceAtParentBar>0):[];
    const structure=r.b2c.structure_state;
    views[tf]={structure,regime,close:bar.close,closedAt:bar.close_time_ms,nearestSupport:near('SUPPORT'),nearestResistance:near('RESISTANCE'),zoneStatus:projection?.status??'UNAVAILABLE',rays,rayStatus:r.trendlines?.status??'UNAVAILABLE',lastEvent:r.b2c.events.at(-1)?.event_type??null};
@@ -57,10 +57,10 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
     function setMtfReadOnlyText(text){
       const el=document.getElementById('mtfReadOnlyStatus');if(el)el.textContent=text;
     }
-    function renderMtfProfiles(profiles,message='Ожидание проверки MTF'){
+    function renderMtfProfiles(profiles,message='Ожидание проверки MTF',prefix=[]){
       const list=document.getElementById('mtfProfileList');if(!list)return;
-      if(!Array.isArray(profiles)){renderKvRows(list,[{k:'Volume Profile',v:message}]);return;}
-      const rows=[];
+      if(!Array.isArray(profiles)){renderKvRows(list,[...prefix,{k:'Volume Profile',v:message}]);return;}
+      const rows=[...prefix];
       for(const p of profiles){
         const label=p.parent_timeframe.toUpperCase()+' / '+p.lower_timeframe.toUpperCase();
         if(p.status!=='VALID'){rows.push({k:label,v:'Нет допуска · '+p.reason,cls:'status-warn'});continue;}
@@ -92,7 +92,10 @@ export function createMtfReadOnlyController({document,state,B1MtfEngine,selected
           const phase={RANGE:'Боковое движение',WITH_DAILY:'По дневной структуре',AGAINST_DAILY:'Против дневной структуры',UNESTABLISHED:'Не определена'};
           setMtfReadOnlyText('1D '+label[h.globalTrend]+' · 4H '+phase[h.phase4h]+' · 1H '+label[h.frames['1h'].structure]+' · 15M '+label[h.frames['15m'].structure]+' · '+fmtUtc(h.analysis_as_of_ms)+' · только анализ');
           const list=document.getElementById('mtfProfileList');if(list){const rows=[];for(const [tf,v] of Object.entries(h.frames)){const zone=z=>z?fmtPrice(z.lower)+'–'+fmtPrice(z.upper)+' · '+z.relation:'нет подтверждённой зоны';rows.push({k:tf.toUpperCase()+' · структура / режим',v:label[v.structure]+' / '+v.regime},{k:'Поддержка / сопротивление',v:zone(v.nearestSupport)+' / '+zone(v.nearestResistance)},{k:'Активные лучи (последняя свеча '+tf+')',v:v.rays.map(l=>l.type+' '+fmtPrice(l.priceAtParentBar)).join(' · ')||'Нет доступных лучей'});}
-          rows.push({k:'15M · сценарии B7',v:h.localCandidates.filter(x=>x.fresh).map(x=>x.direction+' · '+x.status+' · '+x.relativeToDaily+' · '+x.setup_type).join(' / ')||'Нет нового сценария'});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});renderKvRows(list,rows);}
+          rows.push({k:'15M · сценарии B7',v:h.localCandidates.filter(x=>x.fresh).map(x=>x.direction+' · '+x.status+' · '+x.relativeToDaily+' · '+x.setup_type).join(' / ')||'Нет нового сценария'});rows.push({k:'Полномочия',v:'Контекст и наблюдения, не сигнал входа'});
+          const parentTfs=['1d','4h','1h'],m=run.result;
+          const legacy=MtfReadOnlyContext.analyze({mtf_result:{...m,required_timeframes:parentTfs,timeframes:Object.fromEntries(parentTfs.map(tf=>[tf,m.timeframes[tf]]))},maxProviderTimeSpreadMs:MTF_DIAGNOSTIC_SPREAD_MS});
+          renderMtfProfiles(legacy.status==='VALID'?legacy.profiles:null,'Нет допуска профилей MTF',rows);}
           mtfReadOnlyExpiry=setTimeout(()=>{if(current===mtfReadOnlyGeneration){setMtfReadOnlyText('Срез устарел · обновите MTF');renderMtfProfiles(null,'Срез устарел');}},30000);
           return h;
         }
