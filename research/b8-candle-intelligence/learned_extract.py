@@ -37,9 +37,9 @@ for cid,c in enumerate(cases):
     assert end<=len(a)
     # Strict chronological split: training/calibration labels cannot extend into November.
     if period=='oct':
-        cutoff=idx(1793577600000) # 2026-11-02 UTC, asserted below
         import datetime as dt
-        assert bars[0].ts+cutoff*M==int(dt.datetime(2026,11,2,tzinfo=dt.timezone.utc).timestamp()*1000)
+        boundary=dt.datetime(2026,11,2,tzinfo=dt.timezone.utc) if c['week']=='2026-10-26' else dt.datetime(2026,10,26,tzinfo=dt.timezone.utc)
+        cutoff=idx(int(boundary.timestamp()*1000))
         end=min(end,cutoff)
     baseline=outcome(s,c['entry'],c['stop'],c['target'],start,end)
     meta.append(dict(id=cid,week=c['week'],symbol=symbol,side=c['side'],baseline=baseline,cutoff=base+end*M))
