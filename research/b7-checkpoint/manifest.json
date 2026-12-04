@@ -1,0 +1,141 @@
+{
+  "repository": "rinatrakhimgulov-bit/Crypto-Analyst",
+  "sourceCommit": "8caa9ecb99a71ac2b1d279da4bcd5fb3106769b6",
+  "referenceCommit": "18e23951b2574b776bf9ec6588d86bd7c5e7d258",
+  "runs": [
+    {
+      "run": 47156488581,
+      "artifacts": [
+        15753736828,
+        15752722731
+      ],
+      "description": "Frozen R2 annual"
+    },
+    {
+      "run": 47157688045,
+      "artifacts": [
+        15753221442,
+        15752729132
+      ],
+      "description": "R2 daily trend"
+    },
+    {
+      "run": 47163455159,
+      "artifacts": [],
+      "description": "R2 SL/TP workflow failed; local calculation separately"
+    },
+    {
+      "run": 47165721890,
+      "artifacts": [
+        15755474407,
+        15754968477
+      ],
+      "description": "Large core technical audit"
+    },
+    {
+      "run": 47169882133,
+      "artifacts": [
+        15758490669,
+        15757262109
+      ],
+      "description": "R4 sequential"
+    },
+    {
+      "run": 47257370529,
+      "artifacts": [],
+      "description": "R1 year failed"
+    },
+    {
+      "run": 47263779344,
+      "artifacts": [
+        15806629753,
+        15806349978
+      ],
+      "description": "Core split"
+    },
+    {
+      "run": 47264080927,
+      "artifacts": [
+        15807543275,
+        15806759975
+      ],
+      "description": "Local continuity"
+    },
+    {
+      "run": 47266323079,
+      "artifacts": [],
+      "description": "Core health"
+    },
+    {
+      "run": 47274879556,
+      "artifacts": [
+        15811984195,
+        15811879316
+      ],
+      "description": "Local reaction"
+    },
+    {
+      "run": 47277569245,
+      "artifacts": [
+        15814366392
+      ],
+      "description": "Failure audit"
+    },
+    {
+      "run": 47285988252,
+      "artifacts": [
+        15817692491,
+        15817544862
+      ],
+      "description": "Frozen 49.3% reference"
+    },
+    {
+      "run": 47288390509,
+      "artifacts": [
+        15819645494,
+        15818985704
+      ],
+      "description": "Joint timing"
+    },
+    {
+      "run": 47288970000,
+      "artifacts": [
+        15819142037,
+        15818902042
+      ],
+      "description": "Minute bridge"
+    },
+    {
+      "run": 47290411078,
+      "artifacts": [
+        15819737391,
+        15818568501
+      ],
+      "description": "Context failure audit first failed attempt"
+    },
+    {
+      "run": 47290828527,
+      "artifacts": [
+        15820030953,
+        15819967080
+      ],
+      "description": "Context failure corrected"
+    },
+    {
+      "run": 47290828636,
+      "artifacts": [
+        15820241363,
+        15820142259
+      ],
+      "description": "Parent context"
+    },
+    {
+      "run": 47292287755,
+      "artifacts": [
+        15820467092,
+        15820380959
+      ],
+      "description": "Module sensitivity"
+    }
+  ]
+}

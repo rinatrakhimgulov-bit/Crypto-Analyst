@@ -1,0 +1,26 @@
+name: Archive B7 research checkpoint
+on:
+  push:
+    branches: [backup/b7-research-checkpoint-2026-12-04]
+    paths: ['.github/workflows/b7-archive-checkpoint.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/backup/b7-research-checkpoint-2026-12-04'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preserve original artifact and log ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python research/b7-checkpoint/archive.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/b7-checkpoint/archives
+          git commit -m "Archive B7 test artifacts and original CI logs"
+          git push origin HEAD:refs/heads/backup/b7-research-checkpoint-2026-12-04
