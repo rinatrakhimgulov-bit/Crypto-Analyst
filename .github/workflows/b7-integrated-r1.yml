@@ -1,0 +1,94 @@
+name: Integrated upper and lower cores R1 OKX
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/b7-integrated-r1/**','.github/workflows/b7-integrated-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: components
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Handoff tests
+        run: node research/research/b7-integrated-r1/handoff.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: unified-r1-OKX-${{ matrix.symbol }}
+          run-id: 47311338171
+          github-token: ${{ github.token }}
+          path: upper
+      - uses: actions/download-artifact@v4
+        with:
+          name: zone-ab-okx-${{ matrix.symbol }}
+          run-id: 47309300082
+          github-token: ${{ github.token }}
+          path: archive
+      - name: Verify frozen upper source
+        run: |
+          cp upper/frozen/unified-OKX-${{ matrix.symbol }}.json archive/mtf_data/
+          cmp upper/mtf_data/${{ matrix.symbol }}-manifest.json archive/mtf_data/${{ matrix.symbol }}-manifest.json
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('archive/mtf_data')
+          s='${{ matrix.symbol }}'
+          m=json.loads((p/(s+'-manifest.json')).read_text())
+          for r in m['files']:
+           code={'1Dutc':'D','4H':'240','1H':'60'}[r['bar']]
+           assert hashlib.sha256((p/(s+'_'+code+'.csv')).read_bytes()).hexdigest()==r['sha256']
+          PY
+          cp archive/mtf_data/${{ matrix.symbol }}-manifest.json archive/mtf_data/upper-manifest.json
+      - name: Native lower timeframe archive
+        run: python research/research/b7-integrated-r1/native.py lower ${{ matrix.symbol }}
+      - name: Integrated replay
+        run: |
+          cd frozen
+          python ../components/research/b7-core-split/prepare.py
+          cp ../components/research/b7-core-split/small-core.mjs tools/split-runtime/
+          cp ../components/research/b7-reaction/reaction.mjs tools/split-runtime/
+          cp ../components/research/b7-timing-1m/timing.mjs tools/split-runtime/
+          cp ../components/research/b7-joint-timing/minute-gate.mjs tools/split-runtime/
+          cp ../components/research/b7-minute-bridge/bridge.mjs tools/split-runtime/
+          cp ../components/research/large-core-dynamics-r1/dynamics.mjs tools/split-runtime/
+          cp ../research/research/b7-integrated-r1/{handoff,replay,timing-replay}.mjs tools/split-runtime/
+          node tools/split-runtime/replay.mjs ../archive/mtf_data ../lower ${{ matrix.symbol }}
+          node tools/split-runtime/timing-replay.mjs ../lower . ${{ matrix.symbol }}
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          path: |
+            frozen/integrated-*.json
+            frozen/reaction-report-*.json
+            frozen/reaction-*.jsonl
+            frozen/minute-*.jsonl
+            frozen/bridge-*.json
+            frozen/tools/split-runtime/adaptation-manifest.json
+            lower/

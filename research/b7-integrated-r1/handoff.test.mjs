@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';import {handoff} from './handoff.mjs';
+const H=3600000,t=24*H+1000,scope='OKX:BTC',f={structure:'UP',closedAt:24*H,transitionAt:null};
+const x={status:'VALID',version:'unified-r1',scope,at:t,global:'UP',phase:'TREND_WITH',frames:{day:f,h4:f,h1:f}};
+let n=0;const test=f=>{f();n++};
+test(()=>assert.equal(handoff(x,scope,t).status,'VALID'));
+test(()=>assert.equal(handoff(x,scope,t+300000).sourceAt,t));
+test(()=>assert.equal(handoff(x,scope,t+300000).analysis_as_of_ms,t+300000));
+test(()=>assert.equal(handoff(x,'ETH',t).status,'BLOCKED'));
+test(()=>assert.equal(handoff(x,scope,t-1).status,'BLOCKED'));
+test(()=>assert.equal(handoff(x,scope,t+H).status,'BLOCKED'));
+test(()=>assert.equal(handoff({...x,at:t-500,frames:{...x.frames,h1:{...f,closedAt:23*H}}},scope,t).status,'BLOCKED'));
+test(()=>assert.equal(handoff({...x,global:'DOWN'},scope,t).status,'BLOCKED'));
+test(()=>assert.equal(handoff({...x,frames:{...x.frames,h4:{...f,transitionAt:t+1}}},scope,t).status,'BLOCKED'));
+test(()=>{const y=handoff(x,scope,t);assert.ok(Object.isFrozen(y.context.frames.day));assert.ok(!Object.isFrozen(f));});
+test(()=>assert.equal(handoff(x,scope,t).decision_authority,'NONE'));
+console.log('HANDOFF_TESTS',n);
