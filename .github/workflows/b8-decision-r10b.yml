@@ -1,0 +1,85 @@
+name: B8 R10b registered decision hypotheses
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/decision_*.py','research/b8-candle-intelligence/test_decision_hypotheses.py','.github/workflows/b8-decision-r10b.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        start: ['2026-06-01','2026-08-10','2026-09-07']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: prior
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: python research/b8-candle-intelligence/test_decision_hypotheses.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: expanded-${{ matrix.start }}-${{ matrix.symbol }}
+          run-id: 47372914542
+          github-token: ${{ github.token }}
+          path: data
+      - uses: actions/download-artifact@v4
+        with:
+          name: regime-survey-${{ matrix.start }}-${{ matrix.symbol }}
+          run-id: 47372456833
+          github-token: ${{ github.token }}
+          path: archive
+      - name: Restore exact native minutes
+        run: |
+          cp data/lower/${{ matrix.symbol }}-manifest.json expected.json
+          python - <<'PY'
+          from pathlib import Path
+          from datetime import date,timedelta
+          start=date.fromisoformat('${{ matrix.start }}');end=start+timedelta(days=28);follow=end+timedelta(days=3)
+          p=Path('prior/research/b7-integrated-validation/native.py').read_text()
+          old="ms('2026-10-05'),ms('2026-11-02'),ms('2026-11-30')"
+          assert p.count(old)==1
+          p=p.replace(old,f"ms('{start}'),ms('{end}'),ms('{follow}')")
+          old="[('15m','15',900000),('5m','5',300000),('1m','1',60000)]"
+          assert p.count(old)==1
+          Path('native-minute.py').write_text(p.replace(old,"[('1m','1',60000)]"))
+          PY
+          python native-minute.py data/lower ${{ matrix.symbol }}
+          python - <<'PY'
+          import json,pathlib
+          a=json.loads(pathlib.Path('expected.json').read_text())
+          b=json.loads(pathlib.Path('data/lower/${{ matrix.symbol }}-manifest.json').read_text())
+          assert next(x['sha256'] for x in a['files'] if x['bar']=='1m')==b['files'][0]['sha256']
+          PY
+      - run: python research/b8-candle-intelligence/decision_replay.py data archive/frozen/unified-OKX-${{ matrix.symbol }}.json ${{ matrix.start }} ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decision-${{ matrix.start }}-${{ matrix.symbol }}
+          path: decision-*.json
+  summary:
+    needs: replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: decision-*
+          path: shards
+      - run: python research/b8-candle-intelligence/decision_summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-r10b-decision-summary
+          path: decision-summary.json
