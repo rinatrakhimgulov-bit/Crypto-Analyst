@@ -1,0 +1,49 @@
+name: B7 negative outcome audit
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/b7-failure-audit/**','.github/workflows/b7-failure-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5
+          path: frozen
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-reaction-BTCUSDT
+          run-id: 47274879556
+          github-token: ${{ github.token }}
+          path: artifacts/BTCUSDT
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-reaction-ETHUSDT
+          run-id: 47274879556
+          github-token: ${{ github.token }}
+          path: artifacts/ETHUSDT
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install pandas==2.2.3 pyarrow==19.0.1 huggingface-hub==0.30.2
+          python frozen/tools/f_five_minute_archive.py mtf_data
+          python research/research/b7-failure-audit/audit.py mtf_data artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b7-negative-outcome-audit
+          path: |
+            failure-audit.json
+            mtf_data/five-minute-manifest.json
