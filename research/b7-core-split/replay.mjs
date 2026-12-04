@@ -28,10 +28,11 @@ const five=fs.readFileSync(path.join(dir,symbol+'_5.csv'),'utf8').trim().split(/
 rows['5m']=five.map(l=>{const [ts,open,high,low,close]=l.split(',').map(Number);assert.ok(Number.isSafeInteger(ts)&&ts%300000===0&&[open,high,low,close].every(v=>Number.isFinite(v)&&v>0)&&low<=Math.min(open,close)&&high>=Math.max(open,close));return {ts,closeTs:ts+300000,open,high,low,close,volume:null,turnover:null};});
 assert.ok(rows['5m'].every((x,i)=>!i||x.ts>rows['5m'][i-1].ts));
 const analyzer=d=>createReplayCoordinator().analyze(d);
-const old=createFourFrameReading(analyzer,EventAnchoredProfileEngine,MARKET_REGIME_POLICY);
+let oldLocal=null;
+const old=createFourFrameReading(d=>{const a=analyzer(d);if(d.interval==='15')oldLocal=a;return a;},EventAnchoredProfileEngine,MARKET_REGIME_POLICY);
 const large=createLargeCore(d=>{assert.ok(['D','240','60'].includes(d.interval),'lower frame passed into large core');return analyzer(d);},EventAnchoredProfileEngine,MARKET_REGIME_POLICY);
 const small=createSmallCore(),START=Date.UTC(2024,9,1),END=Date.UTC(2025,9,1);
-const result={symbol,parity:0,local:0,localModules:{},isolation:0,pivotChecks:0,eventChecks:0,changes:{'15m':0,'5m':0},violations:[]};
+const result={symbol,parity:0,local:0,localModules:{},local15Parity:0,isolation:0,aggregateChecks:0,aggregateMismatch:0,pivotChecks:0,eventChecks:0,changes:{'15m':0,'5m':0},violations:[]};
 function data5(at){const end=upper(rows['5m'],at-LAG),allCandles=rows['5m'].slice(end-N,end);return {symbol,interval:'5',source:'Bybit',marketType:'Linear Perpetual',hostUsed:'archive-replay',archiveResearch:true,providerServerTimeMs:at,serverTimeMs:at,timeSource:'provider',fetchedAtLocalMs:at+500,allCandles,closedCandles:[],quality:{requestedCount:N,totalFetched:allCandles.length,responseShortfall:N-allCandles.length,invalidRows:0,duplicates:0,identicalDuplicateCount:0,conflictingDuplicateCount:0,conflictingDuplicateTimestamps:[],rawOutOfOrderCount:0,rawOrderExpected:'descending'}};}
 const opts={maxProviderTimeSpreadMs:300,closedCandleCount:N};
 function parent(at,compare){
@@ -45,7 +46,9 @@ function parent(at,compare){
 }
 function audit(at,compare){
  const {h,local,five}=parent(at,compare),before=JSON.stringify(h);
- const q=small.observe({context:h,local15:local,local5:five,at});assert.equal(q.status,'VALID',JSON.stringify(q.details??q.reason).slice(0,2000));assert.equal(q.decision,'WAIT');assert.equal(JSON.stringify(h),before);assert.ok(Object.isFrozen(h.frames));result.local++;
+ const q=small.observe({context:h,local15:local,local5:five,at});assert.equal(q.status,'VALID',JSON.stringify(q.details??q.reason??null).slice(0,2000));assert.equal(q.decision,'WAIT');assert.equal(JSON.stringify(h),before);assert.ok(Object.isFrozen(h.frames));result.local++;
+ if(compare){assert.ok(oldLocal);for(const [a,b] of [['a','b2a'],['b','b2b'],['c','b2c'],['d','b2d'],['regime','regime']])assert.deepEqual(q.local15[a],oldLocal[b],'15m '+a);result.local15Parity++;}
+ if(compare&&result.parity===1)console.log('FIRST_CUTOFF_VALID '+symbol+' '+at);
  for(const f of [q.local15,q.local5]){
   for(const k of ['a','b','c','d','regime']){const key=f.tf+':'+k,status=f[k]?.status??'UNKNOWN';result.localModules[key]??={};result.localModules[key][status]=(result.localModules[key][status]??0)+1;}
   for(const p of f.a.pivots){assert.ok(p.available_at_ms<=at&&p.source_time_ms<p.confirmed_at_ms);result.pivotChecks++;}
@@ -55,7 +58,9 @@ function audit(at,compare){
  const bad=small.observe({context:h,local15:local,local5:null,at});assert.equal(bad.status,'BLOCKED');assert.equal(JSON.stringify(h),before);result.isolation++;
 }
 // 4H cadence across the year for parity, independent local observations.
-// Dense 5m continuity for two separate 7-day windows in a fresh replay (same runner memory).
-for(let t=START;t<END;t+=14400000)audit(t+1000,true);
-assert.equal(result.parity,2190);
-fs.writeFileSync('split-'+symbol+'.json',JSON.stringify(result));console.log('SPLIT_AUDIT '+JSON.stringify(result));
+// Cross-check all native 5m OHLC against original 15m archive over the evaluation year.
+for(const b of rows['15m']){if(b.ts<START||b.ts>=END)continue;const i=upper(rows['5m'],b.closeTs),v=rows['5m'].slice(i-3,i);result.aggregateChecks++;if(v.length!==3||v.some((x,j)=>x.ts!==b.ts+j*300000)||[v[0].open,Math.max(...v.map(x=>x.high)),Math.min(...v.map(x=>x.low)),v[2].close].some((x,j)=>Math.abs(x-[b.open,b.high,b.low,b.close][j])>1e-8))result.aggregateMismatch++;}
+assert.equal(result.aggregateChecks,35040);assert.equal(result.aggregateMismatch,0);
+try{for(let t=START;t<END;t+=14400000){audit(t+1000,true);if(result.parity%365===0)console.log('PARITY_PROGRESS '+symbol+' '+result.parity);}assert.equal(result.parity,2190);assert.equal(result.local15Parity,2190);assert.equal(result.isolation,2190);}
+catch(e){result.violations.push({name:e.name,message:String(e.message).slice(0,4000),stack:String(e.stack).slice(0,4000)});throw e;}
+finally{fs.writeFileSync('split-'+symbol+'.json',JSON.stringify(result));console.log('SPLIT_AUDIT '+JSON.stringify(result));}
