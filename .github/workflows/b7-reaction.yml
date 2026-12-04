@@ -1,0 +1,76 @@
+name: B7 local reaction experiment
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/b7-reaction/**','.github/workflows/b7-reaction.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get pinned original archives
+        run: |
+          mkdir -p mtf_data
+          base=https://raw.githubusercontent.com/mestoness/btc-eth-candles-history/9ca04178df06ce649f00779a49e11094fe5b1c70
+          while read -r sha name; do
+            curl --fail --location --retry 2 --max-time 120 "$base/$name" -o "mtf_data/$name"
+            actual="$(git hash-object "mtf_data/$name")"
+            if [ "$actual" != "$sha" ]; then
+              echo "Archive hash mismatch: $name expected=$sha actual=$actual" >&2
+              exit 1
+            fi
+            echo "Verified $name $actual"
+          done <<'EOF'
+          23de24d2530ec17b546528107d6cc09406bfee9b BTCUSDT_D.csv
+          f3b0bfa1fa36611c9bf93ade8d0b4c06958fd125 ETHUSDT_D.csv
+          1628d548488c28bacb7c237383895f46e4571831 BTCUSDT_240.csv
+          538a834150c6c6c01df402ecd0f2ec2c3d57f55d ETHUSDT_240.csv
+          5c552f546d4e5fabb7be756d855db8f879059731 BTCUSDT_60.csv
+          1d2b005987c3a07e5f3dd4ab0eda69fb8c308bbb ETHUSDT_60.csv
+          a9eaa48239571e3e7a26ffb08d3b9a9a4649b5fe BTCUSDT_15.csv
+          1163af45a11d2b1fcbcea16c2beb0b42addfe7a7 ETHUSDT_15.csv
+          EOF
+      - name: Verified native 5m archive
+        run: |
+          pip install pandas==2.2.3 pyarrow==19.0.1 huggingface-hub==0.30.2
+          python frozen/tools/f_five_minute_archive.py mtf_data
+      - name: Isolated local reaction and SL TP replay
+        run: |
+          cd frozen
+          python ../research/research/b7-core-split/prepare.py
+          cp ../research/research/b7-core-split/*.mjs tools/split-runtime/
+          cp ../research/research/b7-reaction/*.mjs tools/split-runtime/
+          for f in tools/split-runtime/*.mjs; do node --check "$f"; done
+          node tools/split-runtime/reaction.test.mjs
+          node tools/split-runtime/replay-reaction.mjs ../mtf_data ${{ matrix.symbol }}
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-reaction-${{ matrix.symbol }}
+          path: |
+            frozen/reaction-report-*.json
+            frozen/reaction-*.jsonl
+            frozen/tools/split-runtime/adaptation-manifest.json
