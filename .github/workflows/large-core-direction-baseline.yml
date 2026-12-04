@@ -1,0 +1,31 @@
+name: Large core directional baseline
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-direction-baseline/**','.github/workflows/large-core-direction-baseline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: large-core-interpretation-*
+          run-id: 47294556458
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: interpretation-artifacts
+      - run: node research/large-core-direction-baseline/replay.mjs interpretation-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: large-core-direction-baseline
+          path: direction-baseline.json
