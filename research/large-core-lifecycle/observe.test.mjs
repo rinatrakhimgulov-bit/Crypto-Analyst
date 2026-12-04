@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';import {createObserver} from './observe.mjs';
+const H=3600000,base=24*H*200+1000;
+const q=(i,{global='UP',r4='WITH',r1='WITH',reg4='UPTREND',reg1='UPTREND',price=100,id='a',ta=null,bias4='BULLISH'}={})=>{
+ const at=base+i*H,fr=(rel,reg,step,bias='NEUTRAL')=>({relation:rel,regime:reg,bias,closedAt:Math.floor((at-1000)/step)*step,transitionId:null,transitionAt:null});
+ const h1=fr(r1,reg1,H);h1.transitionId=id;h1.transitionAt=ta;
+ return {status:'VALID',at,global,price,frames:{day:fr('WITH','UPTREND',24*H),h4:fr(r4,reg4,4*H,bias4),h1}};
+};
+let n=0;const check=fn=>{fn();n++};
+check(()=>{const o=createObserver();assert.equal(o.observe(q(0)).state,'NO_ACTIVE_CORRECTION');assert.equal(o.observe(q(1,{r1:'AGAINST',price:98})).state,'PULLBACK_1H')});
+check(()=>{const o=createObserver();o.observe(q(0));const a=o.observe(q(1,{r4:'AGAINST',r1:'AGAINST',price:97}));assert.equal(a.episode.preCorrectionClose,100);assert.equal(a.state,'CORRECTION_4H')});
+check(()=>{const o=createObserver();o.observe(q(0,{r1:'AGAINST',price:98}));assert.equal(o.observe(q(1,{r1:'AGAINST',price:96})).episode.extreme,96)});
+check(()=>{const o=createObserver();o.observe(q(0));o.observe(q(1,{r4:'AGAINST',r1:'AGAINST',price:98}));const a=o.observe(q(2,{r4:'AGAINST',r1:'WITH',price:99,id:'b',ta:base+2*H-500}));assert.equal(a.state,'LOCAL_RECOVERY');assert.equal(a.global,'UP')});
+check(()=>{const o=createObserver();o.observe(q(0,{r4:'AGAINST',r1:'AGAINST'}));assert.equal(o.observe(q(1,{r4:'AGAINST',r1:'WITH',id:'a'})).state,'UNRESOLVED_RECOVERY')});
+check(()=>{const o=createObserver();o.observe(q(0));o.observe(q(1,{r4:'AGAINST',r1:'AGAINST'}));o.observe(q(2,{r4:'AGAINST',id:'b',ta:base+2*H-500}));assert.ok(o.observe(q(3,{r1:'AGAINST',r4:'AGAINST'})).events.some(x=>x.type==='RECOVERY_LOST'))});
+check(()=>{const o=createObserver();o.observe(q(0,{r1:'AGAINST'}));assert.ok(o.observe(q(1)).events.some(x=>x.type==='STRUCTURAL_REALIGNMENT'))});
+check(()=>{const o=createObserver();o.observe(q(0,{r1:'AGAINST'}));assert.ok(o.observe(q(1,{global:'DOWN'})).events.some(x=>x.type==='DAILY_STRUCTURE_CHANGED'))});
+check(()=>{const o=createObserver();o.observe(q(0,{r1:'AGAINST'}));assert.ok(o.observe(q(3,{r1:'AGAINST'})).events.some(x=>x.type==='CENSORED_GAP'))});
+check(()=>{const o=createObserver();assert.equal(o.observe(q(0,{r1:'AGAINST'})).episode.leftCensored,true);assert.equal(o.finish().type,'CENSORED_END')});
+check(()=>{const o=createObserver();const x=q(0);x.frames.h1.transitionAt=x.at+1;assert.throws(()=>o.observe(x),/FRAME_CAUSALITY/)});
+check(()=>{const o=createObserver();o.observe(q(0));assert.throws(()=>o.observe(q(0)),/ORDER/)});
+check(()=>{const o=createObserver();const x=q(0),b=JSON.stringify(x);assert.equal(o.observe(x).decision_authority,'NONE');assert.equal(JSON.stringify(x),b)});
+check(()=>{const o=createObserver();assert.equal(o.observe(q(0,{reg4:'IMPULSE',bias4:'BEARISH'})).state,'CORRECTION_4H')});
+console.log('LIFECYCLE_TESTS',n);

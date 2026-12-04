@@ -1,0 +1,36 @@
+name: Large core correction lifecycle research
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-lifecycle/**','.github/workflows/large-core-lifecycle.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: large-core-interpretation-${{ matrix.symbol }}
+          run-id: 47294556458
+          github-token: ${{ github.token }}
+          path: interpretation-artifacts
+      - run: |
+          node research/large-core-lifecycle/observe.test.mjs
+          node research/large-core-lifecycle/replay.mjs interpretation-artifacts ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: large-core-lifecycle-${{ matrix.symbol }}
+          path: lifecycle-*.json
