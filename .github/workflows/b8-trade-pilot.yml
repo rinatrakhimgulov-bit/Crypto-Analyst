@@ -1,0 +1,63 @@
+name: B8 R1 matched trade timing pilot
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/execution.py','research/b8-candle-intelligence/test_execution.py','research/b8-candle-intelligence/trade_replay.py','research/b8-candle-intelligence/trade_summary.py','.github/workflows/b8-trade-pilot.yml']
+  workflow_dispatch:
+    inputs:
+      cases_per_shard:
+        description: '4 for pilot, all for full cohort'
+        required: true
+        default: '4'
+        type: choice
+        options: ['4','all']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        week: ['2026-10-05','2026-10-12','2026-10-19','2026-10-26']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: |
+          python research/b8-candle-intelligence/test_patterns.py
+          python research/b8-candle-intelligence/test_core.py
+          python research/b8-candle-intelligence/test_hypothesis.py
+          python research/b8-candle-intelligence/test_execution.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: python research/b8-candle-intelligence/trade_replay.py validation ${{ matrix.symbol }} ${{ matrix.week }} "${{ inputs.cases_per_shard || '4' }}" trade
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b8-trade-${{ matrix.symbol }}-${{ matrix.week }}
+          path: trade/
+  summary:
+    needs: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: b8-trade-*
+          path: shards
+      - run: python research/b8-candle-intelligence/trade_summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-trade-summary
+          path: b8-trade-summary.json
