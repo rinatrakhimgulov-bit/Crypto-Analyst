@@ -1,0 +1,87 @@
+name: Unified large core R1 replay
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-unified-r1/**','.github/workflows/large-core-unified-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        source: [OKX, BYBIT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '2bf057d97cbb937598f0723880cb4aac7802fa0e'
+          path: components
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Synthetic tests
+        run: node research/research/large-core-unified-r1/unified.test.mjs
+      - uses: actions/download-artifact@v4
+        if: matrix.source == 'OKX'
+        with:
+          name: zone-ab-okx-${{ matrix.symbol }}
+          run-id: 47309300082
+          github-token: ${{ github.token }}
+          path: okx
+      - name: Native archive
+        if: matrix.source == 'BYBIT'
+        run: |
+          pip install pandas pyarrow huggingface_hub
+          python components/research/large-core-holdout-2026/native.py mtf_data ${{ matrix.symbol }}
+      - name: Verify OKX archive
+        if: matrix.source == 'OKX'
+        run: |
+          cp -r okx/mtf_data mtf_data
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('mtf_data')
+          s='${{ matrix.symbol }}'
+          m=json.loads((p/(s+'-manifest.json')).read_text())
+          for r in m['files']:
+           code={'1Dutc':'D','4H':'240','1H':'60'}[r['bar']]
+           assert hashlib.sha256((p/(s+'_'+code+'.csv')).read_bytes()).hexdigest()==r['sha256']
+          PY
+      - name: Unified replay
+        run: |
+          cd frozen
+          mkdir -p tools/holdout
+          cp ../research/research/large-core-unified-r1/{unified,replay}.mjs tools/holdout/
+          cp ../components/research/b7-core-split/large-core.mjs tools/holdout/
+          cp ../components/research/large-core-interpretation/interpret.mjs tools/holdout/
+          cp ../components/research/large-core-lifecycle/observe.mjs tools/holdout/
+          cp ../components/research/large-core-multiscale-r1/scales.mjs tools/holdout/
+          cp ../components/research/large-core-hierarchy-r1/hierarchy.mjs tools/holdout/
+          cp ../components/research/large-core-dynamics-r1/dynamics.mjs tools/holdout/
+          cp ../components/research/large-core-zone-memory-r2/memory.mjs tools/holdout/
+          node tools/holdout/replay.mjs ../mtf_data ${{ matrix.symbol }} ${{ matrix.source }}
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unified-r1-${{ matrix.source }}-${{ matrix.symbol }}
+          path: |
+            frozen/unified-*.json
+            mtf_data/*-manifest.json
