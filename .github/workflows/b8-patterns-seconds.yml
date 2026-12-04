@@ -1,0 +1,54 @@
+name: B8 full pattern catalog and independent seconds probe
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/*.py','research/b8-candle-intelligence/requirements.txt','.github/workflows/b8-patterns-seconds.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt
+      - run: python research/b8-candle-intelligence/test_patterns.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: python research/b8-candle-intelligence/pattern_replay.py validation ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-catalog-${{ matrix.symbol }}
+          path: pattern-*.json
+  seconds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt
+      - run: python research/b8-candle-intelligence/test_patterns.py
+      - run: python research/b8-candle-intelligence/seconds_probe.py b8-seconds ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b8-seconds-${{ matrix.symbol }}
+          path: b8-seconds/
