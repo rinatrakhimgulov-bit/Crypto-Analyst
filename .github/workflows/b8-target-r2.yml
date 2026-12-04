@@ -1,0 +1,58 @@
+name: B8 target-only independent decision R2
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/target_core.py','research/b8-candle-intelligence/test_target_core.py','research/b8-candle-intelligence/target_replay.py','research/b8-candle-intelligence/target_summary.py','.github/workflows/b8-target-r2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        week: ['2026-10-05','2026-10-12','2026-10-19','2026-10-26']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: |
+          python research/b8-candle-intelligence/test_target_core.py
+          python research/b8-candle-intelligence/test_execution.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - uses: actions/download-artifact@v4
+        with:
+          name: b8-trade-${{ matrix.symbol }}-${{ matrix.week }}
+          run-id: 47344214024
+          github-token: ${{ github.token }}
+          path: r1
+      - run: python research/b8-candle-intelligence/target_replay.py validation r1 ${{ matrix.symbol }} ${{ matrix.week }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-target-${{ matrix.symbol }}-${{ matrix.week }}
+          path: '*-r2.json'
+  summary:
+    needs: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: b8-target-*
+          path: shards
+      - run: python research/b8-candle-intelligence/target_summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-target-summary
+          path: b8-target-summary.json
