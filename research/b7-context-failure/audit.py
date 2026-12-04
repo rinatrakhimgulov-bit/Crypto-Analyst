@@ -62,7 +62,7 @@ for c in bridge['cases']:
  for m in ('baseline','frozen_5m','bridge_1m'):
   q=c[m]
   if q['result'] in ('TP','SL'):
-   row['trades'][m]={'result':q['result'],'net':q['net'],'gross':q['gross'],'riskPct':q['risk']/q['entry'],'costR':q['gross']-q['net'],'delayMinutes':(q['fill']-fill)/M}
+   row['trades'][m]={'result':q['result'],'net':q['net'],'gross':q['gross'],'riskPct':abs(q['entry']-q['stop'])/q['entry'],'costR':q['gross']-q['net'],'delayMinutes':(q['fill']-fill)/M}
  cases.append(row)
 def summarize(a):
  valid=[x for x in a if not x.get('invalidOriginal')]
