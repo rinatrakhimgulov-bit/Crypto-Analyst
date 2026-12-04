@@ -1,0 +1,139 @@
+name: Integrated R1 browser parity and publish
+on:
+  push:
+    branches: [delivery/chart-1m-2026-12-04]
+    paths: ['delivery/integrated-r1/**','.github/workflows/deploy-integrated-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: zone-ab-okx-${{ matrix.symbol }}
+          run-id: 47309300082
+          github-token: ${{ github.token }}
+          path: archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: unified-r1-OKX-${{ matrix.symbol }}
+          run-id: 47311338171
+          github-token: ${{ github.token }}
+          path: upper
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: node frozen/tools/split-runtime/parity.mjs archive/mtf_data validation/lower validation/results upper/frozen/unified-OKX-${{ matrix.symbol }}.json ${{ matrix.symbol }}
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - run: npm ci --no-audit --no-fund
+        working-directory: frozen
+      - run: npx esbuild tools/split-runtime/browser.mjs --bundle --platform=browser --format=iife --outfile=integrated.js
+        working-directory: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: chart-1m-preview-verified
+          run-id: 47331091556
+          github-token: ${{ github.token }}
+          path: chart
+      - run: python delivery/delivery/integrated-r1/inject.py chart/preview.html frozen/integrated.js frozen/integrated.html
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+        working-directory: frozen
+      - run: |
+          cp delivery/delivery/chart-1m/browser.test.cjs frozen/chart.test.cjs
+          node frozen/chart.test.cjs frozen/integrated.html
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.engine == 'chromium'
+        with:
+          name: integrated-r1-browser-candidate
+          path: frozen/integrated.html
+  assemble:
+    needs: [parity,browser]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 47331091556
+          github-token: ${{ github.token }}
+          path: oldsite
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-browser-candidate
+          path: candidate
+      - run: |
+          mkdir site
+          tar xf oldsite/artifact.tar -C site
+          mkdir site/preview/integrated-r1
+          cp candidate/integrated.html site/preview/integrated-r1/index.html
+          cp candidate/integrated.html site/preview/integrated-r1/CryptoAnalyst.html
+          printf '%s\n' "$GITHUB_SHA" > site/preview/integrated-r1/build.txt
+          sha256sum site/preview/integrated-r1/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
