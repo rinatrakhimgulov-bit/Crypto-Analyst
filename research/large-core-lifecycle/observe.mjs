@@ -20,11 +20,13 @@ export function createObserver(){
   else if(prior&&q.global!==prior.global)end('DAILY_STRUCTURE_CHANGED');
   const continuous=prior&&!gap&&q.global===prior.global;
   // Episode starts only on evidence against daily direction. First sample is left-censored.
+  let started=false;
   if(!episode&&(adverse4||adverse1)){
+   started=true;
    episode={id:++serial,global:q.global,start:q.at,startPrice:q.price,preCorrectionClose:continuous?prior.price:null,leftCensored:!continuous,extreme:q.price,extremeAt:q.at,stage:adverse4?'CORRECTION_4H':'PULLBACK_1H',hadAdverse4:adverse4,recoveryCount:0};
    events.push({type:'START',at:q.at,episode:{...episode}});
   }
-  if(episode){
+  if(episode&&!started){
    const e=episode;
    if(g*(q.price-e.extreme)<0){e.extreme=q.price;e.extremeAt=q.at;events.push({type:'NEW_ADVERSE_CLOSE',at:q.at,episode:{...e}})}
    e.hadAdverse4 ||= adverse4;

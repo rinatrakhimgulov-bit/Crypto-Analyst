@@ -20,4 +20,6 @@ check(()=>{const o=createObserver();const x=q(0);x.frames.h1.transitionAt=x.at+1
 check(()=>{const o=createObserver();o.observe(q(0));assert.throws(()=>o.observe(q(0)),/ORDER/)});
 check(()=>{const o=createObserver();const x=q(0),b=JSON.stringify(x);assert.equal(o.observe(x).decision_authority,'NONE');assert.equal(JSON.stringify(x),b)});
 check(()=>{const o=createObserver();assert.equal(o.observe(q(0,{reg4:'IMPULSE',bias4:'BEARISH'})).state,'CORRECTION_4H')});
+check(()=>{const o=createObserver();o.observe(q(0));const a=o.observe(q(1,{r4:'AGAINST',r1:'WITH',price:99}));assert.equal(a.state,'CORRECTION_4H');assert.ok(!a.events.some(x=>x.type==='LOCAL_RECOVERY'))});
+check(()=>{const o=createObserver();const a=o.observe(q(0,{global:'DOWN',r4:'AGAINST',r1:'AGAINST',price:100}));assert.equal(a.state,'CORRECTION_4H');assert.equal(o.observe(q(1,{global:'DOWN',r4:'AGAINST',r1:'AGAINST',price:105})).episode.extreme,105)});
 console.log('LIFECYCLE_TESTS',n);
