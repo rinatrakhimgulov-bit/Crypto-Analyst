@@ -29,7 +29,7 @@ jobs:
           path: multiscale
       - run: |
           node research/large-core-hierarchy-r1/hierarchy.test.mjs
-          node research/large-core-hierarchy-r1/replay.mjs multiscale ${{ matrix.symbol }}
+          node research/large-core-hierarchy-r1/replay.mjs multiscale/frozen ${{ matrix.symbol }}
       - uses: actions/upload-artifact@v4
         with:
           name: large-core-hierarchy-r1-${{ matrix.symbol }}
