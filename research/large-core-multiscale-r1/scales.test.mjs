@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {describe} from './scales.mjs';
+let n=0;for(const g of ['UP','DOWN']){const o=g==='UP'?'DOWN':'UP';for(const [a,b,c,expected] of [[g,g,g,'ALL_WITH'],[o,o,o,'ALL_AGAINST'],[o,g,g,'LOCAL_AGAINST'],[g,o,o,'LOCAL_WITH_LARGER_AGAINST'],[o,o,g,'LOCAL_INTERMEDIATE_AGAINST'],[g,g,o,'LOCAL_INTERMEDIATE_WITH'],[g,o,g,'MIXED'],[o,g,o,'MIXED'],['UNESTABLISHED',g,g,'UNESTABLISHED_SCALE']]){assert.equal(describe(g,{2:{state:a},5:{state:b},8:{state:c}}),expected);n++}}
+assert.equal(describe('UNESTABLISHED',{}),'UNKNOWN_GLOBAL');console.log('MULTISCALE_TESTS',n+1);

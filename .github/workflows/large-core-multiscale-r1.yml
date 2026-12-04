@@ -1,0 +1,61 @@
+name: Large core independent multiscale structure research
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-multiscale-r1/**','.github/workflows/large-core-multiscale-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '6d6080025a93d90e890521373b9ae50836b4ac91'
+          path: frozen-observer
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify native archive and export
+        run: |
+          pip install pandas pyarrow huggingface_hub
+          python research/research/large-core-holdout-2026/native.py mtf_data ${{ matrix.symbol }}
+      - name: Run frozen multiscale analysis
+        run: |
+          cd frozen
+          mkdir -p tools/holdout
+          cp ../research/research/large-core-multiscale-r1/{replay,scales,scales.test}.mjs tools/holdout/
+          node tools/holdout/scales.test.mjs
+          cp ../frozen-observer/research/b7-core-split/large-core.mjs tools/holdout/
+          cp ../frozen-observer/research/large-core-interpretation/interpret.mjs tools/holdout/
+          cp ../frozen-observer/research/large-core-lifecycle/observe.mjs tools/holdout/
+          node --check tools/holdout/replay.mjs
+          node tools/holdout/replay.mjs ../mtf_data ${{ matrix.symbol }}
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: large-core-multiscale-r1-${{ matrix.symbol }}
+          path: |
+            frozen/multiscale-*.json
+            mtf_data/*-manifest.json
