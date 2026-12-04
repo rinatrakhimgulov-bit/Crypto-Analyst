@@ -1,0 +1,37 @@
+name: B8 independent unified candle core R1
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/core.py','research/b8-candle-intelligence/test_core.py','research/b8-candle-intelligence/core_replay.py','.github/workflows/b8-core-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: python research/b8-candle-intelligence/test_patterns.py
+      - run: python research/b8-candle-intelligence/test_core.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: b8-seconds-${{ matrix.symbol }}
+          run-id: 47335448024
+          github-token: ${{ github.token }}
+          path: seconds
+      - run: python research/b8-candle-intelligence/core_replay.py seconds ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b8-unified-core-${{ matrix.symbol }}
+          path: b8-core-*.json
