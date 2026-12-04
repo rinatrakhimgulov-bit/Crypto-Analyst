@@ -1,0 +1,38 @@
+name: B8 frozen B7 hypothesis context R1
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/hypothesis.py','research/b8-candle-intelligence/test_hypothesis.py','research/b8-candle-intelligence/context_replay.py','.github/workflows/b8-hypothesis-context-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: python research/b8-candle-intelligence/test_patterns.py
+      - run: python research/b8-candle-intelligence/test_core.py
+      - run: python research/b8-candle-intelligence/test_hypothesis.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: python research/b8-candle-intelligence/context_replay.py validation ${{ matrix.symbol }} context
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b8-hypothesis-context-${{ matrix.symbol }}
+          path: context/
