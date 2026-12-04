@@ -34,7 +34,16 @@ def aggregate(rows,step):
     return [combine(rows[i:i+n]) for i in range(0,len(rows),n)]
 def combine(rows):
     if not rows:raise ValueError('EMPTY')
-    return Bar(rows[0].ts,rows[0].o,max(b.h for b in rows),min(b.l for b in rows),rows[-1].c,sum(b.v for b in rows),sum(b.q for b in rows))
+    # OKX no-trade seconds carry the preceding close; they are not actual trades.
+    # A traded parent opens/closes at the first/last traded child. Empty parents
+    # retain the carried close, with zero base volume and quote turnover.
+    if any(b.v==0 and (b.q!=0 or not b.o==b.h==b.l==b.c) for b in rows):
+        raise ValueError('INVALID_NO_TRADE_CHILD')
+    traded=[b for b in rows if b.v>0]
+    if not traded:
+        if any(b.c!=rows[0].c for b in rows):raise ValueError('NO_TRADE_PRICE_CHANGE')
+        return Bar(rows[0].ts,rows[0].c,rows[0].c,rows[0].c,rows[0].c,0,0)
+    return Bar(rows[0].ts,traded[0].o,max(b.h for b in traded),min(b.l for b in traded),traded[-1].c,sum(b.v for b in traded),sum(b.q for b in traded))
 def measure(b,prior):
     if len(prior)<20:raise ValueError('WARMUP')
     past=prior[-20:]
@@ -57,6 +66,6 @@ def read_prefix(history,seconds,parent_start,elapsed,asof):
     result=catalog(history+[partial],60000)
     # A nonzero raw TA-Lib result can describe neutral geometry, not necessarily direction.
     flags={name:int(x[-1]) for name,x in result.items() if x[-1]!=0}
-    return dict(state='CONFIRMED' if elapsed==60 else 'FORMING',elapsed=elapsed,patterns=flags,anatomy=measure(partial,history),
+    return dict(state='CONFIRMED' if elapsed==60 else 'FORMING',elapsed=elapsed,patterns=flags,noTrades=partial.v==0,activeSeconds=sum(b.v>0 for b in visible),anatomy=measure(partial,history),
                 volumeByChildBody={'up':sum(b.v for b in visible if b.c>b.o),'down':sum(b.v for b in visible if b.c<b.o),'flat':sum(b.v for b in visible if b.c==b.o)},
                 decisionAuthority='NONE')

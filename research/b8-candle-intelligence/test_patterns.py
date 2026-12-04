@@ -25,6 +25,11 @@ class Tests(unittest.TestCase):
         for step in (5000,15000,30000,60000):
             x=aggregate(a,step)
             self.assertEqual(combine(x),combine(a))
+    def test_no_trade_aggregation(self):
+        a=[Bar(0,100,100,100,100,0,0),Bar(1000,101,103,101,102,2,204),Bar(2000,102,102,102,102,0,0)]
+        self.assertEqual(combine(a),Bar(0,101,103,101,102,2,204))
+        self.assertEqual(combine(a[:1]),Bar(0,100,100,100,100,0,0))
+        with self.assertRaises(ValueError):combine([Bar(0,100,101,100,101,0,0)])
     def test_gap(self):
         with self.assertRaises(ValueError):aggregate(data()[:5]+data()[6:],5000)
     def test_early(self):
