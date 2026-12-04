@@ -1,0 +1,106 @@
+name: B8 R9b expanded regime candle archive
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/expanded_summary.py','.github/workflows/b8-regime-expanded-r9b.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        start: ['2026-06-01','2026-08-10','2026-09-07']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper
+      - uses: actions/checkout@v4
+        with:
+          ref: '2bf057d97cbb937598f0723880cb4aac7802fa0e'
+          path: uppercomponents
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: prior
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: python research/b8-candle-intelligence/regime_window.py ${{ matrix.start }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: regime-survey-${{ matrix.start }}-${{ matrix.symbol }}
+          run-id: 47372456833
+          github-token: ${{ github.token }}
+          path: archive
+      - run: python native-lower.py lower ${{ matrix.symbol }}
+      - name: Verify native archive hashes
+        run: |
+          python - <<'PY'
+          import json,hashlib,pathlib
+          s='${{ matrix.symbol }}'
+          for p,codes in [(pathlib.Path('archive/mtf_data'),{'1Dutc':'D','4H':'240','1H':'60'}),(pathlib.Path('lower'),{'15m':'15','5m':'5','1m':'1'})]:
+              m=json.loads((p/(s+'-manifest.json')).read_text())
+              for r in m['files']:
+                  assert hashlib.sha256((p/(s+'_'+codes[r['bar']]+'.csv')).read_bytes()).hexdigest()==r['sha256']
+          PY
+          cp archive/mtf_data/${{ matrix.symbol }}-manifest.json archive/mtf_data/upper-manifest.json
+          cp archive/frozen/unified-OKX-${{ matrix.symbol }}.json archive/mtf_data/
+      - name: Frozen B7 hypotheses
+        run: |
+          cd frozen
+          python ../upper/research/b7-core-split/prepare.py
+          cp ../upper/research/b7-core-split/small-core.mjs tools/split-runtime/
+          cp ../upper/research/b7-reaction/reaction.mjs tools/split-runtime/
+          cp ../upper/research/large-core-dynamics-r1/dynamics.mjs tools/split-runtime/
+          cp ../prior/research/b7-integrated-r1/handoff.mjs tools/split-runtime/
+          cp ../window-replay.mjs tools/split-runtime/replay.mjs
+          for week in $(cat ../weeks.txt); do
+            mkdir -p "../results/$week"
+            (cd "../results/$week" && node ../../frozen/tools/split-runtime/replay.mjs ../../archive/mtf_data ../../lower ${{ matrix.symbol }} "$week")
+          done
+          git diff --exit-code
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: python research/b8-candle-intelligence/test_atlas_matcher.py
+      - run: python research/b8-candle-intelligence/formation_study.py . ${{ matrix.start }} ${{ matrix.symbol }}
+      - run: python research/b8-candle-intelligence/regime_join.py . archive/mtf_data/unified-OKX-${{ matrix.symbol }}.json ${{ matrix.start }} ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expanded-${{ matrix.start }}-${{ matrix.symbol }}
+          path: |
+            regime-*.json
+            formation-*.html
+            results/*/reaction-report-*.json
+            lower/*-manifest.json
+  summary:
+    needs: replay
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: expanded-*
+          path: shards
+      - run: python research/b8-candle-intelligence/expanded_summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-expanded-r9b-summary
+          path: expanded-summary.json

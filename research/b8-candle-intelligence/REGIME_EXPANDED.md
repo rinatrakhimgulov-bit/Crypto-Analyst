@@ -1,0 +1,2 @@
+# R9b extended development archive
+Use all six prespecified successful survey windows, no selection on future candle outcomes. Reuse exact archived large-core outputs and upper OHLCV hashes. Fetch native lower OHLCV; frozen B7 replay with calendar substitution only. Apply unchanged R8 extraction and R9 context join. Reports missing shards; never fabricate unavailable candles. New windows are development data, not final unseen R11 holdout. No change to decision authority or production. The expanded sample remains observational and may overlap within a market.
