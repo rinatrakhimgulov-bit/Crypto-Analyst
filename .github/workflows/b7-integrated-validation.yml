@@ -66,7 +66,7 @@ jobs:
           cp archive/mtf_data/${{ matrix.symbol }}-manifest.json archive/mtf_data/upper-manifest.json
       - uses: actions/download-artifact@v4
         with:
-          name: integrated-validation-${{ matrix.symbol }}
+          name: integrated-r1-${{ matrix.symbol }}
           run-id: 47314012546
           github-token: ${{ github.token }}
           path: control
