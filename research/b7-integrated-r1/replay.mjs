@@ -31,7 +31,7 @@ for(let t=start;t<end;t+=M){
  const i=minuteSeries.closedIndex(t,at),minute=minuteSeries.candle(i);assert.ok(minute);
  if(t%F===0){
   const before=JSON.stringify(h),local=data(15,at),five=data(5,at),q=small.observe({context:h,local15:local,local5:five,at});
-  assert.equal(q.status,'VALID',JSON.stringify(q.details??q.reason).slice(0,2000));
+  assert.equal(q.status,'VALID',JSON.stringify(q.details??q.reason??null).slice(0,2000));
   assert.equal(q.local15.scope,scope);assert.equal(q.local5.scope,scope);
   assert.equal(JSON.stringify(h),before);
   const r=reaction.observe({q,context:h,bar5:five.allCandles.at(-1),bar15:local.allCandles.at(-1)});
