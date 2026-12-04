@@ -1,0 +1,57 @@
+name: B8 sequential candle analyst R4
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/sequence_analyst.py','research/b8-candle-intelligence/test_sequence_analyst.py','research/b8-candle-intelligence/sequence_replay.py','research/b8-candle-intelligence/sequence_summary.py','.github/workflows/b8-sequence-r4.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        week: ['2026-10-05','2026-10-12','2026-10-19','2026-10-26']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: python research/b8-candle-intelligence/test_minute_analyst.py
+      - run: python research/b8-candle-intelligence/test_sequence_analyst.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - uses: actions/download-artifact@v4
+        with:
+          name: b8-trade-${{ matrix.symbol }}-${{ matrix.week }}
+          run-id: 47344214024
+          github-token: ${{ github.token }}
+          path: r1
+      - run: python research/b8-candle-intelligence/sequence_replay.py validation r1 ${{ matrix.symbol }} ${{ matrix.week }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-r4-${{ matrix.symbol }}-${{ matrix.week }}
+          path: '*-r4.json'
+  summary:
+    needs: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: b8-r4-*
+          path: shards
+      - run: python research/b8-candle-intelligence/sequence_summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-r4-summary
+          path: b8-r4-summary.json
