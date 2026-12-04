@@ -1,0 +1,36 @@
+name: B8 causal candle formation R1
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/**','.github/workflows/b8-candle-intelligence-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --test research/b8-candle-intelligence/formation.test.mjs research/b7-candle-reading-r1/observer.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: node research/b8-candle-intelligence/replay.mjs validation ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b8-formation-r1-${{ matrix.symbol }}
+          path: b8-*.json
