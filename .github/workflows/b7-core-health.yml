@@ -1,0 +1,19 @@
+name: B7 core health diagnostics
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/b7-core-health/**','.github/workflows/b7-core-health.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node research/b7-core-health/core-health.test.mjs
