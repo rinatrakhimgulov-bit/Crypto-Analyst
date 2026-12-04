@@ -1,0 +1,119 @@
+name: B8 contextual candle formation R9
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/regime_*.py','.github/workflows/b8-regime-r9.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        period: [oct, nov]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: formation-${{ matrix.period }}-${{ matrix.symbol }}
+          run-id: 47369441601
+          github-token: ${{ github.token }}
+          path: formation
+      - uses: actions/download-artifact@v4
+        if: matrix.period == 'oct'
+        with:
+          name: unified-r1-OKX-${{ matrix.symbol }}
+          run-id: 47311338171
+          github-token: ${{ github.token }}
+          path: archive
+      - uses: actions/download-artifact@v4
+        if: matrix.period == 'nov'
+        with:
+          name: b7-november-${{ matrix.symbol }}
+          run-id: 47353777921
+          github-token: ${{ github.token }}
+          path: expected
+      - uses: actions/checkout@v4
+        if: matrix.period == 'nov'
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        if: matrix.period == 'nov'
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper
+      - uses: actions/checkout@v4
+        if: matrix.period == 'nov'
+        with:
+          ref: '2bf057d97cbb937598f0723880cb4aac7802fa0e'
+          path: uppercomponents
+      - uses: actions/checkout@v4
+        if: matrix.period == 'nov'
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: prior
+      - uses: actions/checkout@v4
+        if: matrix.period == 'nov'
+        with:
+          ref: '3d2e55d642edeae4886e775fabbe9b1504f53884'
+          path: nov-contract
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        if: matrix.period == 'nov'
+        with:
+          node-version: '22.16.0'
+      - name: Reproduce frozen November large core, verify identical archive
+        if: matrix.period == 'nov'
+        run: |
+          python nov-contract/research/b7-november-holdout/prepare.py
+          python native-upper.py mtf_data ${{ matrix.symbol }}
+          python - <<'PY'
+          import json,pathlib,hashlib
+          s='${{ matrix.symbol }}'
+          p=pathlib.Path('mtf_data')
+          old=json.loads((pathlib.Path('expected/mtf_data')/(s+'-manifest.json')).read_text())
+          new=json.loads((p/(s+'-manifest.json')).read_text())
+          assert old==new
+          for x in old['files']:
+            code={'1Dutc':'D','4H':'240','1H':'60'}[x['bar']]
+            assert hashlib.sha256((p/(s+'_'+code+'.csv')).read_bytes()).hexdigest()==x['sha256']
+          PY
+          cd frozen
+          node tools/holdout/replay.mjs ../mtf_data ${{ matrix.symbol }} OKX
+      - name: Join R8 observations to last published large-core context
+        run: |
+          if [ '${{ matrix.period }}' = oct ]; then
+            input="archive/frozen/unified-OKX-${{ matrix.symbol }}.json"
+          else
+            input="frozen/unified-OKX-${{ matrix.symbol }}.json"
+          fi
+          python research/b8-candle-intelligence/regime_join.py formation "$input" ${{ matrix.period }} ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regime-${{ matrix.period }}-${{ matrix.symbol }}
+          path: regime-*.json
+  summary:
+    needs: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: regime-*
+          path: shards
+      - run: python research/b8-candle-intelligence/regime_summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-regime-r9-summary
+          path: regime-summary.json
