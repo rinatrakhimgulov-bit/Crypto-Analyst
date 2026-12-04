@@ -1,0 +1,53 @@
+name: Large core causal movement dynamics R1
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-dynamics-r1/**','.github/workflows/large-core-dynamics-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bb0c0e95c8f953f17db4090059c6dcea847d3869
+          path: frozen-research
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: large-core-multiscale-r1-${{ matrix.symbol }}
+          run-id: 47300327081
+          github-token: ${{ github.token }}
+          path: multiscale
+      - name: Load verified native archive
+        run: |
+          pip install pandas pyarrow huggingface_hub
+          python frozen-research/research/large-core-holdout-2026/native.py mtf_data ${{ matrix.symbol }}
+      - name: Test and replay
+        run: |
+          cp frozen-research/research/large-core-hierarchy-r1/hierarchy.mjs research/large-core-dynamics-r1/hierarchy.mjs
+          node research/large-core-dynamics-r1/dynamics.test.mjs
+          node research/large-core-dynamics-r1/replay.mjs multiscale/frozen mtf_data ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: large-core-dynamics-r1-${{ matrix.symbol }}
+          path: |
+            dynamics-*.json
+            mtf_data/*-manifest.json
