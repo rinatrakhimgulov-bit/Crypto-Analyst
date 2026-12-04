@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createCandleReader} from './observer.mjs';
+const M=60000,rows=Array.from({length:80},(_,i)=>({ts:i*M,open:100+i,high:103+i,low:99+i,close:102+i,volume:10+i})),at=60*M+1000;
+const read=(a=rows,t=at)=>createCandleReader(a,M,'TEST').observe(t);
+test('geometry and exact causal times',()=>{const r=read(),b=r.candles.at(-1);assert.equal(r.closedAt,60*M);assert.equal(b.bodyFraction,.5);assert.equal(b.upperWickFraction,.25);assert.equal(b.lowerWickFraction,.25);assert.equal(b.closeLocation,.75);assert.equal(b.availableAt,60*M+500);assert.ok(r.candles.every(c=>c.availableAt<=at));});
+test('window counts and no decision authority',()=>{const r=read();for(const n of [3,5,10]){assert.equal(r.windows[n].bars,n);assert.equal(r.windows[n].up,n)}assert.equal(r.decision_authority,'NONE');assert.ok(Object.isFrozen(r.candles[0]));});
+test('future suffix cannot change earlier observation',()=>{const changed=rows.map((b,i)=>i<60?b:{...b,open:b.open+1000,high:b.high+1000,low:b.low+1000,close:b.close+1000,volume:99999});assert.deepEqual(read(),read(changed));assert.deepEqual(read(),read(rows.slice(0,60)));});
+test('same closed bar stable',()=>{const r=createCandleReader(rows,M,'TEST');assert.strictEqual(r.observe(at),r.observe(at+100));assert.equal(r.observe(61*M+1000).closedAt,61*M)});
+test('close lag respected',()=>{assert.equal(read(rows,60*M+499).closedAt,59*M);assert.equal(read(rows,60*M+500).closedAt,60*M)});
+test('flat range stays null not fabricated',()=>{const a=rows.map((b,i)=>i===59?{...b,open:159,high:159,low:159,close:159}:b);const b=read(a).candles.at(-1);assert.equal(b.bodyFraction,null);assert.equal(b.closeLocation,null);assert.equal(b.direction,'FLAT')});
+test('mirror anatomy',()=>{const a=rows.map(b=>({...b,open:1000-b.open,high:1000-b.low,low:1000-b.high,close:1000-b.close}));const x=read().candles.at(-1),y=read(a).candles.at(-1);assert.equal(y.direction,'DOWN');assert.equal(x.upperWickFraction,y.lowerWickFraction);assert.equal(y.closeLocation,1-x.closeLocation)});
+test('invalid gap, geometry, scope and warmup rejected',()=>{assert.throws(()=>read(rows.filter((_,i)=>i!==53)),/GAP/);assert.throws(()=>read(rows.map((b,i)=>i===55?{...b,high:1}:b)),/OHLCV/);assert.throws(()=>createCandleReader(rows,M,''),/SCOPE/);assert.throws(()=>read(rows,45*M+1000),/WARMUP/);});
+test('input immutable from caller perspective',()=>{const a=structuredClone(rows);const r=createCandleReader(a,M,'TEST');a[59].close=10000;assert.deepEqual(r.observe(at),read());});
