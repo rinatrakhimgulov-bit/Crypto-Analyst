@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
       - run: python research/b8-candle-intelligence/test_patterns.py
       - uses: actions/download-artifact@v4
         with:
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
       - run: python research/b8-candle-intelligence/test_patterns.py
       - run: python research/b8-candle-intelligence/seconds_probe.py b8-seconds ${{ matrix.symbol }}
       - uses: actions/upload-artifact@v4
