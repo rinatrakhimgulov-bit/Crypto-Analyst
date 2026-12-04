@@ -1,0 +1,36 @@
+name: Large core causal wave hierarchy R1
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-hierarchy-r1/**','.github/workflows/large-core-hierarchy-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: large-core-multiscale-r1-${{ matrix.symbol }}
+          run-id: 47300327081
+          github-token: ${{ github.token }}
+          path: multiscale
+      - run: |
+          node research/large-core-hierarchy-r1/hierarchy.test.mjs
+          node research/large-core-hierarchy-r1/replay.mjs multiscale ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: large-core-hierarchy-r1-${{ matrix.symbol }}
+          path: hierarchy-*.json
