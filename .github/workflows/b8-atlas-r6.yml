@@ -1,0 +1,34 @@
+name: B8 candle interpretation atlas R6
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/atlas_matcher.py','research/b8-candle-intelligence/test_atlas_matcher.py','research/b8-candle-intelligence/candle_interpretation_memory.json','docs/B8_CANDLE_ATLAS.html','.github/workflows/b8-atlas-r6.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt'
+      - run: python research/b8-candle-intelligence/test_atlas_matcher.py
+      - run: |
+          python - <<'PY'
+          import json,pathlib
+          a=json.loads(pathlib.Path('research/b8-candle-intelligence/candle_interpretation_memory.json').read_text())
+          html=pathlib.Path('docs/B8_CANDLE_ATLAS.html').read_text()
+          embedded=json.loads(html.split('const data=',1)[1].split(';let side=',1)[0])
+          assert a==embedded
+          print('ATLAS_PARITY',len(a['profiles']))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-candle-atlas
+          path: |
+            docs/B8_CANDLE_ATLAS.html
+            research/b8-candle-intelligence/candle_interpretation_memory.json
+            research/b8-candle-intelligence/ATLAS_CONTRACT.md
