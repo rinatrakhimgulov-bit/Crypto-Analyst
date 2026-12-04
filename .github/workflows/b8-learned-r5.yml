@@ -1,0 +1,89 @@
+name: B8 learned candle reader R5
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['research/b8-candle-intelligence/learned_*.py','research/b8-candle-intelligence/test_learned_reader.py','.github/workflows/b8-learned-r5.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        period: [oct, nov]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --only-binary=:all: -r research/b8-candle-intelligence/requirements.txt
+      - run: python research/b8-candle-intelligence/test_learned_reader.py
+      - uses: actions/download-artifact@v4
+        if: matrix.period == 'oct'
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: data
+      - uses: actions/download-artifact@v4
+        if: matrix.period == 'nov'
+        with:
+          name: b7-november-${{ matrix.symbol }}
+          run-id: 47353777921
+          github-token: ${{ github.token }}
+          path: data
+      - uses: actions/checkout@v4
+        if: matrix.period == 'nov'
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: frozen-native
+      - name: Restore exact November minute archive
+        if: matrix.period == 'nov'
+        run: |
+          cp data/lower/${{ matrix.symbol }}-manifest.json expected.json
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('frozen-native/research/b7-integrated-validation/native.py').read_text()
+          p=p.replace("ms('2026-10-05'),ms('2026-11-02'),ms('2026-11-30')","ms('2026-11-02'),ms('2026-11-30'),ms('2026-12-03')")
+          p=p.replace("[('15m','15',900000),('5m','5',300000),('1m','1',60000)]","[('1m','1',60000)]")
+          Path('native-minute.py').write_text(p)
+          PY
+          python native-minute.py data/lower ${{ matrix.symbol }}
+          python - <<'PY'
+          import json,pathlib
+          a=json.loads(pathlib.Path('expected.json').read_text())
+          b=json.loads(pathlib.Path('data/lower/${{ matrix.symbol }}-manifest.json').read_text())
+          assert next(x['sha256'] for x in a['files'] if x['bar']=='1m')==b['files'][0]['sha256']
+          PY
+      - run: python research/b8-candle-intelligence/learned_extract.py data ${{ matrix.period }} ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r5-${{ matrix.period }}-${{ matrix.symbol }}
+          path: |
+            ${{ matrix.period }}-${{ matrix.symbol }}.npz
+            ${{ matrix.period }}-${{ matrix.symbol }}.json
+  train:
+    needs: extract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r5-*
+          path: shards
+      - run: OPENBLAS_NUM_THREADS=2 python research/b8-candle-intelligence/learned_train.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b8-r5-learned-report
+          path: |
+            b8-r5-summary.json
+            b8-r5-model.json
