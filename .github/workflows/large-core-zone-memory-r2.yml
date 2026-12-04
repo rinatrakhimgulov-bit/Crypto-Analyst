@@ -1,0 +1,49 @@
+name: Large core zone memory R2
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/large-core-zone-memory-r2/**','.github/workflows/large-core-zone-memory-r2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Synthetic tests
+        run: node research/large-core-zone-memory-r2/memory.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: large-core-zone-lifecycle-r1-${{ matrix.symbol }}
+          run-id: 47305876960
+          github-token: ${{ github.token }}
+          path: r1
+      - name: Reproduce native source
+        run: |
+          pip install pandas pyarrow huggingface_hub
+          python research/large-core-holdout-2026/native.py mtf_data ${{ matrix.symbol }}
+      - name: Audit memory
+        run: |
+          cmp r1/mtf_data/${{ matrix.symbol }}-manifest.json mtf_data/${{ matrix.symbol }}-manifest.json
+          node research/large-core-zone-memory-r2/replay.mjs r1/frozen mtf_data ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: large-core-zone-memory-r2-${{ matrix.symbol }}
+          path: |
+            zone-memory-*.json
+            mtf_data/*-manifest.json
