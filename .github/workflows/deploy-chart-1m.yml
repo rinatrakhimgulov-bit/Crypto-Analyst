@@ -1,0 +1,84 @@
+name: Publish isolated 1M chart preview
+on:
+  push:
+    branches: [delivery/chart-1m-2026-12-04]
+    paths: ['delivery/chart-1m/**','.github/workflows/deploy-chart-1m.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: drive-candidate-exact
+          run-id: 47136993673
+          github-token: ${{ github.token }}
+          path: verified
+      - run: python delivery/chart-1m/patch.py verified/bplus-esm-phone-drive.html preview.html
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node delivery/chart-1m/browser.test.cjs preview.html
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.engine == 'chromium'
+        with:
+          name: chart-1m-preview-verified
+          path: preview.html
+  assemble:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 47136993673
+          github-token: ${{ github.token }}
+          path: oldsite
+      - uses: actions/download-artifact@v4
+        with:
+          name: chart-1m-preview-verified
+          path: candidate
+      - name: Preserve exact accepted site and add new route
+        run: |
+          set -euo pipefail
+          mkdir site
+          tar xf oldsite/artifact.tar -C site
+          test "$(sha256sum site/preview/b7/index.html | cut -d' ' -f1)" = a254a5614e063e685b161fb52a5218727ffcb06f8be1129f695f0aa9915e8302
+          test "$(sha256sum candidate/preview.html | cut -d' ' -f1)" = 95758c79efc099565ff20b3a109e5c2cd41b2862aa7fe35eaef38063fce5fd6c
+          mkdir site/preview/chart-1m
+          cp candidate/preview.html site/preview/chart-1m/index.html
+          cp candidate/preview.html site/preview/chart-1m/CryptoAnalyst.html
+          printf '%s\n' "$GITHUB_SHA" > site/preview/chart-1m/build.txt
+          find site -type f -print
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

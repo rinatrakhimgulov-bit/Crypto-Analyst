@@ -1,0 +1,2 @@
+# 1M graph-only isolated delivery
+Exact accepted browser artifact from run 47136993673, source 72d65cc..., reproducible hash-checked patch. No production or research B7/B8 source changes. Native OKX 1m REST candles and existing ticker lifecycle, graph-only WAIT, no 1m journal capture, no admission to B2/B7, Bybit unchanged. Existing Pages routes from accepted artifact preserved byte-for-byte; new route preview/chart-1m. Browser verification via mocked OKX API in Chromium and WebKit. Research kernels are not yet integrated in this browser preview.
