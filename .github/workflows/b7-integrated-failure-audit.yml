@@ -1,0 +1,42 @@
+name: Integrated R1 failure attribution OKX
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/b7-integrated-failure-audit/**','.github/workflows/b7-integrated-failure-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - uses: actions/download-artifact@v4
+        with:
+          name: unified-r1-OKX-${{ matrix.symbol }}
+          run-id: 47311338171
+          github-token: ${{ github.token }}
+          path: upper
+      - name: Read-only failure analysis
+        run: node research/b7-integrated-failure-audit/audit.mjs validation upper ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-failure-${{ matrix.symbol }}
+          path: failure-audit-*.json
