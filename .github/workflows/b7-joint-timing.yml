@@ -1,0 +1,55 @@
+name: B7 cooperative 5m and 1m timing
+on:
+  push:
+    branches: [feature/b7-decision-core-2026-12-03]
+    paths: ['research/b7-joint-timing/**','.github/workflows/b7-joint-timing.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5
+          path: frozen
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-reaction-${{ matrix.symbol }}
+          run-id: 47274879556
+          github-token: ${{ github.token }}
+          path: artifacts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: |
+          node research/research/b7-timing-1m/timing.test.mjs
+          node research/research/b7-joint-timing/minute-gate.test.mjs
+      - run: |
+          pip install pandas==2.2.3 pyarrow==19.0.1 huggingface-hub==0.30.2
+          python frozen/tools/f_five_minute_archive.py mtf_data
+          python research/research/b7-timing-1m/native1m.py mtf_data ${{ matrix.symbol }}
+      - run: node --max-old-space-size=6144 research/research/b7-joint-timing/replay.mjs mtf_data artifacts ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b7-joint-timing-${{ matrix.symbol }}
+          path: |
+            joint-*.json
+            mtf_data/*-1m-manifest.json
+            mtf_data/five-minute-manifest.json
