@@ -14,7 +14,7 @@ cp ../research/research/large-core-zone-memory-r2/memory.mjs tools/split-runtime
 cp ../research/research/large-core-unified-r1/unified.mjs tools/split-runtime/
 cp ../research/research/b7-integrated-r1/handoff.mjs tools/split-runtime/
 cp ../research/research/b7-reaction/reaction.mjs tools/split-runtime/
-cp ../delivery/delivery/integrated-r1/{runtime,browser,parity,spot-preview,trading-workspace,futures-preview,direction-audit}.mjs tools/split-runtime/
+cp ../delivery/delivery/integrated-r1/{runtime,browser,parity,spot-preview,trading-workspace,futures-preview,direction-audit,neutral-context}.mjs tools/split-runtime/
 # Copy only pinned calculator and trade journal modules into untracked paths.
 mkdir -p src/core/smart-calculator
 cp ../calculator/src/core/smart-calculator/*.mjs src/core/smart-calculator/
