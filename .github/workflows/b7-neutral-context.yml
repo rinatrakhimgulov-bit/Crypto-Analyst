@@ -1,0 +1,86 @@
+name: B7 neutral context — historical research only
+on:
+  push:
+    branches: [research/b7-neutral-context-2026-12-05]
+    paths: ['delivery/integrated-r1/**','.github/workflows/b7-neutral-context.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        start: ['2026-09-07','2026-10-05','2026-11-02']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/checkout@v4
+        with:
+          ref: 'de07366438e0f12fd255dfc0a1b1ce1c03f7ce17'
+          path: calculator
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper-source
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: lower-source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - name: Test neutral context and both directions
+        run: |
+          cp delivery/delivery/integrated-r1/neutral-context.test.mjs frozen/tools/split-runtime/
+          node frozen/tools/split-runtime/neutral-context.test.mjs
+      - uses: actions/download-artifact@v4
+        if: matrix.start == '2026-10-05'
+        with:
+          name: zone-ab-okx-${{ matrix.symbol }}
+          run-id: 47309300082
+          github-token: ${{ github.token }}
+          path: archive
+      - uses: actions/download-artifact@v4
+        if: matrix.start == '2026-10-05'
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - name: Fetch new calendar windows from native OKX history
+        if: matrix.start != '2026-10-05'
+        run: |
+          python delivery/delivery/integrated-r1/local-direction-window.py ${{ matrix.start }}
+          python native-upper.py archive/mtf_data ${{ matrix.symbol }}
+          python native-lower.py validation/lower ${{ matrix.symbol }}
+      - name: Compare original and local hypotheses
+        run: |
+          cp delivery/delivery/integrated-r1/local-direction-replay.mjs frozen/tools/split-runtime/
+          node frozen/tools/split-runtime/local-direction-replay.mjs archive/mtf_data validation/lower ${{ matrix.symbol }} ${{ matrix.start }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b7-neutral-ab-${{ matrix.start }}-${{ matrix.symbol }}
+          path: |
+            local-ab-report.json
+            local-ab-cases.json
+            archive/mtf_data/*-manifest.json
+            validation/lower/*-manifest.json
+          if-no-files-found: error
