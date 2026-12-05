@@ -1,0 +1,57 @@
+name: Build verified cosmetic B7 fix
+on:
+  push:
+    branches: [fix/approved-b7-direction-ui-2026-12-05]
+    paths: ['.github/workflows/build-approved-b7-ui.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/approved-b7-direction-ui-2026-12-05
+      - name: Apply only the locally tested UI patch
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          original=Path('backup/approved-ui-b7/CryptoAnalyst_SPOT_clean_preview(1).html')
+          raw=original.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='adf6f2df9aea4571b401ab73f972082c944de522d971d9d9577fdb6624cd78f1'
+          s=raw.decode('utf-8')
+          a=s.index('  function mountSpotPreview(document, host) {')
+          b=s.index('  // tools/split-runtime/browser.mjs',a)
+          s=s[:a]+Path('delivery/approved-b7-ui/mountSpotPreview.js').read_text()+s[b:]
+          def once(t,old,new):
+              assert t.count(old)==1
+              return t.replace(old,new,1)
+          s=once(s,'      spot.update(err || !s || !s.ctx || !s.trace ? null : s);','      const view = spot.update(err || !s || !s.ctx || !s.trace ? null : s);')
+          start=s.index('      status.textContent = "WAIT',s.index('    function paint(s, err) {'))
+          start=s.index('      status.textContent = "WAIT',start+1)
+          end=s.index('\n',start)
+          assert 's.trace.candidates.length' in s[start:end]
+          s=s[:start]+'      status.textContent = view.sides.length ? view.sides.join(" / ") + " · исследовательские гипотезы" : "WAIT · наблюдение LONG / SHORT";'+s[end:]
+          s=once(s,'<section class="card" id="spotDecisionLink"><h3>B7 · SPOT</h3>','<section class="card" id="spotDecisionLink"><h3>B7 · LONG / SHORT</h3>')
+          expected='0741b74b7440297493107be9f50374b22248ad6c3c513a49df91722cab06d9f0'
+          out=s.encode('utf-8')
+          digest=hashlib.sha256(out).hexdigest()
+          assert digest==expected,digest
+          p=Path('delivery/approved-b7-ui/CryptoAnalyst_B7_UI_corrected.html')
+          p.write_bytes(out)
+          p.with_name('SHA256SUMS').write_text(expected+'  '+p.name+'\n')
+          print('PASS: identical to locally tested corrected HTML; original intact')
+          PY
+          test "$(git hash-object delivery/approved-b7-ui/CryptoAnalyst_B7_UI_corrected.html)" = f1d32d18ca38008224f609f337d57ae95a6111a8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-b7-ui-corrected
+          path: delivery/approved-b7-ui/CryptoAnalyst_B7_UI_corrected.html
+      - name: Save tested HTML to isolated fix branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add delivery/approved-b7-ui/CryptoAnalyst_B7_UI_corrected.html delivery/approved-b7-ui/SHA256SUMS
+          git commit -m "Save byte-verified cosmetic LONG SHORT WAIT display fix"
+          git push origin HEAD:fix/approved-b7-direction-ui-2026-12-05
