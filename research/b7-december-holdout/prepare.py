@@ -7,7 +7,7 @@ def replace(src,dest,changes):
         a=a.replace(old,new)
     Path(dest).write_text(a)
 replace('upper/research/large-core-zone-ab-okx/native.py','native-upper.py',[("ms('2026-10-05'),ms('2026-11-02')","ms('2026-11-30'),ms('2026-12-05')")])
-replace('prior/research/b7-integrated-validation/native.py','native-lower.py',[("ms('2026-10-05'),ms('2026-11-30'),ms('2026-12-05')","ms('2026-11-30'),ms('2026-12-05'),ms('2026-12-05')")])
+replace('prior/research/b7-integrated-validation/native.py','native-lower.py',[("ms('2026-10-05'),ms('2026-11-02'),ms('2026-11-30')","ms('2026-11-30'),ms('2026-12-05'),ms('2026-12-05')")])
 p=Path('frozen/tools/holdout');p.mkdir(parents=True,exist_ok=True)
 replace('upper/research/large-core-unified-r1/replay.mjs',p/'replay.mjs',[("[['2026-10-05','2026-11-02']]","[['2026-11-30','2026-12-05']]")])
 shutil.copy('upper/research/large-core-unified-r1/unified.mjs',p)
