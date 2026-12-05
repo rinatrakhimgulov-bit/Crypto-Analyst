@@ -1,4 +1,5 @@
 import {createUpper,createLower,scopeFor,referenceAtOpen,minuteAnatomy,M,F,H,STEP} from './runtime.mjs';
+import {mountFuturesPreview,activeHypotheses} from './futures-preview.mjs';
 import {mountSpotPreview} from './spot-preview.mjs';
 const names={UP:'Вверх',DOWN:'Вниз',UNESTABLISHED:'Не определено'};
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:8}):'—';
@@ -8,7 +9,8 @@ const mount=({document,state,fetchSnapshot,enabled})=>{
  const card=document.createElement('section');card.className='card';card.id='integratedR1Card';old.parentNode.insertBefore(card,old);
  const title=document.createElement('h3');title.textContent='B7 · Объединённое ядро R1';card.append(title);
  const status=document.createElement('p');status.id='integratedR1Status';card.append(status);
- const spot=mountSpotPreview(document,card);
+ const futures=mountFuturesPreview(document,card);
+ const optionalSpot=document.createElement('details');const spotTitle=document.createElement('summary');spotTitle.textContent='Дополнительно: SPOT (только покупки)';optionalSpot.append(spotTitle);card.append(optionalSpot);const spot=mountSpotPreview(document,optionalSpot);
  const diagnostic=document.createElement('details');const diagnosticTitle=document.createElement('summary');diagnosticTitle.textContent='Подробности анализа B7';diagnostic.append(diagnosticTitle);const body=document.createElement('div');body.className='kv-list';diagnostic.append(body);card.append(diagnostic);
  const note=document.createElement('p');note.className='meta';note.textContent='Наблюдения закрытых свечей. Исследовательские гипотезы, не торговые сигналы. RR 1:2. Историческая точность цели не равна win rate.';card.append(note);
  old.hidden=true;old.style.display='none';
@@ -16,8 +18,8 @@ const mount=({document,state,fetchSnapshot,enabled})=>{
  let active=null,busy=false,disposed=false,timer=null,abort=null;
  function reset(symbol){return {symbol,upper:createUpper(symbol),lower:createLower(symbol),rows:{},ctx:null,trace:null,lastMinute:null,lastFive:null,lastHour:null,candidates:[],observedAt:null}}
  function paint(s,err){
-  spot.update(err||!s||!s.ctx||!s.trace?null:s);body.replaceChildren();if(err||!s||!s.ctx||!s.trace){status.textContent='WAIT · '+(err||'Ожидание согласованных данных');return}
-  status.textContent='WAIT · '+(s.trace.candidates.length?'Новая исследовательская гипотеза':'Наблюдение');
+  const valid=err||!s||!s.ctx||!s.trace?null:s;futures.update(valid);spot.update(valid);body.replaceChildren();if(err||!s||!s.ctx||!s.trace){status.textContent='WAIT · '+(err||'Ожидание согласованных данных');return}
+  const sides=[...new Set(activeHypotheses(s).map(c=>c.side))];status.textContent=sides.length?sides.join(' / ')+' · гипотезы B7 (решение: WAIT)':'WAIT · Наблюдение';
   row('Инструмент',s.symbol);row('Глобальная структура',names[s.ctx.global]??s.ctx.global);row('Фаза 4H',s.ctx.phase);row('Структура 1H',names[s.ctx.frames.h1.structure]??s.ctx.frames.h1.structure);row('Структура 15M / 5M',(names[s.trace.s15]??s.trace.s15)+' / '+(names[s.trace.s5]??s.trace.s5));row('Контекст B7',s.trace.reason);
   row('Анализ 5M',utc(s.trace.at));row('Получено приложением',utc(s.observedAt));
   if(s.anatomy){row('1M тело / верхняя / нижняя тень',[s.anatomy.bodyFraction,s.anatomy.upperWickFraction,s.anatomy.lowerWickFraction].map(v=>v==null?'—':(100*v).toFixed(1)+'%').join(' / '))}
@@ -66,7 +68,7 @@ const mount=({document,state,fetchSnapshot,enabled})=>{
       }
      }
     }
-    s.candidates=s.candidates.slice(-20);
+    s.candidates=s.candidates.filter(c=>!c.outcome&&c.ref?.status!=='INVALID_AT_OPEN'&&t<(c.ref?.fill??c.at)+72*H);
    }
    s.observedAt=Date.now();paint(s);
   }catch(e){if(state.symbol===symbol){active=reset(symbol);paint(null,String(e.message||e))}}
