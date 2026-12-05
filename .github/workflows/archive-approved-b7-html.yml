@@ -1,0 +1,55 @@
+name: Preserve exact user-approved B7 HTML
+on:
+  push:
+    branches: [backup/crypto-analyst-approved-ui-b7]
+    paths: ['.github/workflows/archive-approved-b7-html.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: backup/crypto-analyst-approved-ui-b7
+      - uses: actions/download-artifact@v4
+        with:
+          name: spot-calculator-preview-html
+          run-id: 47519067515
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Recover byte-identical uploaded snapshot
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          original=Path('candidate/integrated.html').read_bytes()
+          assert hashlib.sha256(original).hexdigest()=='199ca58076b602f21ee3ad19f25cb153ceb1b79d4d42a7f8d6ae93a6e8d54733'
+          lines=original.splitlines(keepends=True)
+          assert len(lines)==32504
+          # Differences identified by direct comparison with the user's uploaded HTML.
+          # Remove only the subsequently added B2C display projection (19 lines).
+          assert b'Display-only projection at the analysis cutoff' in lines[19917]
+          assert b'confirmedLevelsAsOf ?' in lines[19955]
+          assert b'result.b2c.confirmed_levels_as_of ?' in lines[29162]
+          result=b''.join(line for i,line in enumerate(lines,1) if not (19918<=i<=19930 or i==19956 or 29163<=i<=29167))
+          assert len(result)==2120444
+          digest=hashlib.sha256(result).hexdigest()
+          assert digest=='adf6f2df9aea4571b401ab73f972082c944de522d971d9d9577fdb6624cd78f1', digest
+          root=Path('backup/approved-ui-b7');root.mkdir(parents=True,exist_ok=True)
+          file=root/'CryptoAnalyst_SPOT_clean_preview(1).html'
+          file.write_bytes(result)
+          (root/'SHA256SUMS').write_text(digest+'  '+file.name+'\n')
+          (root/'README.md').write_text('# User-approved B7 interface reference\n\nExact byte-identical copy of the user-uploaded HTML, 2026-12-05.\n\nContains the original B7 research kernel, SPOT interface, calculator and journal. The LONG-only display restriction is preserved as part of this untouched reference; it does not establish a SHORT execution interface. This is a rollback/design reference, not a deployment or a claim of profitability. No source algorithms or existing branches are changed.\n\nHistorical comparison reports: Actions runs 47520475208 and 47520864541.\n')
+          PY
+          test "$(git hash-object 'backup/approved-ui-b7/CryptoAnalyst_SPOT_clean_preview(1).html')" = 92777b3d9a3e8aced53852da9461a96ac611e99b
+          (cd backup/approved-ui-b7 && sha256sum -c SHA256SUMS)
+      - name: Commit verified original snapshot only to backup branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup/approved-ui-b7
+          git commit -m "Archive byte-identical user-approved B7 HTML and SHA256"
+          git push origin HEAD:backup/crypto-analyst-approved-ui-b7
+          git ls-tree HEAD -- 'backup/approved-ui-b7/CryptoAnalyst_SPOT_clean_preview(1).html'
