@@ -1,0 +1,14 @@
+# Preregistered context comparison (2026-12-05)
+Exploratory joined audit of 625 original LONGs, matching trendline, AVWAP, zone, volume and cycle records by symbol, period, observation time, route and checking original outcomes, entry, TP. Trendline run 47510596462: all eight replay jobs and summary success. 126499 selected-line observations verified, not unique lines; all 16128 frames valid. 4H support below price in 625/625, resistance above in 618/625, third touch in 621/625. No simple presence filter. Nearest support <= .5 ATR exploratory matched effect +.237/+ .427 pp (23/33 equivalent per arm); resistance near inconsistent, reclaimed sparse. No engine corrections justified by this candidate-only audit.
+Binary phi associations discovery/additional: 4H major high/low VWAP below .730/.668; break/volume VWAP below .675/.688; phase/prior72 adverse .535/.621. Correlation is not proof of duplicate information. Combined portfolio, $1000/$50, max20, fee .15%, original outcomes:
+| variant | Apr/Jul eligible / PnL USDT | Mar/May eligible / PnL USDT |
+|---|---|---|
+| baseline |387 /35.5308|238 /-49.9178|
+| phase |116 /29.0311|98 /-1.2010|
+| phase + efficiency |40 /19.5940|30 /11.0403|
+| phase + original opposing zone intersection |50 /8.3012|76 /20.1653|
+| phase + below major high AVWAP |100 /30.0497|94 /-3.3502|
+| phase + below major low AVWAP |82 /32.6840|73 /1.6418|
+| phase + efficiency + zone + below major high AVWAP |11 /6.4353|24 /11.3859|
+Phase + efficiency per-period PnL Mar +10.36 (27), Apr +12.17 (27), May +.68 (3), Jul +7.43 (13); .30% cost aggregate +16.59/+8.79. All dates already studied; exploratory, sparse, no new rule approved. 
+Freeze variants before new runs: baseline, phase TRANSITION_AGAINST, plus each of efficiency strictly >.7700868487636904 (previous discovery threshold), original 4H resistance intersects signal-time provisional 2R geometry, price below 4H major high or low existing stateless AVWAP, and the combined variant. No threshold fitting, no voting, no changing B7 candidates, stop, target, time limit or outcome. Preserve unknown as null. Use fixed 28-day windows starting 2026-02-02 and 2026-09-07, BTC/ETH, native OKX SWAP generation and actual SPOT execution with 3-day follow-up. These calendar starts are new to this joint experiment; previous separate research may overlap. Run all preregistered alternatives, report per symbol and period, $1000 fixed $50 lot, cash reserve at signal, max20, .15/.30% costs, one-position-per-symbol sensitivity, matched 2000 random selections of equal size in same symbol/week/route/actual target-distance band from parent variant. Report sparsity and randomizable counts; do not select a winner from these windows then call it validated. If inconclusive or negative, preserve null result. Existing frozen large/small cores, B7, B8 and production unchanged.

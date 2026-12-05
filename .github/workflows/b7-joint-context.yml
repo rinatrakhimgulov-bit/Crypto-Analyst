@@ -1,0 +1,103 @@
+name: Frozen B7 preregistered joint context validation
+on:
+  push:
+    branches: [research/b7-cycle-interpreter-2026-12-05]
+    paths: ['research/b7-joint-context/**','.github/workflows/b7-joint-context.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        start: ['2026-02-02','2026-09-07']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper
+      - uses: actions/checkout@v4
+        with:
+          ref: '2bf057d97cbb937598f0723880cb4aac7802fa0e'
+          path: uppercomponents
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: prior
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: python research/b8-candle-intelligence/regime_window.py ${{ matrix.start }}
+      - run: node --test research/b7-cycle-interpreter/interpreter.test.mjs research/b7-joint-context/rules.test.mjs research/b7-zone-audit/geometry.test.mjs
+      - run: python research/b7-zone-audit/capture.py
+      - run: python research/b7-joint-context/capture.py
+      - run: python native-upper.py mtf_data ${{ matrix.symbol }}
+      - run: python native-lower.py lower ${{ matrix.symbol }}
+      - run: python research/b7-risk-envelope/verify.py mtf_data lower ${{ matrix.symbol }}
+      - run: |
+          cd frozen
+          node tools/holdout/replay.mjs ../mtf_data ${{ matrix.symbol }} OKX
+          cp unified-OKX-${{ matrix.symbol }}.json zones-upper-${{ matrix.symbol }}.json avwap-upper-${{ matrix.symbol }}.json ../mtf_data/
+      - name: Frozen B7 hypotheses
+        run: |
+          cd frozen
+          python ../upper/research/b7-core-split/prepare.py
+          cp ../upper/research/b7-core-split/small-core.mjs tools/split-runtime/
+          cp ../upper/research/b7-reaction/reaction.mjs tools/split-runtime/
+          cp ../upper/research/large-core-dynamics-r1/dynamics.mjs tools/split-runtime/
+          cp ../prior/research/b7-integrated-r1/handoff.mjs tools/split-runtime/
+          cp ../window-replay.mjs tools/split-runtime/replay.mjs
+          for week in $(cat ../weeks.txt); do
+            mkdir -p "../results/$week"
+            (cd "../results/$week" && node ../../frozen/tools/split-runtime/replay.mjs ../../mtf_data ../../lower ${{ matrix.symbol }} "$week")
+          done
+          git diff --exit-code
+      - run: python research/b7-spot-validation/native_spot.py spot ${{ matrix.symbol }} ${{ matrix.start }}
+      - run: python research/b7-spot-validation/replay.py results spot ${{ matrix.symbol }} ${{ matrix.start }}
+      - run: node research/b7-cycle-interpreter/join.mjs mtf_data results ${{ matrix.symbol }} ${{ matrix.start }}
+      - run: node research/b7-joint-context/join.mjs mtf_data results ${{ matrix.symbol }} ${{ matrix.start }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: context-${{ matrix.start }}-${{ matrix.symbol }}
+          path: |
+            context-cases-*.json
+            cycle-cases-*.json
+            mtf_data/zones-upper-*.json
+            mtf_data/avwap-upper-*.json
+            results/*/zones-lower-*.json
+            spot-cases-*.json
+            spot/*-manifest.json
+            spot/*_spot_1.csv
+            results/*/reaction-report-*.json
+            mtf_data/*-manifest.json
+            lower/*-manifest.json
+            lower/*_1.csv
+  summary:
+    needs: replay
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: context-*
+          path: shards
+      - run: python research/b7-joint-context/summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: context-summary
+          path: context-summary.json
