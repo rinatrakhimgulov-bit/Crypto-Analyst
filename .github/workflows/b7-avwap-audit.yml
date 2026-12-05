@@ -1,0 +1,83 @@
+name: Frozen B7 anchored VWAP audit
+on:
+  push:
+    branches: [research/b7-cycle-interpreter-2026-12-05]
+    paths: ['research/b7-avwap-audit/**','.github/workflows/b7-avwap-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        start: ['2026-04-06','2026-07-06','2026-03-02','2026-05-11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper
+      - uses: actions/checkout@v4
+        with:
+          ref: '2bf057d97cbb937598f0723880cb4aac7802fa0e'
+          path: uppercomponents
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: prior
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: python research/b8-candle-intelligence/regime_window.py ${{ matrix.start }}
+      - run: python research/b7-avwap-audit/capture.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: cycle-${{ matrix.start }}-${{ matrix.symbol }}
+          path: reference
+          github-token: ${{ github.token }}
+          run-id: 47505041715
+      - run: python native-upper.py mtf_data ${{ matrix.symbol }}
+      - run: |
+          cd frozen
+          node tools/holdout/replay.mjs ../mtf_data ${{ matrix.symbol }} OKX
+          cp avwap-upper-${{ matrix.symbol }}.json ../mtf_data/
+          git diff --exit-code
+      - run: python research/b7-avwap-audit/verify.py mtf_data reference ${{ matrix.symbol }} ${{ matrix.start }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avwap-${{ matrix.start }}-${{ matrix.symbol }}
+          path: |
+            avwap-cases-*.json
+            avwap-quality-*.json
+            mtf_data/avwap-upper-*.json
+            mtf_data/*-manifest.json
+            mtf_data/*.csv
+  summary:
+    needs: replay
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: avwap-*
+          path: shards
+      - run: python research/b7-avwap-audit/summary.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avwap-summary
+          path: avwap-summary.json
