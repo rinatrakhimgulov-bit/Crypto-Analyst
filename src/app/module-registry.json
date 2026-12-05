@@ -1761,6 +1761,18 @@
       "format": "esm",
       "migrationState": "esm-module",
       "dependsOn": []
+    },
+    {
+      "id": "journal.trade-archive",
+      "layer": "journal",
+      "files": [
+        "src/journal/trade-archive.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "journal.trade-ledger"
+      ]
     }
   ]
 }
