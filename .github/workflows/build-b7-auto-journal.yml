@@ -1,0 +1,72 @@
+name: Build and verify persistent B7 journal
+on:
+  push:
+    branches: [fix/approved-b7-auto-journal-2026-12-05]
+    paths: ['.github/workflows/build-b7-auto-journal.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact locally tested journal module
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          root=Path('delivery/approved-b7-ui')
+          old=(root/'CryptoAnalyst_B7_single_signal.html').read_bytes()
+          assert hashlib.sha256(old).hexdigest()=='2f83fb5acdb943592a9ef67d2ef60bfd8a73fd3f927bdd496f1f6be4087198ff'
+          a=old.index(b'  // tools/split-runtime/browser.mjs')
+          b=old.index(b'  globalThis.__CAIntegratedR1 = Object.freeze({ mount });',a)
+          new=old[:a]+(root/'b7JournalBrowser.js').read_bytes()+old[b:]
+          expected='7f57776fea3c9528c39bb06f77dfa4c2df05f693946f0de280a6120ecc672270'
+          assert hashlib.sha256(new).hexdigest()==expected
+          p=root/'CryptoAnalyst_B7_auto_journal.html'
+          p.write_bytes(new)
+          (root/'AUTO_JOURNAL_SHA256SUMS').write_text(expected+'  '+p.name+'\n')
+          original=Path('backup/approved-ui-b7/CryptoAnalyst_SPOT_clean_preview(1).html').read_bytes()
+          anchor=b'  function mountSpotPreview'
+          assert original[:original.index(anchor)]==new[:new.index(anchor)]
+          print('PASS: identical to local tested build; B7 core unchanged')
+          PY
+          test "$(git hash-object delivery/approved-b7-ui/CryptoAnalyst_B7_auto_journal.html)" = 7b3bc276ba6b7f162db31789eca8437ada1428d2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-b7-auto-journal-html
+          path: delivery/approved-b7-ui/CryptoAnalyst_B7_auto_journal.html
+      - name: Save tested HTML to isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add delivery/approved-b7-ui/CryptoAnalyst_B7_auto_journal.html delivery/approved-b7-ui/AUTO_JOURNAL_SHA256SUMS
+          git commit -m "Save byte-verified automatic hypothesis journal"
+          git push origin HEAD:fix/approved-b7-auto-journal-2026-12-05
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: approved-b7-auto-journal-html
+          path: delivery/approved-b7-ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/b7-journal"
+          cp delivery/approved-b7-ui/b7-auto-journal-browser.test.mjs "$RUNNER_TEMP/b7-journal/"
+          cd "$RUNNER_TEMP/b7-journal"
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test persistent browser journal
+        run: node "$RUNNER_TEMP/b7-journal/b7-auto-journal-browser.test.mjs"
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
