@@ -93,7 +93,7 @@ jobs:
             sleep 10
           done
           grep -Fxq 8ead008cf6e2d6f2554bb32d04200d0200f69d6a build.txt
-          mkdir -p preview/spot-b2c
+          mkdir -p preview/b7-bidirectional
           curl -fsS "$BASE/preview/b7-bidirectional/index.html?build=$GITHUB_SHA" -o preview/b7-bidirectional/index.html
           curl -fsS "$BASE/preview/b7-bidirectional/sha256.txt?build=$GITHUB_SHA" -o manifest.txt
           sha256sum -c manifest.txt
