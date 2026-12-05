@@ -1,0 +1,57 @@
+name: B7 real spot execution validation
+on:
+  push:
+    branches: [research/b7-spot-validation-2026-12-05]
+    paths: ['research/b7-spot-validation/**','.github/workflows/b7-spot-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  spot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+        start: ['2026-04-06','2026-07-06']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47491225200
+          name: risk-envelope-${{ matrix.start }}-${{ matrix.symbol }}
+          github-token: ${{ github.token }}
+          path: parent
+      - run: python research/b7-spot-validation/native_spot.py spot ${{ matrix.symbol }} ${{ matrix.start }}
+      - run: python research/b7-spot-validation/replay.py parent spot ${{ matrix.symbol }} ${{ matrix.start }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spot-${{ matrix.start }}-${{ matrix.symbol }}
+          path: |
+            spot-cases-*.json
+            spot/*.csv
+            spot/*-manifest.json
+  summary:
+    needs: spot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: spot-2026-*
+          path: shards
+      - run: python research/b7-spot-validation/portfolio.py shards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b7-spot-summary
+          path: |
+            spot-summary.json
+            spot-trades.csv
