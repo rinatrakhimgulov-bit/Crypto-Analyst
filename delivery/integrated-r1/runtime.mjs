@@ -70,15 +70,30 @@ export function createUpper(symbol){
  }
  return Object.freeze({observe});
 }
-export function createLower(symbol){
+export function createLower(symbol,{researchCountertrend=false}={}){
  const scope=scopeFor(symbol),small=createSmallCore(),reaction=createReactionEngine();
+ let localReaction=createReactionEngine(),localAnchor=null;
  function observe(rows,ctx,at){
   const h=handoff(ctx,scope,at);check(h.status==='VALID','HANDOFF_'+h.reason);
   const local=dataset(rows['15'],symbol,'15',at),five=dataset(rows['5'],symbol,'5',at);
   const q=small.observe({context:h,local15:local,local5:five,at});check(q.status==='VALID','SMALL_'+JSON.stringify(q.details??q.reason));
   const r=reaction.observe({q,context:h,bar5:five.allCandles.at(-1),bar15:local.allCandles.at(-1)});
   check(r.decision==='WAIT','RESEARCH_AUTHORITY');
-  return {at,global:h.globalTrend,s15:q.local15.structure,s5:q.local5.structure,eff15:q.local15.move.efficiency,eff5:q.local5.move.efficiency,reason:r.reason,episode:r.episode??null,candidates:r.candidates,parentSourceAt:h.sourceAt,parentPhase:h.phase4h};
+  // Baseline remains unchanged. Research-only second state machine anchored to the confirmed 1H structure.
+  let experimentalCandidates=[];
+  if(researchCountertrend){
+   const anchor=ctx.frames?.h1?.structure;
+   if(!['UP','DOWN'].includes(anchor)||anchor===h.globalTrend){localReaction=createReactionEngine();localAnchor=null;}
+   else {
+    if(localAnchor!==anchor){localReaction=createReactionEngine();localAnchor=anchor;}
+    const localContext={...h,globalTrend:anchor}; // projection for this reaction engine only; real parent context is not rewritten
+    const localQ={...q,allowed:anchor==='UP'?'LONG':'SHORT'};
+    const lr=localReaction.observe({q:localQ,context:localContext,bar5:five.allCandles.at(-1),bar15:local.allCandles.at(-1)});
+    check(lr.decision==='WAIT','COUNTERTREND_RESEARCH_AUTHORITY');
+    experimentalCandidates=lr.candidates.map(c=>({...c,route:'LOCAL_1H_'+c.route,globalContext:h.globalTrend,localAnchor:anchor}));
+   }
+  }
+  return {at,global:h.globalTrend,s15:q.local15.structure,s5:q.local5.structure,eff15:q.local15.move.efficiency,eff5:q.local5.move.efficiency,reason:r.reason,episode:r.episode??null,candidates:r.candidates,...(researchCountertrend?{experimentalCandidates}:{}),parentSourceAt:h.sourceAt,parentPhase:h.phase4h};
  }
  return Object.freeze({observe});
 }
