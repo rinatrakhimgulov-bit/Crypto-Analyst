@@ -99,7 +99,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.engine }}
         working-directory: frozen
       - run: |
-          cp delivery/delivery/chart-1m/browser.test.cjs frozen/chart.test.cjs
+          cp delivery/delivery/integrated-r1/clean-ui-browser.test.cjs frozen/chart.test.cjs
           node frozen/chart.test.cjs frozen/integrated.html
         env:
           CA_BROWSER: ${{ matrix.engine }}
