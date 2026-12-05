@@ -1,0 +1,16 @@
+name: Smart calculator unit checks
+on:
+  push:
+    branches: [feature/smart-calculator-2026-12-05]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --test tests/smart-calculator.test.mjs tests/manual-risk-planner.test.mjs
