@@ -1,4 +1,5 @@
 import {createUpper,createLower,scopeFor,referenceAtOpen,minuteAnatomy,M,F,H,STEP} from './runtime.mjs';
+import {mountSpotPreview} from './spot-preview.mjs';
 const names={UP:'Вверх',DOWN:'Вниз',UNESTABLISHED:'Не определено'};
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:8}):'—';
 const utc=x=>Number.isFinite(x)?new Date(x).toLocaleString('ru-RU',{timeZone:'UTC'})+' UTC':'—';
@@ -7,14 +8,15 @@ const mount=({document,state,fetchSnapshot,enabled})=>{
  const card=document.createElement('section');card.className='card';card.id='integratedR1Card';old.parentNode.insertBefore(card,old);
  const title=document.createElement('h3');title.textContent='B7 · Объединённое ядро R1';card.append(title);
  const status=document.createElement('p');status.id='integratedR1Status';card.append(status);
- const body=document.createElement('div');body.className='kv-list';card.append(body);
+ const spot=mountSpotPreview(document,card);
+ const diagnostic=document.createElement('details');const diagnosticTitle=document.createElement('summary');diagnosticTitle.textContent='Подробности анализа B7';diagnostic.append(diagnosticTitle);const body=document.createElement('div');body.className='kv-list';diagnostic.append(body);card.append(diagnostic);
  const note=document.createElement('p');note.className='meta';note.textContent='Наблюдения закрытых свечей. Исследовательские гипотезы, не торговые сигналы. RR 1:2. Историческая точность цели не равна win rate.';card.append(note);
  old.hidden=true;old.style.display='none';
  const row=(k,v)=>{const a=document.createElement('div');a.className='kv-row';const l=document.createElement('span'),r=document.createElement('span');l.className='kv-k';r.className='kv-v';l.textContent=k;r.textContent=v;a.append(l,r);body.append(a)};
  let active=null,busy=false,disposed=false,timer=null,abort=null;
  function reset(symbol){return {symbol,upper:createUpper(symbol),lower:createLower(symbol),rows:{},ctx:null,trace:null,lastMinute:null,lastFive:null,lastHour:null,candidates:[],observedAt:null}}
  function paint(s,err){
-  body.replaceChildren();if(err||!s||!s.ctx||!s.trace){status.textContent='WAIT · '+(err||'Ожидание согласованных данных');return}
+  spot.update(err||!s||!s.ctx||!s.trace?null:s);body.replaceChildren();if(err||!s||!s.ctx||!s.trace){status.textContent='WAIT · '+(err||'Ожидание согласованных данных');return}
   status.textContent='WAIT · '+(s.trace.candidates.length?'Новая исследовательская гипотеза':'Наблюдение');
   row('Инструмент',s.symbol);row('Глобальная структура',names[s.ctx.global]??s.ctx.global);row('Фаза 4H',s.ctx.phase);row('Структура 1H',names[s.ctx.frames.h1.structure]??s.ctx.frames.h1.structure);row('Структура 15M / 5M',(names[s.trace.s15]??s.trace.s15)+' / '+(names[s.trace.s5]??s.trace.s5));row('Контекст B7',s.trace.reason);
   row('Анализ 5M',utc(s.trace.at));row('Получено приложением',utc(s.observedAt));

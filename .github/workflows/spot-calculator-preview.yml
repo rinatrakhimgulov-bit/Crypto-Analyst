@@ -1,0 +1,108 @@
+name: Spot calculator preview — no deployment
+on:
+  push:
+    branches: [delivery/spot-calculator-preview-2026-12-05]
+    paths: ['delivery/integrated-r1/**','.github/workflows/spot-calculator-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: spot-calculator-preview
+  cancel-in-progress: false
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: zone-ab-okx-${{ matrix.symbol }}
+          run-id: 47309300082
+          github-token: ${{ github.token }}
+          path: archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: unified-r1-OKX-${{ matrix.symbol }}
+          run-id: 47311338171
+          github-token: ${{ github.token }}
+          path: upper
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: node frozen/tools/split-runtime/parity.mjs archive/mtf_data validation/lower validation/results upper/frozen/unified-OKX-${{ matrix.symbol }}.json ${{ matrix.symbol }}
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - run: npm ci --no-audit --no-fund
+        working-directory: frozen
+      - run: node --test delivery/integrated-r1/spot-preview.test.mjs
+        working-directory: delivery
+      - run: npx esbuild tools/split-runtime/browser.mjs --bundle --platform=browser --format=iife --outfile=integrated.js
+        working-directory: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: chart-1m-preview-verified
+          run-id: 47331091556
+          github-token: ${{ github.token }}
+          path: chart
+      - run: python delivery/delivery/integrated-r1/inject.py chart/preview.html frozen/integrated.js frozen/integrated.html
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+        working-directory: frozen
+      - run: |
+          cp delivery/delivery/chart-1m/browser.test.cjs frozen/chart.test.cjs
+          node frozen/chart.test.cjs frozen/integrated.html
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - run: |
+          cp delivery/delivery/integrated-r1/spot-preview-browser.test.mjs frozen/spot-preview-browser.test.mjs
+          cd frozen
+          node spot-preview-browser.test.mjs
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.engine == 'chromium'
+        with:
+          name: spot-calculator-preview-html
+          path: frozen/integrated.html
