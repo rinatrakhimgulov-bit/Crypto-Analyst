@@ -1740,6 +1740,17 @@
       "dependsOn": [
         "core.manual-risk-planner"
       ]
+    },
+    {
+      "id": "analysis.b7-small-core-r3",
+      "layer": "analysis",
+      "files": [
+        "src/analysis/b7-small-core-r3-policy.mjs",
+        "src/analysis/b7-small-core-r3.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": []
     }
   ]
 }
