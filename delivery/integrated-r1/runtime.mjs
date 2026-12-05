@@ -12,6 +12,7 @@ import {assembleContext} from './unified.mjs';
 import {createReplayCoordinator,dependencies as d} from '../mtf_15m_coordinator.mjs';
 import EventAnchoredProfileEngine from '../../src/analysis/event-anchored-profile-engine.mjs';
 import {handoff} from './handoff.mjs';
+import {neutralContext,neutralHandoff} from './neutral-context.mjs';
 import {createSmallCore} from './small-core.mjs';
 import {createReactionEngine} from './reaction.mjs';
 export const M=60000,F=300000,H=3600000,STEP={'1':M,'5':F,'15':15*M,'60':H,'240':4*H,D:24*H};
@@ -25,7 +26,7 @@ export function dataset(rows,symbol,k,at,offset=0,upper=false){
  check(allCandles.length===N&&allCandles.every((c,i)=>c.confirmed===true&&c.ts===last-(N-i)*step&&c.closeTs===c.ts+step),'CLOSED_GRID_'+k);
  return {symbol,interval:k,source:'OKX',provider:{provider_id:'okx-v5-rest',venue:'okx',provider_symbol:symbol.slice(0,-4)+'-USDT-SWAP',host:'www.okx.com',time_source:'provider'},marketType:'Linear Perpetual',hostUsed:'www.okx.com',providerServerTimeMs:at+offset,serverTimeMs:at+offset,timeSource:'provider',fetchedAtLocalMs:at+500,allCandles,closedCandles:upper?[]:allCandles,quality:{requestedCount:N,totalFetched:N,responseShortfall:0,invalidRows:0,duplicates:0,identicalDuplicateCount:0,conflictingDuplicateCount:0,conflictingDuplicateTimestamps:[],rawOutOfOrderCount:0,rawOrderExpected:'descending'}};
 }
-export function createUpper(symbol){
+export function createUpper(symbol,{researchNeutral=false}={}){
  const scope=scopeFor(symbol),coordinator=createReplayCoordinator(),latest=new Map(),observer=createObserver();
  const zo=Object.fromEntries(TFS.map(tf=>[tf,createZoneMemory(STEP[CODE[tf]])])),lastClosed={},levels={},scaleCache=new Map(),dynamicsCache=new Map(),hierarchy=createHierarchy(),memory=createMemory(),seriesCache=new WeakMap();
  const core=createLargeCore(input=>{const r=coordinator.analyze(input);latest.set(Object.keys(input.canonicalSnapshot.candles_by_timeframe)[0],r);return r;},EventAnchoredProfileEngine,MARKET_REGIME_POLICY);
@@ -41,6 +42,9 @@ export function createUpper(symbol){
   for(const [k,tf] of Object.entries(keys)){
    parent[k]=h.frames[tf];const r=latest.get(tf),c=r.b2c,reg=r.regime,bar=m.timeframes[tf].analysis_candles.at(-1),atr=reg?.features?.atr;
    modules[k]={at:h.analysis_as_of_ms,closedAt:bar.close_time_ms,state:c.structure_state,regime:reg.regime,bias:reg.directional_bias,atr,transition:c.events.filter(x=>x.transition).at(-1)??null,protected:c.protected_level,protectedDistanceAtr:c.protected_level&&atr?Math.abs(bar.close-c.protected_level.price)/atr:null,modules:{regime:reg.status,b2c:c.status}};
+  }
+  if(researchNeutral&&h.globalTrend==='UNESTABLISHED'){
+   const neutral=neutralContext({scope,at:h.analysis_as_of_ms,global:h.globalTrend,parent,modules});check(neutral.status==='VALID',neutral.reason);return neutral;
   }
   const q=interpret({at:h.analysis_as_of_ms,global:h.globalTrend,parent,modules});check(q.status==='VALID','INTERPRET_'+q.reason);
   const x={...q,price:b.close},o=observer.observe(x);
@@ -70,18 +74,18 @@ export function createUpper(symbol){
  }
  return Object.freeze({observe});
 }
-export function createLower(symbol,{researchCountertrend=false}={}){
+export function createLower(symbol,{researchCountertrend=false,researchNeutral=false}={}){
  const scope=scopeFor(symbol),small=createSmallCore(),reaction=createReactionEngine();
  let localReaction=createReactionEngine(),localAnchor=null;
  function observe(rows,ctx,at){
-  const h=handoff(ctx,scope,at);check(h.status==='VALID','HANDOFF_'+h.reason);
+  const h=researchNeutral&&ctx?.version==='neutral-research-v1'?neutralHandoff(ctx,scope,at):handoff(ctx,scope,at);check(h.status==='VALID','HANDOFF_'+h.reason);
   const local=dataset(rows['15'],symbol,'15',at),five=dataset(rows['5'],symbol,'5',at);
   const q=small.observe({context:h,local15:local,local5:five,at});check(q.status==='VALID','SMALL_'+JSON.stringify(q.details??q.reason));
   const r=reaction.observe({q,context:h,bar5:five.allCandles.at(-1),bar15:local.allCandles.at(-1)});
   check(r.decision==='WAIT','RESEARCH_AUTHORITY');
   // Baseline remains unchanged. Research-only second state machine anchored to the confirmed 1H structure.
   let experimentalCandidates=[];
-  if(researchCountertrend){
+  if(researchCountertrend||researchNeutral&&h.globalTrend==='UNESTABLISHED'){
    const anchor=ctx.frames?.h1?.structure;
    if(!['UP','DOWN'].includes(anchor)||anchor===h.globalTrend){localReaction=createReactionEngine();localAnchor=null;}
    else {
@@ -90,10 +94,10 @@ export function createLower(symbol,{researchCountertrend=false}={}){
     const localQ={...q,allowed:anchor==='UP'?'LONG':'SHORT'};
     const lr=localReaction.observe({q:localQ,context:localContext,bar5:five.allCandles.at(-1),bar15:local.allCandles.at(-1)});
     check(lr.decision==='WAIT','COUNTERTREND_RESEARCH_AUTHORITY');
-    experimentalCandidates=lr.candidates.map(c=>({...c,route:'LOCAL_1H_'+c.route,globalContext:h.globalTrend,localAnchor:anchor}));
+    experimentalCandidates=lr.candidates.map(c=>({...c,route:(h.globalTrend==='UNESTABLISHED'?'NEUTRAL_1H_':'LOCAL_1H_')+c.route,globalContext:h.globalTrend,localAnchor:anchor}));
    }
   }
-  return {at,global:h.globalTrend,s15:q.local15.structure,s5:q.local5.structure,eff15:q.local15.move.efficiency,eff5:q.local5.move.efficiency,reason:r.reason,episode:r.episode??null,candidates:r.candidates,...(researchCountertrend?{experimentalCandidates}:{}),parentSourceAt:h.sourceAt,parentPhase:h.phase4h};
+  return {at,global:h.globalTrend,s15:q.local15.structure,s5:q.local5.structure,eff15:q.local15.move.efficiency,eff5:q.local5.move.efficiency,reason:r.reason,episode:r.episode??null,candidates:r.candidates,...((researchCountertrend||researchNeutral)?{experimentalCandidates}:{}),parentSourceAt:h.sourceAt,parentPhase:h.phase4h};
  }
  return Object.freeze({observe});
 }
