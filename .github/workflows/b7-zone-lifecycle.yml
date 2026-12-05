@@ -1,0 +1,17 @@
+name: B7 zone lifecycle synthetic tests
+on:
+  push:
+    branches: [research/b7-cycle-interpreter-2026-12-05]
+    paths: ['research/b7-zone-lifecycle/**','.github/workflows/b7-zone-lifecycle.yml']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_lifecycle.py
+        working-directory: research/b7-zone-lifecycle
