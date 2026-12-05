@@ -13,5 +13,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: node --test tests/smart-calculator.test.mjs tests/manual-risk-planner.test.mjs tests/smart-calculator-account.test.mjs
+      - run: node --test tests/smart-calculator.test.mjs tests/manual-risk-planner.test.mjs tests/smart-calculator-account.test.mjs tests/trade-ledger.test.mjs
       - run: npm run validate:architecture
