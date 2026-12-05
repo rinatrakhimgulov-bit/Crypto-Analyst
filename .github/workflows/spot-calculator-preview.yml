@@ -30,6 +30,10 @@ jobs:
         with:
           ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
           path: research
+      - uses: actions/checkout@v4
+        with:
+          ref: 'de07366438e0f12fd255dfc0a1b1ce1c03f7ce17'
+          path: calculator
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -71,14 +75,18 @@ jobs:
         with:
           ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
           path: research
+      - uses: actions/checkout@v4
+        with:
+          ref: 'de07366438e0f12fd255dfc0a1b1ce1c03f7ce17'
+          path: calculator
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
       - run: bash delivery/delivery/integrated-r1/prepare.sh
       - run: npm ci --no-audit --no-fund
         working-directory: frozen
-      - run: node --test delivery/integrated-r1/spot-preview.test.mjs
-        working-directory: delivery
+      - run: node --test tests/smart-calculator.test.mjs tests/manual-risk-planner.test.mjs tests/smart-calculator-account.test.mjs tests/trade-ledger.test.mjs tests/trade-archive.test.mjs
+        working-directory: calculator
       - run: npx esbuild tools/split-runtime/browser.mjs --bundle --platform=browser --format=iife --outfile=integrated.js
         working-directory: frozen
       - uses: actions/download-artifact@v4

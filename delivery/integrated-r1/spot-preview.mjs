@@ -1,3 +1,4 @@
+import {mountTradingWorkspace} from './trading-workspace.mjs';
 // Presentation-only research card. B7's direction, target and WAIT authority are not changed.
 const money=n=>Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:8}):'—';
 export function allocation(balance,pct,freeCash){
@@ -32,7 +33,7 @@ export function mountSpotPreview(document,host){
  field('balance','Текущий капитал SPOT, USDT');field('pct','Доля капитала на покупку, %','5');field('freeCash','Свободные USDT (без занятых средств)');field('entry','Актуальная цена SPOT (ввести вручную)');field('target','TP исходной гипотезы / ручная цель');field('buyFeePct','Комиссия покупки, %');field('sellFeePct','Комиссия продажи, %');
  const info=el('p','Введи баланс и долю. Для расчёта прибыли нужны актуальная спотовая цена и обе комиссии.');info.style.cssText='font-size:12px;color:#aab8ca';form.append(info);
  const output=el('div','Ожидание ввода');output.id='spotCalcOutput';output.setAttribute('role','status');output.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #354354;border-radius:10px';form.append(output);
- let current=null,currentKey=null,bound=null;
+ let current=null,currentKey=null,bound=null,workspace=null,selectedSymbol='';
  const value=k=>inputs[k].value.trim()===''?NaN:Number(inputs[k].value);
  function render(){
   const b=value('balance'),p=value('pct'),f=value('freeCash'),a=allocation(b,p,f);
@@ -46,19 +47,22 @@ export function mountSpotPreview(document,host){
   else msg+='\nВведите цены и комиссии для расчёта результата.';
   output.textContent=msg+'\nНе ордер. Шаг количества, ликвидность и исполнение не проверены.';
  }
- form.addEventListener('input',render);form.addEventListener('submit',e=>{e.preventDefault();render()});
+ form.addEventListener('input',()=>{workspace?.invalidate();render();});form.addEventListener('submit',e=>{e.preventDefault();render()});
  inputs.target.addEventListener('input',()=>{bound=null;info.textContent='Ручная цель; связь с гипотезой снята.';render()});
- choose.addEventListener('click',()=>{details.open=true;if(current){inputs.target.value=String(current.target);bound=current.key;info.textContent='TP из B7 (фьючерсная исследовательская гипотеза). Актуальную спотовую цену введи отдельно.';}else{inputs.target.value='';bound=null;info.textContent='Нет актуальной гипотезы LONG. Только ручной расчёт.';}inputs.entry.value='';render();summary.scrollIntoView?.({block:'nearest'});});
+ choose.addEventListener('click',()=>{workspace?.invalidate();details.open=true;if(current){inputs.target.value=String(current.target);bound=current.key;info.textContent='TP из B7 (фьючерсная исследовательская гипотеза). Актуальную спотовую цену введи отдельно.';}else{inputs.target.value='';bound=null;info.textContent='Нет актуальной гипотезы LONG. Только ручной расчёт.';}inputs.entry.value='';render();summary.scrollIntoView?.({block:'nearest'});});
  host.append(box);
+ workspace=mountTradingWorkspace(document,box,{getCandidate:()=>current?{...current,symbol:selectedSymbol}:null,getPlan:()=>({symbol:selectedSymbol,balance:value('balance'),pct:value('pct'),freeCash:value('freeCash'),entry:value('entry'),target:value('target'),buyFeePct:value('buyFeePct'),sellFeePct:value('sellFeePct'),stale:!selectedSymbol||Boolean(bound&&current?.key!==bound)})});
  function update(s){
   const symbol=s?.symbol??'';
+  const nextSymbol=/^[A-Z0-9]+USDT$/.test(symbol)?symbol.slice(0,-4)+'-USDT':'';
+  if(nextSymbol!==selectedSymbol){selectedSymbol=nextSymbol;workspace?.invalidate();}
   // Only latest observed LONG candidate with known reference, no reached TP/SL label.
   const c=s?.candidates?.filter(c=>c.side==='LONG'&&c.ref?.status==='REFERENCE_ONLY'&&!c.outcome&&Number.isFinite(c.ref.entry)&&c.ref.entry>0&&Number.isFinite(c.ref.target)&&c.ref.target>c.ref.entry).at(-1);
   current=c?{key:JSON.stringify([symbol,c.at,c.route,c.ref.target]),entry:c.ref.entry,target:c.ref.target}:null;
   status.textContent=current?'Сформирована исследовательская гипотеза LONG · '+symbol:s?.candidates?.some(c=>c.side==='LONG'&&!c.ref)?'LONG · ожидается расчётная цена открытия':'WAIT · нет доступной гипотезы LONG';
   entryText.textContent=current?money(current.entry)+' USDT':'—';tp.textContent=current?money(current.target):'—';potential.textContent=current?'+'+money((current.target/current.entry-1)*100)+'%':'—';
   source.textContent='OKX SWAP · B7 остаётся исследовательским. '+(current?'Цены справочные, не исполнение на споте.':'SHORT не используется для SPOT.');
-  if(currentKey!==current?.key){currentKey=current?.key;if(bound)render();}
+  if(currentKey!==current?.key){currentKey=current?.key;workspace?.invalidate();if(bound)render();}
  }
  update(null);return {update};
 }
