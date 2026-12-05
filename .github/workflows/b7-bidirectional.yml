@@ -1,0 +1,130 @@
+name: B7 bidirectional regression and historical audit — no deployment
+on:
+  push:
+    branches: [fix/b7-bidirectional-2026-12-05]
+    paths: ['delivery/integrated-r1/**','.github/workflows/b7-bidirectional.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: b7-bidirectional
+  cancel-in-progress: false
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/checkout@v4
+        with:
+          ref: 'de07366438e0f12fd255dfc0a1b1ce1c03f7ce17'
+          path: calculator
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: zone-ab-okx-${{ matrix.symbol }}
+          run-id: 47309300082
+          github-token: ${{ github.token }}
+          path: archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: unified-r1-OKX-${{ matrix.symbol }}
+          run-id: 47311338171
+          github-token: ${{ github.token }}
+          path: upper
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-r1-${{ matrix.symbol }}
+          run-id: 47316034767
+          github-token: ${{ github.token }}
+          path: validation
+      - run: node frozen/tools/split-runtime/parity.mjs archive/mtf_data validation/lower validation/results upper/frozen/unified-OKX-${{ matrix.symbol }}.json ${{ matrix.symbol }}
+        env:
+          CA_AUDIT_OUTPUT: direction-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b7-direction-audit-${{ matrix.symbol }}
+          path: direction-audit.json
+          if-no-files-found: error
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          ref: '26e8564032c1adadbdaeb56eb8907a988c89dd9e'
+          path: research
+      - uses: actions/checkout@v4
+        with:
+          ref: 'de07366438e0f12fd255dfc0a1b1ce1c03f7ce17'
+          path: calculator
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash delivery/delivery/integrated-r1/prepare.sh
+      - run: npm ci --no-audit --no-fund
+        working-directory: frozen
+      - run: node --test tests/smart-calculator.test.mjs tests/manual-risk-planner.test.mjs tests/smart-calculator-account.test.mjs tests/trade-ledger.test.mjs tests/trade-archive.test.mjs
+        working-directory: calculator
+      - run: npx esbuild tools/split-runtime/browser.mjs --bundle --platform=browser --format=iife --outfile=integrated.js
+        working-directory: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: chart-1m-preview-verified
+          run-id: 47331091556
+          github-token: ${{ github.token }}
+          path: chart
+      - run: python delivery/delivery/integrated-r1/inject.py chart/preview.html frozen/integrated.js frozen/integrated.html
+      - run: python delivery/delivery/integrated-r1/patch_levels.py frozen/integrated.html frozen/integrated.html
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+        working-directory: frozen
+      - run: |
+          cp delivery/delivery/integrated-r1/clean-ui-browser.test.cjs frozen/chart.test.cjs
+          node frozen/chart.test.cjs frozen/integrated.html
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - run: |
+          cp delivery/delivery/integrated-r1/spot-preview-browser.test.mjs frozen/spot-preview-browser.test.mjs
+          cd frozen
+          node spot-preview-browser.test.mjs
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - run: |
+          cp delivery/delivery/integrated-r1/futures-preview-browser.test.mjs frozen/futures-preview-browser.test.mjs
+          cd frozen
+          node futures-preview-browser.test.mjs
+        env:
+          CA_BROWSER: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.engine == 'chromium'
+        with:
+          name: b7-bidirectional-preview-html
+          path: frozen/integrated.html
