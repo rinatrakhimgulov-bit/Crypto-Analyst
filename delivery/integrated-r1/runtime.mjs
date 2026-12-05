@@ -76,7 +76,7 @@ export function createUpper(symbol,{researchNeutral=false}={}){
 }
 export function createLower(symbol,{researchCountertrend=false,researchNeutral=false}={}){
  const scope=scopeFor(symbol),small=createSmallCore(),reaction=createReactionEngine();
- let localReaction=createReactionEngine(),localAnchor=null;
+ let localReaction=createReactionEngine(),localAnchor=null,localGlobal=null;
  function observe(rows,ctx,at){
   const h=researchNeutral&&ctx?.version==='neutral-research-v1'?neutralHandoff(ctx,scope,at):handoff(ctx,scope,at);check(h.status==='VALID','HANDOFF_'+h.reason);
   const local=dataset(rows['15'],symbol,'15',at),five=dataset(rows['5'],symbol,'5',at);
@@ -89,7 +89,7 @@ export function createLower(symbol,{researchCountertrend=false,researchNeutral=f
    const anchor=ctx.frames?.h1?.structure;
    if(!['UP','DOWN'].includes(anchor)||anchor===h.globalTrend){localReaction=createReactionEngine();localAnchor=null;}
    else {
-    if(localAnchor!==anchor){localReaction=createReactionEngine();localAnchor=anchor;}
+    if(localAnchor!==anchor||localGlobal!==h.globalTrend){localReaction=createReactionEngine();localAnchor=anchor;localGlobal=h.globalTrend;}
     const localContext={...h,globalTrend:anchor}; // projection for this reaction engine only; real parent context is not rewritten
     const localQ={...q,allowed:anchor==='UP'?'LONG':'SHORT'};
     const lr=localReaction.observe({q:localQ,context:localContext,bar5:five.allCandles.at(-1),bar15:local.allCandles.at(-1)});
