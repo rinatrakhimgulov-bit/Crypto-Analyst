@@ -27,7 +27,7 @@ def case(c):
     for n in (5,20,60):
         k=j+n+1;pre=int(np.searchsorted(ts,c['at']-60500,side='right'))
         assert pre>=n
-        z=dict(preMajority=bool(np.mean(s*(a[pre-n:pre,3]-a[pre-n:pre,0])>0)>.5),alive=min(tp,sl)>=j+n)
+        z=dict(preMajority=bool(np.mean(s*(a[pre-n:pre,3]-a[pre-n:pre,0])>0)>.5),alive=bool(min(tp,sl)>=j+n))
         out[str(n)]=z
         if not z['alive']:continue
         q=a[j:j+n];ref=a[j-60:j];scale=max(np.median(ref[:,1]-ref[:,2]),a[j-1,3]*.00005)
@@ -60,5 +60,5 @@ for n in ('5','20','60'):
         sel=[c for c in alive if fn(c['landmarks'][n])]
         d['profiles'][k]=dict(n=len(sel),originalTPFirst=sum(c['kind']=='TP_FIRST' for c in sel),delayed=stats([c['landmarks'][n]['delayed'] for c in sel]),structural=stats([c['landmarks'][n]['structural'] for c in sel]))
     out['landmarks'][n]=d
-pathlib.Path(f'landmark-{period}-{symbol}.json').write_text(json.dumps(dict(summary=out,cases=cases),indent=2))
-print('LANDMARK_STUDY '+json.dumps(out))
+pathlib.Path(f'landmark-{period}-{symbol}.json').write_text(json.dumps(dict(summary=out,cases=cases),indent=2,default=lambda x:x.item() if isinstance(x,np.generic) else (_ for _ in ()).throw(TypeError(type(x).__name__))))
+print('LANDMARK_STUDY '+json.dumps(out,default=lambda x:x.item() if isinstance(x,np.generic) else (_ for _ in ()).throw(TypeError(type(x).__name__))))
