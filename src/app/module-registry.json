@@ -1726,6 +1726,20 @@
       "format": "esm",
       "migrationState": "esm-module",
       "dependsOn": []
+    },
+    {
+      "id": "core.smart-calculator",
+      "layer": "core",
+      "files": [
+        "src/core/smart-calculator/spot-planner.mjs",
+        "src/core/smart-calculator/index.mjs",
+        "src/core/smart-calculator/account-context.mjs"
+      ],
+      "format": "esm",
+      "migrationState": "esm-module",
+      "dependsOn": [
+        "core.manual-risk-planner"
+      ]
     }
   ]
 }
