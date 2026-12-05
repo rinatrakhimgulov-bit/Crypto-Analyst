@@ -1,0 +1,48 @@
+name: Build verified single-direction B7 card
+on:
+  push:
+    branches: [fix/approved-b7-single-signal-2026-12-05]
+    paths: ['.github/workflows/build-b7-single-signal.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact tested UI module
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          root=Path('delivery/approved-b7-ui')
+          old=(root/'CryptoAnalyst_B7_UI_corrected.html').read_bytes()
+          assert hashlib.sha256(old).hexdigest()=='0741b74b7440297493107be9f50374b22248ad6c3c513a49df91722cab06d9f0'
+          s=old.decode()
+          a=s.index('  function mountSpotPreview(document, host) {')
+          b=s.index('  // tools/split-runtime/browser.mjs',a)
+          s=s[:a]+(root/'mountSingleSignal.js').read_text()+s[b:]
+          previous='view.sides.length ? view.sides.join(" / ") + " · исследовательские гипотезы" : "WAIT · наблюдение LONG / SHORT"'
+          assert s.count(previous)==1
+          s=s.replace(previous,'view.direction !== "WAIT" ? view.direction + " · исследовательская гипотеза" : "WAIT · наблюдение"')
+          expected='2f83fb5acdb943592a9ef67d2ef60bfd8a73fd3f927bdd496f1f6be4087198ff'
+          assert hashlib.sha256(s.encode()).hexdigest()==expected
+          p=root/'CryptoAnalyst_B7_single_signal.html'
+          p.write_bytes(s.encode())
+          (root/'SINGLE_SIGNAL_SHA256SUMS').write_text(expected+'  '+p.name+'\n')
+          original=Path('backup/approved-ui-b7/CryptoAnalyst_SPOT_clean_preview(1).html').read_bytes()
+          assert original[:original.index(b'  function mountSpotPreview')]==s.encode()[:s.encode().index(b'  function mountSpotPreview')]
+          print('PASS: identical to tested HTML; analytical bundle unchanged')
+          PY
+          test "$(git hash-object delivery/approved-b7-ui/CryptoAnalyst_B7_single_signal.html)" = d4e5bb50a4736931f195d2a9d2fbc8b3e2af887d
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-b7-single-signal-html
+          path: delivery/approved-b7-ui/CryptoAnalyst_B7_single_signal.html
+      - name: Save tested HTML to isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add delivery/approved-b7-ui/CryptoAnalyst_B7_single_signal.html delivery/approved-b7-ui/SINGLE_SIGNAL_SHA256SUMS
+          git commit -m "Save single-direction B7 UI and fixed five percent bank calculation"
+          git push origin HEAD:fix/approved-b7-single-signal-2026-12-05
