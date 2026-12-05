@@ -1,0 +1,17 @@
+name: B7 cycle evaluation controls unit tests
+on:
+  push:
+    branches: [research/b7-cycle-interpreter-2026-12-05]
+    paths: ['research/b7-cycle-evaluation/**','.github/workflows/b7-cycle-evaluation.yml']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_matched.py
+        working-directory: research/b7-cycle-evaluation
