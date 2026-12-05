@@ -11,7 +11,7 @@ s=s.replace('<head>','<head>\n<script>'+bundle+'</script>',1)
 # Presentation cleanup only: retain legacy nodes for internal renderers.
 legacy='<section class="card">\n          <div class="card-header">\n            <span class="card-title">Аналитическое решение (базовое)</span>'
 assert s.count(legacy)==1
-bridge='<section class="card" id="spotDecisionLink"><h3>B7 · SPOT</h3><p class="meta">Актуальные гипотезы и умный калькулятор находятся в разделе «Сценарии».</p><button class="btn" type="button" id="openSpotFromDecision" onclick="document.getElementById(\'scenariosTabBtn\').click()">Открыть B7 и калькулятор</button></section>'
+bridge='<section class="card" id="spotDecisionLink"><h3>B7 · LONG / SHORT</h3><p class="meta">Гипотезы LONG и SHORT и умный калькулятор находятся в разделе «Сценарии».</p><button class="btn" type="button" id="openSpotFromDecision" onclick="document.getElementById(\'scenariosTabBtn\').click()">Открыть B7 и калькулятор</button></section>'
 s=s.replace(legacy,bridge+legacy.replace('<section class="card">','<section class="card" id="legacyBasicDecision" aria-hidden="true">',1),1)
 s=s.replace('<head>','<head>\n<style id="legacyDecisionVisibility">#legacyBasicDecision,#manualRiskPlanner,#mtfRiskDraftActions{display:none!important}</style>',1)
 
