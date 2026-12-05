@@ -96,6 +96,7 @@ jobs:
           github-token: ${{ github.token }}
           path: chart
       - run: python delivery/delivery/integrated-r1/inject.py chart/preview.html frozen/integrated.js frozen/integrated.html
+      - run: python delivery/delivery/integrated-r1/patch_levels.py frozen/integrated.html frozen/integrated.html
       - run: npx playwright install --with-deps ${{ matrix.engine }}
         working-directory: frozen
       - run: |

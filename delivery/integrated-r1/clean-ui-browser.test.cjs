@@ -16,6 +16,14 @@ await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks,x=h?.sta
 const result=await page.evaluate(()=>{const h=window.__CryptoAnalystTestHooks,x=h.state.snapshotsByKey.get('okx:BTCUSDT:1');return {count:h.chart.candles.length,closedCount:h.chart.closedCount,interval:h.state.interval,decision:x.analysis.decision,stage:h.runB2Analysis(x.dataset).stage,journal:h.journal.canCapture(),step:x.dataset.allCandles[1].ts-x.dataset.allCandles[0].ts}});
 assert.equal(result.step,60000);assert.equal(result.decision,'WAIT');assert.equal(result.stage,'CHART_ONLY');assert.equal(result.journal,false);assert.ok(result.closedCount>=400);assert.ok(seen.some(x=>x[1]==='1m'));assert.match(await page.locator('#chartTitle').textContent(),/1M/);
 await page.locator('#caInterval').selectOption('5');await page.waitForFunction(()=>{const h=window.__CryptoAnalystTestHooks;return h?.state?.interval==='5'&&h.state.snapshotsByKey.get('okx:BTCUSDT:5')?.dataset?.qualityReport?.status==='VALID'});assert.match(await page.locator('#chartTitle').textContent(),/5M/);
+// Read-only B2C projection must be visible only on the large-core timeframes.
+for(const interval of ['60','240','D']){
+ await page.locator('#caInterval').selectOption(interval);
+ await page.waitForFunction(tf=>{const h=window.__CryptoAnalystTestHooks;return h?.state?.interval===tf&&h.state.snapshotsByKey.get('okx:BTCUSDT:'+tf)?.dataset?.qualityReport?.status==='VALID'},interval);
+ const view=await page.evaluate(tf=>{const h=window.__CryptoAnalystTestHooks,x=h.state.snapshotsByKey.get('okx:BTCUSDT:'+tf),r=h.runB2Analysis(x.dataset);return {status:r.status,levels:r.b2c?.confirmed_levels_as_of}},interval);
+ assert.equal(view.status,'VALID');assert.equal(view.levels?.decision_authority,'NONE');
+ await page.waitForFunction(()=>document.getElementById('b2StructureList').textContent.includes('Защищённый уровень · актуальный'));
+}
 await page.evaluate(()=>document.getElementById('decisionTabBtn').click());
 assert.equal(await page.locator('#legacyBasicDecision').count(),1);
 assert.equal(await page.locator('#manualRiskPlanner').count(),1);
