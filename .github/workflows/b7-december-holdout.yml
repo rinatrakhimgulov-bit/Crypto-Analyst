@@ -1,0 +1,114 @@
+name: B7 frozen December partial holdout
+on:
+  push:
+    branches: [feature/b8-candle-intelligence-2026-12-04]
+    paths: ['.github/workflows/b7-december-holdout.yml','research/b7-december-holdout/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: work
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '72d65ccbe2c7e7a6bd77f5aec7b93e2331bc5ec5'
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '2bf057d97cbb937598f0723880cb4aac7802fa0e'
+          path: uppercomponents
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: prior
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare frozen replay with calendar changes only
+        run: |
+          python work/research/b7-december-holdout/prepare.py
+      - name: Fetch and verify native OKX history
+        run: |
+          python native-upper.py mtf_data ${{ matrix.symbol }}
+          python native-lower.py lower ${{ matrix.symbol }}
+          python work/research/b7-december-holdout/verify.py mtf_data lower ${{ matrix.symbol }}
+      - name: Frozen large core
+        run: |
+          cd frozen
+          node tools/holdout/replay.mjs ../mtf_data ${{ matrix.symbol }} OKX
+          cp unified-OKX-${{ matrix.symbol }}.json ../mtf_data/
+      - name: Frozen B7 hypotheses
+        run: |
+          cd frozen
+          python ../upper/research/b7-core-split/prepare.py
+          cp ../upper/research/b7-core-split/small-core.mjs tools/split-runtime/
+          cp ../upper/research/b7-reaction/reaction.mjs tools/split-runtime/
+          cp ../upper/research/large-core-dynamics-r1/dynamics.mjs tools/split-runtime/
+          cp ../prior/research/b7-integrated-r1/handoff.mjs tools/split-runtime/
+          cp ../december-replay.mjs tools/split-runtime/replay.mjs
+          for week in 2026-11-30; do
+            mkdir -p "../results/$week"
+            (cd "../results/$week" && node ../../frozen/tools/split-runtime/replay.mjs ../../mtf_data ../../lower ${{ matrix.symbol }} "$week")
+          done
+          git diff --exit-code
+      - name: Target and stop chronology
+        run: python work/research/b7-december-holdout/audit.py results lower ${{ matrix.symbol }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b7-december-${{ matrix.symbol }}
+          path: |
+            results/*/reaction-report-*.json
+            results/*/integrated-*.json
+            b7-december-*.json
+            mtf_data/*-manifest.json
+            lower/*-manifest.json
+            lower/*_1.csv
+  summary:
+    needs: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: b7-december-*
+          path: shards
+      - run: |
+          python - <<'PY'
+          import json,pathlib,collections,statistics
+          files=[json.loads(p.read_text()) for p in pathlib.Path('shards').rglob('b7-december-*.json')]
+          assert len(files)==2
+          a=[x for p in files for x in p['cases']]
+          assert len(a)==len({(x['symbol'],x['at'],x['side'],x['route']) for x in a})
+          def agg(a):
+            m=[x for x in a if x['mature']]
+            h=[x for x in a if x['tp'] is not None]
+            return dict(n=len(a),mature=len(m),matureHit=sum(x['tp'] is not None for x in m),matureMiss=sum(x['tp'] is None for x in m),status=dict(collections.Counter(x['status'] for x in a)),first=dict(collections.Counter(x['first'] for x in a)),firstMature=dict(collections.Counter(x['first'] for x in m)),afterSL=sum(x['sl'] is not None and x['tp'] is not None and x['sl']<x['tp'] for x in a),ambiguous=sum(x['dual'] for x in a),medianTargetMinutes=statistics.median((x['tp']-x['fill'])/60000 for x in h) if h else None)
+          z={'cutoffUTC':'2026-12-05T00:00:00Z','all':agg(a),'rejectedDecember':sum(len(f['rejectedDecember']) for f in files),'bySide':{s:agg([x for x in a if x['side']==s]) for s in ('LONG','SHORT')},'bySymbol':{s:agg([x for x in a if x['symbol']==s]) for s in ('BTCUSDT','ETHUSDT')}}
+          pathlib.Path('b7-december-summary.json').write_text(json.dumps(z,indent=2))
+          print('B7_DECEMBER_SUMMARY '+json.dumps(z))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b7-december-summary
+          path: b7-december-summary.json

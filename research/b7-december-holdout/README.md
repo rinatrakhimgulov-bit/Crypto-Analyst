@@ -1,0 +1,2 @@
+# Frozen B7 December partial holdout
+Read-only frozen B7 and large core SHAs identical to November. Harness only: Nov 30 warmup aligned to original Monday reset; score December 1–4 UTC, cutoff Dec 5 00 UTC. No future data. Separate 72h mature cohort and pending cases; target reach ignores original SL, legacy chronology diagnostic only. Native OKX hashes and cross-timeframe OHLC checked. Same reference-fill target convention as November; not a live execution test. No production changes. No December 5 partial day to avoid unfinished candles.
