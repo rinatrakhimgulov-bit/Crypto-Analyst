@@ -13072,12 +13072,14 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if(tokenValid())return Promise2.resolve(driveAccessToken);
           if(driveTokenResolver)return Promise2.reject(new Error("Авторизация уже выполняется"));
           return new Promise2((resolve, reject) => {
-            driveTokenResolver = { resolve, reject };
+            const pending = { resolve: (value) => { window2.clearTimeout(timer); resolve(value); }, reject: (error) => { window2.clearTimeout(timer); reject(error); } };
+            const timer = window2.setTimeout(() => { if (driveTokenResolver === pending) { driveTokenResolver = null; pending.reject(new Error("Google не завершил авторизацию. Закройте окно Google и повторите подключение.")); } }, 90000);
+            driveTokenResolver = pending;
             try {
-              driveTokenClient.requestAccessToken({ prompt: driveHasGranted ? "" : "consent" });
+              driveTokenClient.requestAccessToken({ prompt: "select_account" });
             } catch (error) {
               driveTokenResolver = null;
-              reject(error);
+              pending.reject(error);
             }
           });
         }
