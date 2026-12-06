@@ -12273,8 +12273,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     
   </div>
 
-  <script src="https://apis.google.com/js/api.js"></script>
-  <script src="https://accounts.google.com/gsi/client"></script>
+  <!-- Google Drive libraries are loaded asynchronously after app startup. -->
   
 
   <script>(() => {
@@ -12672,8 +12671,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         const Date2 = deps.Date || globalThis.Date;
         const Promise2 = deps.Promise || globalThis.Promise;
         const fetch2 = deps.fetch || (window2 && typeof window2.fetch === "function" ? window2.fetch.bind(window2) : globalThis.fetch);
-        const google = deps.google || window2 && window2.google;
-        const gapi = deps.gapi || window2 && window2.gapi;
+        let google = deps.google || window2 && window2.google;
+        let gapi = deps.gapi || window2 && window2.gapi;
         if (!window2 || !document || typeof document.getElementById !== "function" || !journalState || typeof journalValidateEnvelope !== "function" || typeof JOURNAL_FORMAT !== "string" || !Number.isFinite(JOURNAL_FORMAT_VERSION) || typeof Blob !== "function" || !Date2 || typeof Date2.now !== "function" || typeof Promise2 !== "function" || typeof fetch2 !== "function") {
           throw new TypeError("Google Drive backup dependencies incomplete");
         }
@@ -12700,6 +12699,32 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if (el) el.textContent = driveSelectedFolder ? "Выбрана папка: " + driveSelectedFolder.name : "Папка не выбрана";
           if (upload) upload.disabled = !driveSelectedFolder;
         }
+        let driveLibrariesPending = null;
+        function driveLoadLibrary(url, isReady) {
+          if (isReady()) return Promise2.resolve();
+          return new Promise2((resolve,reject)=>{
+            const script=document.createElement("script");script.async=true;script.src=url;
+            const timer=window2.setTimeout(()=>finish(new Error("Время загрузки Google истекло")),15000);
+            function finish(error){window2.clearTimeout(timer);script.onload=null;script.onerror=null;if(error){script.remove();reject(error);}else resolve();}
+            script.onload=()=>finish(isReady()?null:new Error("Библиотека Google недоступна"));
+            script.onerror=()=>finish(new Error("Не удалось загрузить библиотеку Google"));
+            document.head.appendChild(script);
+          });
+        }
+        function drivePrepareLibraries() {
+          if(driveTokenClient&&drivePickerReady)return Promise2.resolve(true);
+          if(driveLibrariesPending)return driveLibrariesPending;
+          driveSetStatus("Подключение Google Drive…");
+          driveLibrariesPending=Promise2.resolve().then(()=>Promise2.all([
+            driveLoadLibrary("https://accounts.google.com/gsi/client",()=>!!(deps.google||window2.google)?.accounts?.oauth2),
+            driveLoadLibrary("https://apis.google.com/js/api.js",()=>!!(deps.gapi||window2.gapi)?.load)
+          ])).then(()=>{
+            google=deps.google||window2.google;gapi=deps.gapi||window2.gapi;
+            driveInitializeSdk();
+            return true;
+          }).catch(error=>{driveSetStatus("Google Drive недоступен: "+(error?.message||String(error))+". График и локальный журнал работают независимо.", "error");return false;}).finally(()=>{driveLibrariesPending=null;});
+          return driveLibrariesPending;
+        }
         function driveInitialize() {
           try {
             const saved = JSON.parse(window2.localStorage.getItem(DRIVE_FOLDER_STORAGE_KEY) || "null");
@@ -12708,10 +12733,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             driveSelectedFolder = null;
           }
           driveRenderFolder();
-          if (!window2.google || !google.accounts || !google.accounts.oauth2 || !window2.gapi) {
-            driveSetStatus("Библиотеки Google не загрузились. Проверьте соединение и обновите страницу.", "error");
-            return;
-          }
+          if(typeof window2.setTimeout==="function") window2.setTimeout(()=>{void drivePrepareLibraries();},0);
+        }
+        function driveInitializeSdk() {
+          if(driveTokenClient&&drivePickerReady)return;
           driveTokenClient = google.accounts.oauth2.initTokenClient({
             client_id: GOOGLE_DRIVE_CLIENT_ID,
             scope: GOOGLE_DRIVE_SCOPE,
@@ -12734,7 +12759,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           });
         }
         function driveGetAccessToken() {
-          if (!driveTokenClient) return Promise2.reject(new Error("Google OAuth ещё не инициализирован."));
+          if (!driveTokenClient) { void drivePrepareLibraries(); return Promise2.reject(new Error("Google подключается. Повторите действие после появления статуса готовности.")); }
           return new Promise2((resolve, reject) => {
             driveTokenResolver = { resolve, reject };
             try {
@@ -12746,7 +12771,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           });
         }
         async function driveChooseFolder() {
-          if (!drivePickerReady) throw new Error("Google Picker ещё загружается. Подождите несколько секунд.");
+          if (!drivePickerReady) { void drivePrepareLibraries(); throw new Error("Google Picker ещё не готов. Повторите действие после появления статуса готовности."); }
           const token = await driveGetAccessToken();
           const view = new google.picker.DocsView(google.picker.ViewId.FOLDERS);
           view.setSelectFolderEnabled(true);
@@ -12939,7 +12964,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           uploadButton.addEventListener("click", onUpload);
           attached = true;
           driveInitialize();
-          if (window2.google && window2.gapi && typeof document.createElement === "function" && typeof uploadButton.insertAdjacentElement === "function") {
+          if (typeof document.createElement === "function" && typeof uploadButton.insertAdjacentElement === "function") {
             autoButton = document.createElement("button");
             autoButton.type = "button";
             autoButton.id = "driveAutoArchiveBtn";
@@ -33023,7 +33048,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     if(new URLSearchParams2(location.search).get("test")==="1") window2.__CAIntegratedR1Test=integratedR1;
     return Object.freeze({ applicationBootstrap, chart, state, journalState });
   }
-  startBrowserApp(window, { visual: true, scanner: true, isolated: true, drive: true, driveOnly: true });
+  try { startBrowserApp(window, { visual: true, scanner: true, isolated: true, drive: true, driveOnly: true }); } catch(error) { console.error("Crypto Analyst startup",error); const banner=document.createElement("div"); banner.id="caStartupError"; banner.setAttribute("role","alert"); banner.style.cssText="margin:12px;padding:12px;border:1px solid #d87b83;border-radius:10px;background:#301c25;color:#ffe1e3;font:14px/1.5 system-ui;overflow-wrap:anywhere"; banner.textContent="Не удалось запустить Crypto Analyst: "+(error?.name||"Error")+" · "+(error?.message||String(error)); document.body.prepend(banner); }
 })();
 </script>
 
