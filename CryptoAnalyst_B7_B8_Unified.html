@@ -13078,7 +13078,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const timer = window2.setTimeout(() => { if (driveTokenResolver === pending) { driveTokenResolver = null; pending.reject(new Error("Google не завершил авторизацию. Закройте окно Google и повторите подключение.")); } }, 90000);
             driveTokenResolver = pending;
             try {
-              driveTokenClient.requestAccessToken({ prompt: "select_account consent" });
+              driveTokenClient.requestAccessToken({ prompt: "consent" });
             } catch (error) {
               driveTokenResolver = null;
               pending.reject(error);
