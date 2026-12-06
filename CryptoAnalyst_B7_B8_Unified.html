@@ -12995,7 +12995,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const a=document.getElementById("caDriveAutoState"),last=document.getElementById("caDriveLastSave"),notice=document.getElementById("caDriveNotice");
           if(a){const active=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));a.textContent=active?"Активно":connectBusy?"Подключение…":"Не активно";a.dataset.active=active?"yes":"no";}
           if(last){last.textContent=lastDriveSave?new Date2(lastDriveSave).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";last.title=lastDriveSave?new Date2(lastDriveSave).toLocaleString("ru-RU"):"Сохранение ещё не подтверждено";}
-          if(notice){const j=document.getElementById("driveBackupStatus"),v=document.getElementById("driveVwapStatus");const error=j?.classList.contains("error")?j:v?.classList.contains("error")?v:null;notice.hidden=!error;notice.textContent=error?.textContent||"";}
+          if(notice){const j=document.getElementById("driveBackupStatus"),v=document.getElementById("driveVwapStatus");const error=j?.classList.contains("error")?j:v?.classList.contains("error")?v:null;notice.hidden=!error&&!j?.textContent;notice.textContent=error?.textContent||j?.textContent||"";}
         }
         function stopCombined(){autoArchive.pause();vwapSync?.pause();journalVerified=false;vwapVerified=false;if(autoButton)autoButton.textContent="Включить автоархив Drive";if(vwapButton)vwapButton.textContent="Включить синхронизацию VWAP";paintDriveConnection();}
         function driveRenderFolder() {
@@ -13078,7 +13078,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const timer = window2.setTimeout(() => { if (driveTokenResolver === pending) { driveTokenResolver = null; pending.reject(new Error("Google не завершил авторизацию. Закройте окно Google и повторите подключение.")); } }, 90000);
             driveTokenResolver = pending;
             try {
-              driveTokenClient.requestAccessToken({ prompt: "select_account" });
+              driveTokenClient.requestAccessToken({ prompt: "select_account consent" });
             } catch (error) {
               driveTokenResolver = null;
               pending.reject(error);
@@ -13093,8 +13093,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if(route&&typeof view.setParent==="function")view.setParent(driveSelectedFolder.id);
           view.setSelectFolderEnabled(true);
           view.setIncludeFolders(true);
-          const picker = new google.picker.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(GOOGLE_DRIVE_API_KEY).setAppId(GOOGLE_DRIVE_APP_ID).setCallback(async (data) => {
+          const picker = new google.picker.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(GOOGLE_DRIVE_API_KEY).setAppId(GOOGLE_DRIVE_APP_ID).setOrigin(window2.location.origin).setCallback(async (data) => {
+            if (data.action === google.picker.Action.CANCEL) { driveSetStatus("Выбор папки отменён. Повторите подключение.", "error"); return; }
             if (data.action !== google.picker.Action.PICKED) return;
+            driveSetStatus("Проверяем доступ к выбранной папке…");
             const doc = data.docs && data.docs[0];
             if (!doc || !doc.id) {
               driveSetStatus("Google Picker не вернул выбранную папку.", "error");
