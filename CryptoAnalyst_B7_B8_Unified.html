@@ -18096,6 +18096,30 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           };
           new MutationObserver(refreshSource).observe(sourceLabel, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
           refreshSource();
+          // UI only: diagnostics keep rendering in their original hidden DOM.
+          const healthLabel = el("span", "ca-analysis-health");
+          healthLabel.setAttribute("role", "status");
+          healthLabel.hidden = true;
+          price.append(healthLabel);
+          const qualityList = by("dataQualityList");
+          const staleBanner = by("staleBanner");
+          function refreshAnalysisHealth() {
+            const rows = [...qualityList.querySelectorAll(".kv-row")];
+            const gate = rows.find(row => row.querySelector(".kv-k")?.textContent === "Допуск аналитики")?.querySelector(".kv-v");
+            const filter = rows.find(row => row.querySelector(".kv-k")?.textContent === "B1-фильтр перед анализом")?.querySelector(".kv-v");
+            const blocked = gate?.classList.contains("status-err") === true;
+            const failed = qualityList.querySelector(".status-err") !== null;
+            const stale = staleBanner.classList.contains("visible");
+            const badQuality = !!filter && !filter.textContent.startsWith("VALID");
+            const message = blocked ? "Аналитика заблокирована" : failed ? "Нет актуальных данных" : stale ? "Данные устарели" : badQuality ? "Проверьте качество данных" : "";
+            healthLabel.textContent = message;
+            healthLabel.className = "ca-analysis-health " + (blocked || failed ? "status-err" : "status-warn");
+            healthLabel.hidden = !message;
+          }
+          const healthObserver = new MutationObserver(refreshAnalysisHealth);
+          healthObserver.observe(qualityList, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+          healthObserver.observe(staleBanner, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+          refreshAnalysisHealth();
           const legend = el("div", "ca-chart-key");
           for (const [label, cls] of [["Сопротивление (R)", "resistance"], ["Поддержка (S)", "support"], ["Структура (HL / HH)", "structure"]]) {
             const row = el("div"), mark = el("i", cls);
@@ -18141,6 +18165,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             });
           }
           function open(key) {
+            if (key === "data") key = "analysis";
+            if (key === "decision") key = "scenarios";
             menu.hidden = true;
             scanner.hidden = true;
             if (key === "scanner") {
@@ -18170,7 +18196,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             nav.append(b);
             navButtons[key] = b;
           }
-          for (const [key, label] of [["analysis", "Рыночная структура"], ["scenarios", "Сценарии B7"], ["decision", "Аналитическое решение"], ["data", "Качество и источник данных"], ["journal", "Журнал и резервные копии"]]) menu.append(btn(label, () => open(key)));
+          for (const [key, label] of [["analysis", "Рыночная структура"], ["scenarios", "Сценарии B7 / B8"], ["journal", "Журнал и резервные копии"]]) menu.append(btn(label, () => open(key)));
           menu.append(btn("Обновить рыночные данные", () => {
             by("refreshBtn").click();
             menu.hidden = true;
@@ -18184,13 +18210,14 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           }, "ca-header-button");
           settings.setAttribute("aria-label", "Меню");
           settings.innerHTML = svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>');
+          statusButton.hidden = true;
           headerActions.append(statusButton, settings);
           header.append(headerActions);
           document.body.append(nav, menu);
           highlight("chart");
           const summary = el("section", "ca-summary"), journal = el("section", "ca-summary");
           const summaryTabs = el("div", "ca-summary-tabs"), rows = el("div", ""), timeline = el("div", "ca-timeline"), counts = el("div", "ca-journal-counts");
-          summary.append(summaryTabs, rows, btn("Открыть подробный анализ", () => open(view === "scenario" ? "scenarios" : view === "impulse" ? "data" : "analysis")));
+          summary.append(summaryTabs, rows, btn("Открыть подробный анализ", () => open(view === "scenario" ? "scenarios" : "analysis")));
           const journalHead = el("div", "ca-journal-heading");
           journalHead.innerHTML = svg(iconPaths.book);
           const journalTitle = el("div");
@@ -18209,11 +18236,11 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           scenarioText.append(el("strong", "", "Аналитический сценарий"), scenarioReason);
           const scenarioIcon = el("div", "ca-scenario-icon");
           scenarioIcon.innerHTML = svg(iconPaths.target);
-          const scenarioLink = btn("Подробнее о решении", () => open("decision"));
+          const scenarioLink = btn("Открыть сценарии", () => open("scenarios"));
           scenarioLink.classList.add("ca-scenario-link");
           scenario.append(scenarioIcon, scenarioText, scenarioBadge, scenarioMeta, scenarioLink);
           analysisOverview.append(scenario);
-          const sections = [["analysis", "structureTabContent", "Структура"], ["scenarios", "scenarioTabContent", "Сценарии"], ["data", "dataTabContent", "Данные"], ["decision", "decisionTabContent", "Решение"]];
+          const sections = [["analysis", "structureTabContent", "Структура"], ["scenarios", "scenarioTabContent", "Сценарии"]];
           for (const [key, id, label] of sections) {
             const target = by(id), heading = el("header", "ca-page-heading"), headingText = el("div"), detail = el("p");
             headingText.append(el("h1", "", "Анализ рынка"), detail);
@@ -32227,7 +32254,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       journal: [journalPanel]
     };
     function activateTab(name) {
-      const active = Object.prototype.hasOwnProperty.call(panels, name) ? name : "analysis";
+      const requested = Object.prototype.hasOwnProperty.call(panels, name) ? name : "analysis";
+      const active = requested === "data" ? "structure" : requested === "decision" ? "scenarios" : requested;
       if (active === "structure") {
         [b2Card, technicalVisionCard].filter(Boolean).forEach((card) => structurePanel.appendChild(card));
         moveTo("#avwapCard", structurePanel);
@@ -32955,7 +32983,7 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future .ca-page-heading{grid-column:1/-1;min-width:0;display:grid;gap:12px;padding:12px 3px 4px}
 .ca-future .ca-page-heading h1,.ca-future .ca-scanner h2{margin:0;font-size:23px;letter-spacing:-.4px;font-weight:720}
 .ca-future .ca-page-heading p{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
-.ca-future .ca-analysis-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;border:1px solid #344151;border-radius:12px;background:#111923;padding:4px}
+.ca-future .ca-analysis-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border:1px solid #344151;border-radius:12px;background:#111923;padding:4px}
 .ca-future .ca-section-button{min-width:0;min-height:42px;font:inherit;font-weight:650;font-size:12px;color:#b5c3d3;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer;padding:6px 2px}
 .ca-future .ca-section-button[aria-current=page]{background:linear-gradient(135deg,#2c527c,#20354f);border-color:#496b94;color:#eff6ff}
 .ca-future .tab-card-grid{gap:12px}
@@ -33032,5 +33060,9 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future .ca-scan-empty{padding:18px 8px;text-align:center;color:#a6b8ca;font-size:13px}
 .ca-future .ca-scan-diagnostics{margin:12px 0;color:#a6b8ca;font-size:12px}
 .ca-future .ca-scan-diagnostic-list p{overflow-wrap:anywhere;margin:5px 0}
+/* Clean working UI: internal diagnostics and legacy panels remain in the DOM. */
+#dataTabBtn,#decisionTabBtn,#dataTabContent,#decisionTabContent,.ca-future .ca-quote-diagnostics,.ca-header-button[hidden]{display:none!important}
+.ca-future .ca-analysis-health{display:block;font-size:10px;line-height:1.3;text-align:center;max-width:100%;overflow-wrap:anywhere}
+.ca-future .ca-analysis-health[hidden]{display:none!important}
 </style></body>
 </html>
