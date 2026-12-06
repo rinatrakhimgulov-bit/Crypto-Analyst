@@ -18289,8 +18289,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const homeHead=el("header","ca-analysis-home-heading"),homeTitle=el("h1","","Анализ рынка"),homeContext=el("span","meta");
           homeHead.append(homeTitle,homeContext);analysisHome.append(homeHead);
           const analysisPages={},analysisValues={},analysisTiles={};
+          const developerDiagnostics = new URLSearchParams(window2.location.search).get("developer") === "1";
           let analysisPage="home",analysisScroll=0;
           function showAnalysisPage(key,restore=true){
+            if(key==="diagnostics"&&!developerDiagnostics)return;
             if(key!=="home"&&!analysisPages[key])return;
             const app=document.querySelector(".app");
             if(analysisPage==="home"&&key!=="home")analysisScroll=app?.scrollTop||0;
@@ -18331,7 +18333,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const levelsTile=analysisTile(instrumentsGrid,"levels","Уровни S/R","layers",()=>showAnalysisPage("levels"));
           tileLine(levelsTile,"homeSupport","S");tileLine(levelsTile,"homeResistance","R");
           for(const [key,label,icon] of [["avwap","Anchored VWAP","bars"],["extremes","Экстремумы","bars"],["trendlines","Линии тренда","trend"],["mtf","Мультитаймфрейм","layers"],["vision","Техническое зрение","candles"]])analysisTile(instrumentsGrid,key,label,icon,()=>showAnalysisPage(key));
-          analysisTile(analysisHome,"diagnostics","Техническая диагностика","layers",()=>showAnalysisPage("diagnostics"),true);
+          const diagnosticsTile=analysisTile(analysisHome,"diagnostics","Техническая диагностика","layers",()=>showAnalysisPage("diagnostics"),true);
+          if(!developerDiagnostics)diagnosticsTile.remove();
           structureHost.prepend(analysisHome);
           const structurePage=analysisPageFor("structure","Рыночная структура");
           const structCard=analysisCard("Текущий таймфрейм");
@@ -18342,7 +18345,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           levelsPage.append(levelsCard);
           const avwapPage=analysisPageFor("avwap","Anchored VWAP"),avwapCardView=analysisCard("Объёмный контекст"),avwapRows=el("div","ca-analysis-vwap-rows");
           analysisRow(avwapCardView,"vwapCheckpoint","Контрольная точка");avwapCardView.append(avwapRows);avwapPage.append(avwapCardView);
-          avwapPage.append(btn("Подробности расчётов",()=>showAnalysisPage("diagnostics"),"ca-analysis-back"));
+          if(developerDiagnostics)avwapPage.append(btn("Подробности расчётов",()=>showAnalysisPage("diagnostics"),"ca-analysis-back"));
           const extremesPage=analysisPageFor("extremes","Экстремумы"),extremeCard=analysisCard("Значимые экстремумы");
           for(const [key,label] of [["high","Последний крупный максимум"],["low","Последний крупный минимум"],["extremeCount","Активные экстремумы"]])analysisRow(extremeCard,key,label);
           extremesPage.append(extremeCard,by("stageBHeatmapCard"));
