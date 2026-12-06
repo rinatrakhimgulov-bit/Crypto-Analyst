@@ -9694,15 +9694,15 @@
   }
   // R0–R2 principles adapted to the separate research journal; no trading authority.
   function assessIndependentRecord(record,local,bar,at,rivals){
-    if(!record.ref||record.ref.status!=='REFERENCE_ONLY'||record.tpAt||record.complete||record.missingMinutes||bar?.confirmed!==true||bar.closeTs!==at||record.fill>=at||at>=record.deadline)return null;
+    if(!record.ref||record.ref.status!=='REFERENCE_ONLY'||record.tpAt||record.complete||record.missingMinutes||bar?.confirmed!==true||bar.closeTs!==at||record.fill>=at||(record.deadline!==null&&at>=record.deadline))return null;
     const side=record.candidate.side, d=side==='LONG'?1:-1, direction=d===1?'UP':'DOWN';
     const classify=x=>!x||!['UP','DOWN'].includes(x.local15?.structure)||!['UP','DOWN'].includes(x.local5?.structure)?'UNKNOWN':x.local15.structure===direction&&x.local5.structure===direction?'SUPPORT':x.local15.structure!==direction&&x.local5.structure!==direction?'CONFLICT':'MIXED';
     const fresh=local?.status==='VALID'&&local.at<=at&&at-local.at<F&&local.scope===record.candidate.scope;
     const initial=classify(record.candidate.localContext),current=fresh?classify(local):'UNKNOWN',rank={CONFLICT:0,MIXED:1,SUPPORT:2};
     const change=!(initial in rank)||!(current in rank)?'UNKNOWN':rank[current]>rank[initial]?'IMPROVED':rank[current]<rank[initial]?'WEAKENED':'UNCHANGED';
-    const distance=d*Math.log(record.ref.target/bar.close), remaining=(record.deadline-at)/H4;
+    const distance=d*Math.log(record.ref.target/bar.close), remaining=record.deadline===null?null:(record.deadline-at)/H4;
     if(!(distance>0))return null;
-    const pairs=rivals.filter(r=>r.id!==record.id&&r.symbol===record.symbol&&r.candidate.side!==side&&r.ref?.status==='REFERENCE_ONLY'&&!r.tpAt&&!r.complete&&!r.missingMinutes&&r.fill<at&&at<r.deadline).map(r=>{const other=-d*Math.log(r.ref.target/bar.close);return other>0?{id:r.id,nearest:distance<other?record.id:distance>other?r.id:null,otherDistance:other,decision_authority:'NONE'}:null;}).filter(Boolean);
+    const pairs=rivals.filter(r=>r.id!==record.id&&r.symbol===record.symbol&&r.candidate.side!==side&&r.ref?.status==='REFERENCE_ONLY'&&!r.tpAt&&!r.complete&&!r.missingMinutes&&r.fill<at&&(r.deadline===null||at<r.deadline)).map(r=>{const other=-d*Math.log(r.ref.target/bar.close);return other>0?{id:r.id,nearest:distance<other?record.id:distance>other?r.id:null,otherDistance:other,decision_authority:'NONE'}:null;}).filter(Boolean);
     return {at,current,initial,change,progress:(bar.close-record.ref.entry)/(record.ref.target-record.ref.entry),distance,remaining,rivals:pairs,decision_authority:'NONE'};
   }
 
@@ -9720,12 +9720,23 @@
     }
     return Object.freeze({ observe });
   }
-  function referenceAtOpen(c, bar) {
+  // Risk policy v2: explicit fixed BTC distance, scaled percentage for other instruments.
+  const CA_LEVEL_POLICY = "tp-sl-v2-2026-12-06";
+  function caScenarioLevels(symbol, side, entry) {
+    if (!/^[A-Z0-9]+USDT$/.test(symbol) || !["LONG","SHORT"].includes(side) || !Number.isFinite(entry) || entry <= 0) return null;
+    const d = side === "LONG" ? 1 : -1;
+    const risk = symbol === "BTCUSDT" ? 1000 : entry / 44;
+    const stop = entry - d * risk, target = entry + d * 2 * risk;
+    return stop > 0 && target > 0 ? {entry,stop,target,risk,policy:CA_LEVEL_POLICY} : null;
+  }
+  function referenceAtOpen(c, bar, symbol) {
     const fill = Math.ceil(c.at / F) * F;
     if (!bar || bar.ts !== fill) return null;
-    const s = c.side === "LONG" ? 1 : -1, entry = bar.open, risk = s * (entry - c.stop), target = entry + 2 * s * risk;
-    if (!(risk > 0 && target > 0)) return { status: "INVALID_AT_OPEN", fill };
-    return { status: "REFERENCE_ONLY", fill, entry, stop: c.stop, target };
+    const d = c.side === "LONG" ? 1 : -1;
+    // Preserve the original causal entry admission; use the new policy only for execution levels.
+    const levels = d * (bar.open - c.stop) > 0 ? caScenarioLevels(symbol, c.side, bar.open) : null;
+    if (!levels) return { status: "INVALID_AT_OPEN", fill };
+    return { status: "REFERENCE_ONLY", fill, ...levels, structuralStop: c.stop };
   }
   function minuteAnatomy(rows, t) {
     const series = createSeries(rows, M);
@@ -10667,7 +10678,7 @@
     </style>
     <div class="ds-header"><h3 class="ds-title">Сценарии и расчёт</h3><span class="ds-market" data-field="market">—</span></div>
     <div class="ds-segment" role="group" aria-label="Отображение сценариев"><button type="button" class="ds-mode" data-mode="B7" aria-pressed="true">B7</button><button type="button" class="ds-mode" data-mode="B8" aria-pressed="false">B8</button><button type="button" class="ds-mode" data-mode="calc" aria-pressed="false">Калькулятор</button></div>
-    ${['B7','B8'].map(k=>`<section class="ds-card" data-core="${k}" aria-label="${k}"><div class="ds-head"><div><strong>Ядро ${k}</strong><small class="ds-subtitle">${k==='B7'?'Глобальный сценарий':'Локальный сценарий'}</small></div><span class="ds-direction" data-field="direction">WAIT</span></div><div class="ds-rule"></div><div class="ds-row"><span class="ds-label">Цена входа</span><span class="ds-value" data-field="entry">—</span></div><div class="ds-row"><span class="ds-label">Take Profit</span><span class="ds-value" data-field="target">—</span></div><div class="ds-row"><span class="ds-label">Целевое движение</span><span class="ds-value" data-field="potential">—</span></div><div class="ds-row"><span class="ds-label">Горизонт</span><span class="ds-value">72 часа</span></div><p class="ds-wait" data-field="note" role="status">Ожидание данных</p></section>`).join('')}
+    ${['B7','B8'].map(k=>`<section class="ds-card" data-core="${k}" aria-label="${k}"><div class="ds-head"><div><strong>Ядро ${k}</strong><small class="ds-subtitle">${k==='B7'?'Глобальный сценарий':'Локальный сценарий'}</small></div><span class="ds-direction" data-field="direction">WAIT</span></div><div class="ds-rule"></div><div class="ds-row"><span class="ds-label">Цена входа</span><span class="ds-value" data-field="entry">—</span></div><div class="ds-row"><span class="ds-label">Take Profit</span><span class="ds-value" data-field="target">—</span></div><div class="ds-row"><span class="ds-label">Stop Loss</span><span class="ds-value" data-field="stop">—</span></div><div class="ds-row"><span class="ds-label">Целевое движение</span><span class="ds-value" data-field="potential">—</span></div><div class="ds-row"><span class="ds-label">Горизонт</span><span class="ds-value">До TP или SL</span></div><p class="ds-wait" data-field="note" role="status">Ожидание данных</p></section>`).join('')}
     <section class="ds-calc" data-pane="calc" hidden aria-label="Калькулятор"></section><p class="ds-note" data-field="source" hidden></p>`;
     const cards={B7:panel.querySelector('[data-core="B7"]'),B8:panel.querySelector('[data-core="B8"]')};
     const calcPane=panel.querySelector('[data-pane="calc"]');
@@ -10676,11 +10687,12 @@
     const format=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:8});
     let symbol='',mode='B7';
     function draw(k,h,reason){
-      const valid=!!h&&['LONG','SHORT'].includes(h.side)&&Number.isFinite(h.entry)&&h.entry>0&&Number.isFinite(h.target)&&h.target>0&&Number.isFinite(h.deadline)&&h.deadline>Date.now()&&(h.side==='LONG'?h.target>h.entry:h.target<h.entry);
+      const valid=!!h&&['LONG','SHORT'].includes(h.side)&&Number.isFinite(h.entry)&&h.entry>0&&Number.isFinite(h.target)&&h.target>0&&h.deadline===null&&Number.isFinite(h.stop)&&h.stop>0&&(h.side==='LONG'?h.target>h.entry:h.target<h.entry);
       const d=fields(k,'direction'),p=fields(k,'potential'),note=fields(k,'note');
       d.textContent=valid?h.side:'WAIT';d.dataset.tone=valid?h.side.toLowerCase():'neutral';
       fields(k,'entry').textContent=valid?format(h.entry)+' USDT':'—';
       fields(k,'target').textContent=valid?format(h.target)+' USDT':'—';
+      fields(k,'stop').textContent=valid?format(h.stop)+' USDT':'—';
       p.textContent=valid?'+'+(Math.abs(h.target/h.entry-1)*100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—';p.dataset.tone=valid?'positive':'neutral';
       note.textContent=valid?'':(reason||'Нет активной гипотезы');note.hidden=valid;
     }
@@ -10921,7 +10933,7 @@
       // Presentation only. Never change the candidates or the analytical engine.
       const valid = (c) => c.ref?.status === "REFERENCE_ONLY" && Number.isFinite(c.ref.entry) && c.ref.entry > 0 && Number.isFinite(c.ref.target) && c.ref.target > 0 && (c.side === "LONG" ? c.ref.target > c.ref.entry : c.ref.target < c.ref.entry);
       const now = s?.observedAt;
-      const active = nextSymbol ? (s.candidates ?? []).filter(c => ["LONG", "SHORT"].includes(c.side) && !c.outcome && (!c.ref || valid(c)) && (!Number.isFinite(now) || !Number.isFinite(c.at) || now < (c.ref?.fill ?? c.at) + 72 * 3600000)) : [];
+      const active = nextSymbol ? (s.candidates ?? []).filter(c => ["LONG", "SHORT"].includes(c.side) && !c.outcome && (!c.ref || valid(c)) && c.levelPolicy===CA_LEVEL_POLICY) : [];
       const bySide = new Map();
       for (const side of ["LONG", "SHORT"]) {
         const list = active.filter(c => c.side === side);
@@ -10934,7 +10946,7 @@
       const ready = Boolean(selected && valid(selected));
       // Existing SPOT calculator/ledger may bind only to a selected LONG reference.
       const hypothesisKey = ready ? JSON.stringify([symbol, selected.at, selected.route, selected.ref.target]) : null;
-      b7HypothesisForCalc = ready ? { coin:symbol.slice(0,-4), side:selected.side, entry:selected.ref.entry, target:selected.ref.target, source:"B7", symbol:selectedSymbol, key:hypothesisKey, core:"B7" } : null;
+      b7HypothesisForCalc = ready ? { coin:symbol.slice(0,-4), side:selected.side, entry:selected.ref.entry, target:selected.ref.target, stop:selected.ref.stop, source:"B7", symbol:selectedSymbol, key:hypothesisKey, core:"B7" } : null;
       b7CalcButton.disabled = !b7HypothesisForCalc;
       current = ready && selected.side === "LONG" ? { key: hypothesisKey, entry: selected.ref.entry, target: selected.ref.target } : null;
       status.textContent = ready ? "Предложение B7 · " + selected.side + " · " + symbol : !s ? "WAIT · ожидание согласованных данных" : sides.length > 1 ? "WAIT · направление не определено" : selected ? "WAIT · ожидается расчётная цена открытия" : "WAIT · нет активной гипотезы";
@@ -10952,7 +10964,7 @@
         if (bound) render();
       }
       smart.update(symbol, b7HypothesisForCalc);
-      if(symbol) scenarios.update('B7',symbol,ready?{side:selected.side,entry:selected.ref.entry,target:selected.ref.target,deadline:(selected.ref.fill??selected.at)+72*3600000}:null,status.textContent.replace(/^WAIT · /,''));
+      if(symbol) scenarios.update('B7',symbol,ready?{side:selected.side,entry:selected.ref.entry,target:selected.ref.target,stop:selected.ref.stop,deadline:null}:null,status.textContent.replace(/^WAIT · /,''));
       return { direction: ready ? selected.side : "WAIT" };
     }
     update(null);
@@ -10961,10 +10973,10 @@
 
   // B7 observation journal: local, append-only hypotheses; no trading authority.
   function createB7Journal(storage) {
-    const prefix = "ca.b7.observation.v1:", horizon = 72 * 3600000, minute = 60000;
+    const prefix = "ca.b7.observation.v1:", minute = 60000;
     const mem = new Map(); let fault = "";
     const symbolOK = s => /^[A-Z0-9]+USDT$/.test(s);
-    const key = (symbol, c) => prefix + JSON.stringify([symbol, c.at, c.side, c.route, c.stop]);
+    const key = (symbol, c) => prefix + JSON.stringify([symbol, c.at, c.side, c.route, c.stop,...(c.levelPolicy?[c.levelPolicy]:[])]);
     const read = () => {
       try {
         if (!storage) throw Error("storage unavailable");
@@ -10986,23 +10998,23 @@
     function record(symbol,c) {
       if(!symbolOK(symbol)||!["LONG","SHORT"].includes(c.side)||!Number.isSafeInteger(c.at)||!Number.isFinite(c.stop)||c.stop<=0||typeof c.route!=="string"||!Number.isSafeInteger(c.observedAt))return;
       const fill=Math.ceil(c.at/F)*F;if(c.observedAt>=fill)return;
-      read(); const id=key(symbol,c); if(mem.has(id))return;
+      c={...c,levelPolicy:CA_LEVEL_POLICY}; read(); const id=key(symbol,c); if(mem.has(id))return;
       // Fixed research parameters are not replaced by later hypotheses.
-      save({version:1,id,symbol,candidate:{...c},fill,cursor:fill,deadline:fill+horizon,ref:null,first:null,tpAt:null,slAt:null,mfeR:0,maeR:0,missingMinutes:0,complete:false,createdAt:c.observedAt});
+      save({version:1,id,symbol,candidate:{...c},fill,cursor:fill,deadline:null,ref:null,first:null,tpAt:null,slAt:null,mfeR:0,maeR:0,missingMinutes:0,complete:false,createdAt:c.observedAt});
     }
     function advance(symbol,bars,cutoff) {
       if(!symbolOK(symbol)||!Number.isSafeInteger(cutoff)||!Array.isArray(bars)||!bars.length)return;
       const rows=bars.filter(b=>b.confirmed===true && b.closeTs===b.ts+minute && b.closeTs<=cutoff && [b.open,b.high,b.low,b.close].every(n=>Number.isFinite(n)&&n>0) && b.high>=Math.max(b.open,b.close,b.low) && b.low<=Math.min(b.open,b.close)).sort((a,b)=>a.ts-b.ts);
       if(!rows.length)return;
-      for(const x of read().filter(x=>x.symbol===symbol&&!x.complete)){
-        const end=Math.min(cutoff,x.deadline);if(end<=x.cursor)continue;
+      for(const x of read().filter(x=>x.symbol===symbol&&!x.complete&&x.candidate.levelPolicy===CA_LEVEL_POLICY)){
+        const end=cutoff;if(end<=x.cursor)continue;
         let dirty=false;
         // Missing history is explicitly censored, never treated as a loss or win.
         if(rows[0].ts>x.cursor){const until=Math.min(rows[0].ts,end);x.missingMinutes+=(until-x.cursor)/minute;x.cursor=until;dirty=true;}
         for(const b of rows){
           if(b.ts<x.cursor||b.ts>=end)continue;
           if(b.ts>x.cursor){x.missingMinutes+=(b.ts-x.cursor)/minute;x.cursor=b.ts;dirty=true;}
-          if(!x.ref&&b.ts===x.fill)x.ref=referenceAtOpen(x.candidate,b);
+          if(!x.ref&&b.ts===x.fill)x.ref=referenceAtOpen(x.candidate,b,symbol);
           if(x.ref?.status==="INVALID_AT_OPEN"){x.complete=true;dirty=true;break;}
           if(x.ref?.status==="REFERENCE_ONLY"){
             const r=x.ref,d=x.candidate.side==="LONG"?1:-1,risk=d*(r.entry-r.stop);
@@ -11014,21 +11026,22 @@
             x.maeR=Math.max(x.maeR,d===1?(r.entry-b.low)/risk:(b.high-r.entry)/risk);
           }
           x.cursor=b.closeTs;dirty=true;
+          if(x.first){x.complete=true;break;}
         }
-        if(x.cursor>=x.deadline){x.complete=true;dirty=true;}
+        if(x.missingMinutes&&!x.ref){x.complete=true;dirty=true;}
         if(dirty)save(x);
       }
     }
-    function active(symbol,now) {return read().filter(x=>x.symbol===symbol&&!x.complete&&!x.first&&!x.missingMinutes&&x.ref?.status!=="INVALID_AT_OPEN"&&now<x.deadline).map(x=>({...x.candidate,ref:x.ref??undefined}));}
-    function pendingSymbols(){return [...new Set(read().filter(x=>!x.complete).map(x=>x.symbol))];}
-    function status(x){if(x.ref?.status==="INVALID_AT_OPEN")return "Недействительна при открытии";if(!x.ref)return x.missingMinutes?"Нет цены открытия · неполные данные":x.complete?"Нет цены открытия":"Ожидается цена открытия";const result=x.first==="TP"?"TP достигнут раньше SL":x.first==="SL"?(x.tpAt?"SL, затем TP":x.complete?"SL достигнут; TP не наблюдался":"SL достигнут; наблюдение TP продолжается"):x.first==="AMBIGUOUS"?"TP и SL в одной свече · порядок неизвестен":x.first==="UNKNOWN_ORDER"?"Порядок TP/SL неизвестен":x.complete?"Горизонт завершён":"Наблюдение";return result+(x.missingMinutes?" · есть пропуски данных":"")+(x.complete?" · завершено":"");}
+    function active(symbol,now) {return read().filter(x=>x.symbol===symbol&&!x.complete&&!x.first&&!x.missingMinutes&&x.ref?.status!=="INVALID_AT_OPEN"&&x.candidate.levelPolicy===CA_LEVEL_POLICY).map(x=>({...x.candidate,ref:x.ref??undefined}));}
+    function pendingSymbols(){return [...new Set(read().filter(x=>!x.complete&&x.candidate.levelPolicy===CA_LEVEL_POLICY).map(x=>x.symbol))];}
+    function status(x){if(x.candidate.levelPolicy!==CA_LEVEL_POLICY)return "Архив · прежние TP/SL";if(x.ref?.status==="INVALID_AT_OPEN")return "Недействительна при открытии";if(!x.ref)return x.missingMinutes?"Нет цены открытия · неполные данные":x.complete?"Нет цены открытия":"Ожидается цена открытия";const result=x.first==="TP"?"TP достигнут раньше SL":x.first==="SL"?(x.tpAt?"SL, затем TP":x.complete?"SL достигнут; TP не наблюдался":"SL достигнут; наблюдение TP продолжается"):x.first==="AMBIGUOUS"?"TP и SL в одной свече · порядок неизвестен":x.first==="UNKNOWN_ORDER"?"Порядок TP/SL неизвестен":x.complete?"Наблюдение завершено":"Наблюдение";return result+(x.missingMinutes?" · есть пропуски данных":"")+(x.complete?" · завершено":"");}
     return {record,advance,active,pendingSymbols,read,status,error:()=>fault};
   }
   function createR3Journal(storage) {
-    const prefix = "ca.b7.r3.shadow.v1:", horizon = 72 * 3600000, minute = 60000;
+    const prefix = "ca.b7.r3.shadow.v1:", minute = 60000;
     const mem = new Map(); let fault = "";
     const symbolOK = s => /^[A-Z0-9]+USDT$/.test(s);
-    const key = (symbol, c) => prefix + JSON.stringify([symbol, c.at, c.side, c.route, c.stop]);
+    const key = (symbol, c) => prefix + JSON.stringify([symbol, c.at, c.side, c.route, c.stop,...(c.levelPolicy?[c.levelPolicy]:[])]);
     const read = () => {
       try {
         if (!storage) throw Error("storage unavailable");
@@ -11050,23 +11063,23 @@
     function record(symbol,c) {
       if(!symbolOK(symbol)||!["LONG","SHORT"].includes(c.side)||!Number.isSafeInteger(c.at)||!Number.isFinite(c.stop)||c.stop<=0||typeof c.route!=="string"||!Number.isSafeInteger(c.observedAt))return;
       const fill=Math.ceil(c.at/F)*F;if(c.observedAt>=fill)return;
-      read(); const id=key(symbol,c); if(mem.has(id))return;
+      c={...c,levelPolicy:CA_LEVEL_POLICY}; read(); const id=key(symbol,c); if(mem.has(id))return;
       // Fixed research parameters are not replaced by later hypotheses.
-      save({version:1,id,symbol,candidate:{...c},fill,cursor:fill,deadline:fill+horizon,ref:null,first:null,tpAt:null,slAt:null,mfeR:0,maeR:0,missingMinutes:0,complete:false,createdAt:c.observedAt});
+      save({version:1,id,symbol,candidate:{...c},fill,cursor:fill,deadline:null,ref:null,first:null,tpAt:null,slAt:null,mfeR:0,maeR:0,missingMinutes:0,complete:false,createdAt:c.observedAt});
     }
     function advance(symbol,bars,cutoff) {
       if(!symbolOK(symbol)||!Number.isSafeInteger(cutoff)||!Array.isArray(bars)||!bars.length)return;
       const rows=bars.filter(b=>b.confirmed===true && b.closeTs===b.ts+minute && b.closeTs<=cutoff && [b.open,b.high,b.low,b.close].every(n=>Number.isFinite(n)&&n>0) && b.high>=Math.max(b.open,b.close,b.low) && b.low<=Math.min(b.open,b.close)).sort((a,b)=>a.ts-b.ts);
       if(!rows.length)return;
-      for(const x of read().filter(x=>x.symbol===symbol&&!x.complete)){
-        const end=Math.min(cutoff,x.deadline);if(end<=x.cursor)continue;
+      for(const x of read().filter(x=>x.symbol===symbol&&!x.complete&&x.candidate.levelPolicy===CA_LEVEL_POLICY)){
+        const end=cutoff;if(end<=x.cursor)continue;
         let dirty=false;
         // Missing history is explicitly censored, never treated as a loss or win.
         if(rows[0].ts>x.cursor){const until=Math.min(rows[0].ts,end);x.missingMinutes+=(until-x.cursor)/minute;x.cursor=until;dirty=true;}
         for(const b of rows){
           if(b.ts<x.cursor||b.ts>=end)continue;
           if(b.ts>x.cursor){x.missingMinutes+=(b.ts-x.cursor)/minute;x.cursor=b.ts;dirty=true;}
-          if(!x.ref&&b.ts===x.fill)x.ref=referenceAtOpen(x.candidate,b);
+          if(!x.ref&&b.ts===x.fill)x.ref=referenceAtOpen(x.candidate,b,symbol);
           if(x.ref?.status==="INVALID_AT_OPEN"){x.complete=true;dirty=true;break;}
           if(x.ref?.status==="REFERENCE_ONLY"){
             const r=x.ref,d=x.candidate.side==="LONG"?1:-1,risk=d*(r.entry-r.stop);
@@ -11078,14 +11091,15 @@
             x.maeR=Math.max(x.maeR,d===1?(r.entry-b.low)/risk:(b.high-r.entry)/risk);
           }
           x.cursor=b.closeTs;dirty=true;
+          if(x.first){x.complete=true;break;}
         }
-        if(x.cursor>=x.deadline){x.complete=true;dirty=true;}
+        if(x.missingMinutes&&!x.ref){x.complete=true;dirty=true;}
         if(dirty)save(x);
       }
     }
-    function active(symbol,now) {return read().filter(x=>x.symbol===symbol&&!x.complete&&!x.first&&!x.missingMinutes&&x.ref?.status!=="INVALID_AT_OPEN"&&now<x.deadline).map(x=>({...x.candidate,ref:x.ref??undefined}));}
-    function pendingSymbols(){return [...new Set(read().filter(x=>!x.complete).map(x=>x.symbol))];}
-    function status(x){if(x.ref?.status==="INVALID_AT_OPEN")return "Недействительна при открытии";if(!x.ref)return x.missingMinutes?"Нет цены открытия · неполные данные":x.complete?"Нет цены открытия":"Ожидается цена открытия";const result=x.first==="TP"?"TP достигнут раньше SL":x.first==="SL"?(x.tpAt?"SL, затем TP":x.complete?"SL достигнут; TP не наблюдался":"SL достигнут; наблюдение TP продолжается"):x.first==="AMBIGUOUS"?"TP и SL в одной свече · порядок неизвестен":x.first==="UNKNOWN_ORDER"?"Порядок TP/SL неизвестен":x.complete?"Горизонт завершён":"Наблюдение";return result+(x.missingMinutes?" · есть пропуски данных":"")+(x.complete?" · завершено":"");}
+    function active(symbol,now) {return read().filter(x=>x.symbol===symbol&&!x.complete&&!x.first&&!x.missingMinutes&&x.ref?.status!=="INVALID_AT_OPEN"&&x.candidate.levelPolicy===CA_LEVEL_POLICY).map(x=>({...x.candidate,ref:x.ref??undefined}));}
+    function pendingSymbols(){return [...new Set(read().filter(x=>!x.complete&&x.candidate.levelPolicy===CA_LEVEL_POLICY).map(x=>x.symbol))];}
+    function status(x){if(x.candidate.levelPolicy!==CA_LEVEL_POLICY)return "Архив · прежние TP/SL";if(x.ref?.status==="INVALID_AT_OPEN")return "Недействительна при открытии";if(!x.ref)return x.missingMinutes?"Нет цены открытия · неполные данные":x.complete?"Нет цены открытия":"Ожидается цена открытия";const result=x.first==="TP"?"TP достигнут раньше SL":x.first==="SL"?(x.tpAt?"SL, затем TP":x.complete?"SL достигнут; TP не наблюдался":"SL достигнут; наблюдение TP продолжается"):x.first==="AMBIGUOUS"?"TP и SL в одной свече · порядок неизвестен":x.first==="UNKNOWN_ORDER"?"Порядок TP/SL неизвестен":x.complete?"Наблюдение завершено":"Наблюдение";return result+(x.missingMinutes?" · есть пропуски данных":"")+(x.complete?" · завершено":"");}
     function annotate(symbol,local,bar,at){
       const all=read().filter(r=>r.symbol===symbol);
       for(const r of all){const age=at-r.fill;if(![4*H4,12*H4,24*H4].includes(age))continue;
@@ -11102,7 +11116,7 @@
     const list=document.createElement("div");list.id="b7AutoJournalList";panel.append(list);
     const button=document.createElement("button");button.type="button";button.className="btn";button.textContent="Экспорт всех гипотез B7 · JSON";panel.append(button);
     button.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({version:1,exportedAt:Date.now(),hypotheses:journal.read()},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CryptoAnalyst_B7_observations.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-    function refresh(){const all=journal.read().sort((a,b)=>b.createdAt-a.createdAt);status.textContent=journal.error()||("Сохранено: "+all.length+" · в наблюдении: "+all.filter(x=>!x.complete).length+" · показаны последние 30");list.replaceChildren();if(!all.length)list.textContent="Пока нет зафиксированных гипотез.";for(const x of all.slice(0,30)){const item=document.createElement("div");item.style.cssText="padding:10px 0;border-bottom:1px solid #354354;overflow-wrap:anywhere;white-space:pre-wrap";const r=x.ref;item.textContent=x.symbol+" · "+x.candidate.side+" · "+new Date(x.candidate.at).toLocaleString("ru-RU")+"\n"+(r?.status==="REFERENCE_ONLY"?"Открытие: "+fmt2(r.entry)+" · TP: "+fmt2(r.target)+" · SL: "+fmt2(r.stop)+"\n":"")+journal.status(x)+(x.tpAt?"\nTP наблюдался: "+new Date(x.tpAt).toLocaleString("ru-RU"):"");list.append(item);}}
+    function refresh(){const all=journal.read().sort((a,b)=>b.createdAt-a.createdAt);status.textContent=journal.error()||("Сохранено: "+all.length+" · в наблюдении: "+all.filter(x=>!x.complete&&x.candidate.levelPolicy===CA_LEVEL_POLICY).length+" · показаны последние 30");list.replaceChildren();if(!all.length)list.textContent="Пока нет зафиксированных гипотез.";for(const x of all.slice(0,30)){const item=document.createElement("div");item.style.cssText="padding:10px 0;border-bottom:1px solid #354354;overflow-wrap:anywhere;white-space:pre-wrap";const r=x.ref;item.textContent=x.symbol+" · "+x.candidate.side+" · "+new Date(x.candidate.at).toLocaleString("ru-RU")+"\n"+(r?.status==="REFERENCE_ONLY"?"Открытие: "+fmt2(r.entry)+" · TP: "+fmt2(r.target)+" · SL: "+fmt2(r.stop)+"\n":"")+journal.status(x)+(x.tpAt?"\nTP наблюдался: "+new Date(x.tpAt).toLocaleString("ru-RU"):"");list.append(item);}}
     panel.addEventListener("toggle",()=>{if(panel.open)refresh();});(document.getElementById("caJournalB7Host")||host).append(panel);refresh();return {refresh};
   }
   // tools/split-runtime/browser.mjs
@@ -11135,12 +11149,12 @@
     const researchExport=document.createElement('button');researchExport.className='btn';researchExport.textContent='Экспорт гипотез B8 (R3)';researchPanel.append(researchExport);
     researchExport.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:'R3',hypotheses:research.read()},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='CryptoAnalyst_R3_shadow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
     const researchCalc=document.createElement('button');researchCalc.type='button';researchCalc.className='ds-calc-action';researchCalc.textContent='Рассчитать гипотезу B8';researchCalc.disabled=true;
-    let researchCalcRef=null;researchCalc.addEventListener('click',()=>{if(researchCalcRef&&researchCalcRef.coin+'USDT'===state.symbol&&researchCalcRef.deadline>Date.now())spot.loadSmart(researchCalcRef);});
+    let researchCalcRef=null;researchCalc.addEventListener('click',()=>{if(researchCalcRef&&researchCalcRef.coin+'USDT'===state.symbol&&researchCalcRef.deadline===null)spot.loadSmart(researchCalcRef);});
     researchPanel.classList.add("ds-extra");researchPanel.style.cssText="";spot.addDetails("B8",researchCalc);spot.addDetails("B8",researchPanel);
     function paintResearch(symbol,error){
-      const all=research.read().filter(r=>r.symbol===symbol),live=all.filter(r=>!r.complete&&!r.tpAt&&!r.missingMinutes&&r.ref?.status!=='INVALID_AT_OPEN');
-      const ready=live.filter(r=>r.ref?.status==='REFERENCE_ONLY'&&Number.isFinite(r.ref.entry)&&r.ref.entry>0&&Number.isFinite(r.ref.target)&&r.ref.target>0&&r.deadline>Date.now()&&['LONG','SHORT'].includes(r.candidate?.side)).sort((a,b)=>a.fill-b.fill).at(-1);
-      researchCalcRef=!error&&ready?{coin:symbol.slice(0,-4),side:ready.candidate.side,entry:ready.ref.entry,target:ready.ref.target,deadline:ready.deadline,source:'B8 (R3)',symbol:symbol.slice(0,-4)+'-USDT',key:ready.id,core:'B8'}:null;
+      const all=research.read().filter(r=>r.symbol===symbol),live=all.filter(r=>r.candidate.levelPolicy===CA_LEVEL_POLICY&&!r.complete&&!r.first&&!r.missingMinutes&&r.ref?.status!=='INVALID_AT_OPEN');
+      const ready=live.filter(r=>r.ref?.status==='REFERENCE_ONLY'&&Number.isFinite(r.ref.entry)&&r.ref.entry>0&&Number.isFinite(r.ref.target)&&r.ref.target>0&&r.deadline===null&&['LONG','SHORT'].includes(r.candidate?.side)).sort((a,b)=>a.fill-b.fill).at(-1);
+      researchCalcRef=!error&&ready?{coin:symbol.slice(0,-4),side:ready.candidate.side,entry:ready.ref.entry,target:ready.ref.target,stop:ready.ref.stop,deadline:ready.deadline,source:'B8 (R3)',symbol:symbol.slice(0,-4)+'-USDT',key:ready.id,core:'B8'}:null;
       researchCalc.disabled=!researchCalcRef;
       if(state.symbol===symbol)spot.updateScenario("B8",symbol,researchCalcRef,error?"Данные B8 недоступны":live.length&&!ready?"Ожидание расчётной цены входа":"Нет активной гипотезы");
       const v=researchView?.local;
@@ -11328,7 +11342,7 @@
   globalThis.__CAIntegratedR1 = Object.freeze({ mount });
 })();
 </script>
-  <meta name="crypto-analyst-build" content="bplus-esm-phone-drive-candidate" />
+  <meta name="crypto-analyst-build" content="b7-b8-tpsl-v2-2026-12-06" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
