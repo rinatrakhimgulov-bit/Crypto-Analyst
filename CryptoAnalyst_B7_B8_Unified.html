@@ -12226,7 +12226,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           <button type="button" class="btn" id="driveUploadBackupBtn" disabled>Загрузить резервную копию</button>
         </div>
         <div class="meta" id="driveSelectedFolder">Папка не выбрана</div>
-        <div class="meta">Google Drive: автоархив журнала каждые 15 минут при открытом приложении. Восстановление проверяет контрольные суммы и не заменяет существующие записи.</div><div class="journal-status" id="driveVwapStatus" role="status">VWAP · синхронизация не включена</div>
+        <div class="meta">Google Drive: автоархив каждые 15 минут при открытом приложении. Восстановление проверяет контрольные суммы и не заменяет существующие записи.</div>
       </div>
       <div class="journal-subtitle">Отметка по наблюдению</div>
       <div class="journal-form">
@@ -12666,58 +12666,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         validate(result);
         return result;
       }
-      function createVwapDriveSync({window:win,fetch:fetcher,Blob:BlobCtor,folder,token,cache,status}){
-        const api="https://www.googleapis.com/drive/v3/files",upload="https://www.googleapis.com/upload/drive/v3/files";
-        let session=null,timer=null,busy=false;
-        const hash=async raw=>Array.from(new Uint8Array(await win.crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,"0")).join("");
-        const guard=s=>{if(session!==s||folder()?.id!==s.folder||token()!==s.token)throw Error("Сессия Google Drive изменилась");};
-        async function request(s,url,options={}){
-          guard(s);
-          const res=await fetcher(url,{...options,headers:{...options.headers,Authorization:"Bearer "+s.token}});
-          guard(s);
-          if(!res.ok)throw Error(res.status===401?"Авторизация Google истекла":"Google Drive HTTP "+res.status);
-          return res;
-        }
-        function pause(){session=null;cache.setDriveActive(false);if(timer!==null)win.clearTimeout(timer);timer=null;}
-        function schedule(){if(session&&timer===null)timer=win.setTimeout(()=>{timer=null;void run();},15*60*1000);}
-        async function run(){
-          if(!session||busy)return false;
-          const s=session;busy=true;
-          try{
-            status("VWAP · проверка архива Drive…");
-            const query="'"+s.folder.replace(/'/g,"\\'")+"' in parents and trashed = false and appProperties has { key='caKind' and value='avwapCheckpointV1' }";
-            const listing=await (await request(s,api+"?"+new URLSearchParams({q:query,fields:"files(id,name,size,appProperties),nextPageToken",orderBy:"createdTime desc",pageSize:"1"}))).json();
-            const file=listing.files?.[0];let remote=null;
-            if(file){
-              if(Number(file.size)>2*1024*1024)throw Error("Размер архива VWAP превышен");
-              remote=await (await request(s,api+"/"+encodeURIComponent(file.id)+"?alt=media")).text();
-              if(await hash(remote)!==file.appProperties?.sha256)throw Error("Контрольная сумма VWAP не совпала");
-              guard(s);cache.importCache(remote);cache.markDriveVerified(remote);
-            }
-            const raw=cache.exportCache(),parsed=JSON.parse(raw);
-            if(!parsed.entries.length){status("VWAP · ожидаем контрольную точку");return true;}
-            const digest=await hash(raw);guard(s);
-            if(raw!==remote){
-              const meta={name:"crypto-analyst-vwap-"+digest.slice(0,20)+".json",mimeType:"application/json",parents:[s.folder],appProperties:{caKind:"avwapCheckpointV1",sha256:digest}};
-              const boundary="ca_vwap_"+digest.slice(0,32);
-              const body=new BlobCtor(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",JSON.stringify(meta),"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n",raw,"\r\n--"+boundary+"--"],{type:"multipart/related; boundary="+boundary});
-              const created=await (await request(s,upload+"?uploadType=multipart&fields=id,appProperties",{method:"POST",body})).json();
-              if(!created.id)throw Error("Drive не подтвердил создание файла");
-              const checked=await (await request(s,api+"/"+encodeURIComponent(created.id)+"?alt=media")).text();
-              if(checked!==raw||await hash(checked)!==digest)throw Error("Проверка записи VWAP не пройдена");
-              guard(s);cache.markDriveVerified(checked);
-            }
-            status("VWAP · архив сохранён и проверен · "+new Date().toLocaleTimeString("ru-RU"),"success");
-            return true;
-          }catch(e){if(session===s){pause();status("VWAP · синхронизация остановлена: "+(e?.message||String(e)),"error");}return false;}
-          finally{busy=false;schedule();}
-        }
-        async function start(){
-          if(busy||!folder()?.id||!token())return false;
-          session={folder:folder().id,token:token()};cache.setDriveActive(true);return run();
-        }
-        return {start,pause,active:()=>!!session,busy:()=>busy};
-      }
       function createGoogleDriveBackupController2(deps = {}) {
         const { window: window2, document, journalState, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION, journalValidateEnvelope } = deps;
         const Blob = deps.Blob || globalThis.Blob;
@@ -12740,10 +12688,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         let driveHasGranted = false;
         let driveAccessToken = null;
         let driveSelectedFolder = null;
-        const vwapCache=deps.vwapCache;
-        let vwapButton=null;
-        function vwapStatus(message,kind=""){const el=document.getElementById("driveVwapStatus");if(el){el.textContent=message;el.className="journal-status"+(kind?" "+kind:"");}if(vwapButton&&vwapSync)vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";}
-        const vwapSync=vwapCache?createVwapDriveSync({window:window2,fetch:fetch2,Blob,folder:()=>driveSelectedFolder,token:()=>driveAccessToken,cache:vwapCache,status:vwapStatus}):null;
         function driveSetStatus(message, kind = "") {
           const el = document.getElementById("driveBackupStatus");
           if (!el) return;
@@ -12814,7 +12758,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               driveSetStatus("Google Picker не вернул выбранную папку.", "error");
               return;
             }
-            vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
             driveSelectedFolder = { id: doc.id, name: doc.name || "Папка Google Drive" };
             try {
               window2.localStorage.setItem(DRIVE_FOLDER_STORAGE_KEY, JSON.stringify(driveSelectedFolder));
@@ -12956,7 +12899,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         let chooseButton = null;
         let uploadButton = null;
         const onChoose = async () => {
-          if(vwapSync?.active()||vwapSync?.busy()){vwapStatus("Остановите синхронизацию VWAP перед сменой папки","error");return;}
           if (migrating || autoArchive.active() || autoArchive.busy() || autoButton?.disabled) {
             driveSetStatus("Остановите автоархив перед сменой папки.", "error");
             return;
@@ -13005,18 +12947,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             autoButton.textContent = "Включить автоархив Drive";
             autoButton.addEventListener("click", onAuto);
             uploadButton.insertAdjacentElement("afterend", autoButton);
-            if(vwapSync){
-              vwapButton=document.createElement("button");vwapButton.type="button";vwapButton.className=uploadButton.className;vwapButton.textContent="Включить синхронизацию VWAP";
-              vwapButton.addEventListener("click",async()=>{
-                if(vwapSync.active()){vwapSync.pause();vwapStatus("VWAP · синхронизация остановлена");return;}
-                if(vwapSync.busy()||migrating||chooseButton?.disabled||uploadButton?.disabled)return;
-                if(!driveSelectedFolder){vwapStatus("Сначала выберите папку Google Drive","error");return;}
-                if(!window2.confirm("Сохранять контрольные точки VWAP в выбранную папку Google Drive каждые 15 минут, пока приложение открыто?"))return;
-                vwapButton.disabled=true;
-                try{if(!autoArchive.active()||!driveAccessToken)await driveGetAccessToken();await vwapSync.start();}catch(e){vwapStatus("VWAP · "+(e?.message||String(e)),"error");}finally{vwapButton.disabled=false;vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";}
-              });
-              autoButton.insertAdjacentElement("afterend",vwapButton);
-            }
             if (typeof deps.restoreEnvelope === "function") {
               restoreButton = document.createElement("button");
               restoreButton.type = "button";
@@ -13052,7 +12982,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             migrateButton = null;
           }
           autoArchive.pause();
-          vwapSync?.pause();if(vwapButton){vwapButton.remove();vwapButton=null;}
           if (autoButton) {
             autoButton.removeEventListener("click", onAuto);
             autoButton.remove();
@@ -18507,9 +18436,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             showTileStatus("extremes",valid?"ok":"off",valid?b2(/^Активные экстремумы$/)+" активных":"Ожидание данных");
             const line=b2(/^Линии тренда B2-H$/);showTileStatus("trendlines",valid&&!line.startsWith("BLOCKED")?"ok":"off",line.startsWith("BLOCKED")?"Нет допуска":line.split(" · ")[0]);
             const cp=kv("avwapList",/^Контрольная точка$/),vwap=value("avwapStatus"),vwapReady=/^(VALID|PARTIAL)/.test(vwap);
-            const checkpointProblem=/недоступно|переполнено|лимит размера|ошибка подготовки/i.test(cp),checkpointPending=/только в памяти|ожидает синхронизации/i.test(cp);
-            showAnalysisValue("vwapCheckpoint",cp,checkpointProblem?"error":checkpointPending?"wait":"");
-            showTileStatus("avwap",checkpointProblem?"error":checkpointPending?"attention":vwapReady?(vwap.startsWith("PARTIAL")?"attention":"ok"):"off",checkpointProblem?"Проблема хранения":checkpointPending?"Ожидает сохранения":vwapReady?vwap.replace("VALID · ","").replace("PARTIAL · ","Частично · "):"Ожидание данных");
+            const checkpointProblem=/недоступно|переполнено|лимит размера/i.test(cp);
+            showAnalysisValue("vwapCheckpoint",cp,checkpointProblem?"error":"");
+            showTileStatus("avwap",checkpointProblem?"error":vwapReady?(vwap.startsWith("PARTIAL")?"attention":"ok"):"off",checkpointProblem?"Проблема хранения":vwapReady?vwap.replace("VALID · ","").replace("PARTIAL · ","Частично · "):"Ожидание данных");
             const avRows=Array.from(by("stageBAvwapRows")?.querySelectorAll(".kv-row")||[]);
             avwapRows.replaceChildren(...avRows.map(r=>{const label=r.querySelector(".kv-k")?.textContent||"Якорь",v=r.querySelector(".kv-v")?.textContent||"—";const row=el("div","ca-analysis-line");row.append(el("span","",label),el("strong","",v.split(" · якорь ")[0]));return row;}));
             if(!avRows.length)avwapRows.append(el("p","meta","Нет доступных объёмных якорей."));
@@ -26151,68 +26080,54 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     function create(getStorage) {
       const session = S.create();
       let activeKey = null, lastSaved = null, storageStatus = "NOT_ATTEMPTED", restoreReason = null;
-      let cache = null, driveActive = false, verified = new Map(), lastLocalRaw = null;
-      const invalidated = new Map();
-      function decode(raw) {
-        if(typeof raw!=="string"||raw.length>MAX_CHARS)throw Error("CHECKPOINT_SIZE");
-        const p=JSON.parse(raw), entries=valid(p)?[p]:p?.schema==="avwap-checkpoint-cache-v2"?p.entries:null;
-        if(!Array.isArray(entries)||entries.length>MAX_SCOPES||entries.some(x=>!valid(x)||!Array.isArray(x.rows)||!Array.isArray(x.anchors)||!Array.isArray(x.records))||new Set(entries.map(x=>x.key)).size!==entries.length)throw Error("CHECKPOINT_FORMAT");
-        return entries;
-      }
-      function bounded(entries) {
-        const out=entries.slice(0,MAX_SCOPES);
-        while(out.length&&encode(out).length>MAX_CHARS)out.pop();
-        return out;
-      }
       function read() {
-        if(cache===null){
-          cache=[];
-          try{const raw=getStorage()?.getItem(KEY);if(raw){cache=decode(raw);lastLocalRaw=encode(cache);}}catch{}
+        try {
+          const store = getStorage();
+          if (!store) return { status: "UNAVAILABLE", entries: [] };
+          const raw = store.getItem(KEY);
+          if (raw === null) return { status: "EMPTY", entries: [] };
+          if (typeof raw !== "string" || raw.length > MAX_CHARS) return { status: "INVALID_SIZE", entries: [] };
+          const p = JSON.parse(raw);
+          if (valid(p)) return { status: "FOUND", entries: [p], legacy: true };
+          if (!p || p.schema !== "avwap-checkpoint-cache-v2" || !Array.isArray(p.entries) || p.entries.length > MAX_SCOPES || p.entries.some((x) => !valid(x)) || new Set(p.entries.map((x) => x.key)).size !== p.entries.length) return { status: "INVALID_FORMAT", entries: [] };
+          return { status: p.entries.length ? "FOUND" : "EMPTY", entries: p.entries };
+        } catch {
+          return { status: "UNAVAILABLE_OR_CORRUPT", entries: [] };
         }
-        return {status:cache.length?"FOUND":"EMPTY",entries:cache};
-      }
-      function exportCache(){return encode(read().entries);}
-      function setDriveActive(v){driveActive=!!v;}
-      function clearDriveVerification(){verified=new Map();}
-      function markDriveVerified(raw){verified=new Map(decode(raw).map(p=>[p.key,JSON.stringify(p)]));}
-      function importCache(raw) {
-        const remote=decode(raw), merged=new Map(read().entries.map(p=>[p.key,p]));
-        let restart=false;
-        for(const p of remote){
-          if(p.now<=(invalidated.get(p.key)??-1))continue;
-          const old=merged.get(p.key);
-          const tf=JSON.parse(p.key).at(-1), step=({"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000})[tf]||0;
-          const richer=old&&p.now<=old.now&&old.now-p.now<=step&&p.rows.length>old.rows.length;
-          if(!old||p.now>old.now||richer){merged.set(p.key,p);if(activeKey===p.key)restart=true;}
-        }
-        cache=bounded([...merged.values()].sort((a,b)=>b.now-a.now));
-        if(restart)reset();
-        return restart;
       }
       function save(key) {
-        const p=session.checkpoint();
-        if(!p)return "NO_CHECKPOINT";
-        try{
-          p.rows=p.rows.map(c=>Object.fromEntries(rowFields.map(k=>[k,c[k]])));
-          if(encode([p]).length>MAX_CHARS)return "SIZE_LIMIT";
-          const existing=read(),old=existing.entries.find(x=>x.key===key);
-          if(old&&old.now>p.now)return "NEWER_CHECKPOINT_PRESENT";
-          cache=bounded([p,...existing.entries.filter(x=>x.key!==key)]);
-          lastSaved=key+":"+p.now;
-          if(verified.get(key)===JSON.stringify(p))return "DRIVE_SYNCED";
-          if(driveActive)return "DRIVE_PENDING";
-          const raw=encode(cache);
-          if(lastLocalRaw===raw)return "SAVED_LOCAL";
-          try{const store=getStorage();if(store){store.setItem(KEY,raw);lastLocalRaw=raw;return "SAVED_LOCAL";}}catch{}
-          return "SESSION_ONLY";
-        }catch{return "WRITE_FAILED";}
+        const p = session.checkpoint();
+        if (!p) return "NO_CHECKPOINT";
+        if (lastSaved === key + ":" + p.now && storageStatus === "SAVED_LOCAL") return storageStatus;
+        try {
+          p.rows = p.rows.map((c) => Object.fromEntries(rowFields.map((k) => [k, c[k]])));
+          if (encode([p]).length > MAX_CHARS) return "SIZE_LIMIT";
+          const store = getStorage();
+          if (!store) return "UNAVAILABLE";
+          const existing = read(), old = existing.entries.find((x) => x.key === key);
+          if (old && old.now > p.now) return "NEWER_CHECKPOINT_PRESENT";
+          let entries = [p, ...existing.entries.filter((x) => x.key !== key)].slice(0, MAX_SCOPES);
+          let raw = encode(entries);
+          while (raw.length > MAX_CHARS && entries.length > 1) {
+            entries.pop();
+            raw = encode(entries);
+          }
+          store.setItem(KEY, raw);
+          lastSaved = key + ":" + p.now;
+          return "SAVED_LOCAL";
+        } catch {
+          return "WRITE_FAILED";
+        }
       }
       function invalidate(key) {
-        const previous=read().entries.find(p=>p.key===key);
-        if(previous)invalidated.set(key,Math.max(invalidated.get(key)??-1,previous.now));
-        cache=read().entries.filter(p=>p.key!==key);
-        verified.delete(key);lastLocalRaw=null;
-        if(!driveActive)try{const store=getStorage();if(store){store.setItem(KEY,encode(cache));lastLocalRaw=encode(cache);}}catch{}
+        try {
+          const store = getStorage(), p = read();
+          if (p.status !== "FOUND" || !p.entries.some((x) => x.key === key)) return;
+          const entries = p.entries.filter((x) => x.key !== key);
+          if (entries.length) store.setItem(KEY, encode(entries));
+          else store.removeItem(KEY);
+        } catch {
+        }
       }
       function reset() {
         session.reset();
@@ -26260,9 +26175,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           return result;
         }
         storageStatus = save(key);
-        return { ...result, checkpoint_storage: storageStatus, checkpoint_restore: restoreReason, limitations: [...result.limitations || [], "Bounded checkpoint cache with optional Google Drive archive; existing causal restore validation retained; no gap backfill, no journal changes"] };
+        return { ...result, checkpoint_storage: storageStatus, checkpoint_restore: restoreReason, limitations: [...result.limitations || [], "Local bounded multi-scope checkpoint cache; no authenticated history, no gap backfill, no journal changes"] };
       }
-      return { update, reset, exportCache, importCache, setDriveActive, clearDriveVerification, markDriveVerified };
+      return { update, reset };
     }
     return Object.freeze({ VERSION, KEY, MAX_CHARS, MAX_SCOPES, create });
   }
@@ -30050,7 +29965,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       }
       status.textContent = a.status + " · " + a.display.length + " линий";
       status.className = "meta status-ok";
-      const rows = [{ k: "Режим", v: (a.session_mode === "RESEARCH_RESTORED_LOCAL" ? "Восстановлен локально" : "Сессионный") + " · " + a.bootstrap_reason }, { k: "Контрольная точка", v: ({ SAVED_LOCAL: "Сохранена локально", DRIVE_SYNCED: "Сохранена в Google Drive", DRIVE_PENDING: "Ожидает синхронизации Drive", SESSION_ONLY: "Только в памяти · подключите Drive", SIZE_LIMIT: "Лимит размера", WRITE_FAILED: "Ошибка подготовки контрольной точки", UNAVAILABLE: "Хранилище недоступно", NEWER_CHECKPOINT_PRESENT: "Есть более новая запись", NO_CHECKPOINT: "Нет записи" }[a.checkpoint_storage] || "—") + (a.checkpoint_restore ? " · " + a.checkpoint_restore : "") }, { k: "Активных / история", v: a.active.length + " / " + a.history.length }, { k: "Начало сессии UTC", v: fmtUtc2(a.bootstrap_at) }];
+      const rows = [{ k: "Режим", v: (a.session_mode === "RESEARCH_RESTORED_LOCAL" ? "Восстановлен локально" : "Сессионный") + " · " + a.bootstrap_reason }, { k: "Контрольная точка", v: ({ SAVED_LOCAL: "Сохранена", SIZE_LIMIT: "Лимит размера", WRITE_FAILED: "Хранилище недоступно или переполнено", UNAVAILABLE: "Хранилище недоступно", NEWER_CHECKPOINT_PRESENT: "Есть более новая запись", NO_CHECKPOINT: "Нет записи" }[a.checkpoint_storage] || "—") + (a.checkpoint_restore ? " · " + a.checkpoint_restore : "") }, { k: "Активных / история", v: a.active.length + " / " + a.history.length }, { k: "Начало сессии UTC", v: fmtUtc2(a.bootstrap_at) }];
       if (a.bootstrap_reason === "GAP_REBOOTSTRAP" || a.bootstrap_reason === "BOUNDED_HISTORY_REBOOTSTRAP" || a.checkpoint_restore && a.checkpoint_restore !== "RESTORED" && a.checkpoint_restore !== "OTHER_SCOPE") rows.push({ k: "Неполная история", v: "Непрерывность якорей не подтверждена; прежние зоны не восстановлены", cls: "status-warn" });
       for (const id of a.display) {
         const l = a.active.find((x) => x.anchorId === id);
@@ -32567,7 +32482,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_XcUd_rYSkz4-nGomh7LDQA__Izb0pIi";
     const journalUiController = createJournalUiController({ document, captureObservation: journalCaptureObservation, exportJournal: journalExport, importFile: journalImportFile, addFollowup: journalAddFollowup, addActualTrade: journalAddActualTrade, setStatus: journalSetStatus });
     journalUiController.attach();
-    const googleDriveBackupController = createGoogleDriveBackupController({ window: window2, document, journalState, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION, journalValidateEnvelope, fetch: fetch2, Blob, Date: Date2, google: window2.google, gapi: window2.gapi, restoreEnvelope: journalImportEnvelope, vwapCache: avwapChartSession });
+    const googleDriveBackupController = createGoogleDriveBackupController({ window: window2, document, journalState, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION, journalValidateEnvelope, fetch: fetch2, Blob, Date: Date2, google: window2.google, gapi: window2.gapi, restoreEnvelope: journalImportEnvelope });
     const cloudReceipts = createJournalCloudReceiptStore({ window: window2, getDatabase: () => journalService.getDatabase(), canonical: journalService.canonical });
     const cloudPushController = Object.freeze({ schedule: () => false });
     const journalAuthController = null;
