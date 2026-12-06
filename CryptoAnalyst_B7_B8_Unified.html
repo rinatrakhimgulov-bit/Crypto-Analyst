@@ -18390,7 +18390,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const trendRaw=b2(/^Структура$/),trend=({UP:"Восходящая",DOWN:"Нисходящая",UNESTABLISHED:"Не определена"}[trendRaw]||trendRaw);
             const regimeRaw=a(/^Режим рынка$/).split(" · ")[0],regime=({DOWNTREND:"Нисходящий тренд",UPTREND:"Восходящий тренд",RANGE:"Боковик",UNKNOWN:"Не определён"}[regimeRaw]||regimeRaw);
             const impulseRaw=a(/^Импульс \/ пролив$/),impulseKind=impulseRaw.split(" · ")[0];
-            const impulse=impulseKind==="NO_IMPULSE"?"Нет подтверждённого импульса":(!adv||["—","Нет результата","BLOCKED","UNKNOWN"].includes(impulseKind)?"Нет данных":impulseKind==="VALID"?"Нет результата":({BULLISH_IMPULSE:"Восходящий импульс",BEARISH_IMPULSE:"Нисходящий импульс",SELL_OFF:"Пролив",SELLOFF:"Пролив",BULLISH_EXPANSION:"Восходящий импульс",BEARISH_EXPANSION:"Нисходящий импульс"}[impulseKind]||impulseRaw));
+            const impulse=impulseKind==="NO_IMPULSE"?"Нет подтверждённого импульса":(!adv||["—","Нет результата","BLOCKED","UNKNOWN"].includes(impulseKind)?"Нет данных":impulseKind==="VALID"?"Нет результата":({BULLISH_IMPULSE:"Восходящий импульс",BEARISH_IMPULSE:"Нисходящий импульс",STRONG_SELL_OFF:"Сильный пролив",SELL_OFF_PARTIAL_EVIDENCE:"Возможный пролив · неполное подтверждение"}[impulseKind]||impulseRaw));
             const event=b2(/^Последнее событие$/).replace("BEARISH_SWEEP · BEARISH","Снятие минимума / BEARISH").replace("BULLISH_SWEEP · BULLISH","Снятие максимума / BULLISH");
             const tone=trendRaw==="DOWN"?"short":trendRaw==="UP"?"long":"";
             for(const k of ["trend","homeTrend"])showAnalysisValue(k,trend,tone);
