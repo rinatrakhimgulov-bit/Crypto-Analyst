@@ -12065,10 +12065,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           <div class="note-box">Суммарный оборот / базовый объём закрытых свечей с якоря. Якорь доступен только после подтверждения. Не сигнал и не точная привязка внутри свечи.</div>
         </section>
         <section class="card" id="stageBHeatmapCard">
-          <div class="card-header"><span class="card-title">Концентрация экстремумов · B2-D</span></div>
+          <div class="card-header"><span class="card-title">Концентрация экстремумов · B2-D</span><button type="button" class="ca-heatmap-info" id="stageBHeatmapInfoBtn" aria-label="Методика расчёта концентрации экстремумов" aria-controls="stageBHeatmapInfo" aria-expanded="false">ⓘ</button></div>
           <div class="meta" id="stageBHeatmapStatus" role="status">Ожидание данных</div>
           <div id="stageBHeatmapRows" style="display:grid;gap:4px;padding:8px 0"></div>
-          <div class="note-box">120 закрытых свечей · шаг 0,5 ATR · до 6 ATR от последнего закрытия. Яркость = разнесённые во времени экстремумы. Поддержка/сопротивление не гарантированы. Не карта ликвидаций или объёмов.</div>
+          <div class="note-box" id="stageBHeatmapInfo" hidden>120 закрытых свечей · шаг 0,5 ATR · до 6 ATR от последнего закрытия. Яркость = разнесённые во времени экстремумы. Поддержка/сопротивление не гарантированы. Не карта ликвидаций или объёмов.</div>
         </section>
         <section class="card" id="stageBMtfCard">
           <div class="card-header"><span class="card-title">MTF · проверка 1D / 4H / 1H</span></div>
@@ -18352,6 +18352,11 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const extremesPage=analysisPageFor("extremes","Экстремумы"),extremeCard=analysisCard("Значимые экстремумы");
           for(const [key,label] of [["high","Последний крупный максимум"],["low","Последний крупный минимум"],["extremeCount","Активные экстремумы"]])analysisRow(extremeCard,key,label);
           extremesPage.append(extremeCard,by("stageBHeatmapCard"));
+          const heatmapInfoButton=by("stageBHeatmapInfoBtn"),heatmapInfo=by("stageBHeatmapInfo");
+          heatmapInfoButton.addEventListener("click",()=>{
+            heatmapInfo.hidden=!heatmapInfo.hidden;
+            heatmapInfoButton.setAttribute("aria-expanded",String(!heatmapInfo.hidden));
+          });
           const trendPage=analysisPageFor("trendlines","Линии тренда и ретесты"),trendCard=analysisCard("Структурные линии");
           analysisRow(trendCard,"lines","Линии тренда");analysisRow(trendCard,"retests","Ретесты");trendPage.append(trendCard);
           const mtfPage=analysisPageFor("mtf","Мультитаймфрейм"),mtfCard=analysisCard("Рыночная картина");
@@ -33483,5 +33488,10 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future #caAnalysisDiagnostics .disclaimer{font-size:11px;color:#aab8ca;margin:4px 0}
 @media(min-width:1000px){.ca-future .ca-analysis-home{max-width:980px;width:100%;margin:auto}.ca-future .ca-analysis-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:350px){.ca-future .ca-analysis-tile{padding:9px}.ca-future .ca-analysis-tile-head strong{font-size:12px}.ca-future .ca-analysis-tile-icon{width:17px;height:17px}.ca-future .ca-analysis-line{font-size:11px}}
+
+#stageBHeatmapInfo[hidden]{display:none!important}
+#stageBHeatmapCard .ca-heatmap-info{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;margin-left:auto;border:1px solid #35485b;border-radius:50%;background:transparent;color:#9eb9d5;font:600 19px/1 system-ui;cursor:pointer;padding:0}
+#stageBHeatmapCard .ca-heatmap-info[aria-expanded=true]{background:#263b50;color:#edf2f8}
+#stageBHeatmapCard .ca-heatmap-info:focus-visible{outline:2px solid #70a9e8;outline-offset:2px}
 </style></body>
 </html>
