@@ -12065,10 +12065,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           <div class="note-box">Суммарный оборот / базовый объём закрытых свечей с якоря. Якорь доступен только после подтверждения. Не сигнал и не точная привязка внутри свечи.</div>
         </section>
         <section class="card" id="stageBHeatmapCard">
-          <div class="card-header"><span class="card-title">Концентрация экстремумов · B2-D</span><button type="button" class="ca-heatmap-info" id="stageBHeatmapInfoBtn" aria-label="Методика расчёта концентрации экстремумов" aria-controls="stageBHeatmapInfo" aria-expanded="false">ⓘ</button></div>
+          <div class="card-header"><span class="card-title">Концентрация экстремумов</span><button type="button" class="ca-heatmap-info" id="stageBHeatmapInfoBtn" aria-label="Методика расчёта концентрации экстремумов" aria-controls="stageBHeatmapInfo" aria-expanded="false">ⓘ</button></div>
           <div class="meta" id="stageBHeatmapStatus" role="status">Ожидание данных</div>
           <div id="stageBHeatmapRows" style="display:grid;gap:4px;padding:8px 0"></div>
-          <div class="note-box" id="stageBHeatmapInfo" hidden>120 закрытых свечей · шаг 0,5 ATR · до 6 ATR от последнего закрытия. Яркость = разнесённые во времени экстремумы. Поддержка/сопротивление не гарантированы. Не карта ликвидаций или объёмов.</div>
+          <div class="note-box ca-heatmap-method" id="stageBHeatmapInfo" hidden><strong>Как читать карту</strong><p>Полоса показывает относительное количество разнесённых во времени эпизодов экстремумов. Чем она длиннее, тем больше таких эпизодов в диапазоне.</p><strong>Параметры расчёта</strong><p>120 закрытых свечей. Шаг диапазона — 0,5 ATR. Область анализа — до 6 ATR от последнего закрытия.</p><strong>Ограничения</strong><p>Это концентрация экстремумов, а не карта ликвидаций или объёмов. Поддержка и сопротивление не гарантированы.</p></div>
         </section>
         <section class="card" id="stageBMtfCard">
           <div class="card-header"><span class="card-title">MTF · проверка 1D / 4H / 1H</span></div>
@@ -18353,6 +18353,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           for(const [key,label] of [["high","Последний крупный максимум"],["low","Последний крупный минимум"],["extremeCount","Активные экстремумы"]])analysisRow(extremeCard,key,label);
           extremesPage.append(extremeCard,by("stageBHeatmapCard"));
           const heatmapInfoButton=by("stageBHeatmapInfoBtn"),heatmapInfo=by("stageBHeatmapInfo");
+          heatmapInfo.hidden=true;heatmapInfoButton.setAttribute("aria-expanded","false");
           heatmapInfoButton.addEventListener("click",()=>{
             heatmapInfo.hidden=!heatmapInfo.hidden;
             heatmapInfoButton.setAttribute("aria-expanded",String(!heatmapInfo.hidden));
@@ -29893,40 +29894,43 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       if (!status || !rows) return;
       rows.replaceChildren();
       if (result?.status !== "VALID") {
-        status.textContent = "Недоступно · " + (result?.reason || "ожидание данных");
+        status.textContent = "Нет подтверждённых данных";
+        if(result?.reason)status.title=String(result.reason);
         return;
       }
-      status.textContent = result.symbol + " · " + result.timeframe.toUpperCase() + " · закрытие " + fmtPrice2(result.close) + " · " + result.bins.length + " полос";
+      status.removeAttribute("title");
+      status.textContent = result.symbol + " · " + result.timeframe.toUpperCase();
       const max = Math.max(1, ...result.bins.map((b) => b.episodes));
-      const addText = (s) => {
-        const div = document.createElement("div");
-        div.textContent = s;
-        div.style.fontSize = "12px";
-        return div;
+      const node = (tag, cls, text) => {
+        const n = document.createElement(tag); n.className = cls;
+        if(text!==undefined)n.textContent = text;
+        return n;
+      };
+      const count = (n, one, few, many) => {
+        const a=Math.abs(n)%100,b=a%10;
+        return n+" "+(a>=11&&a<=14?many:b===1?one:b>=2&&b<=4?few:many);
       };
       for (const side of ["ABOVE", "BELOW"]) {
         if (side === "BELOW") {
-          const marker = addText("Последнее закрытие: " + fmtPrice2(result.close));
-          marker.style.fontWeight = "bold";
+          const marker=node("div","ca-heatmap-close");
+          marker.append(node("span","","Последнее закрытие"),node("strong","",fmtPrice2(result.close)));
           rows.append(marker);
         }
+        const group=node("section","ca-heatmap-group");
+        group.append(node("h4","ca-heatmap-group-title",side==="ABOVE"?"Выше цены":"Ниже цены"));
         const bins = result.bins.filter((b) => b.side === side);
-        if (!bins.length) {
-          rows.append(addText(side === "ABOVE" ? "Выше: нет экстремумов в диапазоне" : "Ниже: нет экстремумов в диапазоне"));
-          continue;
-        }
+        if (!bins.length) group.append(node("p","ca-heatmap-empty","Нет экстремумов в диапазоне"));
         for (const b of bins) {
-          const line = document.createElement("div");
-          line.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px;align-items:center;font-size:12px";
-          const label = addText(fmtPrice2(b.lower_bound) + "–" + fmtPrice2(b.upper_bound) + " · H" + b.highs + "/L" + b.lows + " · эп. " + b.episodes);
-          const track = document.createElement("div");
-          track.style.cssText = "height:9px;border-radius:3px;background:rgba(127,127,127,.15);overflow:hidden";
-          const fill = document.createElement("div");
-          fill.style.cssText = "height:100%;background:#c59b4e;width:" + Math.round(b.episodes / max * 100) + "%";
-          track.append(fill);
-          line.append(label, track);
-          rows.append(line);
+          const line=node("div","ca-heatmap-range"),head=node("div","ca-heatmap-range-head");
+          head.append(node("strong","ca-heatmap-price",fmtPrice2(b.lower_bound)+" – "+fmtPrice2(b.upper_bound)),node("span","ca-heatmap-episodes",count(b.episodes,"эпизод","эпизода","эпизодов")));
+          const meta=node("div","ca-heatmap-range-meta");
+          meta.append(node("span","","Макс. "+b.highs+" · Мин. "+b.lows));
+          const track=node("div","ca-heatmap-track");
+          track.setAttribute("role","img");track.setAttribute("aria-label","Относительная концентрация: "+b.episodes+" из "+max+" эпизодов");
+          const fill=node("div","ca-heatmap-fill");fill.style.width=Math.round(b.episodes/max*100)+"%";track.append(fill);meta.append(track);
+          line.append(head,meta);group.append(line);
         }
+        rows.append(group);
       }
     }
     function resetB2Panel(message = "Ожидание данных") {
@@ -33493,5 +33497,26 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 #stageBHeatmapCard .ca-heatmap-info{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;margin-left:auto;border:1px solid #35485b;border-radius:50%;background:transparent;color:#9eb9d5;font:600 19px/1 system-ui;cursor:pointer;padding:0}
 #stageBHeatmapCard .ca-heatmap-info[aria-expanded=true]{background:#263b50;color:#edf2f8}
 #stageBHeatmapCard .ca-heatmap-info:focus-visible{outline:2px solid #70a9e8;outline-offset:2px}
+
+#stageBHeatmapRows{gap:10px!important;padding:4px 0!important}
+#stageBHeatmapCard .card-header{display:flex;align-items:center;gap:8px}
+#stageBHeatmapCard .card-title{min-width:0}
+#stageBHeatmapCard .ca-heatmap-group{display:grid;gap:0;min-width:0}
+#stageBHeatmapCard .ca-heatmap-group-title{margin:0 0 4px;color:#aab8ca;font-size:12px;font-weight:650}
+#stageBHeatmapCard .ca-heatmap-range{padding:9px 0;border-bottom:1px solid #293847;min-width:0}
+#stageBHeatmapCard .ca-heatmap-range:last-child{border-bottom:0}
+#stageBHeatmapCard .ca-heatmap-range-head,#stageBHeatmapCard .ca-heatmap-range-meta,#stageBHeatmapCard .ca-heatmap-close{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#stageBHeatmapCard .ca-heatmap-price{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+#stageBHeatmapCard .ca-heatmap-episodes{white-space:nowrap;color:#c5a366;font-size:11px}
+#stageBHeatmapCard .ca-heatmap-range-meta{margin-top:5px;font-size:11px;color:#aab8ca}
+#stageBHeatmapCard .ca-heatmap-track{width:30%;max-width:96px;min-width:36px;height:7px;border-radius:4px;background:rgba(127,127,127,.15);overflow:hidden}
+#stageBHeatmapCard .ca-heatmap-fill{height:100%;background:#c59b4e;border-radius:4px}
+#stageBHeatmapCard .ca-heatmap-close{padding:9px 10px;background:#1a2939;border:1px solid #34485b;border-radius:8px;font-size:12px;color:#aab8ca}
+#stageBHeatmapCard .ca-heatmap-close strong{color:#edf2f8;font-variant-numeric:tabular-nums}
+#stageBHeatmapCard .ca-heatmap-empty{font-size:12px;color:#aab8ca;margin:4px 0}
+#stageBHeatmapCard .ca-heatmap-method{font-size:12px;line-height:1.55}
+#stageBHeatmapCard .ca-heatmap-method strong{display:block;color:#edf2f8;margin:0 0 3px}
+#stageBHeatmapCard .ca-heatmap-method p{margin:0 0 10px}
+#stageBHeatmapCard .ca-heatmap-method p:last-child{margin-bottom:0}
 </style></body>
 </html>
