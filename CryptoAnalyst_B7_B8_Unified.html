@@ -12886,8 +12886,14 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const q="'"+r+"' in parents and trashed = false and mimeType = '"+folderType+"' and name = '"+name+"'";
           const page=await read("?"+new URLSearchParams({q,fields:"nextPageToken,files(id,name,mimeType,parents,trashed,capabilities(canAddChildren))",pageSize:"100"}),t);
           if(root()?.id!==r)throw Error("Папка Crypto Analyst изменилась");
-          if(page.nextPageToken||!Array.isArray(page.files)||page.files.length!==1)throw Error("Подтвердите доступ к Crypto Analyst / "+name+" отдельной кнопкой. Данные в корень не записаны.");
-          return grant(name,page.files[0].id,t);
+          if(page.nextPageToken||!Array.isArray(page.files))throw Error("Не удалось проверить содержимое папки Crypto Analyst.");
+          if(page.files.length>1)throw Error("В папке Crypto Analyst найдено несколько папок «"+name+"». Удалите дубликаты или выберите правильную папку.");
+          if(page.files.length===1)return grant(name,page.files[0].id,t);
+          const response=await fetch2(api+"?fields=id,name,mimeType,parents,trashed,capabilities(canAddChildren)",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({name,mimeType:folderType,parents:[r]})});
+          if(!response.ok){let detail="";try{detail=(await response.json()).error?.message||"";}catch(_){}throw Error("Не удалось создать подпапку «"+name+"» в Crypto Analyst (HTTP "+response.status+"). "+detail);}
+          if(token()!==t||root()?.id!==r)throw Error("Сессия Google Drive изменилась во время создания папки.");
+          const created=await response.json();
+          return grant(name,created.id,t);
         }
         return {resolve,grant,verifyRoot,clear:()=>selected.clear()};
       }
