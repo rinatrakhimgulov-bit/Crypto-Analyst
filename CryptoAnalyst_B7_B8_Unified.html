@@ -10931,7 +10931,7 @@
     const button=document.createElement("button");button.type="button";button.className="btn";button.textContent="Экспорт всех гипотез B7 · JSON";panel.append(button);
     button.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({version:1,exportedAt:Date.now(),hypotheses:journal.read()},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CryptoAnalyst_B7_observations.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
     function refresh(){const all=journal.read().sort((a,b)=>b.createdAt-a.createdAt);status.textContent=journal.error()||("Сохранено: "+all.length+" · в наблюдении: "+all.filter(x=>!x.complete).length+" · показаны последние 30");list.replaceChildren();if(!all.length)list.textContent="Пока нет зафиксированных гипотез.";for(const x of all.slice(0,30)){const item=document.createElement("div");item.style.cssText="padding:10px 0;border-bottom:1px solid #354354;overflow-wrap:anywhere;white-space:pre-wrap";const r=x.ref;item.textContent=x.symbol+" · "+x.candidate.side+" · "+new Date(x.candidate.at).toLocaleString("ru-RU")+"\n"+(r?.status==="REFERENCE_ONLY"?"Открытие: "+fmt2(r.entry)+" · TP: "+fmt2(r.target)+" · SL: "+fmt2(r.stop)+"\n":"")+journal.status(x)+(x.tpAt?"\nTP наблюдался: "+new Date(x.tpAt).toLocaleString("ru-RU"):"");list.append(item);}}
-    panel.addEventListener("toggle",()=>{if(panel.open)refresh();});host.append(panel);refresh();return {refresh};
+    panel.addEventListener("toggle",()=>{if(panel.open)refresh();});(document.getElementById("caJournalManagement")||host).append(panel);refresh();return {refresh};
   }
   // tools/split-runtime/browser.mjs
   var names = { UP: "\u0412\u0432\u0435\u0440\u0445", DOWN: "\u0412\u043D\u0438\u0437", UNESTABLISHED: "\u041D\u0435 \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u043E" };
@@ -17283,6 +17283,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if (followupButton) followupButton.disabled = !hasObservations || journalState.readOnly;
           if (tradeButton) tradeButton.disabled = !hasObservations || journalState.readOnly;
         }
+        let historyLimit = 10;
+        let historyFilter = "ALL";
         function render() {
           const count = journalState.envelope.observations.length;
           const countEl = document.getElementById("journalCount");
@@ -17294,6 +17296,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           else if (!journalState.readOnly) setStatus((journalState.storageMode === "indexeddb" ? "IndexedDB · " : "Локальное хранение · ") + journalState.envelope.followups.length + " отметок · " + journalState.envelope.actualTrades.length + " фактических сделок");
           if (!list) return;
           renderSelectors();
+          const openRecords = new Set(Array.from(list.querySelectorAll("details.ca-record[open]")).map(n => n.dataset.recordId));
           list.replaceChildren();
           if (!count) {
             const empty = document.createElement("div");
@@ -17302,18 +17305,33 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             list.appendChild(empty);
             return;
           }
-          journalState.envelope.observations.slice().sort((a, b) => b.capturedAtMs - a.capturedAtMs).slice(0, 10).forEach((record) => {
-            const item = document.createElement("article");
-            item.className = "journal-item";
-            const head = document.createElement("div");
+          const filtered = journalState.envelope.observations.filter(r => historyFilter === "ALL" || r.decision === historyFilter).slice().sort((a,b) => b.capturedAtMs-a.capturedAtMs);
+          if (!filtered.length) {
+            const empty=document.createElement("div");empty.className="journal-empty";empty.textContent="Нет наблюдений по выбранному фильтру.";list.append(empty);
+          }
+          filtered.slice(0, historyLimit).forEach((record) => {
+            const item = document.createElement("details");
+            item.className = "journal-item ca-record";
+            item.dataset.recordId=record.id;
+            item.open=openRecords.has(record.id);
+            const head = document.createElement("summary");
             head.className = "journal-item-head";
+            const left=document.createElement("div");left.className="ca-record-left";
+            const coin=document.createElement("span");coin.className="ca-record-coin";coin.textContent=record.market.symbol==="BTCUSDT"?"₿":record.market.symbol==="ETHUSDT"?"Ξ":record.market.symbol.replace(/USDT$/,"").slice(0,3);coin.dataset.coin=record.market.symbol;
+            const caption=document.createElement("div");caption.className="ca-record-caption";
             const title = document.createElement("span");
             title.className = "journal-item-title";
             title.textContent = (record.market.source ? record.market.source + " · " : "") + record.market.symbol + " · " + (record.market.interval === "15" ? "15M" : record.market.interval === "60" ? "1H" : record.market.interval === "240" ? "4H" : record.market.interval === "D" ? "1D" : record.market.interval);
             const decision = document.createElement("span");
             decision.className = "journal-decision " + record.decision;
             decision.textContent = record.decision;
-            head.append(title, decision);
+            const date=document.createElement("small");date.textContent=new Date2(record.capturedAtMs).toLocaleString("ru-RU");
+            caption.append(title,date);left.append(coin,caption);
+            const right=document.createElement("div");right.className="ca-record-right";
+            const price=document.createElement("small");price.textContent=Number.isFinite(record.priceContext.lastPrice)?fmtPrice2(record.priceContext.lastPrice):"—";
+            right.append(decision,price);
+            const arrow=document.createElement("span");arrow.className="ca-record-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="⌄";
+            head.append(left,right,arrow);
             const meta = document.createElement("div");
             meta.className = "journal-item-meta";
             const followupCount = journalState.envelope.followups.filter((entry) => entry.observationId === record.id).length;
@@ -17336,13 +17354,17 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             item.append(head, meta, reason, details);
             list.appendChild(item);
           });
-          if (count > 10) {
-            const more = document.createElement("div");
-            more.className = "journal-empty";
-            more.textContent = "Показаны последние 10 из " + count + ". Полная история доступна в JSON-экспорте.";
-            list.appendChild(more);
+          if (filtered.length > historyLimit) {
+            const more = document.createElement("button");more.type="button";more.className="btn ca-history-more";
+            more.textContent="Показать ещё · "+Math.min(historyLimit,filtered.length)+" из "+filtered.length;
+            more.addEventListener("click",()=>{historyLimit+=10;render();});list.append(more);
           }
         }
+        document.getElementById("journalList")?.addEventListener("ca-journal-filter",e=>{
+          const next=e.detail;
+          if(!["ALL","LONG","SHORT","WAIT"].includes(next))return;
+          historyFilter=next;historyLimit=10;render();
+        });
         return Object.freeze({ setStatus, render, renderSelectors });
       }
       module.exports = { createJournalViewController: createJournalViewController2 };
@@ -18230,15 +18252,23 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const journalHead = el("div", "ca-journal-heading");
           journalHead.innerHTML = svg(iconPaths.book);
           const journalTitle = el("div");
-          journalTitle.append(el("h2", "", "Журнал рынка"), el("p", "ca-sub", "История наблюдений · выводы · стратегия"));
+          journalTitle.append(el("h2", "", "Журнал рынка"));
           journalHead.append(journalTitle);
-          journal.append(journalHead, timeline, counts);
+          const journalIndicators=el("div","ca-journal-indicators");
+          const localIndicator=btn("Локальное хранилище",()=>{localDetails.open=!localDetails.open;},"ca-journal-indicator");
+          const driveIndicator=btn("Google Drive",()=>{backup.open=true;backup.scrollIntoView({block:"nearest"});},"ca-journal-indicator");
+          journalIndicators.append(localIndicator,driveIndicator);
+          const localDetails=el("details","ca-journal-status-details");localDetails.append(el("summary","","Состояние локального журнала"),by("journalStatus"));
+          const autoIndicator=btn("Автоматический журнал B7",()=>{const p=by("b7AutoJournal");if(p){p.open=true;p.scrollIntoView({block:"nearest"});}},"ca-journal-indicator ca-journal-auto");
+          journal.append(journalHead,journalIndicators,counts,autoIndicator,timeline,localDetails);
           const analysisOverview = el("div", "ca-analysis-overview");
           analysisOverview.append(summary);
           by("structureTabContent").prepend(analysisOverview);
           journal.classList.add("ca-journal-overview");
           const journalCard = by("journalCard");
-          journalCard.insertBefore(journal, journalCard.querySelector(".card-header")?.nextSibling || null);
+          journalCard.prepend(journal);
+          const legacyJournalHeader=journalCard.querySelector(":scope > .card-header");if(legacyJournalHeader)legacyJournalHeader.hidden=true;
+          journalCard.classList.add("ca-journal-redesign");
           const scenario = el("section", "ca-scenario"), scenarioText = el("div"), scenarioReason = el("p"), scenarioBadge = el("span", "decision-pill decision-WAIT", "WAIT");
           const scenarioMeta = el("div", "ca-scenario-meta");
           scenarioMeta.append(el("span", "", "Цель: не определена"), el("span", "", "Отмена: см. сценарии B7"), el("span", "", "Вероятность: Не рассчитана"));
@@ -18273,7 +18303,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           backup.append(el("summary", "", "Хранение и резервные копии"));
           const toolbar = journalCard.querySelector(".journal-toolbar"), saveArea = el("div", "ca-journal-primary");
           saveArea.append(by("journalSaveBtn"));
-          journalCard.insertBefore(saveArea, toolbar);
+          journal.append(saveArea);
           journalCard.insertBefore(backup, toolbar);
           backup.append(toolbar, by("cloudAuthPanel"), by("driveBackupPanel"));
           const subtitles = [...journalCard.querySelectorAll(":scope > .journal-subtitle")];
@@ -18288,10 +18318,38 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             followupTitle.remove();
           }
           const list = by("journalList"), listTitle = subtitles.find((n) => n.textContent.includes("Последние наблюдения"));
-          if (listTitle && list) {
-            journalCard.insertBefore(listTitle, backup);
-            journalCard.insertBefore(list, backup);
+          const history=el("section","ca-journal-history");history.append(el("h2","","История наблюдений"));
+          const filters=el("div","ca-journal-filters");filters.setAttribute("role","group");filters.setAttribute("aria-label","Фильтр истории");
+          for(const [key,label] of [["ALL","Все"],["LONG","LONG"],["SHORT","SHORT"],["WAIT","WAIT"]]){
+            const b=btn(label,()=>{Array.from(filters.children).forEach(x=>x.setAttribute("aria-pressed",String(x===b)));list.dispatchEvent(new CustomEvent("ca-journal-filter",{detail:key}));},"ca-journal-filter");b.setAttribute("aria-pressed",String(key==="ALL"));filters.append(b);
           }
+          history.append(filters,list);if(listTitle)listTitle.hidden=true;
+          journal.after(history);
+          const management=el("section","ca-journal-management");management.id="caJournalManagement";management.append(el("h2","","Управление журналом"));
+          management.append(followup,journalCard.querySelector(".journal-trade-details"),backup);
+          const b7Panel=by("b7AutoJournal");if(b7Panel)management.append(b7Panel);
+          journalCard.append(management);
+          const settingsJournal=btn("",()=>management.scrollIntoView({block:"nearest"}),"ca-journal-settings");settingsJournal.setAttribute("aria-label","Управление журналом");settingsJournal.innerHTML=svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>');journalHead.append(settingsJournal);
+          const noteHint=by("previewJournalLocalHint");if(noteHint){const note=noteHint.previousElementSibling;if(note?.classList.contains("note-box"))backup.append(note);backup.append(noteHint);}
+          function updateJournalIndicators(){
+            const set=(node,label,state,detail)=>{node.dataset.state=state;node.textContent=label;node.title=detail;node.setAttribute("aria-label",label+" · "+detail);};
+            const local=by("journalStatus");const localText=local?.textContent||"Чтение журнала";
+            const localState=journalState.error||journalState.readOnly||local?.classList.contains("error")?"error":journalState.ready?"ok":"attention";
+            set(localIndicator,"Локальное хранилище",localState,localText);
+            const d=by("driveBackupStatus"),auto=by("driveAutoArchiveBtn"),folder=by("driveSelectedFolder");
+            const enabled=auto?.textContent?.startsWith("Остановить");
+            const driveState=d?.classList.contains("error")?"error":enabled?(d?.classList.contains("success")?"ok":"attention"):folder?.textContent?.startsWith("Выбрана папка")?"attention":"off";
+            set(driveIndicator,"Google Drive",driveState,(d?.textContent||"Недоступно")+" · "+(enabled?"Автоархив включён":"Автоархив не подтверждён"));
+            const b7=by("b7AutoJournalStatus"),bt=b7?.textContent||"Статус ещё не получен";
+            set(autoIndicator,"Автоматический журнал B7",b7?(/^Сохранено:/.test(bt)?"ok":"error"):"off",bt);
+            autoIndicator.disabled=!b7;
+            const summary=el("span","ca-journal-auto-text",bt.replace(/ · показаны последние 30$/,""));autoIndicator.append(summary);
+          }
+          const indicatorObserver=new MutationObserver(records=>{
+            if(records.some(r=>{const target=r.target.nodeType===1?r.target:r.target.parentElement;return !!target?.closest("#journalStatus,#driveBackupStatus,#driveSelectedFolder,#driveAutoArchiveBtn,#b7AutoJournalStatus")||Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.id==="b7AutoJournal"||n.id==="driveAutoArchiveBtn"||n.querySelector?.("#b7AutoJournal,#driveAutoArchiveBtn")));}))updateJournalIndicators();
+          });
+          indicatorObserver.observe(journalCard,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","disabled"]});
+          updateJournalIndicators();
           menu.prepend(el("h2", "ca-menu-title", "Рабочее пространство"));
           scanner.querySelector("p").classList.add("ca-sub");
           scanner.append(el("h3", "", "Доступные рынки"));
@@ -18459,15 +18517,12 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               counts.textContent = "";
               return;
             }
-            const observations = source.observations.slice().sort((a, b) => b.capturedAtMs - a.capturedAtMs).slice(0, 3);
-            timeline.replaceChildren(...observations.length ? observations.map((record) => {
-              const n = el("div", "ca-timeline-entry");
-              n.append(el("strong", "", record.market.symbol + " · " + record.decision), el("small", "", new Date2(record.capturedAtMs).toLocaleString("ru-RU")), el("span", "ca-observation-text", (record.analysisSnapshot.reasons || [])[0] || "Наблюдение сохранено"));
-              return n;
-            }) : [el("div", "ca-sub", "Пока нет сохранённых наблюдений.")]);
+            const latest = source.observations.slice().sort((a,b)=>b.capturedAtMs-a.capturedAtMs)[0];
+            const lastRow=el("div","ca-journal-last");lastRow.append(el("span","","Последнее наблюдение"),el("strong","",latest?new Date2(latest.capturedAtMs).toLocaleString("ru-RU"):"—"));timeline.replaceChildren(lastRow);
+            updateJournalIndicators();
             counts.replaceChildren(...[["Записи", source.observations.length], ["Отметки", source.followups.length], ["Сделки", source.actualTrades.length]].map(([label, count]) => {
               const box = el("span", "ca-count-chip");
-              box.append(el("span", "", label), el("strong", "", String(count)));
+              box.append(el("strong", "", String(count)),el("span", "", label==="Записи"?"Наблюдения":label));
               return box;
             }));
             if (journalState.readOnly) counts.append(el("small", "", "Только чтение"));
@@ -32619,7 +32674,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const note = document.createElement("p");
       note.className = "note-box";
       note.textContent = options.driveOnly ? "Журнал сохраняется на устройстве. Google Drive — единственное подключаемое облако. Старые локальные записи не изменяются." : "Журнал сохраняется отдельно на устройстве. Supabase подключается только по вашему выбору. Старые локальные записи не изменяются.";
-      document.getElementById("journalCard").prepend(note);
+      (document.getElementById("caJournalBackup")||document.getElementById("journalCard")).prepend(note);
       const cloudPanel = document.getElementById("cloudAuthPanel");
       const drivePanel = document.getElementById("driveBackupPanel");
       if (cloudPanel && !options.driveOnly) {
@@ -33073,5 +33128,57 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 #dataTabBtn,#decisionTabBtn,#dataTabContent,#decisionTabContent,.ca-future .ca-quote-diagnostics,.ca-header-button[hidden]{display:none!important}
 .ca-future .ca-analysis-health{display:block;font-size:10px;line-height:1.3;text-align:center;max-width:100%;overflow-wrap:anywhere}
 .ca-future .ca-analysis-health[hidden]{display:none!important}
+</style>
+<style id="caJournalWidgetV1">
+.ca-future #journalCard.ca-journal-redesign{background:transparent;border:0;padding:4px;box-shadow:none}
+.ca-future #journalCard.ca-journal-redesign>.card-header[hidden],.ca-future #journalCard .journal-subtitle[hidden]{display:none!important}
+.ca-future #journalCard .ca-journal-overview,.ca-future #journalCard .ca-journal-history,.ca-future #journalCard .ca-journal-management{display:grid;gap:12px;padding:14px;background:#131d28;border:1px solid #344151;border-radius:14px;margin:0 0 12px;min-width:0}
+.ca-future #journalCard h2{margin:0;font-size:17px;font-weight:700;color:#edf2f8}
+.ca-future #journalCard .ca-journal-heading{align-items:center}
+.ca-future #journalCard .ca-journal-settings{margin-left:auto;background:transparent;border:0;color:#9bafc3;width:34px;height:34px;padding:5px}
+.ca-future #journalCard .ca-journal-settings svg{width:22px;height:22px}
+.ca-future #journalCard .ca-journal-indicators{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid #2d3b49}
+.ca-future #journalCard .ca-journal-indicator{display:flex;align-items:center;gap:7px;background:#192532;color:#d0dbe8;border:1px solid #344151;border-radius:8px;font:inherit;font-size:11px;padding:7px 8px;cursor:pointer;text-align:left;min-height:32px}
+.ca-future #journalCard .ca-journal-indicator:before{content:"";width:9px;height:9px;border-radius:50%;background:#8392a4;flex:none}
+.ca-future #journalCard .ca-journal-indicator[data-state=ok]:before{background:#65bd8b}
+.ca-future #journalCard .ca-journal-indicator[data-state=attention]:before{background:#e2b65c}
+.ca-future #journalCard .ca-journal-indicator[data-state=error]:before{background:#ee7474}
+.ca-future #journalCard .ca-journal-auto{flex-wrap:wrap;width:100%;font-size:12px;min-height:42px}
+.ca-future #journalCard .ca-journal-auto-text{color:#a7b6c8;font-size:11px;margin-left:auto;max-width:100%;overflow-wrap:anywhere}
+.ca-future #journalCard .ca-journal-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0}
+.ca-future #journalCard .ca-count-chip{display:grid;justify-items:center;gap:4px;min-width:0;background:#1a2938;border:1px solid #334354;border-radius:10px;padding:13px 2px;color:#aab8ca;font-size:10px}
+.ca-future #journalCard .ca-count-chip strong{font-size:23px;font-variant-numeric:tabular-nums;color:#edf2f8}
+.ca-future #journalCard .ca-journal-last{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#aab8ca}
+.ca-future #journalCard .ca-journal-last strong{color:#dbe5ef;font-size:11px;text-align:right}
+.ca-future #journalCard .ca-journal-status-details{color:#aab8ca;font-size:11px}
+.ca-future #journalCard .ca-journal-primary{margin:0}
+.ca-future #journalCard .ca-journal-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;background:#0f1822;border:1px solid #314151;border-radius:9px}
+.ca-future #journalCard .ca-journal-filter{padding:7px 3px;min-height:34px;border:1px solid transparent;border-radius:6px;background:transparent;color:#aab8ca;font:inherit;font-size:11px;cursor:pointer}
+.ca-future #journalCard .ca-journal-filter[aria-pressed=true]{background:#284967;border-color:#44678a;color:#ecf4ff}
+.ca-future #journalCard .journal-list{display:grid;grid-template-columns:minmax(0,1fr);gap:0;background:#101923;border:1px solid #344151;border-radius:10px;overflow:hidden}
+.ca-future #journalCard .journal-item.ca-record{margin:0;padding:0 10px;border:0;border-bottom:1px solid #2a3847;border-radius:0;background:transparent}
+.ca-future #journalCard .journal-item.ca-record:last-child{border-bottom:0}
+.ca-future #journalCard .ca-record>summary{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:65px;cursor:pointer;list-style:none;padding:7px 0}
+.ca-future #journalCard .ca-record>summary::-webkit-details-marker{display:none}
+.ca-future #journalCard .ca-record-left{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.ca-future #journalCard .ca-record-coin{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:50%;background:#29476a;color:#edf2f8;font-size:11px;font-weight:700}
+.ca-future #journalCard .ca-record-coin[data-coin=BTCUSDT]{background:#c78d33;font-size:19px}
+.ca-future #journalCard .ca-record-caption,.ca-future #journalCard .ca-record-right{display:grid;gap:4px;min-width:0}
+.ca-future #journalCard .ca-record-caption small,.ca-future #journalCard .ca-record-right small{font-size:10px;color:#aab8ca}
+.ca-future #journalCard .ca-record-caption .journal-item-title{font-size:12px;overflow-wrap:anywhere}
+.ca-future #journalCard .ca-record-right{text-align:right;justify-items:end;flex:none}
+.ca-future #journalCard .ca-record-arrow{color:#92a4b7;font-size:17px;flex:none}
+.ca-future #journalCard .ca-record[open] .ca-record-arrow{transform:rotate(180deg)}
+.ca-future #journalCard .ca-record[open]{padding-bottom:10px}
+.ca-future #journalCard .ca-record>details{padding:7px 0}
+.ca-future #journalCard .ca-history-more{margin:8px;font-size:12px;min-height:40px}
+.ca-future #journalCard .ca-journal-management{gap:0}
+.ca-future #journalCard .ca-journal-management>h2{margin-bottom:6px}
+.ca-future #journalCard .ca-journal-management>details{padding:0 2px!important;margin:0!important;border:0;border-bottom:1px solid #344151;border-radius:0;background:transparent}
+.ca-future #journalCard .ca-journal-management>details:last-child{border-bottom:0}
+.ca-future #journalCard .ca-journal-management>details>summary{padding:12px 0;min-height:24px;color:#e3edf7;font-size:13px;cursor:pointer}
+.ca-future #journalCard .ca-journal-management>details[open]{padding-bottom:12px!important}
+.ca-future #journalCard #caJournalBackup .note-box{border:0;background:transparent;color:#aab8ca;padding:4px 0;font-size:11px}
+@media(max-width:350px){.ca-future #journalCard .ca-journal-overview,.ca-future #journalCard .ca-journal-history,.ca-future #journalCard .ca-journal-management{padding:10px}.ca-future #journalCard .ca-record-coin{display:none}}
 </style></body>
 </html>
