@@ -12449,7 +12449,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
   var require_google_drive_backup_controller = __commonJS({
     "src/app/journal/google-drive-backup-controller.cjs"(exports, module) {
       "use strict";
-      function createDriveIncrementalArchive({ window: window2, fetch: fetch2, Blob, Date: Date2, readEnvelope, folder, token, status, oneShot = false, forceReadback = false }) {
+      function createDriveIncrementalArchive({ window: window2, fetch: fetch2, Blob, Date: Date2, readEnvelope, folder, token, status, routeFolder = null, oneShot = false, forceReadback = false }) {
         const api = "https://www.googleapis.com/drive/v3/files", upload = "https://www.googleapis.com/upload/drive/v3/files";
         const interval = 15 * 60 * 1e3, namespace = "cryptoAnalyst.drive.incremental.v1:", types = ["observations", "followups", "actualTrades"];
         let session = null, busy = false, timer = null;
@@ -12512,8 +12512,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               status((oneShot ? "Перенос Supabase: " : "Автоархив Drive: ") + "0/" + total + " подтверждено");
               for (const kind of types) for (const record of env[kind]) {
                 guard(s);
+                const dest=routeFolder?(kind==="actualTrades"?routeFolder("Trades")?.id:routeFolder("Market Journal")?.id):s.folder;
+                if(!dest||! /^[A-Za-z0-9_-]+$/.test(dest))throw Error("Путь архива не подтверждён: "+kind);
                 const keyHash = await sha(String(record.id)), json = JSON.stringify(canonical({ format: "crypto-analyst-journal-record", formatVersion: 1, collection: kind, record })), hash = await sha(json);
-                const key = namespace + s.folder + ":" + keyHash;
+                const key = namespace + dest + ":" + keyHash;
                 let receipt = get(key);
                 if (receipt && (receipt.hash !== hash || typeof receipt.id !== "string" || !receipt.id)) throw Error("Конфликт квитанции записи " + record.id);
                 if (receipt?.verified && !forceReadback) {
@@ -12521,7 +12523,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
                   continue;
                 }
                 if (!receipt) {
-                  const q = "'" + s.folder + "' in parents and trashed = false and appProperties has { key='caRecord' and value='" + keyHash + "' }";
+                  const q = "'" + dest + "' in parents and trashed = false and appProperties has { key='caRecord' and value='" + keyHash + "' }";
                   const found = await (await ok(s, api + "?" + new URLSearchParams({ q, fields: "nextPageToken,files(id,appProperties)", pageSize: "100" }))).json();
                   if (found.nextPageToken || !Array.isArray(found.files) || found.files.length > 1) throw Error("Неоднозначная запись Drive " + record.id);
                   if (found.files.length) {
@@ -12539,7 +12541,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
                 let check = await request(s, readUrl);
                 if (check.status === 404) {
                   const name = "crypto-analyst-" + kind + "-" + keyHash + ".json", boundary2 = "ca_" + hash.slice(0, 32);
-                  const metadata = { id: receipt.id, name, mimeType: "application/json", parents: [s.folder], appProperties: { caRecord: keyHash, caHash: hash } };
+                  const metadata = { id: receipt.id, name, mimeType: "application/json", parents: [dest], appProperties: { caRecord: keyHash, caHash: hash } };
                   const body = ["--" + boundary2 + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n", JSON.stringify(metadata), "\r\n--" + boundary2 + "\r\nContent-Type: application/json\r\n\r\n", json, "\r\n--" + boundary2 + "--"].join("");
                   const result = await request(s, upload + "?uploadType=multipart&fields=id", { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary2 }, body });
                   if (!result.ok && result.status !== 409) throw Error("Drive upload HTTP " + result.status);
@@ -12552,7 +12554,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
                 }
                 if (!check.ok || await check.text() !== json) throw Error("Проверка содержимого Drive не пройдена: " + record.id);
                 const info = await (await ok(s, api + "/" + id + "?fields=id,parents,trashed,appProperties")).json();
-                if (info.id !== receipt.id || info.trashed || !info.parents?.includes(s.folder) || info.appProperties?.caRecord !== keyHash || info.appProperties?.caHash !== hash) throw Error("Проверка принадлежности файла не пройдена");
+                if (info.id !== receipt.id || info.trashed || !info.parents?.includes(dest) || info.appProperties?.caRecord !== keyHash || info.appProperties?.caHash !== hash) throw Error("Проверка принадлежности файла не пройдена");
                 guard(s);
                 put(key, { ...receipt, verified: true });
                 done++;
@@ -12622,7 +12624,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         validate(envelope);
         return envelope;
       }
-      async function readVerifiedDriveArchive({ window: window2, fetch: fetch2, folderId, token, format, version, validate, status }) {
+      async function readVerifiedDriveArchive({ window: window2, fetch: fetch2, folderId, folderIds = null, token, format, version, validate, status }) {
         const api = "https://www.googleapis.com/drive/v3/files", types = ["observations", "followups", "actualTrades"];
         const hash = async (raw) => Array.from(new Uint8Array(await window2.crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw))), (x) => x.toString(16).padStart(2, "0")).join("");
         const read = async (url) => {
@@ -12631,16 +12633,19 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           return r;
         };
         if (!/^[A-Za-z0-9_-]+$/.test(folderId) || !token) throw Error("Выберите папку и авторизуйтесь");
-        const result = { format, formatVersion: version, exportedAt: null, observations: [], followups: [], actualTrades: [] }, files = [], seen = /* @__PURE__ */ new Set(), pages = /* @__PURE__ */ new Set();
-        let pageToken;
+        const result = { format, formatVersion: version, exportedAt: null, observations: [], followups: [], actualTrades: [] }, files = [], seen = new Map();
+        const scanFolders=[...new Set(folderIds||[folderId])];
+        if(scanFolders.some(id=>! /^[A-Za-z0-9_-]+$/.test(id)))throw Error("Некорректный путь архива");
+        for(const scanFolder of scanFolders){
+        const pages=new Set();let pageToken;
         do {
-          const args = { q: "'" + folderId + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,parents,trashed,appProperties)", pageSize: "100" };
+          const args = { q: "'" + scanFolder + "' in parents and trashed = false", fields: "nextPageToken,files(id,name,parents,trashed,appProperties)", pageSize: "100" };
           if (pageToken) args.pageToken = pageToken;
           const page = await (await read(api + "?" + new URLSearchParams(args))).json();
           if (!Array.isArray(page.files)) throw Error("Не получен список Drive");
           for (const f of page.files) {
             const m = /^crypto-analyst-(observations|followups|actualTrades)-([a-f0-9]{64})\.json$/.exec(f.name ?? "");
-            if (m) files.push({ f, kind: m[1], key: m[2] });
+            if (m) files.push({ f, kind: m[1], key: m[2], scanFolder });
           }
           pageToken = page.nextPageToken;
           if (pageToken) {
@@ -12648,22 +12653,69 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             pages.add(pageToken);
           }
         } while (pageToken);
-        if (!files.length) throw Error("В папке нет отдельных архивных записей");
+        }
+        if (!files.length) throw Error("В папках нет отдельных архивных записей");
         let done = 0;
         status("Проверка Drive: 0/" + files.length);
-        for (const { f, kind, key } of files) {
-          if (typeof f.id !== "string" || f.trashed || !f.parents?.includes(folderId) || f.appProperties?.caRecord !== key || !/^[a-f0-9]{64}$/.test(f.appProperties?.caHash ?? "")) throw Error("Некорректные метаданные архива");
+        for (const { f, kind, key, scanFolder } of files) {
+          if (typeof f.id !== "string" || f.trashed || !f.parents?.includes(scanFolder) || f.appProperties?.caRecord !== key || !/^[a-f0-9]{64}$/.test(f.appProperties?.caHash ?? "")) throw Error("Некорректные метаданные архива");
           const raw = await (await read(api + "/" + encodeURIComponent(f.id) + "?alt=media")).text();
           if (await hash(raw) !== f.appProperties.caHash) throw Error("Контрольная сумма файла не совпадает");
           const x = JSON.parse(raw);
-          if (x.format !== "crypto-analyst-journal-record" || x.formatVersion !== 1 || x.collection !== kind || typeof x.record?.id !== "string" || await hash(x.record.id) !== key || seen.has(x.record.id)) throw Error("Идентичность или дубликат архивной записи");
-          seen.add(x.record.id);
-          result[kind].push(x.record);
+          if (x.format !== "crypto-analyst-journal-record" || x.formatVersion !== 1 || x.collection !== kind || typeof x.record?.id !== "string" || await hash(x.record.id) !== key) throw Error("Идентичность архивной записи");
+          const prior=seen.get(x.record.id);if(prior&&prior!==f.appProperties.caHash)throw Error("Конфликт архивных копий");
+          if(!prior){seen.set(x.record.id,f.appProperties.caHash);result[kind].push(x.record);}
           status("Проверка Drive: " + ++done + "/" + files.length);
         }
         for (const kind of types) result[kind].sort((a, b) => (a.capturedAtMs ?? a.recordedAtMs ?? 0) - (b.capturedAtMs ?? b.recordedAtMs ?? 0) || a.id.localeCompare(b.id));
         validate(result);
         return result;
+      }
+      function createDriveFolderRouter({fetch:fetch2,root,token}){
+        const api="https://www.googleapis.com/drive/v3/files",folderType="application/vnd.google-apps.folder";
+        const allowed=["Market Journal","Trades","VWAP","B7","B8","Monthly Reports","Historical Data"];
+        const selected=new Map();
+        async function read(path,t){
+          if(!t)throw Error("Авторизуйтесь в Google Drive");
+          const response=await fetch2(api+path,{headers:{Authorization:"Bearer "+t}});
+          if(!response.ok)throw Error("Google Drive HTTP "+response.status+" · проверьте доступ к папке");
+          if(token()!==t)throw Error("Сессия Google Drive изменилась");
+          return response.json();
+        }
+        async function info(id,t){
+          if(typeof id!=="string"||! /^[A-Za-z0-9_-]+$/.test(id))throw Error("Некорректный ID папки");
+          return read("/"+encodeURIComponent(id)+"?fields=id,name,mimeType,parents,trashed,capabilities(canAddChildren)",t);
+        }
+        function valid(meta,name,parent){
+          return meta?.name===name&&meta.mimeType===folderType&&!meta.trashed&&meta.capabilities?.canAddChildren===true&&(!parent||meta.parents?.includes(parent));
+        }
+        async function verifyRoot(id,t){
+          const m=await info(id,t);
+          if(m.id!==id||!valid(m,"Crypto Analyst"))throw Error("Выберите именно папку Crypto Analyst");
+          return m;
+        }
+        async function grant(name,id,t){
+          if(!allowed.includes(name))throw Error("Неизвестное назначение");
+          const r=root()?.id;await verifyRoot(r,t);
+          const m=await info(id,t);
+          if(root()?.id!==r||m.id!==id||!valid(m,name,r))throw Error("Нужна подпапка Crypto Analyst / "+name);
+          selected.set(name,{root:r,id});
+          return {id,name};
+        }
+        async function resolve(name,t){
+          if(!allowed.includes(name))throw Error("Неизвестное назначение");
+          const r=root()?.id;await verifyRoot(r,t);
+          const cached=selected.get(name);
+          if(cached?.root===r){
+            try{return await grant(name,cached.id,t);}catch(e){selected.delete(name);}
+          }
+          const q="'"+r+"' in parents and trashed = false and mimeType = '"+folderType+"' and name = '"+name+"'";
+          const page=await read("?"+new URLSearchParams({q,fields:"nextPageToken,files(id,name,mimeType,parents,trashed,capabilities(canAddChildren))",pageSize:"100"}),t);
+          if(root()?.id!==r)throw Error("Папка Crypto Analyst изменилась");
+          if(page.nextPageToken||!Array.isArray(page.files)||page.files.length!==1)throw Error("Подтвердите доступ к Crypto Analyst / "+name+" отдельной кнопкой. Данные в корень не записаны.");
+          return grant(name,page.files[0].id,t);
+        }
+        return {resolve,grant,verifyRoot,clear:()=>selected.clear()};
       }
       function createVwapDriveSync({window:win,fetch:fetcher,Blob:BlobCtor,folder,token,cache,status}){
         const api="https://www.googleapis.com/drive/v3/files",upload="https://www.googleapis.com/upload/drive/v3/files";
@@ -12739,10 +12791,15 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         let driveHasGranted = false;
         let driveAccessToken = null;
         let driveSelectedFolder = null;
+        const routes=new Map(),routeButtons=[];
+        const router=createDriveFolderRouter({fetch:fetch2,root:()=>driveSelectedFolder,token:()=>driveAccessToken});
+        const routeFolder=name=>routes.get(name)||null;
+        async function prepareRoute(name,t){const folder=await router.resolve(name,t);routes.set(name,folder);return folder;}
+        async function prepareJournal(t){await prepareRoute("Market Journal",t);await prepareRoute("Trades",t);}
         const vwapCache=deps.vwapCache;
         let vwapButton=null;
         function vwapStatus(message,kind=""){const el=document.getElementById("driveVwapStatus");if(el){el.textContent=message;el.className="journal-status"+(kind?" "+kind:"");}if(vwapButton&&vwapSync)vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";}
-        const vwapSync=vwapCache?createVwapDriveSync({window:window2,fetch:fetch2,Blob,folder:()=>driveSelectedFolder,token:()=>driveAccessToken,cache:vwapCache,status:vwapStatus}):null;
+        const vwapSync=vwapCache?createVwapDriveSync({window:window2,fetch:fetch2,Blob,folder:()=>routeFolder("VWAP"),token:()=>driveAccessToken,cache:vwapCache,status:vwapStatus}):null;
         function driveSetStatus(message, kind = "") {
           const el = document.getElementById("driveBackupStatus");
           if (!el) return;
@@ -12752,7 +12809,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         function driveRenderFolder() {
           const el = document.getElementById("driveSelectedFolder");
           const upload = document.getElementById("driveUploadBackupBtn");
-          if (el) el.textContent = driveSelectedFolder ? "Выбрана папка: " + driveSelectedFolder.name : "Папка не выбрана";
+          if (el) el.textContent = driveSelectedFolder ? "Выбрана папка: " + driveSelectedFolder.name+" · Market Journal / Trades / VWAP" : "Папка не выбрана · выберите Crypto Analyst";
           if (upload) upload.disabled = !driveSelectedFolder;
         }
         let driveLibrariesPending = null;
@@ -12826,21 +12883,28 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             }
           });
         }
-        async function driveChooseFolder() {
+        async function driveChooseFolder(route=null) {
           if (!drivePickerReady) { void drivePrepareLibraries(); throw new Error("Google Picker ещё не готов. Повторите действие после появления статуса готовности."); }
           const token = await driveGetAccessToken();
+          if(route){if(!driveSelectedFolder)throw Error("Сначала выберите Crypto Analyst");await router.verifyRoot(driveSelectedFolder.id,token);}
           const view = new google.picker.DocsView(google.picker.ViewId.FOLDERS);
+          if(route&&typeof view.setParent==="function")view.setParent(driveSelectedFolder.id);
           view.setSelectFolderEnabled(true);
           view.setIncludeFolders(true);
-          const picker = new google.picker.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(GOOGLE_DRIVE_API_KEY).setAppId(GOOGLE_DRIVE_APP_ID).setCallback((data) => {
+          const picker = new google.picker.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(GOOGLE_DRIVE_API_KEY).setAppId(GOOGLE_DRIVE_APP_ID).setCallback(async (data) => {
             if (data.action !== google.picker.Action.PICKED) return;
             const doc = data.docs && data.docs[0];
             if (!doc || !doc.id) {
               driveSetStatus("Google Picker не вернул выбранную папку.", "error");
               return;
             }
-            vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
-            driveSelectedFolder = { id: doc.id, name: doc.name || "Папка Google Drive" };
+            try{
+              if(autoArchive.active()||autoArchive.busy()||vwapSync?.active()||vwapSync?.busy()||migrating)throw Error("Остановите синхронизацию перед сменой папок");
+              if(route){const dest=await router.grant(route,doc.id,token);routes.set(route,dest);driveSetStatus("Подтверждён путь Crypto Analyst / "+route,"success");return;}
+              await router.verifyRoot(doc.id,token);
+            }catch(e){driveSetStatus(e?.message||String(e),"error");return;}
+            router.clear();routes.clear();vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
+            driveSelectedFolder = { id: doc.id, name: "Crypto Analyst" };
             try {
               window2.localStorage.setItem(DRIVE_FOLDER_STORAGE_KEY, JSON.stringify(driveSelectedFolder));
             } catch (_) {
@@ -12867,12 +12931,13 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         async function driveUploadBackup() {
           if (!driveSelectedFolder) throw new Error("Сначала выберите папку Google Drive.");
           const token = await driveGetAccessToken();
+          const destination=await prepareRoute("Market Journal",token);
           const envelope = driveBuildJournalSnapshot();
           const json = JSON.stringify(envelope, null, 2);
           const blob = new Blob([json], { type: "application/json" });
           const stamp = new Date2().toISOString().replace(/[:.]/g, "-");
           const filename = "crypto-analyst-journal-" + stamp + ".json";
-          const metadata = { name: filename, mimeType: "application/json", parents: [driveSelectedFolder.id] };
+          const metadata = { name: filename, mimeType: "application/json", parents: [destination.id] };
           const boundary2 = "crypto_analyst_drive_" + Date2.now();
           const body = new Blob([
             "--" + boundary2 + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
@@ -12896,7 +12961,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         const autoArchive = createDriveIncrementalArchive({ window: window2, fetch: fetch2, Blob, Date: Date2, readEnvelope: () => {
           if (!journalState.ready) throw Error("Журнал ещё не прочитан");
           return driveBuildJournalSnapshot();
-        }, folder: () => driveSelectedFolder, token: () => driveAccessToken, status: driveSetStatus });
+        }, folder: () => driveSelectedFolder, token: () => driveAccessToken, status: driveSetStatus, routeFolder });
         const onRestore = async () => {
           if (migrating || autoArchive.active() || autoArchive.busy() || chooseButton?.disabled || uploadButton?.disabled) {
             driveSetStatus("Остановите другие операции Drive перед восстановлением.", "error");
@@ -12913,7 +12978,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           driveSetStatus("Проверка архива Drive: авторизация…");
           try {
             const t = await driveGetAccessToken();
-            const env = await readVerifiedDriveArchive({ window: window2, fetch: fetch2, folderId, token: t, format: JOURNAL_FORMAT, version: JOURNAL_FORMAT_VERSION, validate: journalValidateEnvelope, status: driveSetStatus });
+            await prepareJournal(t);
+            const env = await readVerifiedDriveArchive({ window: window2, fetch: fetch2, folderId, folderIds:[folderId,routeFolder("Market Journal").id,routeFolder("Trades").id], token: t, format: JOURNAL_FORMAT, version: JOURNAL_FORMAT_VERSION, validate: journalValidateEnvelope, status: driveSetStatus });
             if (driveSelectedFolder?.id !== folderId || driveAccessToken !== t) throw Error("Сессия Drive изменилась");
             await deps.restoreEnvelope(env);
             driveSetStatus("Drive: проверено и восстановлено " + (env.observations.length + env.followups.length + env.actualTrades.length) + " записей. Архив не изменён.", "success");
@@ -12938,8 +13004,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           migrateButton.disabled = true;
           driveSetStatus("Перенос Supabase: авторизация Google…");
           try {
-            await driveGetAccessToken();
-            const once = createDriveIncrementalArchive({ window: window2, fetch: fetch2, Blob, Date: Date2, readEnvelope: () => readSupabaseJournalForDrive(deps.getSupabaseClient(), journalValidateEnvelope, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION), folder: () => driveSelectedFolder, token: () => driveAccessToken, status: driveSetStatus, oneShot: true, forceReadback: true });
+            const t=await driveGetAccessToken();await prepareJournal(t);
+            const once = createDriveIncrementalArchive({ window: window2, fetch: fetch2, Blob, Date: Date2, readEnvelope: () => readSupabaseJournalForDrive(deps.getSupabaseClient(), journalValidateEnvelope, JOURNAL_FORMAT, JOURNAL_FORMAT_VERSION), folder: () => driveSelectedFolder, token: () => driveAccessToken, status: driveSetStatus, routeFolder, oneShot: true, forceReadback: true });
             await once.start();
           } catch (e) {
             driveSetStatus("Перенос не завершён: " + (e?.message || String(e)), "error");
@@ -12964,7 +13030,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           if (!window2.confirm("Отправлять существующие и новые записи в выбранную папку Google Drive каждые 15 минут в этой сессии?")) return;
           autoButton.disabled = true;
           try {
-            await driveGetAccessToken();
+            const t=await driveGetAccessToken();await prepareJournal(t);
             autoButton.textContent = "Остановить автоархив Drive";
             await autoArchive.start();
           } catch (e) {
@@ -13030,6 +13096,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             autoButton.textContent = "Включить автоархив Drive";
             autoButton.addEventListener("click", onAuto);
             uploadButton.insertAdjacentElement("afterend", autoButton);
+            for(const name of ["Market Journal","Trades","VWAP"]){const b=document.createElement("button");b.type="button";b.className=uploadButton.className;b.textContent="Доступ: "+name;b.addEventListener("click",async()=>{if(autoArchive.active()||autoArchive.busy()||vwapSync?.active()||vwapSync?.busy()||migrating){driveSetStatus("Остановите синхронизацию перед настройкой путей","error");return;}try{await driveChooseFolder(name);}catch(e){driveSetStatus(e?.message||String(e),"error");}});uploadButton.insertAdjacentElement("afterend",b);routeButtons.push(b);}
             if(vwapSync){
               vwapButton=document.createElement("button");vwapButton.type="button";vwapButton.className=uploadButton.className;vwapButton.textContent="Включить синхронизацию VWAP";
               vwapButton.addEventListener("click",async()=>{
@@ -13038,7 +13105,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
                 if(!driveSelectedFolder){vwapStatus("Сначала выберите папку Google Drive","error");return;}
                 if(!window2.confirm("Сохранять контрольные точки VWAP в выбранную папку Google Drive каждые 15 минут, пока приложение открыто?"))return;
                 vwapButton.disabled=true;
-                try{if(!autoArchive.active()||!driveAccessToken)await driveGetAccessToken();await vwapSync.start();}catch(e){vwapStatus("VWAP · "+(e?.message||String(e)),"error");}finally{vwapButton.disabled=false;vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";}
+                try{if(!autoArchive.active()||!driveAccessToken)await driveGetAccessToken();await prepareRoute("VWAP",driveAccessToken);await vwapSync.start();}catch(e){vwapStatus("VWAP · "+(e?.message||String(e)),"error");}finally{vwapButton.disabled=false;vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";}
               });
               autoButton.insertAdjacentElement("afterend",vwapButton);
             }
@@ -13077,6 +13144,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             migrateButton = null;
           }
           autoArchive.pause();
+          for(const b of routeButtons)b.remove();routeButtons.length=0;routes.clear();router.clear();
           vwapSync?.pause();if(vwapButton){vwapButton.remove();vwapButton=null;}
           if (autoButton) {
             autoButton.removeEventListener("click", onAuto);
