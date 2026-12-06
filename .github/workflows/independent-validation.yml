@@ -1,0 +1,128 @@
+name: Frozen B7 B8 independent validation
+on:
+  push:
+    branches: [research/tpsl-v2-independent-validation-2026-12-06]
+    paths: ['.github/workflows/independent-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT, ADAUSDT, DOGEUSDT]
+        period:
+          - {start: '2026-05-04', end: '2026-06-01', follow: '2026-06-15'}
+          - {start: '2026-07-06', end: '2026-08-03', follow: '2026-08-17'}
+          - {start: '2026-09-07', end: '2026-10-05', follow: '2026-10-19'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact frozen application
+        run: |
+          test "$(git hash-object CryptoAnalyst_B7_B8_Unified.html)" = 79eee498b2d1b0ba2033fbcc815fe026a1800c2b
+      - uses: actions/checkout@v4
+        with:
+          ref: '12542e09ae71fe4be95317b03644a49dba91708e'
+          path: upper
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fe39e9124f9f14d3a92b6433ee7a7bcca84c9f2e'
+          path: lower
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Parameterize archive fetchers only
+        env:
+          START_DATE: ${{ matrix.period.start }}
+          END_DATE: ${{ matrix.period.end }}
+          FOLLOW_DATE: ${{ matrix.period.follow }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          start,end,follow=[os.environ[k] for k in ('START_DATE','END_DATE','FOLLOW_DATE')]
+          for src,dst,old,new in [
+            ('upper/research/large-core-zone-ab-okx/native.py','upper.py',"ms('2026-10-05'),ms('2026-11-02')",f"ms('{start}'),ms('{end}')"),
+            ('lower/research/b7-integrated-validation/native.py','lower.py',"ms('2026-10-05'),ms('2026-11-02'),ms('2026-11-30')",f"ms('{start}'),ms('{end}'),ms('{follow}')")]:
+            s=Path(src).read_text()
+            assert s.count(old)==1
+            allow="assert symbol in ['BTCUSDT','ETHUSDT']"
+            assert s.count(allow)==1
+            s=s.replace(allow,"assert symbol in ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','ADAUSDT','DOGEUSDT']")
+            Path(dst).write_text(s.replace(old,new))
+          PY
+      - name: Download and validate native OKX history
+        run: |
+          mkdir -p upper-data lower-data data results
+          python upper.py upper-data ${{ matrix.symbol }}
+          python lower.py lower-data ${{ matrix.symbol }}
+          cp upper-data/*.csv lower-data/*.csv data/
+          cp upper-data/*-manifest.json results/upper-manifest.json
+          cp lower-data/*-manifest.json results/lower-manifest.json
+      - name: Execute the frozen engine and TP SL policy
+        run: |
+          node research/independent-validation/replay.cjs ${{ matrix.symbol }} data results ${{ matrix.period.start }} ${{ matrix.period.end }} ${{ matrix.period.follow }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-${{ matrix.symbol }}-${{ matrix.period.start }}
+          path: |
+            results/
+            data/
+          if-no-files-found: warn
+  summary:
+    needs: audit
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: independent-*
+          path: shards
+      - name: Collect verified results and disclose missing cohorts
+        run: |
+          python - <<'PY'
+          import json, pathlib, datetime, collections
+          from statistics import median
+          root=pathlib.Path('shards')
+          keys=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','ADAUSDT','DOGEUSDT']
+          dates=['2026-05-04','2026-07-06','2026-09-07']
+          groups=[]; all_cases=[]; excluded=[]
+          for symbol in keys:
+            for start in dates:
+              folder=root/f'independent-{symbol}-{start}'
+              p=folder/'results'/f'{symbol}-summary.json'
+              c=folder/'results'/f'{symbol}-cases.json'
+              if not p.exists() or not c.exists():
+                excluded.append([symbol,start,'missing']); continue
+              x=json.loads(p.read_text())
+              expected=(x['period']['end']-x['period']['start'])//300000
+              if x.get('buildBlob')!='79eee498b2d1b0ba2033fbcc815fe026a1800c2b' or any(z['errors'] or z['valid']!=expected for z in x['stats'].values()):
+                excluded.append([symbol,start,'coverage or build failed']); continue
+              a=json.loads(c.read_text())
+              assert len(a)==sum(z['all']['n'] for z in x['byCore'].values())
+              groups.append(x); all_cases.extend(a)
+          def agg(a):
+            n=len(a); tp=sum(x['first']=='TP' for x in a); sl=sum(x['first']=='SL' for x in a)
+            t=[(x['tpAt']-x['fill'])/3600000 for x in a if x['tpAt'] is not None]
+            fixed={str(h):sum(x['tpAt'] is not None and x['tpAt']-x['fill']<=h*3600000 for x in a) for h in [6,12,24,48,72,168,336]}
+            return dict(n=n,TP=tp,SL=sl,open=sum(x['first']=='OPEN' for x in a),ambiguous=sum(x['first']=='AMBIGUOUS' for x in a),targetEver=len(t),winRateResolved=tp/(tp+sl) if tp+sl else None,netR=sum(x['netR'] or 0 for x in a),medianTPHours=median(t) if t else None,targetsWithinHours=fixed)
+          out=dict(expectedCohorts=21,validCohorts=len(groups),excluded=excluded,groups=groups,byCore={k:dict(all=agg([x for x in all_cases if x['core']==k]),bySide={s:agg([x for x in all_cases if x['core']==k and x['side']==s]) for s in ['LONG','SHORT']}) for k in ['B7','B8']})
+          pathlib.Path('independent-summary.json').write_text(json.dumps(out,indent=2))
+          print('INDEPENDENT_AGGREGATE '+json.dumps({k:v for k,v in out.items() if k!='groups'}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-validation-summary
+          path: independent-summary.json
