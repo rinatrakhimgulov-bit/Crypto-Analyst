@@ -12219,7 +12219,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         </div>
       </div>
       <div class="cloud-auth-panel" id="driveBackupPanel">
-        <div class="cloud-auth-title">Резервная копия Google Drive</div>
+        <div class="cloud-auth-title ca-drive-title">Google Drive</div><div id="driveConnectStatus" class="ca-drive-status" data-connected="no" role="status">Не подключено</div><button type="button" class="btn ca-drive-connect" id="driveConnectBtn">Подключить Google Drive</button>
         <div class="journal-status" id="driveBackupStatus">Выберите папку Google Drive. Копия будет сформирована из журнала этого браузера.</div>
         <div class="cloud-auth-actions">
           <button type="button" class="btn" id="driveChooseFolderBtn">Выбрать папку Drive</button>
@@ -12789,23 +12789,31 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         let driveTokenResolver = null;
         let drivePickerReady = false;
         let driveHasGranted = false;
-        let driveAccessToken = null;
+        let driveAccessToken = null, driveTokenExpires=0, driveTokenTimer=null, connectBusy=false;
         let driveSelectedFolder = null;
+        const DRIVE_PREFS_KEY=DRIVE_FOLDER_STORAGE_KEY+":connection-v2";
+        let journalVerified=false,vwapVerified=false;
         const routes=new Map(),routeButtons=[];
+        function saveDrivePrefs(){try{window2.localStorage.setItem(DRIVE_PREFS_KEY,JSON.stringify({root:driveSelectedFolder?.id||null,granted:driveHasGranted,routes:Object.fromEntries(routes)}));}catch(_){}}
         const router=createDriveFolderRouter({fetch:fetch2,root:()=>driveSelectedFolder,token:()=>driveAccessToken});
         const routeFolder=name=>routes.get(name)||null;
-        async function prepareRoute(name,t){const folder=await router.resolve(name,t);routes.set(name,folder);return folder;}
+        async function prepareRoute(name,t){const saved=routes.get(name);let folder=null;if(saved)try{folder=await router.grant(name,saved.id,t);}catch(_){routes.delete(name);}if(!folder)folder=await router.resolve(name,t);routes.set(name,folder);saveDrivePrefs();return folder;}
         async function prepareJournal(t){await prepareRoute("Market Journal",t);await prepareRoute("Trades",t);}
         const vwapCache=deps.vwapCache;
         let vwapButton=null;
-        function vwapStatus(message,kind=""){const el=document.getElementById("driveVwapStatus");if(el){el.textContent=message;el.className="journal-status"+(kind?" "+kind:"");}if(vwapButton&&vwapSync)vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";}
+        function vwapStatus(message,kind=""){const el=document.getElementById("driveVwapStatus");if(el){el.textContent=message;el.className="journal-status"+(kind?" "+kind:"");}if(kind==="error"||!vwapSync?.active())vwapVerified=false;else if(kind==="success"&&message.includes("архив сохранён и проверен"))vwapVerified=true;if(vwapButton&&vwapSync)vwapButton.textContent=vwapSync.active()?"Остановить синхронизацию VWAP":"Включить синхронизацию VWAP";paintDriveConnection();}
         const vwapSync=vwapCache?createVwapDriveSync({window:window2,fetch:fetch2,Blob,folder:()=>routeFolder("VWAP"),token:()=>driveAccessToken,cache:vwapCache,status:vwapStatus}):null;
         function driveSetStatus(message, kind = "") {
           const el = document.getElementById("driveBackupStatus");
           if (!el) return;
           el.textContent = message;
           el.className = "journal-status" + (kind ? " " + kind : "");
+          if(kind==="error"||!autoArchive.active())journalVerified=false;else if(kind==="success"&&message.startsWith("Автоархив Drive:")&&message.includes("подтверждено, новых"))journalVerified=true;
+          paintDriveConnection();
         }
+        function tokenValid(){return !!driveAccessToken&&Date2.now()<driveTokenExpires;}
+        function paintDriveConnection(){const el=document.getElementById("driveConnectStatus"),b=document.getElementById("driveConnectBtn");if(!el||!b)return;const connected=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));el.dataset.connected=connected?"yes":"no";el.textContent=connected?"Подключено · сохранение подтверждено":connectBusy?"Подключение…":"Не подключено / сохранение не подтверждено";b.hidden=connected;b.disabled=connectBusy;b.textContent=connectBusy?"Подключение…":"Подключить Google Drive";}
+        function stopCombined(){autoArchive.pause();vwapSync?.pause();journalVerified=false;vwapVerified=false;if(autoButton)autoButton.textContent="Включить автоархив Drive";if(vwapButton)vwapButton.textContent="Включить синхронизацию VWAP";paintDriveConnection();}
         function driveRenderFolder() {
           const el = document.getElementById("driveSelectedFolder");
           const upload = document.getElementById("driveUploadBackupBtn");
@@ -12845,7 +12853,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           } catch (_) {
             driveSelectedFolder = null;
           }
-          driveRenderFolder();
+          try{const p=JSON.parse(window2.localStorage.getItem(DRIVE_PREFS_KEY)||"null");if(p&&p.root===driveSelectedFolder?.id){driveHasGranted=p.granted===true;for(const name of ["Market Journal","Trades","VWAP"]){const d=p.routes?.[name];if(d?.name===name&&typeof d.id==="string")routes.set(name,d);}}}catch(_){}
+          driveRenderFolder();paintDriveConnection();
           if(typeof window2.setTimeout==="function") window2.setTimeout(()=>{void drivePrepareLibraries();},0);
         }
         function driveInitializeSdk() {
@@ -12853,12 +12862,16 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           driveTokenClient = google.accounts.oauth2.initTokenClient({
             client_id: GOOGLE_DRIVE_CLIENT_ID,
             scope: GOOGLE_DRIVE_SCOPE,
+            error_callback: (error)=>{const r=driveTokenResolver;driveTokenResolver=null;r?.reject(new Error(error?.type||"Авторизация Google прервана"));},
             callback: (response) => {
               if (response && response.error) {
                 if (driveTokenResolver) driveTokenResolver.reject(new Error(response.error_description || response.error));
               } else if (response && response.access_token) {
                 driveAccessToken = response.access_token;
-                driveHasGranted = true;
+                driveTokenExpires=Date2.now()+Math.max(0,Number(response.expires_in||3600)-30)*1000;
+                if(driveTokenTimer!==null)window2.clearTimeout(driveTokenTimer);
+                driveTokenTimer=window2.setTimeout(()=>{driveAccessToken=null;driveTokenExpires=0;stopCombined();driveSetStatus("Срок доступа Google истёк. Подключите Google Drive повторно.");},Math.max(0,driveTokenExpires-Date2.now()));
+                driveHasGranted = true;saveDrivePrefs();
                 if (driveTokenResolver) driveTokenResolver.resolve(driveAccessToken);
               } else if (driveTokenResolver) {
                 driveTokenResolver.reject(new Error("Google не вернул токен доступа."));
@@ -12873,6 +12886,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         }
         function driveGetAccessToken() {
           if (!driveTokenClient) { void drivePrepareLibraries(); return Promise2.reject(new Error("Google подключается. Повторите действие после появления статуса готовности.")); }
+          if(tokenValid())return Promise2.resolve(driveAccessToken);
+          if(driveTokenResolver)return Promise2.reject(new Error("Авторизация уже выполняется"));
           return new Promise2((resolve, reject) => {
             driveTokenResolver = { resolve, reject };
             try {
@@ -12900,7 +12915,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             }
             try{
               if(autoArchive.active()||autoArchive.busy()||vwapSync?.active()||vwapSync?.busy()||migrating)throw Error("Остановите синхронизацию перед сменой папок");
-              if(route){const dest=await router.grant(route,doc.id,token);routes.set(route,dest);driveSetStatus("Подтверждён путь Crypto Analyst / "+route,"success");return;}
+              if(route){const dest=await router.grant(route,doc.id,token);routes.set(route,dest);saveDrivePrefs();driveSetStatus("Подтверждён путь Crypto Analyst / "+route,"success");return;}
               await router.verifyRoot(doc.id,token);
             }catch(e){driveSetStatus(e?.message||String(e),"error");return;}
             router.clear();routes.clear();vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
@@ -12910,8 +12925,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             } catch (_) {
               driveSetStatus("Папка выбрана, но браузер не сохранил её выбор. Выберите папку повторно при следующем запуске.", "error");
             }
-            driveRenderFolder();
-            driveSetStatus("Папка выбрана. Можно загрузить резервную копию.", "success");
+            saveDrivePrefs();driveRenderFolder();
+            driveSetStatus("Папка выбрана. Можно подключить синхронизацию.", "success");
           }).build();
           picker.setVisible(true);
         }
@@ -13043,6 +13058,20 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             }
           }
         };
+        async function connectCombined(){
+          if(connectBusy||migrating||autoArchive.busy()||vwapSync?.busy())return;
+          if(!driveSelectedFolder){try{await driveChooseFolder();}catch(e){driveSetStatus(e?.message||String(e),"error");}return;}
+          if(!driveTokenClient){void drivePrepareLibraries();return;}
+          connectBusy=true;stopCombined();paintDriveConnection();
+          try{
+            const t=await driveGetAccessToken();await prepareJournal(t);if(vwapSync)await prepareRoute("VWAP",t);
+            if(!journalState.ready)throw Error("Журнал ещё загружается. Повторите подключение.");
+            if(autoButton)autoButton.textContent="Остановить автоархив Drive";
+            const a=await autoArchive.start();if(!a)throw Error(document.getElementById("driveBackupStatus")?.textContent||"Архив не подтверждён");
+            if(vwapSync){const v=await vwapSync.start();if(!v)throw Error(document.getElementById("driveVwapStatus")?.textContent||"VWAP не подтверждён");}
+          }catch(e){stopCombined();driveSetStatus(e?.message||String(e),"error");const settings=document.getElementById("caDriveSettings");if(settings)settings.open=true;}
+          finally{connectBusy=false;paintDriveConnection();}
+        }
         let attached = false;
         let chooseButton = null;
         let uploadButton = null;
@@ -13086,6 +13115,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           }
           chooseButton.addEventListener("click", onChoose);
           uploadButton.addEventListener("click", onUpload);
+          document.getElementById("driveConnectBtn")?.addEventListener("click",connectCombined);
           attached = true;
           driveInitialize();
           if (typeof document.createElement === "function" && typeof uploadButton.insertAdjacentElement === "function") {
@@ -13153,6 +13183,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           }
           chooseButton.removeEventListener("click", onChoose);
           uploadButton.removeEventListener("click", onUpload);
+          document.getElementById("driveConnectBtn")?.removeEventListener("click",connectCombined);if(driveTokenTimer!==null)window2.clearTimeout(driveTokenTimer);driveTokenTimer=null;driveAccessToken=null;driveTokenExpires=0;
           attached = false;
           chooseButton = null;
           uploadButton = null;
@@ -18653,9 +18684,15 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const b7Panel=by("b7AutoJournal");if(b7Panel)b7Host.append(b7Panel);
           const storageLocal=el("section","ca-journal-subcard");storageLocal.append(el("h3","","Локальное хранилище"),by("journalStatus"));
           const storageStats=el("div","ca-journal-storage-stats");storageLocal.append(storageStats);
-          const manual=el("section","ca-journal-subcard");manual.append(el("h3","","Ручное резервное копирование"),toolbar);
+          const manual=el("section","ca-drive-manual");manual.append(el("h3","","Ручное копирование"),toolbar);
           backup.open=true;
-          backup.classList.add("ca-journal-embedded");backup.prepend(storageLocal);backup.append(manual);
+          backup.classList.add("ca-journal-embedded","ca-drive-minimal");
+          const drivePanel=by("driveBackupPanel"),settingsPanel=el("details","ca-drive-disclosure"),reservePanel=el("details","ca-drive-disclosure");settingsPanel.id="caDriveSettings";reservePanel.id="caDriveReserve";
+          settingsPanel.append(el("summary","","Настройки подключения"));reservePanel.append(el("summary","","Резервное копирование"));
+          const driveTitle=drivePanel.querySelector(".ca-drive-title"),connectStatus=by("driveConnectStatus"),connectBtn=by("driveConnectBtn");
+          for(const child of [...drivePanel.children])if(![driveTitle,connectStatus,connectBtn].includes(child))settingsPanel.append(child);
+          const reserveActions=el("div","ca-drive-reserve-actions");for(const id of ["driveUploadBackupBtn","driveRestoreBtn"]){const node=by(id);if(node)reserveActions.append(node);}
+          reservePanel.append(reserveActions,manual);settingsPanel.append(storageLocal);drivePanel.append(reservePanel,settingsPanel);
           const followHistory=el("section","ca-journal-subcard"),tradeHistory=el("section","ca-journal-subcard");
           const followNotice=el("div","ca-journal-inline-notice"),tradeNotice=el("div","ca-journal-inline-notice");
           for(const node of [followNotice,tradeNotice]){node.setAttribute("role","status");node.hidden=true;}
@@ -18672,7 +18709,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           makeJournalPage("observations","История наблюдений",history);
           makeJournalPage("followups","Отметки",followup,followNotice,followHistory);
           makeJournalPage("trades","Сделки",tradeForm,tradeNotice,tradeHistory);
-          makeJournalPage("storage","Хранение и резервные копии",backup);
+          makeJournalPage("storage","Хранилище",backup);
           makeJournalPage("b7","Автоматический журнал B7",b7Host);
           let journalPage="home",homeScroll=0;
           function showJournalPage(key,restore=true){
@@ -18726,17 +18763,17 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             for(const node of [mainJournalNotice,followNotice,tradeNotice]){node.hidden=!showNotice;node.textContent=showNotice?localText:"";node.dataset.state=local?.classList.contains("error")?"error":"ok";}
             const d=by("driveBackupStatus"),auto=by("driveAutoArchiveBtn"),folder=by("driveSelectedFolder");
             const enabled=auto?.textContent?.startsWith("Остановить");
-            const driveState=d?.classList.contains("error")?"error":enabled?(d?.classList.contains("success")?"ok":"attention"):folder?.textContent?.startsWith("Выбрана папка")?"attention":"off";
-            set(driveIndicator,"Google Drive",driveState,(d?.textContent||"Недоступно")+" · "+(enabled?"Автоархив включён":"Автоархив не подтверждён"));
+            const driveState=by("driveConnectStatus")?.dataset.connected==="yes"?"ok":"attention";
+            set(driveIndicator,"Google Drive",driveState,by("driveConnectStatus")?.textContent||"Не подключено");
             const b7=by("b7AutoJournalStatus"),bt=b7?.textContent||"Статус ещё не получен";
             set(autoIndicator,"Автоматический журнал B7",b7?(/^Сохранено:/.test(bt)?"ok":"error"):"off",bt);
             autoIndicator.disabled=!b7;
             const summary=el("span","ca-journal-auto-text",bt.replace(/ · показаны последние 30$/,""));autoIndicator.append(summary);
           }
           const indicatorObserver=new MutationObserver(records=>{
-            if(records.some(r=>{const target=r.target.nodeType===1?r.target:r.target.parentElement;return !!target?.closest("#journalStatus,#driveBackupStatus,#driveSelectedFolder,#driveAutoArchiveBtn,#b7AutoJournalStatus")||Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.id==="b7AutoJournal"||n.id==="driveAutoArchiveBtn"||n.querySelector?.("#b7AutoJournal,#driveAutoArchiveBtn")));}))updateJournalIndicators();
+            if(records.some(r=>{const target=r.target.nodeType===1?r.target:r.target.parentElement;return !!target?.closest("#journalStatus,#driveBackupStatus,#driveSelectedFolder,#driveAutoArchiveBtn,#driveVwapStatus,#driveConnectStatus,#b7AutoJournalStatus")||Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.id==="b7AutoJournal"||n.id==="driveAutoArchiveBtn"||n.querySelector?.("#b7AutoJournal,#driveAutoArchiveBtn")));}))updateJournalIndicators();
           });
-          indicatorObserver.observe(journalCard,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","disabled"]});
+          indicatorObserver.observe(journalCard,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","disabled","data-connected"]});
           updateJournalIndicators();
           menu.prepend(el("h2", "ca-menu-title", "Рабочее пространство"));
           scanner.querySelector("p").classList.add("ca-sub");
@@ -33621,6 +33658,23 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future #journalCard #caJournalBackup{display:grid;gap:10px;padding:0;border:0;background:transparent}
 .ca-future #journalCard #caJournalBackup .cloud-auth-panel{margin:0;padding:13px;border-radius:12px}
 .ca-future #journalCard #caJournalBackup .journal-toolbar{margin:8px 0 0}
+.ca-future #journalCard #caJournalBackup.ca-drive-minimal> .note-box{display:none!important}
+.ca-future #journalCard .ca-drive-minimal #driveBackupPanel{display:grid;gap:12px;padding:16px;background:#131d28;border:1px solid #344151;border-radius:14px}
+.ca-future #journalCard .ca-drive-title{font-size:20px;font-weight:700;color:#edf2f8;margin:0}
+.ca-future #journalCard .ca-drive-status{display:flex;align-items:center;gap:9px;color:#e2b65c;font-size:13px;font-weight:600;min-height:24px}
+.ca-future #journalCard .ca-drive-status:before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:#e2b65c}
+.ca-future #journalCard .ca-drive-status[data-connected=yes]{color:#70c99a}
+.ca-future #journalCard .ca-drive-status[data-connected=yes]:before{background:#65bd8b}
+.ca-future #journalCard .ca-drive-connect{width:100%;min-height:44px;background:#24466d;border-color:#41628a}
+.ca-future #journalCard .ca-drive-connect[hidden]{display:none!important}
+.ca-future #journalCard .ca-drive-disclosure{border:1px solid #344151;border-radius:10px;padding:10px;background:#182330;min-width:0}
+.ca-future #journalCard .ca-drive-disclosure>summary{cursor:pointer;color:#dfe9f3;font-size:13px;font-weight:600;min-height:22px}
+.ca-future #journalCard .ca-drive-disclosure[open]>summary{margin-bottom:10px}
+.ca-future #journalCard .ca-drive-disclosure .cloud-auth-actions,.ca-future #journalCard .ca-drive-reserve-actions,.ca-future #journalCard .ca-drive-disclosure .journal-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ca-future #journalCard .ca-drive-disclosure button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px;font-size:12px}
+.ca-future #journalCard .ca-drive-disclosure .meta,.ca-future #journalCard .ca-drive-disclosure .journal-status{font-size:12px;line-height:1.4;margin:8px 0}
+.ca-future #journalCard .ca-drive-manual{padding-top:12px;margin-top:12px;border-top:1px solid #344151}
+.ca-future #journalCard .ca-drive-disclosure .ca-journal-subcard{margin-top:10px}
 .ca-future #journalCard .ca-journal-page h3{margin:0 0 8px;font-size:14px;color:#edf2f8}
 .ca-future #journalCard .ca-journal-storage-stats{color:#aab8ca;font-size:12px}
 .ca-future #journalCard .ca-journal-record-small{display:grid;gap:5px;border-top:1px solid #344151;padding:10px 0;font-size:12px}
