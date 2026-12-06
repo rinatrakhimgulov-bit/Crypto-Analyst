@@ -18354,10 +18354,30 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           extremesPage.append(extremeCard,by("stageBHeatmapCard"));
           const trendPage=analysisPageFor("trendlines","Линии тренда и ретесты"),trendCard=analysisCard("Структурные линии");
           analysisRow(trendCard,"lines","Линии тренда");analysisRow(trendCard,"retests","Ретесты");trendPage.append(trendCard);
-          const mtfPage=analysisPageFor("mtf","Мультитаймфрейм"),mtfCard=analysisCard("Проверка 1D / 4H / 1H");
+          const mtfPage=analysisPageFor("mtf","Мультитаймфрейм"),mtfCard=analysisCard("Рыночная картина");
           const b2Raw=by("b2StructureCard"),mtfNote=Array.from(b2Raw.querySelectorAll(".note-box")).at(-1);
-          mtfCard.append(by("mtfReadOnlyList"),by("mtfReadOnlyBtn"),by("mtfProfileList"));
-          if(mtfNote)mtfCard.append(mtfNote);mtfPage.append(mtfCard,by("stageBMtfCard"));
+          const mtfStatus=by("mtfReadOnlyStatus"),mtfButton=by("mtfReadOnlyBtn");
+          const mtfCaption=el("p","meta","Нажмите для расчёта");mtfCaption.setAttribute("role","status");
+          mtfCard.append(mtfCaption);
+          for(const [key,label] of [["mtfDaily","1D · глобальная структура"],["mtfFour","4H · текущая фаза"],["mtfHour","1H · локальная структура"],["mtfFifteen","15M · детализация"],["mtfFive","5M · наблюдение"]])analysisRow(mtfCard,key,label);
+          const mtfConclusion=el("p","meta","Контекст рынка, не сигнал входа.");
+          mtfButton.textContent="Обновить анализ";mtfCard.append(mtfConclusion,mtfButton);mtfPage.append(mtfCard);
+          const mtfRaw=el("details","ca-analysis-raw");mtfRaw.append(el("summary","","Служебные расчёты MTF и Volume Profile"),by("mtfReadOnlyList"),by("mtfProfileList"));
+          if(mtfNote)mtfRaw.append(mtfNote);mtfRaw.append(by("stageBMtfCard"));mtfPage.append(mtfRaw);
+          if(!developerDiagnostics){mtfRaw.hidden=true;mtfRaw.style.display="none";}
+          function paintMtfSummary(){
+            const summary=mtfStatus.__caMtfSummary,status=mtfStatus.textContent||"";
+            const busy=status.startsWith("Проверка"),expired=status.startsWith("Срез устарел"),failed=/^(Нет допуска|Не удалось)/.test(status);
+            const ready=!!summary&&summary.symbol===symbol.value&&!busy&&!expired&&!failed;
+            const label=ready?"Расчёт готов · "+summary.asOf:busy?"Расчёт закрытых свечей…":expired?"Срез устарел · обновите анализ":failed?"Не удалось подтвердить данные":"Нажмите для расчёта";
+            mtfCaption.textContent=label;
+            for(const [key,field] of [["mtfDaily","daily"],["mtfFour","four"],["mtfHour","hour"],["mtfFifteen","fifteen"],["mtfFive","five"]]){
+              const v=ready?summary[field]:"";showAnalysisValue(key,v||"—",v==="Вверх"?"long":v==="Вниз"?"short":"");
+            }
+            mtfConclusion.textContent=ready?(summary.conclusion||"Контекст рынка")+" · не сигнал входа.":"Контекст рынка, не сигнал входа.";
+            showTileStatus("mtf",ready?"ok":busy?"attention":failed?"error":expired?"attention":"off",ready?"Расчёт готов":busy?"Расчёт…":failed?"Нет подтверждённых данных":expired?"Обновите анализ":"Проверка по запросу");
+          }
+          const mtfSummaryObserver=new MutationObserver(paintMtfSummary);mtfSummaryObserver.observe(mtfStatus,{childList:true,characterData:true,subtree:true});
           const visionPage=analysisPageFor("vision","Техническое зрение"),visionCard=analysisCard("Контекст рынка · не сигнал");
           for(const [key,label] of [["visionContext","Контекст"],["visionRegime","Режим"],["visionImpulse","Импульс"],["visionUncertainty","Неопределённость"]])analysisRow(visionCard,key,label);
           visionPage.append(visionCard);
@@ -18416,7 +18436,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const avRows=Array.from(by("stageBAvwapRows")?.querySelectorAll(".kv-row")||[]);
             avwapRows.replaceChildren(...avRows.map(r=>{const label=r.querySelector(".kv-k")?.textContent||"Якорь",v=r.querySelector(".kv-v")?.textContent||"—";const row=el("div","ca-analysis-line");row.append(el("span","",label),el("strong","",v.split(" · якорь ")[0]));return row;}));
             if(!avRows.length)avwapRows.append(el("p","meta","Нет доступных объёмных якорей."));
-            showTileStatus("mtf","off","Проверка по запросу");
+            paintMtfSummary();
             const visionValid=value("technicalVisionStatus").startsWith("VALID");
             const directionRaw=valid&&visionValid?kv("technicalVisionList",/^Импульс$/).split(" · ")[1]||"":"",localDirection=({BULLISH:"Восходящая",BEARISH:"Нисходящая",NEUTRAL:"Нейтральная"}[directionRaw]||"Не определена");
             for(const k of ["localDirection","homeLocalDirection"])showAnalysisValue(k,localDirection,directionRaw==="BULLISH"?"long":directionRaw==="BEARISH"?"short":"");
@@ -29563,9 +29583,9 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
     const readFour = include15m && typeof analyzeFrame === "function" ? createFourFrameReading(analyzeFrame, profileEngine, regimePolicy, b7Observer) : null;
     let mtfReadOnlyExpiry = null, mtfReadOnlyGeneration = 0, fiveAbort = null;
     const fiveWatch = createFiveMinuteWatch();
-    function setMtfReadOnlyText(text) {
+    function setMtfReadOnlyText(text, summary = null) {
       const el = document.getElementById("mtfReadOnlyStatus");
-      if (el) el.textContent = text;
+      if (el) { el.__caMtfSummary = summary; el.textContent = text; }
     }
     function renderMtfProfiles(profiles, message = "Ожидание проверки MTF", prefix = []) {
       const list = document.getElementById("mtfProfileList");
@@ -29693,7 +29713,13 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           }
           const label2 = { UP: "Вверх", DOWN: "Вниз", UNESTABLISHED: "Не определена" };
           const phase = { RANGE_EXIT_UP: "Выход из диапазона вверх", RANGE_EXIT_DOWN: "Выход из диапазона вниз", RANGE: "Боковое движение", BOUNDED_RANGE_CANDIDATE: "Возможный боковик по уровням", WITH_DAILY: "По дневной структуре", AGAINST_DAILY: "Против дневной структуры", UNESTABLISHED: "Не определена" };
-          setMtfReadOnlyText("1D " + label2[h.globalTrend] + " · 4H " + phase[h.phase4h] + " · 1H " + label2[h.frames["1h"].structure] + " · 15M " + label2[h.frames["15m"].structure] + " · " + fmtUtc2(h.analysis_as_of_ms) + " · только анализ");
+          setMtfReadOnlyText("1D " + label2[h.globalTrend] + " · 4H " + phase[h.phase4h] + " · 1H " + label2[h.frames["1h"].structure] + " · 15M " + label2[h.frames["15m"].structure] + " · " + fmtUtc2(h.analysis_as_of_ms) + " · только анализ", {
+            symbol, asOf: fmtUtc2(h.analysis_as_of_ms), daily: label2[h.globalTrend],
+            four: [label2[h.frames["4h"].structure],phase[h.phase4h]].filter(Boolean).join(" · "),
+            hour: label2[h.frames["1h"].structure], fifteen: label2[h.frames["15m"].structure],
+            five: !five?"Нет расчёта":five.status!=="VALID"?"Нет подтверждённых данных":five.observations.length?"Активных наблюдений: "+five.observations.length:"Нет активных наблюдений",
+            conclusion: phase[h.phase4h] || "Фаза не определена"
+          });
           const list = document.getElementById("mtfProfileList");
           if (list) {
             const rows = [];
@@ -29774,7 +29800,14 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         const alignmentLabel = { FULL_BULLISH: "Структуры согласованы вверх", FULL_BEARISH: "Структуры согласованы вниз", MIXED: "Противоречие структур", PARTIAL_BULLISH: "Частичное совпадение вверх", PARTIAL_BEARISH: "Частичное совпадение вниз", UNESTABLISHED: "Структура не определена" };
         const hierarchyLabel = { "1H_PULLBACK_AGAINST_BULLISH_1D_4H": "Возможная коррекция 1H против восходящих 1D/4H", "1H_BOUNCE_AGAINST_BEARISH_1D_4H": "Возможный отскок 1H против нисходящих 1D/4H", "4H_1H_COUNTERTREND_BEARISH_VS_1D": "4H/1H направлены вниз против 1D", "4H_1H_COUNTERTREND_BULLISH_VS_1D": "4H/1H направлены вверх против 1D" };
         const label = c.evidence.map((e) => e.timeframe.toUpperCase() + ": " + stateLabel[e.state]).join(" · ");
-        setMtfReadOnlyText(label + " · " + (alignmentLabel[c.alignment_status] || c.alignment_status) + (hierarchyLabel[c.hierarchical_interpretation] ? " · " + hierarchyLabel[c.hierarchical_interpretation] : "") + " · " + fmtUtc2(c.analysis_as_of_ms) + " · разброс " + c.provider_time_spread_ms + " мс · исследовательский срез, не сигнал");
+        setMtfReadOnlyText(label + " · " + (alignmentLabel[c.alignment_status] || c.alignment_status) + (hierarchyLabel[c.hierarchical_interpretation] ? " · " + hierarchyLabel[c.hierarchical_interpretation] : "") + " · " + fmtUtc2(c.analysis_as_of_ms) + " · разброс " + c.provider_time_spread_ms + " мс · исследовательский срез, не сигнал", {
+          symbol, asOf:fmtUtc2(c.analysis_as_of_ms),
+          daily:stateLabel[c.evidence.find(e=>e.timeframe.toLowerCase()==="1d")?.state],
+          four:stateLabel[c.evidence.find(e=>e.timeframe.toLowerCase()==="4h")?.state],
+          hour:stateLabel[c.evidence.find(e=>e.timeframe.toLowerCase()==="1h")?.state],
+          fifteen:"Нет расчёта",five:"Нет расчёта",
+          conclusion:hierarchyLabel[c.hierarchical_interpretation]||alignmentLabel[c.alignment_status]||"Согласованность не определена"
+        });
         renderMtfProfiles(c.profiles);
         mtfReadOnlyExpiry = setTimeout2(() => {
           if (current === mtfReadOnlyGeneration) {
