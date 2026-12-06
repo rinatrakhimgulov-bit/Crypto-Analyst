@@ -18292,7 +18292,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const developerDiagnostics = new URLSearchParams(window2.location.search).get("developer") === "1";
           let analysisPage="home",analysisScroll=0;
           function showAnalysisPage(key,restore=true){
-            if(key==="diagnostics"&&!developerDiagnostics)return;
+            if(["diagnostics","vision","trendlines"].includes(key)&&!developerDiagnostics)return;
             if(key!=="home"&&!analysisPages[key])return;
             const app=document.querySelector(".app");
             if(analysisPage==="home"&&key!=="home")analysisScroll=app?.scrollTop||0;
@@ -18326,19 +18326,22 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const row=el("span","ca-analysis-line"),v=el("strong","","—");row.append(el("span","",label),v);tile.append(row);analysisValues[key]=v;
           }
           const structureTile=analysisTile(analysisHome,"structure","Рыночная структура","trend",()=>showAnalysisPage("structure"),true);
-          tileLine(structureTile,"homeTrend","Тренд текущего ТФ");tileLine(structureTile,"homeRegime","Режим");tileLine(structureTile,"homeImpulse","Импульс");tileLine(structureTile,"homeEvent","Последнее событие");
+          tileLine(structureTile,"homeTrend","Тренд текущего ТФ");tileLine(structureTile,"homeRegime","Режим");tileLine(structureTile,"homeImpulse","Импульс");tileLine(structureTile,"homeLocalDirection","Локальная направленность");tileLine(structureTile,"homeEvent","Последнее событие");
           const scenariosTile=analysisTile(analysisHome,"scenarios","Сценарии B7 / B8","target",()=>open("scenarios"),true);
           tileLine(scenariosTile,"homeB7","B7 · глобальный");tileLine(scenariosTile,"homeB8","B8 · локальный");
           const instrumentsGrid=el("div","ca-analysis-grid");analysisHome.append(instrumentsGrid);
           const levelsTile=analysisTile(instrumentsGrid,"levels","Уровни S/R","layers",()=>showAnalysisPage("levels"));
           tileLine(levelsTile,"homeSupport","S");tileLine(levelsTile,"homeResistance","R");
-          for(const [key,label,icon] of [["avwap","Anchored VWAP","bars"],["extremes","Экстремумы","bars"],["trendlines","Линии тренда","trend"],["mtf","Мультитаймфрейм","layers"],["vision","Техническое зрение","candles"]])analysisTile(instrumentsGrid,key,label,icon,()=>showAnalysisPage(key));
+          for(const [key,label,icon] of [["avwap","Anchored VWAP","bars"],["extremes","Экстремумы","bars"],["trendlines","Линии тренда","trend"],["mtf","Мультитаймфрейм","layers"],["vision","Техническое зрение","candles"]]){
+            const tile=analysisTile(instrumentsGrid,key,label,icon,()=>showAnalysisPage(key));
+            if(!developerDiagnostics&&["vision","trendlines"].includes(key))tile.remove();
+          }
           const diagnosticsTile=analysisTile(analysisHome,"diagnostics","Техническая диагностика","layers",()=>showAnalysisPage("diagnostics"),true);
           if(!developerDiagnostics)diagnosticsTile.remove();
           structureHost.prepend(analysisHome);
           const structurePage=analysisPageFor("structure","Рыночная структура");
           const structCard=analysisCard("Текущий таймфрейм");
-          for(const [key,label] of [["trend","Структура"],["regime","Режим рынка"],["impulse","Импульс"],["event","Последнее событие"],["breakout","Качество последнего пробоя"]])analysisRow(structCard,key,label);
+          for(const [key,label] of [["trend","Структура"],["regime","Режим рынка"],["impulse","Импульс"],["localDirection","Локальная направленность"],["event","Последнее событие"],["breakout","Качество последнего пробоя"]])analysisRow(structCard,key,label);
           structurePage.append(structCard);
           const levelsPage=analysisPageFor("levels","Уровни поддержки и сопротивления"),levelsCard=analysisCard("Ближайшие зоны");
           for(const [key,label] of [["support","Поддержка"],["resistance","Сопротивление"],["zones","Подтверждённые зоны"]])analysisRow(levelsCard,key,label);
@@ -18386,7 +18389,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const b2=(r)=>valid?kv("b2StructureList",r):"—",a=(r)=>adv?kv("advancedAnalyticsList",r):"—";
             const trendRaw=b2(/^Структура$/),trend=({UP:"Восходящая",DOWN:"Нисходящая",UNESTABLISHED:"Не определена"}[trendRaw]||trendRaw);
             const regimeRaw=a(/^Режим рынка$/).split(" · ")[0],regime=({DOWNTREND:"Нисходящий тренд",UPTREND:"Восходящий тренд",RANGE:"Боковик",UNKNOWN:"Не определён"}[regimeRaw]||regimeRaw);
-            const impulseRaw=a(/^Импульс \/ пролив$/),impulse=impulseRaw.startsWith("NO_IMPULSE")?"Нет подтверждённого импульса":impulseRaw;
+            const impulseRaw=a(/^Импульс \/ пролив$/),impulseKind=impulseRaw.split(" · ")[0];
+            const impulse=impulseKind==="NO_IMPULSE"?"Нет подтверждённого импульса":(!adv||["—","Нет результата","BLOCKED","UNKNOWN"].includes(impulseKind)?"Нет данных":impulseKind==="VALID"?"Нет результата":({BULLISH_IMPULSE:"Восходящий импульс",BEARISH_IMPULSE:"Нисходящий импульс",SELL_OFF:"Пролив",SELLOFF:"Пролив",BULLISH_EXPANSION:"Восходящий импульс",BEARISH_EXPANSION:"Нисходящий импульс"}[impulseKind]||impulseRaw));
             const event=b2(/^Последнее событие$/).replace("BEARISH_SWEEP · BEARISH","Снятие минимума / BEARISH").replace("BULLISH_SWEEP · BULLISH","Снятие максимума / BULLISH");
             const tone=trendRaw==="DOWN"?"short":trendRaw==="UP"?"long":"";
             for(const k of ["trend","homeTrend"])showAnalysisValue(k,trend,tone);
@@ -18414,6 +18418,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             if(!avRows.length)avwapRows.append(el("p","meta","Нет доступных объёмных якорей."));
             showTileStatus("mtf","off","Проверка по запросу");
             const visionValid=value("technicalVisionStatus").startsWith("VALID");
+            const directionRaw=valid&&visionValid?kv("technicalVisionList",/^Импульс$/).split(" · ")[1]||"":"",localDirection=({BULLISH:"Восходящая",BEARISH:"Нисходящая",NEUTRAL:"Нейтральная"}[directionRaw]||"Не определена");
+            for(const k of ["localDirection","homeLocalDirection"])showAnalysisValue(k,localDirection,directionRaw==="BULLISH"?"long":directionRaw==="BEARISH"?"short":"");
             for(const [key,re] of [["visionContext",/^Контекст рынка/],["visionRegime",/^Режим рынка$/],["visionImpulse",/^Импульс$/],["visionUncertainty",/^Неопределённость$/]])showAnalysisValue(key,visionValid?kv("technicalVisionList",re):"—");
             showTileStatus("vision",visionValid?"ok":"off",visionValid?"Контекст доступен":"Ожидание данных");
             const b7=readScenario("B7"),b8=readScenario("B8");
