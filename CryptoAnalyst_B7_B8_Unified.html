@@ -12792,7 +12792,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         let driveAccessToken = null, driveTokenExpires=0, driveTokenTimer=null, connectBusy=false;
         let driveSelectedFolder = null;
         const DRIVE_PREFS_KEY=DRIVE_FOLDER_STORAGE_KEY+":connection-v2";
-        let journalVerified=false,vwapVerified=false;
+        let journalVerified=false,vwapVerified=false,lastDriveSave=0;
+        function driveSaveKey(){return driveSelectedFolder?.id?DRIVE_PREFS_KEY+":last-save:"+driveSelectedFolder.id:null;}
+        function readDriveSave(){lastDriveSave=0;try{const key=driveSaveKey(),n=key?Number(window2.localStorage.getItem(key)):0;if(Number.isFinite(n)&&n>0&&n<=Date2.now())lastDriveSave=n;}catch(_){}}
+        function recordDriveSave(){lastDriveSave=Date2.now();try{const key=driveSaveKey();if(key)window2.localStorage.setItem(key,String(lastDriveSave));}catch(_){}}
         const routes=new Map(),routeButtons=[];
         function saveDrivePrefs(){try{window2.localStorage.setItem(DRIVE_PREFS_KEY,JSON.stringify({root:driveSelectedFolder?.id||null,granted:driveHasGranted,routes:Object.fromEntries(routes)}));}catch(_){}}
         const router=createDriveFolderRouter({fetch:fetch2,root:()=>driveSelectedFolder,token:()=>driveAccessToken});
@@ -12809,10 +12812,16 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           el.textContent = message;
           el.className = "journal-status" + (kind ? " " + kind : "");
           if(kind==="error"||!autoArchive.active())journalVerified=false;else if(kind==="success"&&message.startsWith("Автоархив Drive:")&&message.includes("подтверждено, новых"))journalVerified=true;
+          if(kind==="success"&&((message.startsWith("Автоархив Drive:")&&Number(message.match(/подтверждено, новых (\d+)/)?.[1])>0)||message.startsWith("Резервная копия загружена:")))recordDriveSave();
           paintDriveConnection();
         }
         function tokenValid(){return !!driveAccessToken&&Date2.now()<driveTokenExpires;}
-        function paintDriveConnection(){const el=document.getElementById("driveConnectStatus"),b=document.getElementById("driveConnectBtn");if(!el||!b)return;const connected=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));el.dataset.connected=connected?"yes":"no";el.textContent=connected?"Подключено · сохранение подтверждено":connectBusy?"Подключение…":"Не подключено / сохранение не подтверждено";b.hidden=connected;b.disabled=connectBusy;b.textContent=connectBusy?"Подключение…":"Подключить Google Drive";}
+        function paintDriveConnection(){const el=document.getElementById("driveConnectStatus"),b=document.getElementById("driveConnectBtn");if(!el||!b)return;const connected=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));el.dataset.connected=connected?"yes":"no";el.textContent=connected?"Подключено":connectBusy?"Подключение…":"Не подключено";b.hidden=connected;b.disabled=connectBusy;b.textContent=connectBusy?"Подключение…":"Подключить Google Drive";
+          const a=document.getElementById("caDriveAutoState"),last=document.getElementById("caDriveLastSave"),notice=document.getElementById("caDriveNotice");
+          if(a){const active=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));a.textContent=active?"Активно":connectBusy?"Подключение…":"Не активно";a.dataset.active=active?"yes":"no";}
+          if(last){last.textContent=lastDriveSave?new Date2(lastDriveSave).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";last.title=lastDriveSave?new Date2(lastDriveSave).toLocaleString("ru-RU"):"Сохранение ещё не подтверждено";}
+          if(notice){const j=document.getElementById("driveBackupStatus"),v=document.getElementById("driveVwapStatus");const error=j?.classList.contains("error")?j:v?.classList.contains("error")?v:null;notice.hidden=!error;notice.textContent=error?.textContent||"";}
+        }
         function stopCombined(){autoArchive.pause();vwapSync?.pause();journalVerified=false;vwapVerified=false;if(autoButton)autoButton.textContent="Включить автоархив Drive";if(vwapButton)vwapButton.textContent="Включить синхронизацию VWAP";paintDriveConnection();}
         function driveRenderFolder() {
           const el = document.getElementById("driveSelectedFolder");
@@ -12854,7 +12863,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             driveSelectedFolder = null;
           }
           try{const p=JSON.parse(window2.localStorage.getItem(DRIVE_PREFS_KEY)||"null");if(p&&p.root===driveSelectedFolder?.id){driveHasGranted=p.granted===true;for(const name of ["Market Journal","Trades","VWAP"]){const d=p.routes?.[name];if(d?.name===name&&typeof d.id==="string")routes.set(name,d);}}}catch(_){}
-          driveRenderFolder();paintDriveConnection();
+          readDriveSave();driveRenderFolder();paintDriveConnection();
           if(typeof window2.setTimeout==="function") window2.setTimeout(()=>{void drivePrepareLibraries();},0);
         }
         function driveInitializeSdk() {
@@ -12919,7 +12928,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               await router.verifyRoot(doc.id,token);
             }catch(e){driveSetStatus(e?.message||String(e),"error");return;}
             router.clear();routes.clear();vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
-            driveSelectedFolder = { id: doc.id, name: "Crypto Analyst" };
+            driveSelectedFolder = { id: doc.id, name: "Crypto Analyst" };readDriveSave();
             try {
               window2.localStorage.setItem(DRIVE_FOLDER_STORAGE_KEY, JSON.stringify(driveSelectedFolder));
             } catch (_) {
@@ -13092,6 +13101,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           }
         };
         const onUpload = async () => {
+          if(autoArchive.active()&&!migrating&&!autoArchive.busy()){await autoArchive.run();return;}
           if (migrating || autoArchive.active() || autoArchive.busy()) {
             driveSetStatus("Остановите автоархив или дождитесь завершения операции перед ручным экспортом.", "error");
             return;
@@ -18454,9 +18464,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           journalTitle.append(el("h2", "", "Журнал рынка"));
           journalHead.append(journalTitle);
           const journalIndicators=el("div","ca-journal-indicators");
-          const localIndicator=btn("Хранилище",()=>showJournalPage("storage"),"ca-journal-indicator");
           const driveIndicator=btn("Google Drive",()=>showJournalPage("storage"),"ca-journal-indicator");
-          journalIndicators.append(localIndicator,driveIndicator);
+          journalIndicators.append(driveIndicator);
           const autoIndicator=btn("Автоматический журнал B7",()=>showJournalPage("b7"),"ca-journal-indicator ca-journal-auto");
           journal.append(journalHead,journalIndicators,counts,autoIndicator,timeline);
           const mainJournalNotice=el("div","ca-journal-inline-notice");mainJournalNotice.setAttribute("role","status");mainJournalNotice.hidden=true;
@@ -18690,10 +18699,19 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const drivePanel=by("driveBackupPanel"),settingsPanel=el("div","ca-drive-internal"),reservePanel=el("details","ca-drive-disclosure");settingsPanel.id="caDriveSettings";reservePanel.id="caDriveReserve";
           settingsPanel.hidden=true;settingsPanel.setAttribute("aria-hidden","true");settingsPanel.style.setProperty("display","none","important");reservePanel.append(el("summary","","Резервное копирование"));
           const driveTitle=drivePanel.querySelector(".ca-drive-title"),connectStatus=by("driveConnectStatus"),connectBtn=by("driveConnectBtn");
+          const driveLogo=el("span","ca-drive-logo");driveLogo.setAttribute("aria-hidden","true");driveLogo.innerHTML='<svg viewBox="0 0 48 44" width="30" height="28"><path fill="#F4B400" d="M16 2h15l16 28H32z"/><path fill="#0F9D58" d="M16 2 1 30l7.5 13L24 15z"/><path fill="#4285F4" d="m8.5 43 7.5-13h31l-7.5 13z"/></svg>';driveTitle.prepend(driveLogo);
+          const driveInfo=el("div","ca-drive-info");
+          for(const [label,id,initial] of [["Автосохранение","caDriveAutoState","Не активно"],["Последнее сохранение","caDriveLastSave","—"]]){
+            const row=el("div","ca-drive-info-row"),value=el("strong","",initial);value.id=id;row.append(el("span","",label),value);driveInfo.append(row);
+          }
+          const driveNotice=el("div","ca-drive-notice");driveNotice.id="caDriveNotice";driveNotice.setAttribute("role","status");driveNotice.hidden=true;
           for(const child of [...drivePanel.children])if(![driveTitle,connectStatus,connectBtn].includes(child))settingsPanel.append(child);
           const reserveActions=el("div","ca-drive-reserve-actions");for(const id of ["driveUploadBackupBtn","driveRestoreBtn"]){const node=by(id);if(node)reserveActions.append(node);}
           reservePanel.append(reserveActions,manual);settingsPanel.append(storageLocal);
-          drivePanel.append(reservePanel,settingsPanel);
+          const reserveSummary=reservePanel.querySelector("summary");reserveSummary.prepend(el("span","ca-drive-reserve-icon"));reserveSummary.firstChild.innerHTML=svg('<path d="M7 17H6a4 4 0 0 1-.7-7.94A6 6 0 0 1 17 8a4.5 4.5 0 0 1 1 8.9"/><path d="M12 12v9m-4-5 4-4 4 4"/>');
+          drivePanel.append(driveInfo,reservePanel,driveNotice,settingsPanel);
+          const syncDriveControls=()=>{const controls=by("driveChooseFolderBtn")?.parentElement;if(!controls)return;for(const node of [...reserveActions.children])if(node.id!=="driveUploadBackupBtn"&&node.id!=="driveRestoreBtn")controls.append(node);const restore=by("driveRestoreBtn");if(restore&&restore.parentElement!==reserveActions)reserveActions.append(restore);};
+          new MutationObserver(syncDriveControls).observe(drivePanel,{childList:true,subtree:true});syncDriveControls();
           const followHistory=el("section","ca-journal-subcard"),tradeHistory=el("section","ca-journal-subcard");
           const followNotice=el("div","ca-journal-inline-notice"),tradeNotice=el("div","ca-journal-inline-notice");
           for(const node of [followNotice,tradeNotice]){node.setAttribute("role","status");node.hidden=true;}
@@ -18710,7 +18728,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           makeJournalPage("observations","История наблюдений",history);
           makeJournalPage("followups","Отметки",followup,followNotice,followHistory);
           makeJournalPage("trades","Сделки",tradeForm,tradeNotice,tradeHistory);
-          makeJournalPage("storage","Хранилище",backup);
+          makeJournalPage("storage","Google Drive",backup);
           makeJournalPage("b7","Автоматический журнал B7",b7Host);
           let journalPage="home",homeScroll=0;
           function showJournalPage(key,restore=true){
@@ -18758,8 +18776,6 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           function updateJournalIndicators(){
             const set=(node,label,state,detail)=>{node.dataset.state=state;node.textContent=label;node.title=detail;node.setAttribute("aria-label",label+" · "+detail);};
             const local=by("journalStatus");const localText=local?.textContent||"Чтение журнала";
-            const localState=journalState.error||journalState.readOnly||local?.classList.contains("error")?"error":journalState.ready?"ok":"attention";
-            set(localIndicator,"Хранилище",localState,localText);
             storageStats.textContent=journalState.ready?"Тип: "+(journalState.storageMode==="indexeddb"?"IndexedDB":"локальное хранилище")+" · Наблюдений: "+journalState.envelope.observations.length:"Чтение журнала…";
             const showNotice=local?.classList.contains("error")||local?.classList.contains("success");
             for(const node of [mainJournalNotice,followNotice,tradeNotice]){node.hidden=!showNotice;node.textContent=showNotice?localText:"";node.dataset.state=local?.classList.contains("error")?"error":"ok";}
@@ -33662,7 +33678,23 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future #journalCard #caJournalBackup .journal-toolbar{margin:8px 0 0}
 .ca-future #journalCard #caJournalBackup.ca-drive-minimal> .note-box{display:none!important}
 .ca-future #journalCard .ca-drive-minimal #driveBackupPanel{display:grid;gap:12px;padding:16px;background:#131d28;border:1px solid #344151;border-radius:14px}
-.ca-future #journalCard .ca-drive-title{font-size:20px;font-weight:700;color:#edf2f8;margin:0}
+.ca-future #journalCard .ca-drive-title{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:700;color:#edf2f8;margin:0}
+.ca-future #journalCard .ca-drive-logo{display:flex;flex:none;align-items:center}
+.ca-future #journalCard .ca-drive-info{display:grid;gap:14px;border-top:1px solid #344151;padding-top:16px;margin-top:3px}
+.ca-future #journalCard .ca-drive-info-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:#aab8ca}
+.ca-future #journalCard .ca-drive-info-row strong{font-weight:500;color:#edf2f8;text-align:right;font-variant-numeric:tabular-nums}
+.ca-future #journalCard .ca-drive-info-row strong[data-active=yes]{color:#65bd8b}
+.ca-future #journalCard .ca-drive-info-row strong[data-active=no]{color:#e2b65c}
+.ca-future #journalCard #caDriveReserve{background:transparent;padding:0;border-color:#344151}
+.ca-future #journalCard #caDriveReserve>summary{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;list-style:none;padding:10px;font-size:15px}
+.ca-future #journalCard #caDriveReserve>summary::-webkit-details-marker{display:none}
+.ca-future #journalCard #caDriveReserve[open]{padding:0 10px 10px}
+.ca-future #journalCard .ca-drive-reserve-icon{display:inline-flex}
+.ca-future #journalCard .ca-drive-reserve-icon svg{width:20px;height:20px}
+.ca-future #journalCard .ca-drive-notice{font-size:12px;line-height:1.45;color:#e2b65c;overflow-wrap:anywhere}
+.ca-future #journalCard .ca-drive-notice[hidden]{display:none!important}
+.ca-future #journalCard [data-journal-page=storage]>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ca-future #journalCard .ca-journal-indicators>.ca-journal-indicator{width:100%;min-height:40px}
 #caDriveSettings{display:none!important}
 .ca-future #journalCard .ca-drive-status{display:flex;align-items:center;gap:9px;color:#e2b65c;font-size:13px;font-weight:600;min-height:24px}
 .ca-future #journalCard .ca-drive-status:before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:#e2b65c}
