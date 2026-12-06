@@ -10553,32 +10553,32 @@
     <div class="sc-grid"><div><label for="scBank">Баланс, USDT</label><input id="scBank" class="sc-input" type="number" inputmode="decimal" min="0" step="any" placeholder="1000"></div><div><label for="scCoin">Монета</label><select class="sc-input" id="scCoin"></select></div></div>
     <div><div class="sc-between"><label for="scAllocation">Доля банка на позицию</label><output id="scAllocationValue" for="scAllocation">5%</output></div><input id="scAllocation" type="range" min="1" max="100" step="1" value="5"><div class="sc-marks"><span>1%</span><span>50%</span><span>100%</span></div></div>
     <div class="sc-grid"><div><label for="scEntry">Цена входа</label><input id="scEntry" class="sc-input" type="number" inputmode="decimal" min="0" step="any" placeholder="100000"></div><div><label for="scTarget">Take Profit</label><input id="scTarget" class="sc-input" type="number" inputmode="decimal" min="0" step="any" placeholder="102000"></div></div>
-    <div class="sc-fee"><label for="scFee">Суммарная ставка комиссий входа и выхода, %</label><input id="scFee" class="sc-input" type="number" inputmode="decimal" min="0" max="100" step="any" value="0.15"></div>
     <div class="sc-rule"></div>
-    <div class="sc-grid"><div class="sc-metric"><span>Объём позиции</span><strong id="scAmount">—</strong></div><div class="sc-metric"><span>Количество монет</span><strong id="scQty">—</strong></div><div class="sc-metric"><span>Валовая прибыль</span><strong id="scGross">—</strong></div><div class="sc-metric"><span>Комиссии</span><strong id="scCosts">—</strong></div></div>
+    <div class="sc-grid"><div class="sc-metric"><span>Объём позиции</span><strong id="scAmount">—</strong></div><div class="sc-metric"><span>Количество монет</span><strong id="scQty">—</strong></div><div class="sc-metric"><span>Валовая прибыль</span><strong id="scGross">—</strong></div><div class="sc-metric"><span id="scFeeLabel">Комиссии · 0,15% (оценка)</span><strong id="scCosts">—</strong></div></div>
     <div class="sc-rule"></div>
     <div class="sc-result" aria-live="polite"><div class="sc-caption">Чистый результат при достижении TP</div><strong id="scNet" class="sc-net">—</strong><p id="scBankReturn" class="sc-caption">Доходность относительно всего банка: —</p></div>
     <div class="sc-actions"><button type="button" id="scQuote" class="sc-action">Цена OKX SPOT</button><button type="button" id="scFromB7" class="sc-action" disabled>Из гипотезы B7</button><button type="button" id="scCaptureEntry" class="sc-action sc-action-primary" disabled>Я вошёл в SPOT</button></div>
     <div class="sc-notes"><p id="scCaptureHint" class="sc-caption" role="status">Кнопка фиксации включится для активной LONG-гипотезы.</p>
     <p id="scSource" class="sc-caption" role="status">Текущую цену можно подтянуть из OKX SPOT. Баланс задаётся вручную.</p>
     <p id="scWarning" class="sc-caption">Оценка без плеча. Комиссии условные, количество до округления биржей.</p></div>`;
-    const $ = id => panel.querySelector('#'+id), bank=$('scBank'), coin=$('scCoin'), pct=$('scAllocation'), entry=$('scEntry'), target=$('scTarget'), fee=$('scFee');
+    const $ = id => panel.querySelector('#'+id), bank=$('scBank'), coin=$('scCoin'), pct=$('scAllocation'), entry=$('scEntry'), target=$('scTarget');
+    const estimatedFeePct = 0.15; // Provisional combined entry/exit rate, not an authenticated account tariff.
     const prefsKey='ca.smartCalculator.v1';
     let side='LONG', b7=null, selected='', epoch=0, activeHypothesis=null, pinnedHypothesis=false;
     function coinOption(c){if(!/^[A-Z0-9]{1,20}$/.test(c))return false;if(!Array.from(coin.options).some(o=>o.value===c)){const o=document.createElement('option');o.value=c;o.textContent=c;coin.append(o);}return true;}
     for(const c of ['BTC','ETH','SOL','XRP','ADA','LINK','AVAX','DOGE'])coinOption(c);
     function getNum(e){return e.value.trim()===''?NaN:Number(e.value);}
     function safeSet(e,x){if(Number.isFinite(Number(x)))e.value=String(x);}
-    try{const p=JSON.parse(win.localStorage.getItem(prefsKey)||'{}');if(Number(p.pct)>=1&&Number(p.pct)<=100)safeSet(pct,p.pct);if(p.fee!==''&&Number(p.fee)>=0&&Number(p.fee)<100)safeSet(fee,p.fee);if(p.coin&&coinOption(p.coin))coin.value=p.coin;if(p.side==='SHORT')side='SHORT';}catch(_){}
+    try{const p=JSON.parse(win.localStorage.getItem(prefsKey)||'{}');if(Number(p.pct)>=1&&Number(p.pct)<=100)safeSet(pct,p.pct);if(p.coin&&coinOption(p.coin))coin.value=p.coin;if(p.side==='SHORT')side='SHORT';}catch(_){}
     bank.value=legacyBalance.value;
-    function save(){try{win.localStorage.setItem(prefsKey,JSON.stringify({pct:pct.value,fee:fee.value,coin:coin.value,side}));}catch(_){}}
+    function save(){try{win.localStorage.setItem(prefsKey,JSON.stringify({pct:pct.value,coin:coin.value,side}));}catch(_){}}
     function fmt(x,d=4){return Number.isFinite(x)?x.toFixed(d):'—';}
     function signed(x){return (x>=0?'+':'')+fmt(x);}
     function tint(e,x){e.style.color=x>0?'#62c49b':x<0?'#ed8585':'#f5f5f5';}
     function render(){
       for(const b of panel.querySelectorAll('.sc-side'))b.setAttribute('aria-pressed',String(b.dataset.side===side));
       $('scAllocationValue').textContent=pct.value+'%';
-      const b=getNum(bank), p=getNum(pct), e=getNum(entry), t=getNum(target), f=getNum(fee);
+      const b=getNum(bank), p=getNum(pct), e=getNum(entry), t=getNum(target), f=estimatedFeePct;
       const a=b>=0&&p>=1&&p<=100?b*p/100:NaN, q=e>0?a/e:NaN;
       const valid=Number.isFinite(q)&&q>=0&&t>0&&f>=0&&f<100;
       const gross=valid?q*(t-e)*(side==='LONG'?1:-1):NaN;
@@ -10590,7 +10590,7 @@
       $('scNet').textContent=valid?signed(net)+' USDT':'—';tint($('scNet'),net);
       $('scBankReturn').textContent='Доходность относительно всего банка: '+(valid&&b>0?fmt(net/b*100,3)+'%':'—');
       let warning=side==='SHORT'?'SHORT — условный расчёт: необходим заём актива или фьючерсы. Проценты за заём и funding не включены.':'Обычный SPOT LONG, без плеча. Расчёт ориентировочный.';
-      warning+=' Количество до округления по правилам биржи; комиссии могут потребовать дополнительный остаток.';
+      warning+=' Комиссии рассчитаны по условной общей ставке 0,15%; фактический тариф OKX не подключён. Количество до округления по правилам биржи; комиссии могут потребовать дополнительный остаток.';
       if(valid&&((side==='LONG'&&t<=e)||(side==='SHORT'&&t>=e)))warning+=' Цель находится не в прибыльном направлении.';
       if(Number.isFinite(net)&&net<0)warning+=' После расходов результат отрицательный.';
       $('scWarning').textContent=warning;
@@ -10604,7 +10604,7 @@
     for(const b of panel.querySelectorAll('.sc-side'))b.addEventListener('click',()=>setSide(b.dataset.side));
     bank.addEventListener('input',()=>{if(legacyBalance.value!==bank.value){legacyBalance.value=bank.value;legacyBalance.dispatchEvent(new win.Event('input',{bubbles:true}));}render();});
     legacyBalance.addEventListener('input',()=>{if(bank.value!==legacyBalance.value){bank.value=legacyBalance.value;render();}});
-    for(const input of [pct,fee])input.addEventListener('input',()=>{save();render();});
+    pct.addEventListener('input',()=>{save();render();});
     for(const input of [entry,target])input.addEventListener('input',()=>{epoch++;$('scSource').textContent='Ручная цена / цель. Не подтверждение сделки.';render();});
     coin.addEventListener('change',()=>{if(activeHypothesis&&activeHypothesis.coin!==coin.value){activeHypothesis=null;pinnedHypothesis=false;}resetPrices();save();render();void quote();});
     async function quote(){const c=coin.value,seq=++epoch; $('scSource').textContent='Запрос цены OKX SPOT…';try{const resp=await win.fetch('https://www.okx.com/api/v5/market/ticker?instId='+encodeURIComponent(c+'-USDT'),{cache:'no-store',signal:win.AbortSignal.timeout(10000)});if(!resp.ok)throw Error('HTTP '+resp.status);const j=await resp.json(),r=j.data?.[0],p=Number(r?.last),ts=Number(r?.ts);if(j.code!=='0'||r?.instId!==c+'-USDT'||!(p>0)||!Number.isFinite(p)||!Number.isFinite(ts)||Math.abs(Date.now()-ts)>120000)throw Error('bad ticker');if(seq!==epoch||c!==coin.value)return;entry.value=String(p);$('scSource').textContent='OKX SPOT · '+c+'/USDT · '+new Date(ts).toLocaleTimeString('ru-RU');render();}catch(_){if(seq===epoch)$('scSource').textContent='Котировка OKX недоступна. Введите цену вручную; старые значения не обновлены.';}}
