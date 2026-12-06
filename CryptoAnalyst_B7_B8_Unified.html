@@ -13068,6 +13068,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           });
         }
         function driveGetAccessToken() {
+          if (!tokenValid() && !window2.navigator?.userActivation?.isActive && window2.navigator?.userActivation) return Promise2.reject(new Error("Нажмите «Подключить Google Drive» и выберите аккаунт вручную."));
           if (!driveTokenClient) { void drivePrepareLibraries(); return Promise2.reject(new Error("Google подключается. Повторите действие после появления статуса готовности.")); }
           if(tokenValid())return Promise2.resolve(driveAccessToken);
           if(driveTokenResolver)return Promise2.reject(new Error("Авторизация уже выполняется"));
@@ -13076,7 +13077,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             const timer = window2.setTimeout(() => { if (driveTokenResolver === pending) { driveTokenResolver = null; pending.reject(new Error("Google не завершил авторизацию. Закройте окно Google и повторите подключение.")); } }, 90000);
             driveTokenResolver = pending;
             try {
-              driveTokenClient.requestAccessToken({ prompt: "select_account" });
+              driveTokenClient.requestAccessToken({ prompt: "select_account consent" });
             } catch (error) {
               driveTokenResolver = null;
               pending.reject(error);
