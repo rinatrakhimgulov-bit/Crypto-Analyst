@@ -18181,6 +18181,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           const paths = { chart: '<path d="M3 19V9m5 7V4m5 16V10m5 7V5"/><path d="M1 12h4v4H1zM6 7h4v5H6zM11 12h4v4h-4zM16 8h4v5h-4z"/>', scanner: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>', analysis: '<path d="M3 19V12m6 7V6m6 13V9m6 10V3"/>', journal: '<path d="M12 5c-3-3-7-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2v16"/>', menu: '<path d="M3 5h18M3 12h18M3 19h18"/>' };
           let active = "chart";
           let resetJournalPage = () => {};
+          let resetAnalysisPage = () => {};
           const navButtons = {};
           let syncLandscape = () => {
           };
@@ -18208,6 +18209,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             if (!target) return;
             target.click();
             if(key==="journal")resetJournalPage();
+            if(key==="analysis")resetAnalysisPage();
             highlight(["chart", "journal"].includes(key) ? key : "analysis");
             document.querySelector(".app")?.scrollTo(0, 0);
             if (key === "chart") window2.dispatchEvent(new Event("resize"));
@@ -18281,25 +18283,145 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           scenarioLink.classList.add("ca-scenario-link");
           scenario.append(scenarioIcon, scenarioText, scenarioBadge, scenarioMeta, scenarioLink);
           analysisOverview.append(scenario);
-          const sections = [["analysis", "structureTabContent", "Структура"], ["scenarios", "scenarioTabContent", "Сценарии"]];
-          for (const [key, id, label] of sections) {
-            const target = by(id), heading = el("header", "ca-page-heading"), headingText = el("div"), detail = el("p");
-            headingText.append(el("h1", "", "Анализ рынка"), detail);
-            const syncHeading = () => detail.textContent = label + " · " + symbol.value + " · " + timeframe.selectedOptions[0]?.textContent;
-            syncHeading();
-            symbol.addEventListener("change", syncHeading);
-            timeframe.addEventListener("change", syncHeading);
-            const sectionNav = el("nav", "ca-analysis-nav");
-            sectionNav.setAttribute("aria-label", "Разделы анализа");
-            for (const [dest, unused, name] of sections) {
-              const b = btn(name, () => open(dest), "ca-section-button");
-              b.dataset.caAnalysis = dest;
-              if (dest === key) b.setAttribute("aria-current", "page");
-              sectionNav.append(b);
-            }
-            heading.append(headingText, sectionNav);
-            target.prepend(heading);
+          const structureHost=by("structureTabContent"),scenarioHost=by("scenarioTabContent");
+          structureHost.dataset.analysisWorkspace="true";
+          const analysisHome=el("section","ca-analysis-home");analysisHome.id="caAnalysisHome";
+          const homeHead=el("header","ca-analysis-home-heading"),homeTitle=el("h1","","Анализ рынка"),homeContext=el("span","meta");
+          homeHead.append(homeTitle,homeContext);analysisHome.append(homeHead);
+          const analysisPages={},analysisValues={},analysisTiles={};
+          let analysisPage="home",analysisScroll=0;
+          function showAnalysisPage(key,restore=true){
+            if(key!=="home"&&!analysisPages[key])return;
+            const app=document.querySelector(".app");
+            if(analysisPage==="home"&&key!=="home")analysisScroll=app?.scrollTop||0;
+            analysisPage=key;analysisHome.hidden=key!=="home";
+            Object.entries(analysisPages).forEach(([name,page])=>page.hidden=name!==key);
+            if(app)app.scrollTop=key==="home"&&restore?analysisScroll:0;
+            if(key!=="home")analysisPages[key].querySelector("h2")?.focus({preventScroll:true});
           }
+          resetAnalysisPage=()=>showAnalysisPage("home",false);
+          function analysisPageFor(key,title){
+            const page=el("section","ca-analysis-page");page.dataset.analysisPage=key;page.hidden=true;
+            const back=btn("‹  Анализ",()=>showAnalysisPage("home"),"ca-analysis-back");
+            const heading=el("h2","",title);heading.tabIndex=-1;
+            page.append(back,heading);structureHost.append(page);analysisPages[key]=page;return page;
+          }
+          function analysisCard(title){
+            const card=el("section","ca-analysis-card");card.append(el("h3","",title));return card;
+          }
+          function analysisRow(host,key,label){
+            const row=el("div","ca-analysis-line"),v=el("strong","","—");row.append(el("span","",label),v);host.append(row);analysisValues[key]=v;return v;
+          }
+          function tileHead(label,icon){
+            const head=el("div","ca-analysis-tile-head"),mark=el("span","ca-analysis-tile-icon");mark.innerHTML=svg(iconPaths[icon]||iconPaths.bars);
+            head.append(mark,el("strong","",label),el("span","ca-analysis-arrow","›"));return head;
+          }
+          function analysisTile(host,key,label,icon,action,large=false){
+            const tile=btn("",action,"ca-analysis-tile"+(large?" ca-analysis-wide":""));
+            tile.append(tileHead(label,icon));const status=el("span","ca-analysis-tile-status","Ожидание данных");tile.append(status);host.append(tile);analysisTiles[key]={tile,status};return tile;
+          }
+          function tileLine(tile,key,label){
+            const row=el("span","ca-analysis-line"),v=el("strong","","—");row.append(el("span","",label),v);tile.append(row);analysisValues[key]=v;
+          }
+          const structureTile=analysisTile(analysisHome,"structure","Рыночная структура","trend",()=>showAnalysisPage("structure"),true);
+          tileLine(structureTile,"homeTrend","Тренд текущего ТФ");tileLine(structureTile,"homeRegime","Режим");tileLine(structureTile,"homeImpulse","Импульс");tileLine(structureTile,"homeEvent","Последнее событие");
+          const scenariosTile=analysisTile(analysisHome,"scenarios","Сценарии B7 / B8","target",()=>open("scenarios"),true);
+          tileLine(scenariosTile,"homeB7","B7 · глобальный");tileLine(scenariosTile,"homeB8","B8 · локальный");
+          const instrumentsGrid=el("div","ca-analysis-grid");analysisHome.append(instrumentsGrid);
+          const levelsTile=analysisTile(instrumentsGrid,"levels","Уровни S/R","layers",()=>showAnalysisPage("levels"));
+          tileLine(levelsTile,"homeSupport","S");tileLine(levelsTile,"homeResistance","R");
+          for(const [key,label,icon] of [["avwap","Anchored VWAP","bars"],["extremes","Экстремумы","bars"],["trendlines","Линии тренда","trend"],["mtf","Мультитаймфрейм","layers"],["vision","Техническое зрение","candles"]])analysisTile(instrumentsGrid,key,label,icon,()=>showAnalysisPage(key));
+          analysisTile(analysisHome,"diagnostics","Техническая диагностика","layers",()=>showAnalysisPage("diagnostics"),true);
+          structureHost.prepend(analysisHome);
+          const structurePage=analysisPageFor("structure","Рыночная структура");
+          const structCard=analysisCard("Текущий таймфрейм");
+          for(const [key,label] of [["trend","Структура"],["regime","Режим рынка"],["impulse","Импульс"],["event","Последнее событие"],["breakout","Качество последнего пробоя"]])analysisRow(structCard,key,label);
+          structurePage.append(structCard);
+          const levelsPage=analysisPageFor("levels","Уровни поддержки и сопротивления"),levelsCard=analysisCard("Ближайшие зоны");
+          for(const [key,label] of [["support","Поддержка"],["resistance","Сопротивление"],["zones","Подтверждённые зоны"]])analysisRow(levelsCard,key,label);
+          levelsPage.append(levelsCard);
+          const avwapPage=analysisPageFor("avwap","Anchored VWAP"),avwapCardView=analysisCard("Объёмный контекст"),avwapRows=el("div","ca-analysis-vwap-rows");
+          analysisRow(avwapCardView,"vwapCheckpoint","Контрольная точка");avwapCardView.append(avwapRows);avwapPage.append(avwapCardView);
+          avwapPage.append(btn("Подробности расчётов",()=>showAnalysisPage("diagnostics"),"ca-analysis-back"));
+          const extremesPage=analysisPageFor("extremes","Экстремумы"),extremeCard=analysisCard("Значимые экстремумы");
+          for(const [key,label] of [["high","Последний крупный максимум"],["low","Последний крупный минимум"],["extremeCount","Активные экстремумы"]])analysisRow(extremeCard,key,label);
+          extremesPage.append(extremeCard,by("stageBHeatmapCard"));
+          const trendPage=analysisPageFor("trendlines","Линии тренда и ретесты"),trendCard=analysisCard("Структурные линии");
+          analysisRow(trendCard,"lines","Линии тренда");analysisRow(trendCard,"retests","Ретесты");trendPage.append(trendCard);
+          const mtfPage=analysisPageFor("mtf","Мультитаймфрейм"),mtfCard=analysisCard("Проверка 1D / 4H / 1H");
+          const b2Raw=by("b2StructureCard"),mtfNote=Array.from(b2Raw.querySelectorAll(".note-box")).at(-1);
+          mtfCard.append(by("mtfReadOnlyList"),by("mtfReadOnlyBtn"),by("mtfProfileList"));
+          if(mtfNote)mtfCard.append(mtfNote);mtfPage.append(mtfCard,by("stageBMtfCard"));
+          const visionPage=analysisPageFor("vision","Техническое зрение"),visionCard=analysisCard("Контекст рынка · не сигнал");
+          for(const [key,label] of [["visionContext","Контекст"],["visionRegime","Режим"],["visionImpulse","Импульс"],["visionUncertainty","Неопределённость"]])analysisRow(visionCard,key,label);
+          visionPage.append(visionCard);
+          const diagnosticsPage=analysisPageFor("diagnostics","Техническая диагностика");diagnosticsPage.id="caAnalysisDiagnostics";
+          const diagInfo=el("p","meta","Расчёты и исходные исследовательские отчёты. Не являются сигналами B7/B8.");diagnosticsPage.append(diagInfo);
+          const legacy=el("details","ca-analysis-raw");legacy.append(el("summary","","Прежняя аналитическая сводка (EMA / исследовательские оценки)"),analysisOverview);diagnosticsPage.append(legacy);
+          function rawGroup(label,...nodes){const d=el("details","ca-analysis-raw");d.append(el("summary","",label),...nodes.filter(Boolean));diagnosticsPage.append(d);return d;}
+          rawGroup("Качество и происхождение данных",by("connStatus")?.closest(".card"));
+          rawGroup("Рыночная структура B2",b2Raw);
+          rawGroup("Аналитические признаки, зоны и Shadow",by("advancedAnalyticsCard"));
+          rawGroup("Anchored VWAP · оба расчёта",by("avwapCard"),by("stageBAvwapCard"));
+          rawGroup("Техническое зрение · полная диагностика",by("technicalVisionCard"));
+          const oldB7Raw=el("div","ca-analysis-old-b7");rawGroup("Прежние кандидаты B7",oldB7Raw);
+          const scenarioHeader=el("header","ca-analysis-scenario-header");
+          scenarioHeader.append(btn("‹  Анализ",()=>open("analysis"),"ca-analysis-back"),el("h2","","Сценарии B7 / B8"));scenarioHost.prepend(scenarioHeader);
+          const scenarioObserver=new MutationObserver(()=>refresh());scenarioObserver.observe(scenarioHost,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["data-tone"]});
+          function showAnalysisValue(key,val,tone){const n=analysisValues[key];if(n){n.textContent=val||"—";n.dataset.tone=tone||"";}}
+          function showTileStatus(key,state,text){const obj=analysisTiles[key];obj.tile.dataset.state=state;obj.status.textContent=text;}
+          function readScenario(core){
+            const widget=by("caDualScenarioWidget"),card=widget?.querySelector('[data-core="'+core+'"]');
+            if(!card||!widget.querySelector('[data-field="source"]')?.textContent?.startsWith(symbol.value+" ·"))return {label:"Ожидание данных",tone:"off"};
+            const d=card.querySelector('[data-field="direction"]')?.textContent?.trim();
+            const note=card.querySelector('[data-field="note"]')?.textContent?.trim()||"";
+            return ["LONG","SHORT"].includes(d)?{label:d,tone:d.toLowerCase()}:d==="WAIT"?{label:"WAIT",tone:/недоступ|ошиб/i.test(note)?"error":/ожид/i.test(note)?"off":"wait"}:{label:"Ожидание данных",tone:"off"};
+          }
+          function paintAnalysis(){
+            homeContext.textContent=symbol.value+" · "+(timeframe.selectedOptions[0]?.textContent||"");
+            const valid=value("b2Status").startsWith("VALID"),adv=valid&&/^READ-ONLY · [^·]+ · VALID · /.test(value("advancedAnalyticsStatus"));
+            const b2=(r)=>valid?kv("b2StructureList",r):"—",a=(r)=>adv?kv("advancedAnalyticsList",r):"—";
+            const trendRaw=b2(/^Структура$/),trend=({UP:"Восходящая",DOWN:"Нисходящая",UNESTABLISHED:"Не определена"}[trendRaw]||trendRaw);
+            const regimeRaw=a(/^Режим рынка$/).split(" · ")[0],regime=({DOWNTREND:"Нисходящий тренд",UPTREND:"Восходящий тренд",RANGE:"Боковик",UNKNOWN:"Не определён"}[regimeRaw]||regimeRaw);
+            const impulseRaw=a(/^Импульс \/ пролив$/),impulse=impulseRaw.startsWith("NO_IMPULSE")?"Нет подтверждённого импульса":impulseRaw;
+            const event=b2(/^Последнее событие$/).replace("BEARISH_SWEEP · BEARISH","Снятие минимума / BEARISH").replace("BULLISH_SWEEP · BULLISH","Снятие максимума / BULLISH");
+            const tone=trendRaw==="DOWN"?"short":trendRaw==="UP"?"long":"";
+            for(const k of ["trend","homeTrend"])showAnalysisValue(k,trend,tone);
+            for(const k of ["regime","homeRegime"])showAnalysisValue(k,regime);
+            for(const k of ["impulse","homeImpulse"])showAnalysisValue(k,impulse);
+            for(const k of ["event","homeEvent"])showAnalysisValue(k,event);
+            showAnalysisValue("breakout",a(/^Качество последнего пробоя$/));
+            const support=a(/^Ближайшая поддержка$/),resistance=a(/^Ближайшее сопротивление$/);
+            showAnalysisValue("support",support);showAnalysisValue("resistance",resistance);
+            const near=v=>v.startsWith("Нет активной зоны")?"Нет рядом":v.split(" · ")[0];
+            showAnalysisValue("homeSupport",near(support));showAnalysisValue("homeResistance",near(resistance));
+            showAnalysisValue("zones",b2(/^Зоны S\/R$/).split(" · ")[0]);
+            showAnalysisValue("high",b2(/^Последний крупный хай$/).split(" · ")[0]);showAnalysisValue("low",b2(/^Последний крупный лоу$/).split(" · ")[0]);showAnalysisValue("extremeCount",b2(/^Активные экстремумы$/));
+            showAnalysisValue("lines",b2(/^Линии тренда B2-H$/));showAnalysisValue("retests",b2(/^Ретесты$/));
+            showTileStatus("structure",valid?"ok":"off",valid?"Данные структуры доступны":"Нет подтверждённых данных");
+            showTileStatus("levels",adv?"ok":"off",adv?"Контекст зон":"Ожидание данных");
+            showTileStatus("extremes",valid?"ok":"off",valid?b2(/^Активные экстремумы$/)+" активных":"Ожидание данных");
+            const line=b2(/^Линии тренда B2-H$/);showTileStatus("trendlines",valid&&!line.startsWith("BLOCKED")?"ok":"off",line.startsWith("BLOCKED")?"Нет допуска":line.split(" · ")[0]);
+            const cp=kv("avwapList",/^Контрольная точка$/),vwap=value("avwapStatus"),vwapReady=/^(VALID|PARTIAL)/.test(vwap);
+            const checkpointProblem=/недоступно|переполнено|лимит размера/i.test(cp);
+            showAnalysisValue("vwapCheckpoint",cp,checkpointProblem?"error":"");
+            showTileStatus("avwap",checkpointProblem?"error":vwapReady?(vwap.startsWith("PARTIAL")?"attention":"ok"):"off",checkpointProblem?"Проблема хранения":vwapReady?vwap.replace("VALID · ","").replace("PARTIAL · ","Частично · "):"Ожидание данных");
+            const avRows=Array.from(by("stageBAvwapRows")?.querySelectorAll(".kv-row")||[]);
+            avwapRows.replaceChildren(...avRows.map(r=>{const label=r.querySelector(".kv-k")?.textContent||"Якорь",v=r.querySelector(".kv-v")?.textContent||"—";const row=el("div","ca-analysis-line");row.append(el("span","",label),el("strong","",v.split(" · якорь ")[0]));return row;}));
+            if(!avRows.length)avwapRows.append(el("p","meta","Нет доступных объёмных якорей."));
+            showTileStatus("mtf","off","Проверка по запросу");
+            const visionValid=value("technicalVisionStatus").startsWith("VALID");
+            for(const [key,re] of [["visionContext",/^Контекст рынка/],["visionRegime",/^Режим рынка$/],["visionImpulse",/^Импульс$/],["visionUncertainty",/^Неопределённость$/]])showAnalysisValue(key,visionValid?kv("technicalVisionList",re):"—");
+            showTileStatus("vision",visionValid?"ok":"off",visionValid?"Контекст доступен":"Ожидание данных");
+            const b7=readScenario("B7"),b8=readScenario("B8");
+            showAnalysisValue("homeB7",b7.label,b7.tone);showAnalysisValue("homeB8",b8.label,b8.tone);
+            showTileStatus("scenarios",[b7,b8].some(x=>x.tone==="error")?"error":[b7,b8].some(x=>["long","short"].includes(x.tone))?"ok":[b7,b8].every(x=>x.tone==="off")?"off":"attention","Исследовательские гипотезы · ручное решение");
+            const degraded=checkpointProblem||/^BLOCKED/.test(value("b2Status"))||/^BLOCKED/.test(value("advancedAnalyticsStatus"));
+            showTileStatus("diagnostics",degraded?"attention":"off",degraded?"Требуется внимание":"Служебные сведения");
+            const oldB7=by("b7SetupList");if(oldB7&&oldB7Raw.parentElement?.open){oldB7Raw.replaceChildren(el("p","meta",value("b7Status")),...Array.from(oldB7.querySelectorAll(".kv-row")).map(r=>r.cloneNode(true)));}
+          }
+          oldB7Raw.parentElement?.addEventListener("toggle",()=>{if(oldB7Raw.parentElement.open)paintAnalysis();});
+          symbol.addEventListener("change",()=>refresh());timeframe.addEventListener("change",()=>refresh());
           const backup = el("details", "ca-journal-group");
           backup.id = "caJournalBackup";
           backup.append(el("summary", "", "Хранение и резервные копии"));
@@ -18477,7 +18599,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               timeframe.dispatchEvent(new Event("change"));
             });
           }
-          (showSettingsMenu ? menu : by("structureTabContent")).append(by("analysisDisclaimer"));
+          (showSettingsMenu ? menu : diagnosticsPage).append(by("analysisDisclaimer"));
           const rail = chartStage.querySelector(".ca-chart-tools");
           rail.classList.add("ca-tool-rail");
           const oldLayer = rail.querySelector('[data-ca-chart-action="layers"]');
@@ -18578,6 +18700,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             scenarioBadge.className = "decision-pill decision-" + decision;
             scenarioReason.textContent = reason;
             scenarioReason.title = reason;
+            paintAnalysis();
             const source = journalState.envelope;
             if (!journalState.ready) {
               timeline.replaceChildren(el("div", "ca-sub", "Чтение журнала…"));
@@ -18602,7 +18725,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             });
           };
           const observer = new MutationObserver(refresh);
-          ["b2Status", "b2StructureList", "advancedAnalyticsStatus", "advancedAnalyticsList", "decisionBadge", "decisionReasons", "b7Status", "tileAtr", "tileVol", "journalList", "journalCount", "journalStatus"].map(by).filter(Boolean).forEach((n) => observer.observe(n, { childList: true, subtree: true, characterData: true, attributes: true }));
+          ["b2Status", "b2StructureList", "advancedAnalyticsStatus", "advancedAnalyticsList", "decisionBadge", "decisionReasons", "b7Status", "b7SetupList", "avwapStatus", "avwapList", "stageBAvwapRows", "technicalVisionStatus", "technicalVisionList", "tileAtr", "tileVol", "journalList", "journalCount", "journalStatus"].map(by).filter(Boolean).forEach((n) => observer.observe(n, { childList: true, subtree: true, characterData: true, attributes: true }));
           document.querySelectorAll("#symbolSeg button,#tfSeg button").forEach((b) => b.addEventListener("click", refresh));
           by("chartModeSeg")?.querySelector('[data-chart-mode="structure"]')?.click();
           for (const key of ["emas", "events", "retests"]) {
@@ -32386,8 +32509,10 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
       const requested = Object.prototype.hasOwnProperty.call(panels, name) ? name : "analysis";
       const active = requested === "data" ? "structure" : requested === "decision" ? "scenarios" : requested;
       if (active === "structure") {
-        [b2Card, technicalVisionCard].filter(Boolean).forEach((card) => structurePanel.appendChild(card));
-        moveTo("#avwapCard", structurePanel);
+        if(structurePanel.dataset.analysisWorkspace!=="true"){
+          [b2Card, technicalVisionCard].filter(Boolean).forEach((card) => structurePanel.appendChild(card));
+          moveTo("#avwapCard", structurePanel);
+        }
       } else if (active === "scenarios") {
         [b7Card].filter(Boolean).forEach((card) => scenariosPanel.appendChild(card));
       } else if (active === "data") {
@@ -33275,5 +33400,46 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future #journalCard .ca-journal-inline-notice[data-state=error]{color:#ee9494}
 .ca-future #journalCard .ca-journal-page .journal-form{margin:0}
 .ca-future #journalCard .ca-journal-page .journal-form input,.ca-future #journalCard .ca-journal-page .journal-form select{min-height:44px}
+</style>
+<style id="caAnalysisWidgetV1">
+.ca-future #structureTabContent[data-analysis-workspace=true]{grid-template-columns:minmax(0,1fr);gap:10px}
+.ca-future #structureTabContent .ca-analysis-home[hidden],.ca-future #structureTabContent .ca-analysis-page[hidden]{display:none!important}
+.ca-future #structureTabContent .ca-analysis-home,.ca-future #structureTabContent .ca-analysis-page{display:grid;gap:12px;min-width:0;grid-column:1/-1}
+.ca-future .ca-analysis-home-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 3px}
+.ca-future .ca-analysis-home-heading h1,.ca-future .ca-analysis-page h2,.ca-future .ca-analysis-scenario-header h2{font-size:21px;margin:0;color:#edf2f8;outline:none}
+.ca-future .ca-analysis-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ca-future .ca-analysis-tile,.ca-future .ca-analysis-card{display:grid;gap:9px;min-width:0;text-align:left;background:#131d28;border:1px solid #344151;border-radius:13px;color:#e3edf7;padding:12px;font:inherit;overflow-wrap:anywhere}
+.ca-future button.ca-analysis-tile{cursor:pointer;width:100%;min-height:94px;align-content:start}
+.ca-future button.ca-analysis-wide{min-height:0}
+.ca-future .ca-analysis-tile:active{background:#20354b}
+.ca-future .ca-analysis-tile-head{display:flex;align-items:center;gap:7px;min-width:0}
+.ca-future .ca-analysis-tile-head strong{font-size:13px;line-height:1.35;min-width:0}
+.ca-future .ca-analysis-wide .ca-analysis-tile-head strong{font-size:16px}
+.ca-future .ca-analysis-tile-icon{color:#86acd2;width:20px;height:20px;flex:none}
+.ca-future .ca-analysis-tile-icon svg{width:20px;height:20px}
+.ca-future .ca-analysis-arrow{margin-left:auto;color:#94a9be;font-size:19px;line-height:1}
+.ca-future .ca-analysis-tile-status{display:flex;align-items:center;gap:6px;font-size:11px;color:#aab8ca;line-height:1.4}
+.ca-future .ca-analysis-tile-status:before{content:"";width:8px;height:8px;border-radius:50%;background:#7d8c9f;flex:none}
+.ca-future .ca-analysis-tile[data-state=ok] .ca-analysis-tile-status:before{background:#65bd8b}
+.ca-future .ca-analysis-tile[data-state=attention] .ca-analysis-tile-status:before{background:#e2b65c}
+.ca-future .ca-analysis-tile[data-state=error] .ca-analysis-tile-status:before{background:#ee7474}
+.ca-future .ca-analysis-line{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-top:1px solid #293847;font-size:12px;line-height:1.45;min-width:0}
+.ca-future .ca-analysis-line>span{color:#aab8ca;flex-shrink:0;max-width:49%}
+.ca-future .ca-analysis-line>strong{font-weight:620;text-align:right;min-width:0;overflow-wrap:anywhere}
+.ca-future .ca-analysis-line>strong[data-tone=long]{color:#70c99a}
+.ca-future .ca-analysis-line>strong[data-tone=short],.ca-future .ca-analysis-line>strong[data-tone=error]{color:#ee9292}
+.ca-future .ca-analysis-line>strong[data-tone=wait]{color:#e2b65c}
+.ca-future .ca-analysis-line>strong[data-tone=off]{color:#aab8ca}
+.ca-future .ca-analysis-grid .ca-analysis-line{font-size:10px;gap:3px}
+.ca-future .ca-analysis-card h3{margin:0;font-size:15px}
+.ca-future .ca-analysis-back{justify-self:start;min-height:40px;padding:4px 8px;color:#87b8e4;background:transparent;border:0;font:inherit;font-size:14px;cursor:pointer}
+.ca-future .ca-analysis-raw{background:#131d28;border:1px solid #344151;border-radius:10px;padding:12px;min-width:0}
+.ca-future .ca-analysis-raw>summary{cursor:pointer;font-size:13px;color:#e3edf7}
+.ca-future .ca-analysis-raw[open]>summary{margin-bottom:10px}
+.ca-future .ca-analysis-scenario-header{grid-column:1/-1;display:grid;gap:5px}
+.ca-future .ca-analysis-old-b7 .kv-row{display:flex}
+.ca-future #caAnalysisDiagnostics .disclaimer{font-size:11px;color:#aab8ca;margin:4px 0}
+@media(min-width:1000px){.ca-future .ca-analysis-home{max-width:980px;width:100%;margin:auto}.ca-future .ca-analysis-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){.ca-future .ca-analysis-tile{padding:9px}.ca-future .ca-analysis-tile-head strong{font-size:12px}.ca-future .ca-analysis-tile-icon{width:17px;height:17px}.ca-future .ca-analysis-line{font-size:11px}}
 </style></body>
 </html>
