@@ -13069,7 +13069,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             if(autoButton)autoButton.textContent="Остановить автоархив Drive";
             const a=await autoArchive.start();if(!a)throw Error(document.getElementById("driveBackupStatus")?.textContent||"Архив не подтверждён");
             if(vwapSync){const v=await vwapSync.start();if(!v)throw Error(document.getElementById("driveVwapStatus")?.textContent||"VWAP не подтверждён");}
-          }catch(e){stopCombined();driveSetStatus(e?.message||String(e),"error");const settings=document.getElementById("caDriveSettings");if(settings)settings.open=true;}
+          }catch(e){stopCombined();driveSetStatus(e?.message||String(e),"error");}
           finally{connectBusy=false;paintDriveConnection();}
         }
         let attached = false;
@@ -18688,11 +18688,16 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           backup.open=true;
           backup.classList.add("ca-journal-embedded","ca-drive-minimal");
           const drivePanel=by("driveBackupPanel"),settingsPanel=el("details","ca-drive-disclosure"),reservePanel=el("details","ca-drive-disclosure");settingsPanel.id="caDriveSettings";reservePanel.id="caDriveReserve";
-          settingsPanel.append(el("summary","","Настройки подключения"));reservePanel.append(el("summary","","Резервное копирование"));
+          settingsPanel.append(el("summary","","Настройки подключения"));settingsPanel.hidden=true;reservePanel.append(el("summary","","Резервное копирование"));
           const driveTitle=drivePanel.querySelector(".ca-drive-title"),connectStatus=by("driveConnectStatus"),connectBtn=by("driveConnectBtn");
           for(const child of [...drivePanel.children])if(![driveTitle,connectStatus,connectBtn].includes(child))settingsPanel.append(child);
           const reserveActions=el("div","ca-drive-reserve-actions");for(const id of ["driveUploadBackupBtn","driveRestoreBtn"]){const node=by(id);if(node)reserveActions.append(node);}
-          reservePanel.append(reserveActions,manual);settingsPanel.append(storageLocal);drivePanel.append(reservePanel,settingsPanel);
+          reservePanel.append(reserveActions,manual);settingsPanel.append(storageLocal);
+          const driveHeader=el("div","ca-drive-header");
+          const driveGear=document.createElement("button");driveGear.type="button";driveGear.className="ca-drive-gear";driveGear.textContent="⚙";driveGear.title="Настройки Google Drive";driveGear.setAttribute("aria-label","Настройки Google Drive");driveGear.setAttribute("aria-controls","caDriveSettings");driveGear.setAttribute("aria-expanded","false");
+          function setDriveSettings(visible){settingsPanel.hidden=!visible;settingsPanel.open=visible;driveGear.setAttribute("aria-expanded",String(visible));}
+          driveGear.addEventListener("click",()=>setDriveSettings(settingsPanel.hidden));
+          driveHeader.append(driveTitle,driveGear);drivePanel.prepend(driveHeader);drivePanel.append(reservePanel,settingsPanel);
           const followHistory=el("section","ca-journal-subcard"),tradeHistory=el("section","ca-journal-subcard");
           const followNotice=el("div","ca-journal-inline-notice"),tradeNotice=el("div","ca-journal-inline-notice");
           for(const node of [followNotice,tradeNotice]){node.setAttribute("role","status");node.hidden=true;}
@@ -18716,6 +18721,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
             if(key!=="home"&&!pages[key])return;
             const app=document.querySelector(".app");
             if(journalPage==="home"&&key!=="home")homeScroll=app?.scrollTop||0;
+            setDriveSettings(false);reservePanel.open=false;
             journalPage=key;journal.hidden=key!=="home";
             Object.entries(pages).forEach(([name,page])=>{page.hidden=name!==key;});
             const b7=by("b7AutoJournal");if(b7)b7.open=key==="b7";
@@ -33661,6 +33667,12 @@ body.ca-future>.app{grid-row:1;min-height:0;overflow:auto;overscroll-behavior:co
 .ca-future #journalCard #caJournalBackup.ca-drive-minimal> .note-box{display:none!important}
 .ca-future #journalCard .ca-drive-minimal #driveBackupPanel{display:grid;gap:12px;padding:16px;background:#131d28;border:1px solid #344151;border-radius:14px}
 .ca-future #journalCard .ca-drive-title{font-size:20px;font-weight:700;color:#edf2f8;margin:0}
+.ca-future #journalCard .ca-drive-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ca-future #journalCard .ca-drive-gear{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:8px;background:transparent;color:#aab8ca;font-size:23px;line-height:1;cursor:pointer}
+.ca-future #journalCard .ca-drive-gear[aria-expanded=true]{background:#243344;color:#edf2f8}
+.ca-future #journalCard .ca-drive-gear:focus-visible{outline:2px solid #78a9e3;outline-offset:2px}
+.ca-future #journalCard #caDriveSettings[hidden]{display:none!important}
+.ca-future #journalCard #caDriveSettings>summary{display:none!important}
 .ca-future #journalCard .ca-drive-status{display:flex;align-items:center;gap:9px;color:#e2b65c;font-size:13px;font-weight:600;min-height:24px}
 .ca-future #journalCard .ca-drive-status:before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:#e2b65c}
 .ca-future #journalCard .ca-drive-status[data-connected=yes]{color:#70c99a}
