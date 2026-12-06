@@ -12963,6 +12963,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         let driveTokenResolver = null;
         let drivePickerReady = false;
         let driveHasGranted = false;
+        let manualFolderConfirmed = false;
         let driveAccessToken = null, driveTokenExpires=0, driveTokenTimer=null, connectBusy=false;
         let driveSelectedFolder = null;
         const DRIVE_PREFS_KEY=DRIVE_FOLDER_STORAGE_KEY+":connection-v2";
@@ -12990,7 +12991,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
           paintDriveConnection();
         }
         function tokenValid(){return !!driveAccessToken&&Date2.now()<driveTokenExpires;}
-        function paintDriveConnection(){const el=document.getElementById("driveConnectStatus"),b=document.getElementById("driveConnectBtn");if(!el||!b)return;const connected=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));el.dataset.connected=connected?"yes":"no";el.textContent=connected?"Подключено":connectBusy?"Подключение…":"Не подключено";b.hidden=connected;b.disabled=connectBusy;b.textContent=connectBusy?"Подключение…":"Подключить Google Drive";
+        function paintDriveConnection(){const el=document.getElementById("driveConnectStatus"),b=document.getElementById("driveConnectBtn");if(!el||!b)return;const connected=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));el.dataset.connected=connected?"yes":"no";el.textContent=connected?"Подключено":connectBusy?"Подключение…":"Не подключено";b.hidden=connected;b.disabled=connectBusy;b.textContent=connectBusy?"Подключение…":manualFolderConfirmed&&tokenValid()?"Продолжить":"Подключить Google Drive";
           const a=document.getElementById("caDriveAutoState"),last=document.getElementById("caDriveLastSave"),notice=document.getElementById("caDriveNotice");
           if(a){const active=tokenValid()&&autoArchive.active()&&journalVerified&&(!vwapSync||(vwapSync.active()&&vwapVerified));a.textContent=active?"Активно":connectBusy?"Подключение…":"Не активно";a.dataset.active=active?"yes":"no";}
           if(last){last.textContent=lastDriveSave?new Date2(lastDriveSave).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";last.title=lastDriveSave?new Date2(lastDriveSave).toLocaleString("ru-RU"):"Сохранение ещё не подтверждено";}
@@ -13104,7 +13105,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               if(route){const dest=await router.grant(route,doc.id,token);routes.set(route,dest);saveDrivePrefs();driveSetStatus("Подтверждён путь Crypto Analyst / "+route,"success");return;}
               await router.verifyRoot(doc.id,token);
             }catch(e){driveSetStatus(e?.message||String(e),"error");return;}
-            router.clear();routes.clear();vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
+            if(driveSelectedFolder?.id !== doc.id){router.clear();routes.clear();}vwapSync?.pause();vwapCache?.clearDriveVerification();if(vwapSync)vwapStatus("VWAP · синхронизация не включена");
             driveSelectedFolder = { id: doc.id, name: "Crypto Analyst" };readDriveSave();
             try {
               window2.localStorage.setItem(DRIVE_FOLDER_STORAGE_KEY, JSON.stringify(driveSelectedFolder));
@@ -13112,7 +13113,8 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
               driveSetStatus("Папка выбрана, но браузер не сохранил её выбор. Выберите папку повторно при следующем запуске.", "error");
             }
             saveDrivePrefs();driveRenderFolder();
-            driveSetStatus("Папка выбрана. Можно подключить синхронизацию.", "success");
+            manualFolderConfirmed = true;
+            driveSetStatus("Папка выбрана. Нажмите «Продолжить» для запуска синхронизации.", "success");
           }).build();
           picker.setVisible(true);
         }
@@ -13247,7 +13249,7 @@ body { background:radial-gradient(ellipse at 68% -12%,rgba(91,74,177,.18),transp
         async function connectCombined(event){
           if(event?.isTrusted !== true)return;
           if(connectBusy||migrating||autoArchive.busy()||vwapSync?.busy())return;
-          if(!driveSelectedFolder){try{await driveChooseFolder(null,true);}catch(e){driveSetStatus(e?.message||String(e),"error");}return;}
+          if(!manualFolderConfirmed){try{await driveChooseFolder(null,true);}catch(e){driveSetStatus(e?.message||String(e),"error");}return;}
           if(!driveTokenClient){void drivePrepareLibraries();return;}
           connectBusy=true;stopCombined();paintDriveConnection();
           try{
